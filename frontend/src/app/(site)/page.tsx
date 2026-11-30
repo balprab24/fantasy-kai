@@ -154,8 +154,7 @@ export default function Landing() {
           </div>
           {/* What is coming, as a footnote to the ask rather than a pitch of its own. */}
           <p className="mt-12 max-w-[44rem] text-[14px] leading-relaxed text-pretty text-mute">
-            Coming next: projections, ESPN and Sleeper league import, start/sit and waivers, trades. None of it is
-            built yet.
+            Coming next: projections, ESPN league import, start/sit and waivers, trades. None of it is built yet.
           </p>
         </div>
       </section>
