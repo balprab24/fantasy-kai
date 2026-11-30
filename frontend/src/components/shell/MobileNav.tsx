@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { AccountButton } from "./AccountButton";
-import { COMING, PRIMARY_NAV, isActive } from "./nav";
+import { PRIMARY_NAV, isActive } from "./nav";
 
 /**
- * Below md the bar keeps the wordmark and the two live sections; this menu
- * carries the rest -- what is coming, and the account.
+ * Below lg there is no rail, and this menu carries every section and the
+ * account (from sm to lg the bar links the sections too; below sm it holds
+ * only the wordmark and this button).
  *
  * A native `<dialog>` opened with `showModal()`, which is what makes it
  * correct for free: focus moves into it and cannot Tab out, Escape closes it,
@@ -76,19 +77,6 @@ export function MobileNav() {
             })}
           </ul>
         </nav>
-        <section aria-labelledby="coming-title" className="mx-4 mt-4 border-t border-line pt-4">
-          <h2 id="coming-title" className="type-label text-mute">
-            Planned. None of these is built yet.
-          </h2>
-          <ul className="mt-2">
-            {COMING.map((item) => (
-              <li key={item.label} className="flex h-11 items-center gap-3 text-base text-mute">
-                <Icon name={item.icon} size={20} className="text-faint" />
-                {item.label}
-              </li>
-            ))}
-          </ul>
-        </section>
         <div className="mt-auto border-t border-line p-2">
           <AccountButton block onNavigate={close} />
         </div>

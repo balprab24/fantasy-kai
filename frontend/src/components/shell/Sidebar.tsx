@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
-import { COMING, PRIMARY_NAV, isActive } from "./nav";
+import { PRIMARY_NAV, isActive } from "./nav";
 
 /** Owner decision 2026-11-02: compact member rail, sharing the mobile menu's items. */
 export function Sidebar() {
@@ -17,13 +17,6 @@ export function Sidebar() {
             <Icon name={item.icon} size={22} />{item.label}
           </Link>
         ))}
-        <div className="mt-3 border-t border-line pt-3">
-          {COMING.map((item) => (
-            <span key={item.label} aria-disabled="true" className="flex h-16 flex-col items-center justify-center gap-0.5 text-[11px] text-faint">
-              <Icon name={item.icon} size={18} /><span>{item.label}</span><span>Coming</span>
-            </span>
-          ))}
-        </div>
       </nav>
     </aside>
   );

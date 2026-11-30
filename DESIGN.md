@@ -263,8 +263,8 @@ window, player count and data-through week in one compact metadata line.
   the quality key; it can be closed. Overview shows recent weekly points; Usage shows the API's
   pass attempts, carries and targets in three individually labelled columns. No invented snap percentage.
 - **Member navigation — same decision:** an 88px icon-and-label rail from 1024px, with Rankings,
-  My Teams and Scoring. Coming items are disabled text, never links. Trades is absent while the
-  calibration gate is held. Below 1024px use the compact top bar and menu.
+  My Teams and Scoring. Unbuilt sections are not shown, not even as disabled text (owner decision
+  2026-11-30, docs/frontend-rescope.md). Below 1024px use the compact top bar and menu.
 - **Density contract:** at 1440×900 the first player row must start within 220px of the top,
   with at least 16 complete player rows visible. Rows target 38px (maximum 44px), with 36px
   avatars; tier separators target 16px and contain only the tier name. A persistent 24px label band sits below

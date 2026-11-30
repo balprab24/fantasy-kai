@@ -40,7 +40,7 @@ import { ageOn, matchup, pickSeason, playoffRound } from "../src/lib/player.ts";
 import { finishStep, lastGames, lastWeekPlayed, parseTab, recentGames, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
 import { HEAT_INVERTED, HEAT_PER_GAME, HEAT_RELEVANT, HEAT_WEEK } from "../src/lib/heatBands.ts";
 import { COLUMNS, columnsFor, formatCount, printedCount, type StatSource } from "../src/lib/playerStats.ts";
-import { profileCaption, profileLabel } from "../src/lib/profiles.ts";
+import { profileCaption, profileLabel, profilesView } from "../src/lib/profiles.ts";
 
 const ZERO_STATS = {
   pass_yd: 0, pass_td: 0, pass_int: 0, pass_2pt: 0,
@@ -93,6 +93,40 @@ describe("profileCaption", () => {
 
   it("claims nothing about a member's own ruleset", () => {
     assert.equal(profileCaption({ name: "Half PPR", preset: false }), "Your ruleset");
+  });
+});
+
+describe("the Scoring page's states (profilesView)", () => {
+  const presets = ["Standard", "Half PPR", "Full PPR", "TE Premium"].map((name, i) => ({ id: i + 1, name, preset: true }));
+  const mine = { id: 12, name: "My league", preset: false };
+
+  it("is loading while the list is on its way -- never an empty list", () => {
+    assert.deepEqual(profilesView({ data: undefined, isError: false }), { kind: "loading" });
+  });
+
+  it("is a failure when the list did not load -- never 'nothing saved'", () => {
+    assert.deepEqual(profilesView({ data: undefined, isError: true }), { kind: "failed" });
+  });
+
+  it("keeps a list it already has through a later failed refetch: the presets do not vanish", () => {
+    const view = profilesView({ data: [...presets, mine], isError: true });
+    assert.equal(view.kind, "ready");
+    assert.deepEqual(view.kind === "ready" && view.presets.map((p) => p.name), presets.map((p) => p.name));
+  });
+
+  it("splits presets from a member's own; only a loaded list with none of theirs is empty", () => {
+    assert.deepEqual(profilesView({ data: [...presets, mine], isError: false }), {
+      kind: "ready",
+      presets,
+      mine: [mine],
+    });
+    assert.deepEqual(profilesView({ data: presets, isError: false }), { kind: "ready", presets, mine: [] });
+  });
+
+  it("is the only way the page reads the list, so the page cannot fall back to an empty one", () => {
+    const page = readFileSync(new URL("../src/app/(app)/profiles/page.tsx", import.meta.url), "utf8");
+    assert.match(page, /profilesView\(profiles\)/);
+    assert.doesNotMatch(page, /profiles\.data/, "the page reads profiles.data directly again");
   });
 });
 

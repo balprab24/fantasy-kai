@@ -189,7 +189,9 @@ export function RankingsWorkspace() {
       />
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 py-0.5 text-[12px] text-mute sm:min-h-7 sm:py-1">
         <p>{profile ? profileLabel(profile) : "Loading scoring"} · {season} · {scopePhrase}{total !== undefined && ` · ${total} players`}</p>
-        <p>{rows?.[0]?.dataThrough === null ? "Extended stats coming shortly" : rows?.[0]?.dataThrough ? `Data through Week ${rows[0].dataThrough}` : ""}</p>
+        {/* dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry
+            no recent form or usage: say so, rather than promise it. */}
+        <p>{rows?.[0]?.dataThrough === null ? "Recent form and usage unavailable" : rows?.[0]?.dataThrough ? `Data through Week ${rows[0].dataThrough}` : ""}</p>
       </div>
       {filtersOpen && (
         <section id="board-options" aria-label="Filters and display" className="mb-2 flex flex-wrap items-center gap-4 rounded-control border border-line bg-surface p-3 text-[13px] text-mute">
