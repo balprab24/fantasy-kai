@@ -262,7 +262,7 @@ C="docker compose --env-file deploy/.env -f deploy/compose.prod.yml"
 *running* commit's image on the laptop and boot it against a database already at the new version:
 
 ```bash
-git archive <running-sha> backend | tar -x -C "$TMP" && docker build -t fantasykai-backend:<running-sha>-local "$TMP/backend"
+git archive <running-sha> backend | tar -x -C "$TMP" && docker build --build-arg GIT_COMMIT=<running-sha> -t fantasykai-backend:<running-sha>-local "$TMP/backend"
 docker run --rm -p 18080:8080 -e DB_URL=jdbc:postgresql://host.docker.internal:5433/fantasykai \
   -e DB_USERNAME=... -e DB_PASSWORD=... -e JWT_SECRET=... -e ALLOWED_ORIGINS=http://localhost:3000 \
   fantasykai-backend:<running-sha>-local
@@ -295,15 +295,20 @@ never in the repository.
 **5. Build and swap the backend:**
 
 ```bash
-$C build backend && $C up -d --wait backend
+GIT_COMMIT=$(git rev-parse --short HEAD) $C build backend && $C up -d --wait backend
 $C logs backend --since 5m | grep -E 'Migrating|Successfully applied|Started FantasyKai'
-docker run --rm --entrypoint sh fantasykai-backend:latest -c 'unzip -l app.jar | grep tomcat-embed-core'
+docker run --rm --entrypoint sh fantasykai-backend:latest -c "unzip -l app.jar | grep -E 'tomcat-embed-core|jackson-databind|netty-handler|postgresql|log4j-api'"
+curl -s https://api.<domain>/api/v1/version    # "commit" must be the SHA you just pulled
 ```
+
+`GIT_COMMIT` is how the image learns its commit: the build context is `backend/`, which has no
+`.git`. Leave it off and the build still succeeds, but `/api/v1/version` reports `"commit": null`.
 
 119 s to build and 18 s from swap to healthy on 2026-09-29, of which the new JVM took ~12 s from
 container creation to *Started*. Caddy answers `502` while nothing listens — how long that window
 lasts from outside has not been measured.
-The last line must still say **10.1.59** — docs/development.md, "Spring Boot 3.5 is past open-source end of life".
+The pin check must still say **10.1.59** for Tomcat, and **2.21.7**, **4.1.137.Final**, **42.7.12** and
+**2.25.5** for the 2026-12-02 pins — docs/development.md, "Spring Boot 3.5 is past open-source end of life".
 
 **6. If the Caddyfile changed, recreate Caddy — never just reload it:**
 

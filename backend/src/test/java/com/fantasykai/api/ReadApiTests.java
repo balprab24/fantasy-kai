@@ -4,7 +4,9 @@ import org.junit.jupiter.api.BeforeEach;
 import com.fantasykai.auth.JwtService;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -177,7 +179,8 @@ class ReadApiTests {
      * Since 2026-09-29 the gate is the data's, not only the website's
      * (north-star §2): an anonymous caller is turned away from every read, with
      * the same RFC 7807 body the chain gives any other unauthenticated request.
-     * The list is every GET the API has.
+     * The list is every GET the API has but one, {@code /api/v1/version}, which
+     * {@link #theVersionIsTheOneReadWithoutAnAccount} holds open on purpose.
      */
     @Test
     void everyReadNeedsAnAccount() {
@@ -195,6 +198,37 @@ class ReadApiTests {
             assertThat(response.getStatusCode()).as(path).isEqualTo(HttpStatus.UNAUTHORIZED);
             assertThat(response.getHeaders().getContentType()).as(path)
                     .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        }
+    }
+
+    /**
+     * The one read open without an account (SecurityConfig, since 2026-12-02): which build is
+     * answering. GET and that path only, so a POST to it and the paths beside it are still turned
+     * away. Its values are this build's own -- Maven wrote build-info before the tests ran -- so
+     * the commit is the HEAD git reports here, in a linked worktree too (the git-commit-id plugin
+     * reported the main checkout's), and the time is real, not the 1980 that Maven's
+     * reproducible-build default would have written.
+     */
+    @Test
+    void theVersionIsTheOneReadWithoutAnAccount() throws Exception {
+        ResponseEntity<Map<String, Object>> response = anonymous.exchange(
+                "/api/v1/version", HttpMethod.GET, null, new ParameterizedTypeReference<>() {});
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> body = response.getBody();
+        assertThat(body).containsOnlyKeys("commit", "builtAt");
+        Process git = new ProcessBuilder("git", "rev-parse", "--short", "HEAD").start();
+        String head = new String(git.getInputStream().readAllBytes()).trim();
+        assertThat(git.waitFor()).as("git rev-parse").isZero();
+        assertThat(body.get("commit")).isEqualTo(head);
+        assertThat(Instant.parse((String) body.get("builtAt")))
+                .isAfter(Instant.parse("2026-12-01T00:00:00Z"));
+
+        assertThat(anonymous.postForEntity("/api/v1/version", null, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        for (String beside : List.of("/api/v1/versions", "/api/v1/version/1")) {
+            assertThat(anonymous.getForEntity(beside, String.class).getStatusCode()).as(beside)
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
         }
     }
 }

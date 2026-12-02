@@ -53,6 +53,11 @@ services:
     build:
       context: ../backend
       dockerfile: Dockerfile
+      # The commit GET /api/v1/version reports. The context has no .git, so the
+      # redeploy passes it: GIT_COMMIT=$(git rev-parse --short HEAD) (README section 7).
+      # Unset, the build still succeeds and the endpoint says the commit is null.
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-}
     # THIS IS LOAD-BEARING, NOT A CONVENIENCE. It is the replacement for
     # fly.toml's auto_stop_machines = false and it exists for the same reason:
     # IngestScheduler is @Scheduled(cron = "0 0 6 * * *", zone="America/New_York")

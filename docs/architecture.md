@@ -97,7 +97,8 @@ first, and the filter decides what a member sees.
 
 **The chain gates endpoints; the query gates rows.** Every read and every mutation is
 `authenticated()` since 2026-09-29 (reads were `permitAll` before), and mutations add
-`@PreAuthorize`. Which *profile* you may score
+`@PreAuthorize`. The one read open since 2026-12-02 is `GET /api/v1/version`, which names the
+build answering (a commit and a build time) and no data. Which *profile* you may score
 against is decided by the ownership filter, never by the URL — and
 `ScoringProfiles`' compile cache carries its entry's owner, because the filter only
 runs on a miss and a warm cache would otherwise hand one user's ruleset to the next.

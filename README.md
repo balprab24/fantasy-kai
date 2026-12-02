@@ -148,7 +148,8 @@ design assumed was the bottleneck. This is a measured baseline. The optimization
 The backend suite uses JUnit 5 and Testcontainers against real PostgreSQL 16 and Redis. It covers
 the scoring engine, ingestion, the REST API, authentication, rate limiting and per-account
 isolation. The frontend has unit tests for its data and formatting logic. GitHub Actions runs the
-backend build and tests, frontend lint, tests and build, and an OWASP dependency check.
+backend build and tests, frontend lint, tests and build, and a Trivy scan of the backend jar that
+fails on a critical or high advisory with a fix available (`scripts/cve-scan.sh`).
 
 ---
 

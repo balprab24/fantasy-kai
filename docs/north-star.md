@@ -441,6 +441,10 @@ authenticated: everything else, every mutation included
 since 2026-09-29 (§2):
 permitAll:     /api/v1/auth/**, /actuator/health
 authenticated: everything else -- every read and every mutation
+
+since 2026-12-02 (owner decision):
+permitAll:     /api/v1/auth/**, /actuator/health, GET /api/v1/version
+authenticated: everything else
 ```
 
 `ScoringProfileQueryRepository.PRESETS` grows `OR user_id = ?` bound to the JWT subject **in the
