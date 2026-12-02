@@ -8,14 +8,24 @@
  * would encode good/bad, a judgement the data does not support. A player who
  * gains 40 places under full PPR has not improved -- the ruler changed.
  */
-export function Movement({ delta, baseline }: { delta: number | null; baseline: number }) {
+export function Movement({
+  delta,
+  baseline,
+  size = "md",
+}: {
+  delta: number | null;
+  baseline: number;
+  /** `sm` sits under the rank in a phone row (`CompactRow`); `md` is the table's Move column. */
+  size?: "md" | "sm";
+}) {
+  const small = size === "sm";
   if (delta === null) {
     // Every ruleset ranks the same players on the same board, so a player
     // missing from the baseline was not unranked -- they were below the rows
     // loaded at the time. Say that, rather than "new".
     return (
       <span
-        className="text-xs whitespace-nowrap text-mute"
+        className={`${small ? "text-[11px]" : "text-xs"} whitespace-nowrap text-mute`}
         title={`Outside the top ${baseline} under the previous ruleset`}
       >
         <span className="sr-only">previously outside the top </span>
@@ -26,7 +36,7 @@ export function Movement({ delta, baseline }: { delta: number | null; baseline: 
   }
   if (delta === 0) {
     return (
-      <span className="text-faint">
+      <span className={small ? "text-[11px] text-faint" : "text-faint"}>
         <span aria-hidden>—</span>
         <span className="sr-only">no change</span>
       </span>
@@ -35,7 +45,7 @@ export function Movement({ delta, baseline }: { delta: number | null; baseline: 
   const up = delta > 0;
   return (
     <span
-      className={`inline-flex h-6 items-center gap-1 rounded-[6px] px-1.5 font-semibold whitespace-nowrap ${
+      className={`inline-flex ${small ? "h-5 px-1 text-[11px]" : "h-6 px-1.5"} items-center gap-1 rounded-[6px] font-semibold whitespace-nowrap ${
         up ? "bg-highlight text-ink" : "text-mute"
       }`}
     >

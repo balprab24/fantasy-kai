@@ -1,5 +1,15 @@
-import { formatPoints, type TierLetter } from "@/lib/board";
+import { figureLabels, formatPoints, type TierLetter } from "@/lib/board";
 import { COL } from "./BoardColumns";
+
+/** A tier's name, as its separator says it: on the table and on the phone's list alike. */
+export function tierLabel(letter: TierLetter | null) {
+  return letter ? `Tier ${letter}` : "Remaining players";
+}
+
+/** A tier's size and range, for the separator's tooltip. */
+export function tierTitle(count: number, high: number, low: number, perGame: boolean) {
+  return `${count} players, ${formatPoints(high)} to ${formatPoints(low)} ${perGame ? "points per game" : "points"}`;
+}
 
 /** Tier separators identify the row group; column names live in the sticky header. */
 export function TierHeader({ letter, count, high, low, perGame, showMove, view }: {
@@ -12,10 +22,10 @@ export function TierHeader({ letter, count, high, low, perGame, showMove, view }
         scope="rowgroup"
         colSpan={(view === "usage" ? 12 : 10) + (showMove ? 1 : 0)}
         className="h-4 px-2 font-semibold"
-        title={`${count} players, ${formatPoints(high)} to ${formatPoints(low)} ${perGame ? "points per game" : "points"}`}
+        title={tierTitle(count, high, low, perGame)}
       >
         <span className={`sticky left-2 inline-block ${letter === "S" ? "text-ki-text" : "text-ink"}`}>
-          {letter ? `Tier ${letter}` : "Remaining players"}
+          {tierLabel(letter)}
         </span>
       </th>
     </tr>
@@ -26,6 +36,7 @@ export function TierHeader({ letter, count, high, low, perGame, showMove, view }
 export function ColumnHeaders({ perGame, showMove, view }: {
   perGame: boolean; showMove: boolean; view: "overview" | "usage";
 }) {
+  const labels = figureLabels(perGame ? "pointsPerGame" : "points");
   return (
     <tr className="h-6 bg-well text-left font-label text-[11px] whitespace-nowrap text-mute [&>th]:h-6 [&>th]:bg-well [&>th]:font-semibold">
       <th scope="col" className={`${COL.rank} text-ink`} aria-label="Rank">#</th>
@@ -33,8 +44,8 @@ export function ColumnHeaders({ perGame, showMove, view }: {
       <th scope="col" className={COL.pos}>Position</th>
       <th scope="col" className={COL.team} title="Current team">Team</th>
       <th scope="col" className={COL.games} title="Games played">G</th>
-      <th scope="col" className={COL.primary}>{perGame ? "Per game" : "Points"}</th>
-      <th scope="col" className={COL.secondary}>{perGame ? "Total" : "Per game"}</th>
+      <th scope="col" className={COL.primary}>{labels.primary}</th>
+      <th scope="col" className={COL.secondary}>{labels.secondary}</th>
       <th scope="col" className={COL.recent} title="Points per game over the last four league weeks">Recent</th>
       <th scope="col" className={COL.form} title="Recent points per game minus season points per game">Form ±</th>
       {view === "usage" ? (

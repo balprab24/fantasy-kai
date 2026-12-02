@@ -187,3 +187,32 @@ describe("tables that scroll sideways", () => {
     assert.deepEqual(failures, []);
   });
 });
+
+describe("the board on a phone", () => {
+  const list = read("components/rankings/CompactList.tsx");
+  const row = read("components/rankings/CompactRow.tsx");
+
+  it("names each tier with a heading, over an ordered list of its rows", () => {
+    const headings = tagsNamed(list, "h2");
+    assert.equal(headings.length, 1, "the tier heading was not found");
+    assert.match(body(list, headings[0].at), /^\s*\{tierLabel\(group\.letter\)\}\s*$/);
+    const lists = tagsNamed(list, "ol");
+    assert.equal(lists.length, 1, "the rows' list was not found");
+    assert.ok(headings[0].at < lists[0].at, "the heading comes after its rows");
+    assert.match(body(list, lists[0].at), /<CompactRow\b/);
+    assert.equal(tagsNamed(row, "li").length, 1, "a row is not a list item");
+  });
+
+  it("makes every row one Tab stop that keeps the app's focus ring", () => {
+    const links = tagsNamed(row, "Link");
+    assert.equal(links.length, 1, "a row is not one link");
+    const [{ tag }] = links;
+    assert.doesNotMatch(tag, /tabIndex=\{-1\}/);
+    // The ring is globals.css's own, and nothing in the row may switch it off.
+    assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
+    const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+    assert.match(css, /\n:focus-visible \{\n {2}outline: 2px solid var\(--color-energy\);/);
+    // Outside every cascade layer, which is why it outranks any focus-visible: utility.
+    assert.doesNotMatch(css, /@layer\b/);
+  });
+});

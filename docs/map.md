@@ -170,7 +170,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/ruleset.ts               the ruleset document + a mirror of RulesetValidator's bounds
   src/lib/board.ts                 what the board derives, never invents: positional rank,
                                    % of leader, tiers (natural breaks over the top 60), and a
-                                   per-game quality band against 12-team starter lines
+                                   per-game quality band against 12-team starter lines; the
+                                   two figures' names (figureLabels), one definition for the
+                                   table's label band and the phone's
+  src/lib/compactRow.ts            what a phone row says: its accessible name, one line
+                                   ("1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game")
+  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
+                                   picks table or compact list with it, at Tailwind's md (48rem)
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
@@ -238,7 +244,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    URL through router.replace -- a bare replaceState broke the
                                    overlay's interception, measured 2026-10-20),
                                    FilterBar, PlayerRow, TierHeader, PositionBadge, PlayerAvatar
-                                   (headshot with a monogram fallback)
+                                   (headshot with a monogram fallback); below md the board is
+                                   CompactList (tiers as headings over ordered lists, a sticky
+                                   label band) of CompactRow (two lines, the whole row one link;
+                                   presentational, no board types, so /week can reuse it)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the board -- a sticky sidebar and a column of panels under
                                    section links that follow the scroll), PlayerOverlay (the
