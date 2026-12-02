@@ -1,311 +1,337 @@
-# Status report — fantasy-kai, 2026-11-10
+# Status report — fantasy-kai, 2026-11-30
 
-> **Update 2026-11-16.** This is a 2026-11-10 snapshot, kept as the record. Since then: #86 (CI on PRs
-> against any base) and #87 (ingest fetch deadline) merged; #80 (dense board) merged on 2026-11-12; `main`
-> is branch-protected (required checks `Build, test, migrate` and `Lint and build the web shell`,
-> up-to-date branches, a pull request for every change with no approval count; admins are not forced);
-> Dependabot alerts are on; the frontend audit gate is `npm audit --omit=dev --audit-level=moderate`;
-> and the frontend calls `/rankings/board`. The current state, the blockers and the plan are in
-> [`fantasy-platform-handoff.md`](fantasy-platform-handoff.md), "Current state". Where a row below
-> disagrees with that section, that section wins.
+This is a read-only diagnosis that feeds the frontend rescope. The previous report (2026-11-10, with
+its 11-16 update) is in git history.
 
-Diagnosis only. No app code was changed, nothing was merged, rebased or pushed. Measured on a clean
-worktree of `origin/main` at **`7721c2b`** (PR #83, fetched 2026-11-10) on branch
-`chore/status-report`. Every number below came from a command run that day unless it is marked
-*(doc)* — taken from a document and not re-derived — or *not run*.
+**Measured on:**
+- a detached worktree of `origin/main` at **`395cbe1`** (#105), `~/fantasy-kai-diag`;
+- 2026-11-30, 11:51–12:25 CST;
+- JDK 25.0.4.1 and Node 24.21.0.
+
+**What was not touched:**
+- No app code was changed.
+- Nothing was committed, pushed, merged or deleted, and nothing was deployed.
+- Production saw only read-only checks.
+
+**How numbers are sourced:**
+- Every number below came from a command run that day.
+- *(doc)* marks a number taken from a document and not re-derived.
+- **SKIPPED** marks a check that could not run, with the reason.
+
+**Two environment notes:**
+- **The usual checkout is on a stale branch.** `~/fantasy-kai` sits on `feat/projections-availability`.
+  Today's session-start hook therefore reported 2 FAIL and 4 drift against that old tree. On main the
+  same script reports 0 drift (see Health).
+- **The network dropped mid-session.** Local DNS, and then all network access, failed at about
+  12:20 CST. Every remote check in this report was already complete by then.
 
 ## TL;DR
 
-1. **`main` is healthy.** Backend `./mvnw -B verify`: **456 tests, 0 failures/errors/skips**. Frontend: lint clean, **104/104** tests, `next build` passes. Flyway V1–V11 applies to a fresh database and the jar boots with `ddl-auto: validate`. The last 8 CI runs on `main` are green.
-2. **The redesign is not stranded.** All four `redesign/*` branches carry 0 unique patches; PR #72 rolled the stack up to `main`. What *is* stranded is smaller and different: the projections UI and three backtest docs on `feat/projections-availability`, one unmerged ingest fix, the draft dense-rankings PR #80, and `chore/ai-workflow`.
-3. **Wrong-base merging happened three times** (redesign, projections, leagues), not once. Root cause is process: `ci.yml` only ran for PRs into `main` (fixed in #86), and `main` was not branch-protected (it is now), so stacked slices (e.g. `redesign/rankings`, `feat/projections-*`, `feat/leagues-s2`) had **zero CI runs**.
-4. **Top risks:** ~~production API is behind the live frontend (My Teams 404s)~~ — **resolved 2026-11-12**, see [the deploy report](deploys/2026-11-12-api.md); the "Vulnerability scan" check reports green while its scan is skipped; Spring Boot 3.5 has been out of OSS support since 2026-06-30; several handoff docs, a stash and an edit exist only on this laptop.
-5. **Start with** the CODEX START HERE task at the bottom: make CI run on PRs against any base and add an `npm audit` gate. It is one file and removes the cause of the recurring loss.
+1. **Main is green.**
+   - Backend: **527/527 tests pass** in 1:26.
+   - Frontend: lint and `tsc` clean, **113/113** unit tests, and the build passes.
+   - CI's last 5 runs on main are green, and session-check on main shows 0 drift.
+   - Vercel serves `395cbe1`. **The API's commit cannot be read from any endpoint.** By the deploy
+     record it runs `5a05dd6`, which is 28 backend files behind main.
+2. **Frontend: all 9 routes render at 390 and 1440 with no page overflow.** The gaps:
+   - **Main has no projections UI**: no code calls the Slice 5 API, and #108's fields are unused.
+   - `/profiles` turns a failed load into "Nothing saved yet".
+   - On a phone, the board's points sit behind a sideways scroll.
+3. **Start here:**
+   - Add a version signal to the API, then redeploy main (after #106) before the 12-08 job run.
+   - Then rescope the frontend around projections and the mobile board.
 
----
+## P0 / P1 / P2
 
-## What's done (with evidence)
+**Severity scale:**
+- **P0:** exploitable now against production, or a credential exposed.
+- **P1:** a plausible attack path, or a production correctness or ops risk likely to bite this season.
+- **P2:** hardening, hygiene, debt or doc drift.
 
-Verified at `7721c2b`. "Tests" are from the runs described in *Verification run* below.
+`file:line` refers to main at `395cbe1` unless stated otherwise.
 
-| Feature | Status | Evidence |
-|---|---|---|
-| **Scoring rulesets** — PPR, half PPR, standard, TE premium, custom | **Done** (one UI gap, see Broken/risky) | Engine `backend/src/main/java/com/fantasykai/scoring/ScoringEngine.java`; presets seeded by `backend/src/main/resources/db/migration/V3__seed_scoring_presets.sql`; CRUD in `api/ScoringProfileController.java`; points are computed on read, never stored (`docs/architecture.md`, "The one idea"). Tests `ScoringEngineTests`, `NflverseOracleTests` (53 real stat lines vs nflverse), `ScoringProfileIsolationTests`, `RankingsTests` — all inside the 456 passing. UI: `frontend/src/components/RulesetBuilder.tsx`, `app/(app)/profiles/page.tsx`. |
-| **Rankings board** | **Done** | `frontend/src/app/(app)/rankings/page.tsx`, `components/rankings/RankingsWorkspace.tsx`; backend `api/RankingsController.java` (`GET /api/v1/rankings`) used by `frontend/src/lib/queries.ts`. Switching the ruleset re-sorts the board (`RankingsTests` preset spread). |
-| **Player view — overlay and full page** | **Done** | Overlay `frontend/src/app/(app)/@modal/(.)players/[id]/page.tsx`; full page `app/(app)/players/[id]/page.tsx`. `next build` lists both routes (`/(.)players/[id]`, `/players/[id]`). The "second copy opens as overlay" trap is fixed and pinned (`docs/development.md`, "An intercepting route…"). |
-| **Heat-band grading + generator** | **Done**, regeneration manual | Generator `frontend/scripts/heat-bands.sql` → `heat-bands.mjs` → committed `frontend/src/lib/heatBands.ts` (header: "do not edit by hand"; 2023–2025 window; top 24 QB / 48 RB / 72 WR / 24 TE by volume). Consumer `components/player/PlayerTables.tsx`. Tests in `frontend/tests/lib.test.ts`. The generator was **not run** (needs a loaded DB and would rewrite a tracked file). |
-| **Landing "rule mixer"** | **Done**, data is 3 weeks old | `frontend/src/app/(site)/page.tsx:73` renders `components/landing/RuleMixer.tsx`; logic `lib/mixer.ts`; six pre-captured boards in `components/landing/heroData.ts`. Four "the rule mixer" tests pass. **`HERO_CAPTURED = "2026-10-20"`** (`heroData.ts:19`). |
-| **`HEADSHOTS_ENABLED`** | **Done — ON** | `frontend/src/lib/headshot.ts:26`: `export const HEADSHOTS_ENABLED: boolean = true;`, pinned by `frontend/tests/lib.test.ts` (imports and asserts it). It is a hard-coded constant, **not an env var** — flipping it is a source edit plus a frontend deploy. CSP admits `a.espncdn.com`. Owner decision 2026-10-20 (`PRODUCT.md`, "Evidence on Hand"). |
-| **Snap-% grading** | **Done — graded** | `components/player/PlayerTables.tsx:228` calls `leagueStep(HEAT_WEEK, position, "snap", …)`; `frontend/scripts/heat-bands.mjs:19` ("graded at every position (owner decision, 2026-10-20)"). Per-game only — there is no career snap column. |
-| **Data ingestion** | **Partial** (pipeline Done; hardening and refresh Missing) | Pipeline: `backend/src/main/java/com/fantasykai/ingest/` — one `*Ingestor` per source, `IngestService`, `SleeperCrosswalk` last (`IngestService.java:92`). Production scheduler `application.yml`: cron `0 0 6 * * *`, `scheduled-enabled: true`. Ingest tests all pass. Gaps listed under Broken/risky. |
-| **Migrations** | **Done** | `db/migration/` V1–V11, contiguous, no duplicates. Fresh-DB boot: `flyway_schema_history` shows versions 1–11 all `success=true`. |
-| **Auth, security, deploy** | **Done** *(doc)* | Phases 5a–5d shipped (`docs/north-star.md` §10). Tomcat pin verified in the built jar: `tomcat-embed-core-10.1.59.jar`. |
-| **Leagues S0 (matcher) and S1 (Sleeper import, My Teams)** | **Done on main** | `backend/.../leagues/`, `V10`, `V11`, `frontend/src/app/(app)/teams/`. |
-| **Leagues S2 (rest-of-season, optimizer, team needs)** | **Done on main** | Re-landed by PR #79 (merged 2026-11-04). `feat/leagues-s3` is an ancestor of `main`. |
-| **Projections backend (Slices 2–4)** | **Done on main, switched off** | `backend/.../projections/` (provider, job, availability), `V7`, `V9`; re-landed by #75. `application.yml:119` `job-enabled: false`. |
+| ID | Sev | Area | Finding | Where | Failure scenario | Fix |
+|---|---|---|---|---|---|---|
+| OPS-1 | **P1** | Ops | **The production API's commit cannot be read from any endpoint.** `/actuator/info` is 401 to anonymous callers and returns `{}` to a member (measured locally): the jar carries no build-info or git data. By the deploy record it runs **`5a05dd6` (2026-11-17)** *(doc)*. `git diff --stat 5a05dd6 395cbe1 -- backend/`: 28 files, +3,457/−496. Slice 5 (5.0–5.7) and later dependency bumps are undeployed | `backend/pom.xml:218` (plugin without the build-info goal); `application.yml:35` | The 12-08 first job run is switched on against a backend nobody can identify from outside, and a rollback cannot be checked against what was running | Put build-info and the git commit in the jar (a member-only `/actuator/info` is fine) and record the SHA on every deploy. Redeploy main per `deploy/README.md` §7 after #106 |
+| FE-1 | P2 | Frontend | **`/profiles` has no loading or error state.** With an injected 500 the presets card is empty and "Nothing saved yet" shows | `app/(app)/profiles/page.tsx:46–47`, `:87` | During an outage a member with saved rulesets is told they have none | Add `isPending` and `isError` branches |
+| FE-2 | P2 | Frontend | **The phone board hides its numbers.** At 390 the table is 880 px inside a 372 px scroller. The first screen shows rank, name, position and team, but not Points or Per game | `components/rankings/BoardColumns.tsx:23` | The product's core number needs a sideways scroll on mobile | Rescope the mobile row (see Work order) |
+| FE-3 | P2 | Accessibility | axe found:<br>• serious `scrollable-region-focusable` on the game log and career scrollers at 390;<br>• serious `color-contrast` **4.45:1** on the RB chip on the chosen scoring row (1440);<br>• `page-has-heading-one` on the team not-found state;<br>• a minor `empty-table-header`.<br>There is no skip link: 200 row links sit between the filters and the footer | `components/player/StatTable.tsx:129`; `components/ui/PositionChip.tsx:11`; `app/(app)/teams/[id]/page.tsx:105` | At 390 a keyboard user cannot scroll the game log | Give the scrollers `tabIndex=0` and a label; darken the chip text on lift; add an `h1`; add a skip link |
+| FE-4 | P2 | Content | The public pages show a board **captured 2026-11-17, through Week 10**; Week 12 is complete. The landing lists **Sleeper import** under "Coming next", but it ships | `components/landing/heroData.ts:19`; `app/(site)/page.tsx:157` | Stale numbers and a false roadmap on the public face | Re-capture after Week 13 is final, and fix the copy |
+| FE-5 | P2 | Dead weight | knip reports:<br>• unused `ComingMenu.tsx`, `SearchField.tsx`, `heroImage.ts`;<br>• unused `@tanstack/react-table` and `@tanstack/react-virtual`, which Dependabot still bumps (#105 was one);<br>• 11 unused exports | `frontend/package.json:14–15` | Dependabot churn on dead dependencies | Delete them |
+| REPO-1 | P2 | Process | **`~/fantasy-kai` is on the stale `feat/projections-availability`.** Every session there loads its **87,551-byte** `CLAUDE.md`, while main's is 772 bytes. Its SessionStart hook reports false results: today 2 FAIL and 4 drift, against 0 drift on main | `~/fantasy-kai` checkout | Sessions start from wrong instructions and a false alarm | Owner: move the checkout to main after preserving the blank-line `RulesetJson.java` edit and the untracked files |
+| REPO-2 | P2 | Repo hygiene | `backend/mvnw.cmd` shows as modified in **every fresh checkout**. Measured in today's new worktree and in `-s5` | `.gitattributes:4` (`*.cmd text eol=crlf`) | Noise in every status, and a risk of staging it | Renormalize once (an owner's PR) |
+| REPO-3 | P2 | Repo | `docs/go-live-tracker` has 4 commits, 1 beyond #106, but no upstream and no PR | worktree `-s106` | It exists only on this laptop | Push it, or open a PR |
+| REPO-4 | P2 | Tooling | A jar built by `verify` has mtime **1980-01-31** and no `.srcsha`. session-check's mtime fallback therefore reports `jar FAIL` after every verify | `scripts/lib/jar-state.sh` (fallback path) | A real jar FAIL is lost among the routine ones | Treat "no `.srcsha`" as unknown, or write `.srcsha` during verify |
 
-### Verification run (this is what "real counts" means)
+## Repo state
 
-| Gate | Result |
-|---|---|
-| `cd backend && ./mvnw -B verify` (JDK 25.0.4.1, Docker) | **BUILD SUCCESS**, 1:25 min. Summed from 57 Surefire report files: **456 tests, 0 failures, 0 errors, 0 skipped.** Matches PR #79's claim. |
-| `cd frontend && npm ci` | OK (reports 7 moderate vulns, see Debt). |
-| `npm run lint` | exit **0**, no findings. |
-| `npm test` (`node --test`) | exit **0**: **104 tests, 32 suites, 104 pass, 0 fail, 0 skipped, 0 todo**. |
-| `npm run build` (Next 16.4.3) | exit **0**; routes `/`, `/login`, `/register`, `/rankings`, `/profiles`, `/players/[id]`, `/(.)players/[id]`, `/teams`, `/teams/[id]`. |
-| Flyway against a **throwaway** Postgres 16 | Built jar booted in 3.6 s; 11 migrations applied; `ddl-auto: validate` passed. `/actuator/health/liveness` = `UP`. Overall `/actuator/health` = `DOWN` — expected on an empty DB (the ingest-freshness indicator goes DOWN when no pull has run, `docs/development.md`); I did not confirm which component, because anonymous callers cannot see details. The dev database on :5433 was never touched. Throwaway containers removed. |
-| CI on `main` (`gh run list --workflow ci.yml --branch main`) | Last 8 runs of the CI workflow, all `success`; latest 2026-11-09 @ `7721c2b` (weekly schedule). In the latest run the "Vulnerability scan" job is `success` but its `OWASP dependency-check` and `Upload report` steps are `skipped`. |
-| `./scripts/session-check.sh --no-network` | **0 drift**, 2 FAIL, 3 warn, 2 unknown. Both FAILs are artifacts of a fresh worktree (no `.env`; the jar-vs-mtime rule trips on any new checkout — the trap documented in `docs/development.md`). Its test count is 457 because it counts `@Test` annotations, not executed tests. |
+`main` is `395cbe1`, re-verified with `git ls-remote` at 12:12 CST. The local `main` ref is stale
+(`0943f20`); use `origin/main`.
 
-**Not run:** the heat-band generator; OWASP dependency-check (needs `NVD_API_KEY`); browser QA of any page; `./scripts/ingest-once.sh`; the k6 perf script; any probe of production (its freshness and deployed schema are unverified here).
-
----
-
-## In progress
-
-| Branch / PR | What it is | What's left | Risk |
+| Branch | vs `origin/main` (behind/ahead) | PR | Recommendation |
 |---|---|---|---|
-| **PR #80** `codex/dense-rankings-2026-11-02` (draft when measured, **merged 2026-11-12**; 5 commits, 16 behind `main`) | Compact member rankings board (Flock-style: slim rail, 38 px rows, tier bands), My Teams treats a 404 as "coming shortly". Includes `docs/API-DEPLOY-2026-11-02.md` and a `DESIGN.md` change. | (1) **Rebase onto current `main`** — a dry-run merge conflicts in `frontend/src/lib/leagues.ts`, `frontend/tests/leagues.test.ts`, `scripts/session-check.sh`. (2) Narrow-width acceptance is **contradictory**: the review doc's QA table (`docs/reviews/2026-11-02-dense-rankings.md` lines 168–170) records passes at 1440/1024/390 on 2026-11-03, but the same doc (lines 131, 151–154) and the PR body still say "unmeasured", the 1024 screenshot predates a later change, and there is **no owner waiver**. (3) My Teams browser check and Filters details are listed as pending. | **Medium.** Touches the main workspace UI and `DESIGN.md`; its CI checks are green. |
-| **`fix/ingest-fetch-deadline`** (1 commit `040a57e`, 118 behind) | Bounds the *whole* nflverse fetch (body included) with `fetch-timeout`, logs monotonic + wall clocks, adds `NflverseClientHttpTests` (8 tests). | Re-branch from `main`; conflicts only in `docs/map.md` and `scripts/session-check.sh`; update the test-count baseline; run `verify`. Its own message says it is **not** the root cause of the 2026-09-22..24 failures (suspected Mac sleep) and that retries are a separate task. | **Low.** Isolated to `ingest/`. |
-| **`feat/projections-availability`** (11 ahead, 63 behind) — the checkout you left | Phase 6 Slices 5–7: the *old-style* projections UI and member board. The backend part already reached `main` via #75. | Stranded and absent from `main`: `frontend/src/components/player/ProjectionPanel.tsx`, `BoardContext.tsx`, `Section.tsx`, `components/rankings/Projections.tsx`, `components/shell/Sidebar.tsx`, `docs/perf/projection-backtest/v2-{diagnostic-2025,prospective-2026,validate-2024}.md`, `docs/reviews/2026-10-28-workspace-security.md`, `docs/CLAUDE-HANDOFF-2026-10-28.md`. It is built on the *pre-redesign* frontend, so **do not merge it** (a dry-run touches 30+ files incl. `DESIGN.md`, `CLAUDE.md`, `ProjectionController.java`). Rescue the 3 backtest docs and re-implement the UI on the redesigned workspace. | **High if merged, low if mined.** |
-| **`chore/ai-workflow`** (2 ahead, 119 behind) + `stash@{0}` | Claude workflow skills, a forked reviewer, rules, a slimmed `CLAUDE.md`. | Dry-run merge conflicts in `.claude/commands/review-pass.md`, `.gitignore`, `CLAUDE.md`, `docs/map.md`, `scripts/session-check.sh`. The stash holds an unfinished attribution block in `.claude/settings.json`. | **Low**, but the stash is easy to lose. |
-| **Leagues S3 (Trades)** | **Held** *(doc)*. Three pre-registered calibration attempts missed the bar (Brier 0.2332, 0.2265, 0.2257 vs 0.225). No evaluator or page, Trades is out of the nav. | Owner decision: better projections, change the bar, or park it. No further attempt without the owner. | Product, not technical. |
-| **Leagues S4 (ESPN)** | Planned, not started. The plan `docs/research/2026-10-30-s4-espn-plan.md` is **untracked**, only in `~/fantasy-kai-leagues`. | Needs an ESPN league id from the owner. | — |
-| **Phase 6 projections, overall** | Backend on `main`, job disabled. | Slice 5 (run metadata + explanations), Slice 6 (UI), Slice 7 (QA + monitoring). | Medium |
+| `feat/projections-slice6-contract` | 0 / 2 (local = remote `27b0832`) | **#108** open, mergeable, 5/5 checks green | **Keep.** Merge when Slice 6 resumes; it is paused today. Whichever of #106 and #108 merges second rebases session-check's `EXPECT_TESTS` *(doc)* |
+| `docs/projections-slice-6-plan` | 0 / 4 (`35c1254`) | **#107** open, mergeable, green | **Merge.** Docs only; the plan was approved 2026-11-27 *(doc)* |
+| `chore/projections-job-flag` | 0 / 3 (`e848a4f`) | **#106** open, mergeable, green | **Merge.** It gates the first job run on 12-08 *(doc)* |
+| `chore/agents` | 35 / 0 (local = remote `6a8c5e9`) | #99 merged 11-21 | **Delete**, local and remote |
+| `feat/projections-slice5-contract` | local `f190179` 13 / 0; remote `0b90299` 9 / 0 | #101 merged 11-24 | **Delete** both; every commit is in main |
+| `feat/projections-slice5-contract-tests` | local `781dfaf` 32 / 0; remote `c1b4038` 29 / 0 | #100 merged 11-22 | **Delete** both, **after** deciding on `stash@{0}`, which was made on this branch |
 
----
+**Open PRs:** #106, #107 and #108. Each is `MERGEABLE` with 5/5 checks green.
 
-## Missing (vs PRODUCT.md / north-star)
+**Last 5 CI runs on main** (`gh run list --branch main --limit 5`), all `success`:
 
-- **Projections in the product.** `PRODUCT.md` says "Not built": projections. Backend exists and is off; no UI on `main` (when measured, the frontend had zero callers of `/rankings/board` or `/players/{id}/performance`; #80 has since added `/rankings/board`).
-- **Trades / evaluator** (held), **ESPN import** (S4), **Yahoo** (S5), **league-aware rankings** (S6).
-- **Roster tools** (Phase 8: start/sit, waivers), **market consensus board** (Phase 9), **iOS app** (Phase 10), **perf pass** (Phase 11) — all planned, none started.
-- **Spring Boot 3.5 → 4** (Phase 11.5) — now a dated security obligation (see below).
-- **Edit a custom ruleset in the UI.** `PUT /api/v1/scoring-profiles/{id}` exists, but no frontend code calls it (the only `PUT` in `frontend/src` is My Teams' `my-team`). Users can create and delete a ruleset, not change one.
-- **A refresh trigger.** There is no HTTP ingest/refresh endpoint (the only "refresh" route is `/auth/refresh`). Data refreshes only via the 06:00 ET job or `scripts/ingest-once.sh`.
-- **Tests for the player overlay and full page.** Only the pure derivations in `frontend/tests/lib.test.ts` are covered; there is no component or e2e runner at all.
-- **Docs the checklist expects but that are not on `main`:** the Phase 6 `v2-*` backtest result docs (stranded, above).
+| Started | Workflow | Commit | Trigger |
+|---|---|---|---|
+| 11-30 17:59Z | CI | `395cbe1` | schedule |
+| 11-27 04:31Z | CI | `395cbe1` | |
+| 11-26 03:21Z | CI | `4270c5f` | |
+| 11-26 03:03Z | CI | `97c34bb` | |
+| 11-26 02:53Z | Dependabot Updates | `d0c06fd` | |
 
----
+**Uncommitted work**
 
-## Broken or risky (ranked by severity)
+`~/fantasy-kai` (on `feat/projections-availability` at `7665721`):
+- `M .claude/commands/review-pass.md` (+2)
+- `M .claude/settings.json` (+12, the `TaskCompleted` hook)
+- `M backend/src/main/java/com/fantasykai/scoring/RulesetJson.java` (+2). It is **blank lines only**:
+  `git diff -w --ignore-blank-lines` is empty. It is the owner's edit; do not discard it.
+- `?? .claude/agents/`, `.claude/hooks/`, `.claude/local/`, `docs/CLAUDE-HANDOFF-2026-10-30.md`,
+  `docs/research/`, `scripts/team.sh`
 
-1. ~~**Production API is behind the live frontend**~~ — **RESOLVED 2026-11-12.** The production API was deployed at `b7529196b9f79e17fccc8a0b9f0c663bce2a40d9`, Flyway V7–V11 applied, `GET /api/v1/leagues` and `/api/v1/rankings/board` return 200 for a signed-in member, and the unattended 06:00 ET ingest on 2026-11-13 populated the V9 tables. Backup, rollback image and every check: [`docs/deploys/2026-11-12-api.md`](deploys/2026-11-12-api.md). *The finding as of 2026-11-10, kept for the record:* *(doc; not probed)*. Vercel serves `main` (so `/teams` is live), but the production API has not been redeployed since 2026-09-29 or 2026-10-08 (the docs disagree) and lacks `/api/v1/leagues` and V7–V11. A member's My Teams shows "Your leagues could not be loaded". The fix is an API deploy (`docs/API-DEPLOY-2026-11-02.md` on the #80 branch; `deploy/README.md` §7) and **needs the owner's explicit go-ahead** — no session has been authorised to deploy. The deploy order (frontend outruns backend) is a documented, unsolved risk (`docs/map.md` §5).
-2. **Stacked-PR process has no guard, and has already cost work three times.** `.github/workflows/ci.yml:3-9` filtered `pull_request` to `branches: [main]` (fixed in #86); `main` was **not protected** when measured (`gh api …/branches/main/protection` → 404; protected since, see the update at the top). Measured CI run counts per branch: `redesign/rankings` 0, `redesign/landing` 0, `feat/projections-{provider,job,availability}` 0, `feat/leagues-s2` 0. Recoveries so far: #72 (redesign), #75 (projections), #79 (leagues).
-3. **The "Vulnerability scan" check is green but scans nothing.** `ci.yml:79` `continue-on-error: true`; with no `NVD_API_KEY` secret the OWASP step and the upload are skipped (`ci.yml:109-124`), emitting only a `::notice::` (line 104). Confirmed in the latest run: `OWASP dependency-check: skipped`, job `success`. PR #79 and #80 both show it as passing. There is no other scanner: no CodeQL, no `npm audit` step, no gitleaks. Dependabot security updates are off.
-4. **Spring Boot 3.5.16 is past OSS end-of-life (2026-06-30)** (`backend/pom.xml`; `docs/development.md`). Only a one-line Tomcat pin (10.1.59, verified in the jar) covers the known advisories. Every month adds CVEs with no free upgrade path. Phase 11.5 is the fix and is not scheduled.
-5. **Work that exists only on this laptop.** Untracked, on no remote: `docs/CLAUDE-HANDOFF-2026-11-02.md`, `docs/CODEX-PROMPT-2026-11-02.md`, `docs/research/2026-10-30-s4-espn-plan.md` (all in `~/fantasy-kai-leagues`); `docs/CLAUDE-HANDOFF-2026-10-30.md` (deliberately never committed); `.claude/local/` and `stash@{0}` in `~/fantasy-kai`. A one-line **uncommitted edit** in `backend/src/main/java/com/fantasykai/scoring/RulesetJson.java` is whitespace only (one added blank line mid-method, one at end of file) — harmless, but `CLAUDE.md` rules say never to discard it without asking.
-6. **Ingest is thinner than it looks.** `NflverseClient.java:60` bounded only the response *headers* (`HttpRequest.timeout(3 min)`) and left the body read unbounded when this was written; **since fixed** — the whole-fetch deadline (`fetch-timeout: 3m`) landed in #87 (`9c42f46`) and is in the deployed jar (`b752919`; production's 2026-11-13 fetch log lines carry its two clocks, see [the deploy report](deploys/2026-11-12-api.md#acceptance-check-8-observed-2026-11-13)). No retries. The local mirror is **27 days old** (last pull 2026-10-14, complete only through Week 5; Week 9 finished 2026-11-09) because the laptop launchd job was uninstalled on purpose; production freshness was **not checked** on 2026-11-10 and **was checked on 2026-11-13**: the latest run of all eight sources is `SUCCESS` (06:00 ET, 10.7 h old when read) and the aggregate health is `UP` — see [the deploy report](deploys/2026-11-12-api.md#acceptance-check-8-observed-2026-11-13).
-7. **Landing hero is stale.** `heroData.ts:19` `HERO_CAPTURED = "2026-10-20"`; `session-check.sh` warns. Re-capturing needs `./scripts/ingest-once.sh` first, then `frontend/scripts/capture-landing.mjs`.
-8. **Heat bands are a manual artefact.** `heatBands.ts` is generated from a loaded Postgres (window 2023–2025); no npm script or CI step regenerates or checks it, so it will not notice a new season.
-9. **Stale and contradictory docs.** On `main`, `PRODUCT.md` still lists "league import (ESPN and Sleeper)" as not built while the README says Sleeper is built; the prod-deploy date conflicted (09-29 vs 10-08) — **settled: 2026-10-08**, from the running container's creation time, per [the 2026-11-12 deploy report](deploys/2026-11-12-api.md#result); `docs/CLAUDE-HANDOFF-2026-10-30.md` calls #75 a draft (merged 2026-10-30); the 2026-11-02 handoff says `main` is `72fbe50` (now `7721c2b`). The old checkout's `CLAUDE.md` (87 KB) differs entirely from `main`'s 772-byte stub.
-10. **Public-history infrastructure leak.** `DEPLOY-STEPS.md` (deleted from `main` in `ac5c697`) still sits in git history and on `feat/projections-availability`, containing an `ssh -i` command with the VM's address and the SSH key's filename (line 231 at `ac5c697^`). Not a credential. **Update 2026-11-16 (owner decision: history is not rewritten):** no private key material was ever committed — no PEM/OpenSSH/PGP armor in any blob of any of the 247 commits on any ref, and no key-like filenames; the address is public in DNS regardless; the host and key filename were removed from the current docs (`API-DEPLOY-2026-11-02.md`). What remains is server-side hardening, which the owner holds and is not tracked here.
-11. **Tooling nits:** `CrosswalkCoverageMeasurement` has an `@Test` but its name does not match Surefire's patterns, so `verify` never runs it; `session-check.sh` pins `EXPECT_TESTS` (stale vs 456/457).
+Other worktrees:
+- `-s5`: `M backend/mvnw.cmd` (line-ending noise).
+- `-diag` (this session): `M backend/mvnw.cmd` (line-ending noise) and `M docs/status-report.md`
+  (this file).
 
-### Debt inventory
+**Stash:** `stash@{0}`, "WIP on feat/projections-slice5-contract-tests" at `183fbf7`. It touches 4
+files (`ProjectionRow`, `ProjectionsService`, `ProjectionApiTests`, `ProjectionOrderingTests`),
++173/−18. It was not touched.
 
-| Item | Finding |
+**Worktrees (9)**
+
+| Path | Branch | vs main | PR |
+|---|---|---|---|
+| `~/fantasy-kai` | `feat/projections-availability` | stale | — |
+| `-ci` | `chore/ci-all-bases` | 71 / 1 | #86 merged |
+| `-dense` | `codex/dense-rankings-2026-11-02` | 88 / 5 | #80 merged (squash) |
+| `-dense-rebased` | `codex/dense-rankings-rebased` | 71 / 8 | no PR |
+| `-ingest-v2` | `fix/ingest-fetch-deadline-v2` | 71 / 1 | #87 merged |
+| `-new-ruleset` | `feat/scoring-new-ruleset` | 68 / 1 | #92 merged |
+| `-s106` | `docs/go-live-tracker` | 0 / 4 | **no upstream, no PR** |
+| `-s5` | the #108 branch | 0 / 2 | #108 open |
+| `-diag` | detached at `395cbe1` | 0 / 0 | this report |
+
+session-check lists 6 local branches as merged and safe to delete:
+- `chore/agents`
+- `chore/hero-recapture-2026-11-16`
+- `docs/projections-slice-5-plan`
+- `feat/projections-backtest`
+- `feat/projections-slice5-contract`
+- `feat/projections-slice5-contract-tests`
+
+## Health
+
+| Gate | Command | Result |
+|---|---|---|
+| session-check on main | `COMPOSE_PROJECT_NAME=fantasy-kai ./scripts/session-check.sh` in `-diag` | **0 drift.** Claims: tests 528, endpoints 25, backend 141, frontend 97, migrations 11; all 11 Flyway checksums match. Its 2 FAILs are fresh-worktree artifacts (no `.env`; the jar mtime fallback, REPO-4). Warns: the local mirror is 2 d 14 h old (last ingest 11-27 21:55); the hero shows Week 10; `mvnw.cmd` is dirty |
+| Session-start hook | runs on `~/fantasy-kai` | 2 FAIL and 4 drift, all **artifacts of the stale checkout** (9 migrations on disk against 11 applied; counts from an old tree). Not main's state |
+| Backend | `./mvnw -B verify` (JDK 25.0.4.1, Docker) | **BUILD SUCCESS, total time 01:26 min.** 60 `TEST-*.xml` files sum to **527 tests: 0 failures, 0 errors, 0 skipped.** 528 `@Test` against 527 run: `CrosswalkCoverageMeasurement` does not match Surefire's name patterns *(doc, 11-10 report)*. Tomcat **10.1.59** is in the jar. ERROR lines in the log come from tests that exercise failure paths |
+| Frontend install | `npm ci` | exit 0; 383 packages added |
+| Lint | `npm run lint` | exit 0, no findings |
+| Typecheck | `npx tsc --noEmit` (there is no script for it) | exit 0 |
+| Unit tests | `npm test` | **113 tests, 37 suites, 113 pass, 0 fail**, 0.39 s |
+| Build | `npm run build` | exit 0 in 9.6 s (Next 16.4.6, Turbopack). All 10 routes are `ƒ` (dynamic). **No "First Load JS" column**; Next 16 dropped it, which the CI log for run 45940400709 confirms. Measured instead, below |
+| Production API | `curl https://api.fantasykai.com/actuator/{health,health/liveness,info}` | health **200 `{"status":"UP"}`**; liveness 200; info **401** to anonymous callers. Locally a member gets `{}`, so **no version endpoint exists**: the commit is **UNKNOWN by endpoint**. Deploy record: `5a05dd6`, 2026-11-17 *(doc)* (OPS-1) |
+| Vercel frontend | `gh api …/deployments?environment=Production` | **`395cbe1`**, created 2026-11-27 04:31Z, status success: on main's commit. `curl -sI https://www.fantasykai.com/` returns 200 |
+
+**First Load JS, measured.** Headless Chrome against `next start` on 127.0.0.1, with the cache disabled.
+The figure is the sum of JS responses up to network idle, compressed with gzip as `next start` serves
+it (Vercel serves brotli, so production bytes differ). 1 kB = 1,000 bytes. The 390 and 1440 figures
+were identical.
+
+| Route | JS files | Compressed | Decoded | HTML (compressed) |
+|---|---|---|---|---|
+| `/` | 10 | 170.2 kB | 590.8 kB | 15.0 kB |
+| `/login` | 11 | 159.5 kB | 556.6 kB | 6.6 kB |
+| `/register` | 11 | 159.5 kB | 556.6 kB | 6.6 kB |
+| `/rankings` | 11 | 168.3 kB | 553.5 kB | 6.4 kB |
+| `/players/[id]` (full page) | 12 | 177.4 kB | 581.7 kB | 6.3 kB |
+| Overlay, extra over `/rankings` | +6 | +41.0 kB | +122.7 kB | — |
+| `/teams` | 10 | 159.7 kB | 527.1 kB | 6.3 kB |
+| `/teams/[id]` | 11 | 165.5 kB | 544.9 kB | 6.5 kB |
+| `/profiles` | 11 | 163.2 kB | 537.5 kB | 6.4 kB |
+
+Security review done 2026-11-30. No P0. Findings are tracked privately, outside this public repo.
+
+## Frontend inventory
+
+### How it was captured
+
+- **Stack:** main's jar on 127.0.0.1:8080 against the local mirror (data through Week 12; last ingest
+  11-27), and `next start` on 127.0.0.1:3000.
+- **Accounts:** throwaway account A was registered through `/register` in the browser; B was created
+  through the API. **Both were deleted afterwards** and the database is back to 11 users.
+- **Browser:** headless Chrome via puppeteer 24.43.1, reduced motion, cache off.
+- **What every load recorded:**
+  - every API call;
+  - console errors;
+  - horizontal overflow (`scrollWidth − clientWidth`);
+  - clipped text;
+  - target sizes;
+  - axe-core 4.10.3.
+- **How the states were produced:** loading and error by holding the API calls 6 s or answering them
+  with 500; empty by a search with no match, an account with no leagues, and an account with no
+  rulesets.
+
+| Route | Purpose | Data (API calls measured on load) | States | Mobile, 390 vs 1440 | Issues |
+|---|---|---|---|---|---|
+| `/` | Public landing; the "rule mixer" board re-scored under each preset; sign-up | **Captured**: `heroData.ts`, Half PPR 2026 through Week 10. 0 API calls | n/a (static capture) | No overflow; 5,427 px tall against 4,124. axe clean | Stale capture; the "Coming next" copy is wrong (FE-4) |
+| `/login` | Sign in, beside a captured board slice | 0 on load; `POST /auth/login` on submit | Busy button; `role=alert` errors for 401, 429 and network failure | No overflow. axe clean | Footer links are 16–17 px tall (inline, so likely exempt); stale slice |
+| `/register` | Join, beside a captured board slice | `POST /auth/register` → 201, then `GET /scoring-profiles` and `GET /rankings/board` (measured), landing on `/rankings` | Busy; alerts; "email taken" handling | No overflow. axe clean | — |
+| `/rankings` | The member board: ruleset, view, season and window selects; position chips; search; filters; tiers; 200 rows, then "Show next 200" | `POST /auth/refresh`, `GET /scoring-profiles`, `GET /rankings/board?profileId=2&season=2026&scope=season&page=0&size=200`. **Live**: 581 players, "Data through Week 12" | Loading skeleton (`role=status`) ✓; error alert with Try again ✓; empty search ✓; "No {season} games scored" (code) | No page overflow. **At 390 the table is an 880 px scroller in 372 px**: # and Player are sticky; Points, Per game, Recent, Form and Last 4 are off-screen. axe clean at both widths | FE-2; 200 row links and no skip link (FE-3) |
+| `/players/[id]`, overlay | Opens from a board row: native `<dialog>` with `showModal()`, prev and next, Escape to close | Adds `GET /players/{id}`, `/gamelog?profileId&season`, `/career?profileId`. +41 kB of JS. **Live** | Loading ✓; error alert with Try again ✓ | 1440: a 1360×876 modal scrolling 1,969 px inside. 390: a full-screen sheet scrolling 2,992 px | axe serious: game-log scroller not focusable at 390 (FE-3). **Keyboard ✓**: Enter opens it, focus stays inside over 25 Tabs, Escape closes it and returns focus to the row |
+| `/players/[id]`, full page | Identity card and headshot; tiles; "Scored as" comparing all 4 presets; Game log, Performance, Career and Scoring tabs | refresh, `scoring-profiles`, `/players/{id}`, **`/career` ×4** (profiles 1–4), `/gamelog`, `/rankings/board` (for the overall rank): 9 calls plus 8 CORS preflights. **Live** | Loading (2 status regions) ✓; error ✓ | No page overflow; the game-log and career tables scroll sideways (671/356 and 674/356 px). 2,891 px tall against 3,399 | axe `color-contrast` 4.45:1 on the RB chip (FE-3); a minor empty `<th>` |
+| `/teams` | My Teams: imported leagues, plus "Connect Sleeper" (username and season → discover → import) | refresh, `GET /leagues`. `POST /leagues/sleeper/discover` and `POST /leagues` on action. **Live**, 0 leagues | Loading skeleton ✓ (`teams/page.tsx:78`); error alert ✓; empty "No leagues yet…" ✓ | Fine at both widths. axe clean | The copy promises "ESPN and Yahoo are next" (S4 not started *(doc)*) |
+| `/teams/[id]` | League detail: standings, rosters, team needs, my team, sync (506 lines) | refresh, `scoring-profiles`, `GET /leagues/{id}` (404 for an unknown id). `/needs`, `PUT /my-team` and `POST /sync` on action (code) | Loading skeleton ✓ but **no `role=status`**; error ✓; not-found "No such league" ✓ | Fine | Not-found has no `h1`. **The populated view was not exercised**: no Sleeper import, by decision today |
+| `/profiles` | Scoring: presets with "Rank with it", your rulesets, "Build a ruleset" | refresh, `GET /scoring-profiles`; POST and DELETE on action | **No loading and no error state**; empty ✓ only for "Yours" | Fine at both widths | FE-1; **no edit**: `PUT` exists but nothing calls it |
+
+**Keyboard**
+- `/rankings`: 40 Tab stops, all with a visible 2 px focus ring. The order is logical: brand, sign out,
+  nav, 4 selects, positions, search, Filters, the focusable table region, then row links.
+- Player page: 27 stops, all with a ring, then the browser chrome.
+- Overlay: verified above.
+
+**Contrast of the colour-graded cells**
+- 184 heat-band cells on the player page, computed from computed styles with alpha compositing.
+- **0 below AA.** Minimum ratios:
+  - red figure: 5.21;
+  - red tile: 6.93;
+  - green: 7.09;
+  - orange: 7.47;
+  - yellow: 10.68.
+- **The board's per-game quality band also passes.** My DOM selector missed it (the classes are
+  `q-good`, not `heat-*`), so these ratios are computed from `globals.css` tokens instead:
+  - good (`text-q-good` on `bg-q-good/10` over `surface`): 8.37;
+  - mid (`ink` on `well`): 15.47;
+  - **poor (`faint` on `well`): 4.99, the lowest**;
+  - unavailable (`mute` on `well`): 7.08.
+
+  axe's live `color-contrast` rule on `/rankings` found 0 failures at both widths.
+- axe's one failure is the position chip, not a graded cell.
+
+**Dead weight, from knip 5.88.1**
+- Unused files:
+  - `ComingMenu.tsx`
+  - `SearchField.tsx`
+  - `heroImage.ts`
+  - `scripts/capture-landing.mjs` and `scripts/heat-bands.mjs`, which are false positives: both are run
+    by hand.
+- Unused dependencies: `@tanstack/react-table` and `@tanstack/react-virtual`.
+- 11 unused exports and 14 unused exported types. Examples: `hasAccessToken`, `readBoardSequence`,
+  `HERO_TOTAL`, `PositionBadge`.
+
+**Flags stuck on or off**
+- `HEADSHOTS_ENABLED = true` (constant).
+- `COMING` (`nav.ts:25`; `Sidebar.tsx:22–23`): Start/Sit, Waivers, Draft and Players are permanently
+  disabled nav items.
+- The backend's `projections.job-enabled: false`, waiting on #106 and 12-08.
+- There are no `NEXT_PUBLIC_*` feature flags; the only one read is `NEXT_PUBLIC_API_URL`.
+- **Half-built UI:**
+  - the four "Coming" items;
+  - Trades is absent (parked);
+  - **projections have no UI on main**. The old projections view on `feat/projections-availability`
+    is built on the pre-redesign frontend; per the 11-10 report, do not merge it.
+
+## Gaps
+
+### Backend data with no UI
+
+Measured by grepping `frontend/src` for every API path and DTO field.
+
+| What | Defined at | Frontend callers |
+|---|---|---|
+| `GET /api/v1/projections`, the Slice 5 board. It carries: `state`, `season`, `week`; `source{id, label, summary, typicalError}`; `dataThrough`, `generatedAt`, `availabilityAsOf`; `excluded{unavailable, noHistory, bye}`; and rows with `points`, `parts`, `bonuses`, `availability`, `history`, `gamesUsed`, `kickoff`, `locked`, `opponent`, `home` | `ProjectionController.java:33`, `ProjectionBoard.java:35`, `ProjectionRow.java:29` | **0** |
+| `GET /api/v1/players/{id}/projection`: one line, plus the same line under every preset (`presets[]`) | `ProjectionController.java:45`, `PlayerProjectionResponse.java:17` | **0** |
+| The error figure. Main has **one headline** (`typicalError{metric, value, population, measured[]}`, about 5.5 PPR MAE *(doc)*). #108 turns it into **`figures[]` with a `kind`** and adds the 5.9 figure that counts players who then sat as zeros *(doc)* | `ProjectionSource.java:78` (main); `27b0832` `ProjectionSource.java:78` | **0** |
+| **#108 (Slice 6.0, unmerged):** `rank`, `positionRank`, `usage{passAtt, rushAtt, targets}`, `rowsWeek`, `excluded.notProjected` | `27b0832` `ProjectionRow.java:42`, `ProjectionBoard.java:40`, `:68` | **0**. Slice 6.1–6.3 is paused |
+| `GET /api/v1/players/{id}/performance` | `BoardController.java:97` | **0** |
+| `GET /api/v1/players` (search and list) | `PlayerController.java:36` | **0**; search is client-side by decision D6 *(doc)* |
+| `PUT /api/v1/scoring-profiles/{id}` (edit a ruleset) | `ScoringProfileController.java:84` | **0**; `profiles/page.tsx` uses only POST (`:29`) and DELETE (`:42`) |
+| The breakdown of a ranked number | `RankingRow.java:12` (`double points`, no parts) | — The board cannot say "why is he here". `parts` exist only in projections, and nothing renders them |
+
+**Projection rows: 0 locally.** The job is off, so even a finished UI shows its "not projected" state
+until the first run, planned for 12-08 *(doc)*.
+
+### UI with no real data behind it
+
+- **The board on the landing, login and register pages is a capture** (`heroData.ts:19`, 2026-11-17,
+  through Week 10).
+- **The sidebar's "Coming" entries** (Start/Sit, Waivers, Draft, Players) have no backend.
+- **The landing's "Coming next" copy** (`page.tsx:157`) includes Sleeper import (it ships) and trades
+  (parked).
+- **My Teams' "ESPN and Yahoo are next"**: S4 is planned and not started *(doc)*.
+- **Dead components:** `ComingMenu`, `SearchField`, `heroImage`.
+
+## Recommended work order
+
+**Before the 12-08 first job run (small, safe):**
+1. **Add a version signal** (build-info and git) and record the SHA on every deploy. Merge #107 and
+   #106, then redeploy main (`deploy/README.md` §7), then the go-live steps R2, R3 and R8 *(doc)*.
+   (OPS-1)
+
+**The frontend rescope:**
+
+2. **Projections** (Slice 6.1–6.3). Merge #108 when Slice 6 resumes. Today nothing renders any of these
+   fields: the panel, the "This week" board, the error figures, `rank`, `positionRank`, `usage`,
+   `notProjected`.
+3. **Mobile board:** points and per game must be visible on the first screen at 390. (FE-2)
+4. **`/profiles`:** add loading and error states, and **ruleset edit** (`PUT` already exists). (FE-1)
+5. **Accessibility batch:** focusable scrollers, chip contrast on lift, an `h1` on not-found, a skip
+   link. (FE-3)
+6. **Public content:** re-capture the hero after Week 13 is final, and fix the "Coming next" copy.
+   (FE-4)
+7. **Delete dead weight:** `ComingMenu`, `SearchField`, `heroImage`, and the two TanStack dependencies.
+   (FE-5)
+
+**Hygiene (any time; mostly owner calls):**
+
+8. Renormalize `mvnw.cmd` (REPO-2); move `~/fantasy-kai` to main (REPO-1); push
+   `docs/go-live-tracker` (REPO-3); decide `stash@{0}`; then delete the 6 merged branches.
+
+## Appendix
+
+### Not run, or SKIPPED
+
+| Check | Why |
 |---|---|
-| TODO / FIXME / HACK / XXX | **0** on `main`. |
-| Hardcoded secrets | None. The only matches are a test-only signing key (`backend/src/test/resources/application.properties:7`, self-labelled "not-a-secret"), a placeholder password in `deploy/acceptance.sh:37` for an `@fantasykai.invalid` account, and a form `autoComplete` attribute. Pattern scans for private keys / `AKIA` / `ghp_` / `sk-` / `xox*` found nothing. |
-| Committed `.env` | **No.** `git ls-files` shows only `.env.example` and `deploy/.env.example`; no real `.env` was ever added on any ref. `.env` is gitignored. |
-| Failing / skipped tests | **None**: no `@Disabled`, `@Ignore`, `assume*`, `.skip`, `.todo`, `.only` anywhere in `backend/src`, `frontend/tests`, `frontend/src`. |
-| `npm audit` | **7 moderate, 0 high, 0 critical**, all in the dev toolchain (`minimatch` DoS via `eslint-config-next` → `typescript-eslint`). `npm audit --omit=dev` exits 0, so production dependencies are clean. `--audit-level=high` exits 0 today. |
-| Backend CVE scan | **Not run** (needs `NVD_API_KEY`); see Broken #3. |
-| Unused dependencies | `@tanstack/react-table` and `@tanstack/react-virtual` (`frontend/package.json:14-15`) are imported nowhere in `frontend/src`; Dependabot keeps bumping them. |
-| Dead code (name-based, verify before deleting) | `components/landing/heroImage.ts` (documented placeholder, imported nowhere; its comment cites a `HeroDemo` that does not exist); exports `hasAccessToken` (`lib/api.ts`), `readBoardSequence` (`lib/boardSequence.ts`), `HERO_TOTAL` (`heroData.ts`). `BoardController` is backend-only on `main`. |
-| Orphans | Fixtures `nflverse/roster_weekly_2024.csv`, `sleeper/matchups_{8,9,10}.json`; docs `docs/reviews/2026-10-29-league-prerequisites.md`, `2026-10-30-pr75-review.md` linked from nowhere. |
-| Test-gap | No component/e2e coverage of the player overlay or full page; no `typecheck` script (the build type-checks). |
+| `/teams/[id]` populated | **Not run.** No Sleeper import, by owner decision today. Described from the code |
+| Member-level production probes (`acceptance.sh`, a prod account) | **Not run**, by owner rule. Production saw only read-only checks |
+| Ingest, the heat-band generator, k6 | Not run; out of scope |
+| Fixing doc drift | Not done (read-only session); listed instead (REPO-1, REPO-4) |
 
----
+### Screenshots (`/tmp/fk-diag/`)
 
-## Branch cleanup plan
+There are 37 files, plus 5 first-screen shots in `fold/`.
 
-**Nothing below has been run.** Run from `~/fantasy-kai-status` unless a path says otherwise, in this
-order. Review every destructive line. Counts are from the classification run on 2026-11-10 against
-`origin/main` = `7721c2b`.
+- **Routes at both widths:** `<route>-1440.png` and `<route>-390.png` for `landing`, `login`,
+  `register`, `rankings`, `player-overlay`, `player-page`, `teams`, `team-detail`, `profiles`.
+- **States:**
+  - `<route>-loading-1440.png` for rankings, player-page, player-overlay, teams, team-detail, profiles;
+  - `<route>-error-{1440,390}.png` for rankings, player-page, teams, team-detail, profiles, plus
+    `player-overlay-error-1440.png`;
+  - `rankings-empty-{1440,390}.png`.
+- **First screens** (`fold/`): `rankings-390-fold.png`, `rankings-390-fold-scrolled.png`,
+  `player-page-390-fold.png`, `teams-390-fold.png`, `profiles-390-fold.png`.
 
-### Classification (basis for the commands)
+### Left behind on purpose
 
-| Class | Branches |
-|---|---|
-| **On `main`** (ancestor, 0 ahead) | local `feat/leagues-s0`, `feat/leagues-s1`, `feat/leagues-s2`, `feat/leagues-s3`, `feat/projections-backtest`, `redesign/foundations`, `redesign/rankings`, `redesign/player`, `redesign/landing`; and 30 remote branches (`origin/redesign/player`, `origin/redesign/landing`, `origin/feat/leagues-s0`, `origin/feat/leagues-s3`, `origin/fix/*`, `origin/docs/{deploy-*,public-*,phase-5d-*}`, `origin/feat/{landing*,ki-visual-identity,members-only-api,player-workspace,security-headers,…}`, merged `origin/dependabot/*`). |
-| **Merge-commit only** (ahead, but 0 unique patches and 0 file differences) | `origin/redesign/foundations`, `origin/redesign/rankings`, `origin/feat/leagues-s1`, `origin/feat/leagues-s2`. Safe to delete. |
-| **Superseded** (0 unique patches; old studio/identity designs) | `feat/kai-identity`, `landing-studio-pre-rebase`. |
-| **Superseded by a merged PR** | local `dependabot/npm_and_yarn/frontend/tooling-420a19dcf4` (remote gone; replaced by merged #83). |
-| **Unmerged, has value — keep** | `fix/ingest-fetch-deadline`, `chore/ai-workflow` (+ `stash@{0}`), `codex/dense-rankings-2026-11-02` (PR #80), `feat/projections-availability`, `feat/projections-job`, `feat/projections-provider`, `feat/projections-v2`, `docs/projections-v1-architecture` (and their `origin/*`). Note `origin/feat/projections-backtest` is **not** fully merged even though the local branch is: it has 3 unique patches (the `v2-*` backtest docs), so do not delete it before Step 3 rescues them. |
-
-### Step 1 — Preserve before touching anything
-
-```bash
-# 1a. Back up laptop-only files (nothing is deleted; copies only)
-mkdir -p ~/fantasy-kai-backups/2026-11-10
-cp ~/fantasy-kai-leagues/docs/CLAUDE-HANDOFF-2026-11-02.md \
-   ~/fantasy-kai-leagues/docs/CODEX-PROMPT-2026-11-02.md \
-   ~/fantasy-kai-leagues/docs/CLAUDE-HANDOFF-2026-10-30.md \
-   ~/fantasy-kai-leagues/docs/research/2026-10-30-s4-espn-plan.md \
-   ~/fantasy-kai-backups/2026-11-10/
-cp -R ~/fantasy-kai/.claude/local ~/fantasy-kai-backups/2026-11-10/claude-local
-
-# 1b. Turn the stash into a branch so it can't be dropped by accident (read-only on the stash)
-git branch backup/stash-ai-workflow-attribution 'stash@{0}'
-
-# 1c. Local archive tags on every unmerged tip you are about to stop tracking (no push)
-for b in feat/projections-availability feat/projections-job feat/projections-provider \
-         feat/projections-v2 docs/projections-v1-architecture feat/kai-identity \
-         landing-studio-pre-rebase fix/ingest-fetch-deadline chore/ai-workflow; do
-  git tag "archive/2026-11-10/${b//\//-}" "$b"
-done
-```
-
-### Step 2 — Move local `main` (safe: 0 unique commits, checked out nowhere)
-
-```bash
-git rev-list --count origin/main..main     # must print 0
-git branch -f main origin/main
-```
-
-### Step 3 — Land the keepers (separate PRs, each from `origin/main`; see CODEX START HERE)
-
-Do not merge the stack branches themselves. In order: `chore/ci-all-bases`, then
-`fix/ingest-fetch-deadline` (re-cut from `main`), then `codex/dense-rankings-2026-11-02` (rebased).
-Rescue from `feat/projections-availability` with a path-limited checkout, not a merge:
-
-```bash
-git switch -c docs/projection-backtest-v2 origin/main
-git checkout origin/feat/projections-availability -- \
-  docs/perf/projection-backtest/v2-diagnostic-2025.md \
-  docs/perf/projection-backtest/v2-prospective-2026.md \
-  docs/perf/projection-backtest/v2-validate-2024.md \
-  docs/reviews/2026-10-28-workspace-security.md
-```
-
-### Step 4 — Remove stale worktrees (after Step 1a; `git worktree remove` refuses if there are untracked files, so do not add `--force`)
-
-```bash
-git worktree remove ~/fantasy-kai-leagues     # fails until the 4 untracked docs are committed or backed up (1a)
-git worktree list                              # ~/fantasy-kai-dense is clean; keep until #80 is rebased
-# leave ~/fantasy-kai alone until the RulesetJson whitespace edit and .claude/local are dealt with
-```
-
-### Step 5 — Delete merged **local** branches (safe `-d`; it refuses anything unmerged)
-
-```bash
-for b in feat/leagues-s0 feat/leagues-s1 feat/leagues-s2 feat/leagues-s3 feat/projections-backtest \
-         redesign/foundations redesign/rankings redesign/player redesign/landing; do
-  git merge-base --is-ancestor "$b" origin/main && git branch -d "$b"
-done
-# superseded (archive tags from 1c keep them recoverable):
-git branch -D feat/kai-identity landing-studio-pre-rebase dependabot/npm_and_yarn/frontend/tooling-420a19dcf4
-```
-
-### Step 6 — Delete merged **remote** branches (DESTRUCTIVE, outward-facing — owner approval first)
-
-```bash
-# Dry run: print what would go, review it, then remove the 'echo'
-git fetch origin --prune
-git branch -r --merged origin/main | grep -vE 'origin/(main|HEAD)$' | sed 's#^ *origin/##' \
-  | while read -r b; do echo git push origin --delete "$b"; done
-# Merge-commit-only branches (not caught by --merged):
-echo git push origin --delete redesign/foundations redesign/rankings feat/leagues-s1 feat/leagues-s2
-```
-
-### Step 7 — Make the problem not recur (needs the owner; repo settings, not code)
-
-```bash
-# Auto-delete head branches on merge: GitHub then retargets stacked PRs to the default branch
-gh api -X PATCH repos/balprab24/fantasy-kai -f delete_branch_on_merge=true
-# Require the CI checks on main (check names must match ci.yml exactly)
-gh api -X PUT repos/balprab24/fantasy-kai/branches/main/protection --input - <<'EOF'
-{"required_status_checks":{"strict":true,"contexts":["Build, test, migrate","Lint and build the web shell"]},
- "enforce_admins":false,"required_pull_request_reviews":null,"restrictions":null}
-EOF
-# Optional: add the NVD key so the OWASP scan actually runs
-gh secret set NVD_API_KEY
-```
-
----
-
-## CODEX START HERE
-
-**You have no prior context. Read this section, then `CLAUDE.md`, `CONTRIBUTING.md` and `docs/development.md`.** Rules that apply to all three tasks (from `CONTRIBUTING.md` and `docs/architecture.md`): one branch per slice cut from `origin/main`; Conventional Commits (`type(scope): subject`); open **draft** PRs only; **never merge, never push to `main`**, never deploy; never print `.env`; never edit an applied migration (next free version is **V12**); backend needs **JDK 25 and Docker**; frontend needs Node **24.21.0** (`nvm use` in `frontend/`). Do not touch `~/fantasy-kai`'s uncommitted `RulesetJson.java` edit or `.claude/local/`. A gate you did not run must be reported as "not run".
-
-### Task 1 (do this first) — `chore/ci-all-bases`: run CI on every PR, and stop the scan being silently green
-
-**Why.** Stacked PRs (`feat/x → feat/y → main`) have been merged into their non-`main` bases three times; the work was then stranded. Those branches never got CI because `ci.yml` only triggers on PRs into `main`. Separately, `npm audit` is never run in CI.
-
-**Branch:** `git fetch origin && git switch -c chore/ci-all-bases origin/main`
-
-**Files to touch:** `.github/workflows/ci.yml` only (plus, optionally, one line in `docs/development.md`).
-
-**Changes:**
-1. Lines 3–9: under `pull_request:` delete `branches: [main]` so it runs for PRs against **any** base. Keep `push: branches: [main]` and the weekly `schedule`.
-2. In the `frontend` job, after the `Build` step (line 68–70), add:
-   ```yaml
-         - name: Dependency audit
-           working-directory: frontend
-           run: npm audit --audit-level=high
-   ```
-   It exits 0 today (7 moderate, 0 high; all in the dev toolchain).
-3. Line 104: change `::notice::` to `::warning::` so the skipped scan shows as a warning on the run summary. Do **not** remove `continue-on-error` and do not rename any job (`Build, test, migrate`, `Lint and build the web shell`, `Vulnerability scan`) — branch protection will reference those names.
-
-**Acceptance criteria:**
-- `git diff --stat origin/main` lists only `.github/workflows/ci.yml` (and optionally `docs/development.md`).
-- A draft PR opened against a **non-`main` base** triggers all three jobs and they pass.
-- The frontend job runs `npm audit --audit-level=high` and passes on the current tree.
-- A `::warning::` annotation is visible on the Vulnerability scan job when `NVD_API_KEY` is absent.
-- Job names are unchanged.
-
-**Verify:**
-```bash
-git diff --stat origin/main
-python3 -c 'import yaml; yaml.safe_load(open(".github/workflows/ci.yml")); print("yaml ok")'   # or: ruby -ryaml -e 'YAML.load_file(".github/workflows/ci.yml")'
-(cd frontend && nvm use && npm ci && npm audit --audit-level=high; echo "audit exit=$?")        # expect 0
-# prove it triggers on a non-main base:
-git push -u origin chore/ci-all-bases
-git push origin origin/main:refs/heads/tmp/ci-base-probe
-gh pr create --draft --base tmp/ci-base-probe --head chore/ci-all-bases --title "chore(ci): run on PRs against any base" --body "Probe PR; do not merge."
-gh pr checks --watch        # expect the 3 checks to appear and Build/Lint to pass
-gh pr close                 # close the probe. Do NOT pass --delete-branch: that would delete chore/ci-all-bases (the PR's head)
-git push origin --delete tmp/ci-base-probe
-gh pr create --draft --base main --head chore/ci-all-bases --title "chore(ci): run on PRs against any base" --body "<what changed, gates run, probe evidence>"
-```
-`actionlint` is not installed on this machine; if you can install it, run `actionlint .github/workflows/ci.yml`. Backend/frontend gates: "not run — nothing here touches Java or the app".
-
-### Task 2 — `fix/ingest-fetch-deadline-v2`: land the ingest fetch deadline
-
-**Why.** `backend/src/main/java/com/fantasykai/ingest/NflverseClient.java:60` only bounds response headers (`HttpRequest.timeout(3 min)`); a stalled body read can hang the daily pull. Commit **`040a57e`** (on `fix/ingest-fetch-deadline`, 118 commits behind) already bounds the whole fetch and logs both clocks.
-
-**Branch:** `git switch -c fix/ingest-fetch-deadline-v2 origin/main && git cherry-pick 040a57e`
-
-**Files:** `backend/src/main/java/com/fantasykai/ingest/NflverseClient.java`, `IngestProperties.java`, `backend/src/main/resources/application.yml` (new `fetch-timeout`, default 3 min), new `backend/src/test/java/com/fantasykai/ingest/NflverseClientHttpTests.java` (8 tests), `docs/map.md`, `scripts/session-check.sh`. A dry-run shows **conflicts only in `docs/map.md` and `scripts/session-check.sh`** — keep `main`'s content and re-apply the commit's one-line intent in each.
-
-**Acceptance:** the whole fetch (headers + body) is bounded by `fantasykai.ingest.fetch-timeout`; a log line carries both `monotonic_ms` and `wall_ms`; the 8 new tests pass; the full suite passes with no skips; `session-check.sh` shows no drift (update its pinned test-count baseline to the new real count — expect ≈ 464 executed, 465 `@Test` annotations; measure, don't trust this). Do **not** add retries — that is a separate task per the original commit message.
-
-**Verify:**
-```bash
-cd backend && ./mvnw -B verify        # expect BUILD SUCCESS; report the real "Tests run: N, Failures: 0, Errors: 0, Skipped: 0"
-cd .. && ./scripts/session-check.sh --no-network   # 0 drift (FAILs about .env / jar-by-mtime are normal on a fresh worktree)
-```
-
-### Task 3 — rebase and finish PR #80 (`codex/dense-rankings-2026-11-02`)
-
-**Why.** The compact member board (draft PR #80) is the owner's design ask (a Flock-style dense board, ~181 px to first row) and is the only open PR. It is 16 commits behind `main` and conflicts.
-
-**Branch:** work on a copy: `git switch -c codex/dense-rankings-rebased origin/codex/dense-rankings-2026-11-02 && git rebase origin/main`. **Ask the owner before force-pushing the original PR branch.**
-
-**Files:** conflicts in `frontend/src/lib/leagues.ts`, `frontend/tests/leagues.test.ts`, `scripts/session-check.sh`; the PR also changes `DESIGN.md`, `frontend/src/components/RankingsBoard.tsx`, `components/rankings/{FilterBar,PlayerRow,RankingsWorkspace,TierHeader,BoardColumns}.tsx`, `components/shell/{AppShell,TopBar,Sidebar,nav}.ts*`, `lib/{board,boardParams,queries,types}.ts`, new `frontend/tests/member-board.test.ts`, `docs/API-DEPLOY-2026-11-02.md`, `docs/reviews/2026-11-02-dense-rankings.md`.
-
-**Acceptance:** rebases cleanly onto `main`; `npm run lint && npm test && npm run build` pass (baseline today: lint 0, **104 tests** + the PR's new ones); the board still re-sorts when the ruleset changes. **Measure** the board at 1440×900, 1024×900 and 390×844 (first row ≤ 220 px, ≥ 16 complete rows, each ≤ 44 px, `scrollWidth ≤ innerWidth`) and fix the PR's contradictory review doc (`docs/reviews/2026-11-02-dense-rankings.md` lines 131, 151–154 vs 168–170). Keep the PR **draft** until the owner accepts narrow widths or waives them in writing — none is recorded.
-
-**Verify:**
-```bash
-cd frontend && nvm use && npm ci && npm run lint && npm test && npm run build
-./scripts/session-check.sh --no-network
-```
-Browser QA needs a throwaway `@example.test` account on localhost, deleted afterwards; never bypass authentication.
-
-### Tasks to queue after these (owner decisions needed first)
-- **Deploy the API** so My Teams works in production — owner go/no-go only (`deploy/README.md` §7, then `deploy/acceptance.sh`).
-- **Rescue the stranded projections work** (Step 3 above) and rebuild the projection UI on the redesigned workspace (Phase 6 Slice 6).
-- **Phase 11.5**, Spring Boot 3.5 → 4 — security obligation with a date on it.
+- **This worktree**, `~/fantasy-kai-diag`, detached at `395cbe1`. It holds this report plus `target/`,
+  `node_modules/` and `.next/`. Remove it with `git worktree remove --force ~/fantasy-kai-diag` once the
+  report is moved.
+- **Two Docker images:** `ghcr.io/gitleaks/gitleaks:latest` and `aquasec/trivy:latest`.
+- **The screenshots** in `/tmp/fk-diag/`.
+- **Session state reset:**
+  - the local servers are stopped;
+  - the throwaway accounts (and their 3 rulesets and 53 tokens) are deleted;
+  - `~/fantasy-kai`'s working tree is untouched.

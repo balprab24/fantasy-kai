@@ -39,3 +39,27 @@ const PRESET_CAPTIONS: Record<string, string> = {
 export function profileCaption(profile: Pick<ScoringProfile, "name" | "preset">): string {
   return (profile.preset && PRESET_CAPTIONS[profile.name]) || "Your ruleset";
 }
+
+/** What the Scoring page can truthfully show from its one query. */
+type ProfilesView =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; presets: ScoringProfile[]; mine: ScoringProfile[] };
+
+/**
+ * The page used to read `data ?? []`, so a load still in flight -- or one that
+ * failed -- was an empty list: the presets vanished and "Nothing saved yet"
+ * told a member with saved rulesets that they had none. Only a loaded list can
+ * be empty. Data already loaded wins over a later failed refetch, so a
+ * background error never takes the presets away either.
+ */
+export function profilesView(query: { data?: ScoringProfile[]; isError: boolean }): ProfilesView {
+  if (query.data) {
+    return {
+      kind: "ready",
+      presets: query.data.filter((p) => p.preset),
+      mine: query.data.filter((p) => !p.preset),
+    };
+  }
+  return query.isError ? { kind: "failed" } : { kind: "loading" };
+}

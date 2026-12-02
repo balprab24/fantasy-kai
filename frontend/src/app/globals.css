@@ -77,9 +77,15 @@
      marks alone the four fail colour-blind separation (WR against QB is dE
      0.5 under deuteranopia, dataviz validator, 2026-09-29), so no chart
      encodes a position by hue alone. A chip may tint its own ground with its
-     hue at 14% behind those letters (`PositionChip`). */
+     hue at 14% behind those letters (`PositionChip`). Over that tint on the
+     palest ground a chip sits on, lift, the letters measure QB 5.5, WR 5.9 and
+     TE 5.6, but RB 4.47 -- under 4.5 (axe read 4.45 on the page, 2026-11-30) --
+     so RB letters take pos-rb-text: 5.1 there, 5.9 to 6.9 on well, surface and
+     canvas.
+     tests/a11y.test.ts holds every chip to 4.5:1 on all four grounds. */
   --color-pos-qb: #c3a6ff;
   --color-pos-rb: #ff6b6b;
+  --color-pos-rb-text: #ff7f7f;
   --color-pos-wr: #5cc8ff;
   --color-pos-te: #ff8fd4;
 
@@ -287,25 +293,6 @@ a {
     #9f4308 100%
   );
   box-shadow: inset 0 -0.06em 0.12em rgb(0 0 0 / 0.35);
-}
-
-/* ---- The "Coming" popover (shell/ComingMenu.tsx) ---------------------------
-   Anchored under its button where CSS anchor positioning exists. Elsewhere the
-   browser's own popover placement applies -- a small centred panel -- which
-   is why nothing here touches margin or inset outside the @supports block. */
-.coming-anchor {
-  anchor-name: --coming;
-}
-
-@supports (position-anchor: --coming) {
-  .coming-popover {
-    position-anchor: --coming;
-    inset: auto;
-    top: anchor(bottom);
-    left: anchor(left);
-    margin: 0;
-    position-try-fallbacks: flip-inline;
-  }
 }
 
 /* ---- Motion -----------------------------------------------------------------

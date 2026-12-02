@@ -73,9 +73,10 @@ enough to act on it, because every number can be traced to the stat lines that p
   energy. The anime influence stays subtle enough that someone unfamiliar with anime still reads the
   product as a sports product; no copyrighted characters.
 - Owner decisions of 2026-09-29: the landing hero stays free of any real player's likeness until a
-  photo is licensed for promotion and the player consents (`components/landing/heroImage.ts`);
-  navigation is a top bar with one "Coming" entry for everything unbuilt; the hero headline is
-  "Ranked by your rules."
+  photo is licensed for promotion and the player consents (docs/map.md §5); the hero headline is
+  "Ranked by your rules." That day's navigation -- a top bar with one "Coming" entry for everything
+  unbuilt -- is superseded: since 2026-11-30 no unbuilt section is shown in the product at all
+  (docs/frontend-rescope.md).
 
 ## Evidence on Hand
 
@@ -96,7 +97,8 @@ enough to act on it, because every number can be traced to the stat lines that p
 1. The ruleset is the argument: any screen that shows a number should make it obvious which rules
    produced it, and switching rules should visibly move things.
 2. Show the parts. A number with its derivation beats a bigger number.
-3. Never claim what the product cannot do yet; unbuilt things are labelled as coming, not linked.
+3. Never claim what the product cannot do yet. Inside the product an unbuilt thing is not shown at
+   all, not even disabled (2026-11-30); the landing may name what is next, saying it is not built.
 4. Dense where people work, expressive where people decide: the board is a tool, the landing page
    is a pitch.
 
