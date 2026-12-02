@@ -14,15 +14,22 @@ import { Icon } from "./Icon";
 export function StatusMessage({
   tone,
   title,
+  heading,
   children,
   action,
 }: {
   tone: "info" | "error";
   title: string;
+  /**
+   * When this message is all the page has to say -- a not-found in place of
+   * the page -- its title is the page's h1, or the page has none.
+   */
+  heading?: "h1";
   children?: React.ReactNode;
   action?: { label: string; onClick: () => void };
 }) {
   const error = tone === "error";
+  const Title = heading ?? "p";
   return (
     <div
       role={error ? "alert" : "status"}
@@ -39,7 +46,7 @@ export function StatusMessage({
         <Icon name={error ? "alert" : "info"} size={18} />
       </span>
       <div className="min-w-0">
-        <p className={`text-[15px] font-semibold ${error ? "text-danger" : "text-ink"}`}>{title}</p>
+        <Title className={`text-[15px] font-semibold ${error ? "text-danger" : "text-ink"}`}>{title}</Title>
         {children && <div className="mt-1 max-w-[56ch] leading-relaxed text-mute">{children}</div>}
         {action && (
           <button type="button" onClick={action.onClick} className={`mt-4 ${BUTTON_SECONDARY}`}>

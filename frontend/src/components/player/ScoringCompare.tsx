@@ -145,7 +145,13 @@ export function ScoringCompare({
             </h3>
             <p className="mt-2 text-[14px] text-mute">Each game, scored every way. The chosen ruleset is lit.</p>
           </header>
-          <div className="mt-4 overflow-x-auto rounded-b-panel">
+          {/* A named Tab stop, like the game log's: a table holds nothing focusable. */}
+          <div
+            role="region"
+            aria-label="Week by week, scroll horizontally for more columns"
+            tabIndex={0}
+            className="mt-4 overflow-x-auto rounded-b-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-energy"
+          >
             <table className="w-full border-separate border-spacing-0 text-[14px]">
               <caption className="sr-only">Fantasy points by week under each ruleset, {season} regular season</caption>
               <thead>

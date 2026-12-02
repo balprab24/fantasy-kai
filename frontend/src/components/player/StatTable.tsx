@@ -57,8 +57,12 @@ export const NEUTRAL_TILE = "bg-ink/[0.025]";
  * Wide by nature -- a running back's log is eleven numbers a week -- so it
  * scrolls sideways inside its own box on a narrow screen, with the first
  * column pinned, rather than shrinking the type until nobody can read it.
+ * That box is a named region and a Tab stop: a table holds nothing focusable,
+ * so without one a keyboard could not scroll it at all (axe,
+ * scrollable-region-focusable, at 390px).
  */
 export function StatTable<R>({
+  label,
   caption,
   lead,
   groups,
@@ -69,6 +73,8 @@ export function StatTable<R>({
   foot,
   shade,
 }: {
+  /** The scrolling region's short name -- "Game log" -- where `caption` is the sentence. */
+  label: string;
   caption: string;
   lead: LeadColumn<R>[];
   groups: ColumnGroup[];
@@ -126,7 +132,12 @@ export function StatTable<R>({
   };
 
   return (
-    <div className="overflow-x-auto px-3 pb-1 sm:px-4">
+    <div
+      role="region"
+      aria-label={`${label}, scroll horizontally for more columns`}
+      tabIndex={0}
+      className="overflow-x-auto px-3 pb-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-energy sm:px-4"
+    >
       {/* Separate borders and a 2px gap: each figure is a tile. Groups are
           told apart by a wider gap before their first column. */}
       <table className="w-full border-separate border-spacing-[2px] text-[13px]">

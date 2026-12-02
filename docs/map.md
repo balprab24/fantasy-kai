@@ -170,7 +170,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/ruleset.ts               the ruleset document + a mirror of RulesetValidator's bounds
   src/lib/board.ts                 what the board derives, never invents: positional rank,
                                    % of leader, tiers (natural breaks over the top 60), and a
-                                   per-game quality band against 12-team starter lines
+                                   per-game quality band against 12-team starter lines; the
+                                   two figures' names (figureLabels), one definition for the
+                                   table's label band and the phone's
+  src/lib/compactRow.ts            what a phone row says: its accessible name, one line
+                                   ("1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game")
+  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
+                                   picks table or compact list with it, at Tailwind's md (48rem)
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
@@ -214,12 +220,12 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    clear it when the bar's links are followed; default.tsx for loads
   src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
                                    Movement, Attribution, AuthForm
-    shell/                         AppShell, TopBar (the product's bar: wordmark, Rankings,
-                                   Scoring, ComingMenu -- a native popover of the six unbuilt
-                                   sections, never links -- and AccountButton), Wordmark (logo
-                                   mark + the orb-dotted i), MobileNav (<dialog> below md: the live
-                                   sections, what is coming, the account), nav.ts -- one nav
-                                   definition. RequireAccount -- the website's sign-in gate
+    shell/                         AppShell (bar, rail, a skip link to `main`, footer), TopBar
+                                   (the product's bar: wordmark, the section links, AccountButton),
+                                   Sidebar (the member rail from lg), Wordmark (logo mark + the
+                                   orb-dotted i), MobileNav (<dialog> below lg: the sections and
+                                   the account), nav.ts -- one nav definition, of what exists
+                                   only. RequireAccount -- the website's sign-in gate
     landing/                       the public pages: SiteHeader (links scroll to the landing's
                                    sections; its join turns orange only while neither of the page's
                                    asks is on screen), RuleMixer (the hero: six captured boards
@@ -228,18 +234,20 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    ways), PlayerShowcase (the player view's parts over captured
                                    rows, both tabs working, no likeness), RulesSheet (what a
                                    ruleset holds), EmailStart, StillPlate (the board beside
-                                   sign-in and register), heroImage (no likeness until one is
-                                   licensed), heroData (every capture, written by
+                                   sign-in and register), heroData (every capture, written by
                                    scripts/capture-landing.mjs)
     ui/                            Icon (inline SVG), FormatBar (the scoring switch, each ruleset
                                    saying what it pays a catch), SegmentedControl (native radios),
-                                   Tabs + TabPanel, PositionChip, SeasonSelect, SearchField,
+                                   Tabs + TabPanel, PositionChip, SeasonSelect,
                                    StatusMessage + Skeleton, buttons.ts (button, panel and link looks)
     rankings/                      RankingsWorkspace (the /rankings page; its filters write the
                                    URL through router.replace -- a bare replaceState broke the
                                    overlay's interception, measured 2026-10-20),
                                    FilterBar, PlayerRow, TierHeader, PositionBadge, PlayerAvatar
-                                   (headshot with a monogram fallback)
+                                   (headshot with a monogram fallback); below md the board is
+                                   CompactList (tiers as headings over ordered lists, a sticky
+                                   label band) of CompactRow (two lines, the whole row one link;
+                                   presentational, no board types, so /week can reuse it)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the board -- a sticky sidebar and a column of panels under
                                    section links that follow the scroll), PlayerOverlay (the
@@ -441,7 +449,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | ~~The API is still public~~ | **Closed 2026-09-29** (`feat/members-only-api`, owner decision): every read needs a token, proven by `ReadApiTests.everyReadNeedsAnAccount` across all 6 GETs; the signed-in app reads 200 everywhere (measured in a browser). Production is public until the backend redeploys |
-| The hero wants a real player, and has none | `components/landing/heroImage.ts` is `null` until an image clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent. Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would take that stage. An owner call, next to the ESPN one above |
+| The hero wants a real player, and has none | No photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would take that stage. An owner call, next to the ESPN one above |
 | ~~Every anonymous page load spends an auth token~~ | **Closed 2026-09-29, twice over.** A visitor with no `fk_member` hint makes no `/auth/refresh` call at all (measured: 0 on the landing page), and a member's refreshes spend their own 30/min bucket, not login's 5/min (measured: 8 refreshes, then a login still judged on its password) |
 | ~~A member can glimpse the landing page~~ | **Closed 2026-09-29.** `proxy.ts` reads the hint and answers `/` with a 307 to `/rankings` before anything renders (measured: the landing form never mounted). A never-signed-in visitor's deep link likewise goes straight to sign-in. One-time cost: a member who signed in before this shipped has no hint, and signs in once more |
 | ~~Two tabs refreshing at once sign the member out~~ | **Closed 2026-09-29** (`fix/refresh-rotation-races`). Pre-existing, found testing the hint: two refreshes presenting one cookie revoked the whole family — the race path silently — and so did a reload that aborted a rotation. Now: the browser serializes refreshes across tabs (Web Locks) and sends them `keepalive`; the server exchanges a token consumed ≤10 s ago once more if its family has not moved on, and logs every revocation. Measured in a browser: 8 rapid reloads → one clean chain, 0 grace reuses needed; two uncoordinated concurrent refreshes → both 200, 1 grace reuse logged; the same pair under the lock → serialized, none. **The trade:** a thief replaying within 10 s, before the owner refreshes again, is let through |

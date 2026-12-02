@@ -3,12 +3,14 @@ import { ordinal, positionName } from "../rankings/PositionBadge";
 /**
  * Full class names, so Tailwind can see every one. The letters carry the
  * position; the hue is the second cue, and here it may also tint the chip's
- * own ground (14%) -- measured: every hue keeps >= 5.2:1 over its tint on
- * canvas, surface and well (globals.css).
+ * own ground (14%). Measured over that tint on canvas, surface, well and lift
+ * -- lift is the chosen row of the scoring switch -- every chip keeps >= 5.0:1;
+ * RB's letters take the lighter pos-rb-text to get there (globals.css).
+ * tests/a11y.test.ts reads these strings and holds every one to 4.5:1.
  */
 const CHIP: Record<string, string> = {
   QB: "bg-pos-qb/14 text-pos-qb",
-  RB: "bg-pos-rb/14 text-pos-rb",
+  RB: "bg-pos-rb/14 text-pos-rb-text",
   WR: "bg-pos-wr/14 text-pos-wr",
   TE: "bg-pos-te/14 text-pos-te",
 };

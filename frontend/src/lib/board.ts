@@ -47,6 +47,32 @@ export function formatPoints(n: number) {
   return n < 0 && fixed !== "0.0" ? `\u2212${fixed}` : fixed;
 }
 
+/**
+ * The names of a board's two figures, in the order it shows them: the one it is sorted by,
+ * then the other. One definition for the table's label band and the phone's.
+ */
+export function figureLabels(metric: Metric) {
+  return metric === "pointsPerGame"
+    ? { primary: "Per game", secondary: "Total" }
+    : { primary: "Points", secondary: "Per game" };
+}
+
+/** A row's two figures, formatted and named -- what a compact row (a phone's board) shows. */
+export function boardFigures(row: Pick<RankingRow, "points" | "pointsPerGame">, metric: Metric) {
+  const labels = figureLabels(metric);
+  const [primary, secondary] =
+    metric === "pointsPerGame" ? [row.pointsPerGame, row.points] : [row.points, row.pointsPerGame];
+  return {
+    primary: { value: formatPoints(primary), label: labels.primary },
+    secondary: { value: formatPoints(secondary), label: labels.secondary },
+  };
+}
+
+/** Games played, as the phone row's second line says it: "12 games", "1 game". */
+export function gamesLabel(games: number) {
+  return `${games} ${games === 1 ? "game" : "games"}`;
+}
+
 export function isContiguous(rows: RankingRow[]) {
   return rows.every((row, i) => row.rank === i + 1);
 }
