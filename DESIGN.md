@@ -250,7 +250,9 @@ window, player count and data-through week in one compact metadata line.
 - **Breakpoints:** 640 (sm), 768 (md), 1024 (lg), 1280 (xl), 1536 (2xl).
 - No sideways scroll at any width from 320; wide tables scroll inside their own panel, first
   column pinned. The member board pins the rank and, below 1024, the player's name too, so a
-  phone scrolled to the weekly figures still shows whose they are (2026-11-03).
+  narrow screen scrolled to the weekly figures still shows whose they are (2026-11-03). Below
+  768 the board is not a table at all but compact rows (Components, "The phone row"), so
+  nothing on it scrolls sideways (2026-12-02, docs/frontend-rescope.md step 1).
 
 ### The product
 - **Top bar:** sticky, 56px, the veil and a blur, one hairline under it. The active section carries
@@ -258,7 +260,8 @@ window, player count and data-through week in one compact metadata line.
 - **Rankings — owner decision, 2026-11-02:** a dense working board. The page name lives in
   the 56px top bar; its h1 remains available to assistive technology. No display heading,
   four-card Format Bar or separate section panels above the rows. One control strip holds scoring,
-  view (Overview / Usage), season, window, position, search and Filters. Menus replace wider chips
+  view (Overview / Usage, from 768 only: the phone row shows neither), season, window, position,
+  search and Filters. Menus replace wider chips
   at smaller widths; at 390px the strip uses at most two rows. Filters opens display options and
   the quality key; it can be closed. Overview shows recent weekly points; Usage shows the API's
   pass attempts, carries and targets in three individually labelled columns. No invented snap percentage.
@@ -368,6 +371,16 @@ Usage has separate Pass att, Carries and Targets cells, with zero distinct from 
 Movement remains neutral, with the full
 biggest-moves list available in a collapsed disclosure so switching scoring does not bury the board.
 The open player's row keeps its energy edge.
+
+### The phone row
+Below 768 the board is ordered lists of `CompactRow`s, one per tier under the tier's name as a
+heading, on the night ground, under a sticky 24px label band ("Player" over the names; the two
+figures' names on the right, the sorted-by one in ink). A row is two lines, at least 56px, and
+the whole row is one link: the rank (the board's figure style) with the movement under it once
+scoring has changed; the name over the position chip and "team · 12 games"; and on the right
+the sorted-by figure over the other, which is muted -- both tabular. Recent, form, the weekly
+figures and usage are not on it; the player view has them. It takes plain props and no board
+type, so another list (the week's projections) can use it, with its own `trailing` slot.
 
 ### The player card (signature)
 The sidebar's first card: the position chip, team and any roster status; the first name small over

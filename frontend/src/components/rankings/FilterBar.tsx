@@ -28,7 +28,10 @@ export function FilterBar({ profiles, profileId, onProfile, view, onView, season
 
   return (
     <div aria-label="Board controls" className="board-controls flex flex-wrap items-center gap-1.5 border-y border-line bg-surface px-1.5 py-1 sm:py-1.5">
-      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_64px_minmax(0,.9fr)] gap-1.5 sm:flex sm:flex-none">
+      {/* Below md the View menu is hidden -- a phone's row shows neither Overview's weeks nor
+          Usage's counts; that detail lives on the player page -- so the phone grid has three
+          tracks. From sm the strip is a flex row and the grid template does not apply. */}
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1.2fr)_64px_minmax(0,.9fr)] gap-1.5 sm:flex sm:flex-none">
         <select aria-label="Scoring" className={`${select} sm:w-32`} value={profileId ?? ""} disabled={!profiles} onChange={(e) => {
           if (e.currentTarget.value === "new-ruleset") {
             // This is navigation, not a profile selection. Keep the current label while leaving.
@@ -42,7 +45,7 @@ export function FilterBar({ profiles, profileId, onProfile, view, onView, season
           {profiles?.map((p) => <option key={p.id} value={p.id}>{profileLabel(p)}</option>)}
           <option value="new-ruleset">+ New ruleset…</option>
         </select>
-        <select aria-label="View" className={select} value={view} onChange={(e) => onView(e.target.value as "overview" | "usage")}>
+        <select aria-label="View" className={`${select} max-md:hidden`} value={view} onChange={(e) => onView(e.target.value as "overview" | "usage")}>
           <option value="overview">Overview</option><option value="usage">Usage</option>
         </select>
         <select aria-label="Season" className={select} value={season} onChange={(e) => onSeason(Number(e.target.value))}>
