@@ -1,0 +1,11 @@
+# Reviewed exceptions to the backend's CVE gate (scripts/cve-scan.sh passes this file to Trivy).
+# Each needs a statement saying why it is accepted, and an expiry: from expired_at on, Trivy
+# stops honouring the entry and the gate fails again, so the exception is decided again
+# rather than forgotten.
+vulnerabilities:
+  - id: CVE-2026-47884
+    statement: "unreachable: no XSLT views, SSE emitters or view fragments in backend/src/main; fix needs Spring Boot 4"
+    expired_at: 2027-03-01
+  - id: CVE-2026-47890
+    statement: "unreachable: no XSLT views, SSE emitters or view fragments in backend/src/main; fix needs Spring Boot 4"
+    expired_at: 2027-03-01

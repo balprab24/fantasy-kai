@@ -81,8 +81,9 @@ jobs:
         run: npm audit --omit=dev --audit-level=moderate
 
   # Handoff section 8's dependency scan: Trivy over the jar that ships, failing on a
-  # CRITICAL or HIGH advisory this build can take a fix for. scripts/cve-scan.sh is the
-  # whole definition, image digest included, so a laptop and this job run the same scan.
+  # CRITICAL or HIGH advisory with a fix available, less the reviewed exceptions in
+  # backend/.trivyignore.yaml, each of which expires. scripts/cve-scan.sh is the whole
+  # definition, image digest included, so a laptop and this job run the same scan.
   # It replaced OWASP dependency-check on 2026-12-02: that step needed an NVD_API_KEY
   # that was never set, so it skipped in every run while the check stayed green.
   # A separate job, so a new CVE fails here without failing the test run, and
