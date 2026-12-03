@@ -410,7 +410,7 @@ later change to its weighting, window, roster eligibility or availability semant
     WHERE g.season_type = 'REG' AND g.season BETWEEN 2020 AND 2025
       AND p.position IN ('QB','RB','WR','TE')
       AND NOT EXISTS (SELECT 1 FROM player_game_stats s WHERE s.player_id = a.player_id AND s.game_id = a.game_id)
-    GROUP BY 1 ORDER BY 1;     -- expect 730, 796, 806, 851, 818, 687: the research's counts exactly
+    GROUP BY 1 ORDER BY 1;     -- expect 731, 796, 806, 858, 820, 687 (research's own: 730, 796, 806, 851, 818, 687)
    ```
 
    *A checksum over natural keys*, because equal counts can hide offsetting differences, and surrogate
@@ -423,11 +423,17 @@ later change to its weighting, window, roster eligibility or availability semant
      FROM player_game_appearances a JOIN players p ON p.id = a.player_id
      JOIN games g ON g.id = a.game_id JOIN teams t ON t.id = a.team_id
     WHERE g.season <= 2025 GROUP BY 1 ORDER BY 1;
-   -- expected, measured on the local mirror 2026-11-27 (rows include postseason games):
-   -- 2020  6298  ff14796f33417f1f481c0be17477d85c     2021  6748  6be15bb6c4ea0af81d6f6c69570d2e2e
-   -- 2022  6701  beb92dedec31fc9e7b07c76c21877216     2023  6773  c297e8195d19de30ddec7a5eabf1060d
-   -- 2024  6771  2c160b447cfc6a7c7f3a94c9e23c6314     2025  6678  f6315b17588363a6e2e819724c556f01
+   -- expected, measured on the local mirror 2026-12-03 after refreshing its players table (rows include postseason games):
+   -- 2020  6299  5131631cc34fb61d0848312c8b4e2b0d     2021  6748  6be15bb6c4ea0af81d6f6c69570d2e2e
+   -- 2022  6701  beb92dedec31fc9e7b07c76c21877216     2023  6786  25a0d3629ee90630ede63225116c6941
+   -- 2024  6774  4a118b4184bbc5c085144e55c4a97de9     2025  6678  f6315b17588363a6e2e819724c556f01
    ```
+
+   **These values changed on 2026-12-03.** nflverse's players master now gives two players their pfr ids,
+   Fred Brown (WR) and Rod Williams (TE). That resolves 17 snap rows the mirror's older players table had
+   dropped: 1 in 2020, 13 in 2023 and 3 in 2024. The snap files did not change. Values measured before a
+   players refresh are stale in exactly this way: refresh the players master before measuring, because the
+   backfill reads it before the snap files (`docs/HANDOFF.md` section 4, "The mirror refresh").
 
    If production's checksum differs, find the rows before anything else (compare per game): the
    expected values are the snap files' content (their sha256 values are in the v2 backtest reports)
