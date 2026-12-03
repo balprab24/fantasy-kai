@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -91,11 +92,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // The public list, in full. Every entry is a deliberate
                         // decision; adding one is not a formality.
-                        // Signing in, and the health probes. /api/v1/public/**
-                        // was here too, with nothing under it: a prefix that
-                        // opens whatever is added beneath it later.
+                        // Signing in, the health probes, and which build is
+                        // answering. /api/v1/public/** was here too, with nothing
+                        // under it: a prefix that opens whatever is added beneath
+                        // it later.
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // VersionController, since 2026-12-02: a commit and a build
+                        // time, both already public in this repository. GET, and this
+                        // exact path; a POST to it or a path beside it is turned away.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/version").permitAll()
                         // Everything else, including every mutation.
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling

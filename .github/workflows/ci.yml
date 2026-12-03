@@ -80,14 +80,17 @@ jobs:
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=moderate
 
-  # Handoff section 8: "mvn dependency-check in CI." Separate job so a CVE in a
-  # transitive dependency reports without blocking a green test run, and
-  # scheduled so it keeps finding things after the last commit lands -- a
-  # vulnerability is disclosed on its own timetable, not on ours.
+  # Handoff section 8's dependency scan: Trivy over the jar that ships, failing on a
+  # CRITICAL or HIGH advisory with a fix available, less the reviewed exceptions in
+  # backend/.trivyignore.yaml, each of which expires. scripts/cve-scan.sh is the whole
+  # definition, image digest included, so a laptop and this job run the same scan.
+  # It replaced OWASP dependency-check on 2026-12-02: that step needed an NVD_API_KEY
+  # that was never set, so it skipped in every run while the check stayed green.
+  # A separate job, so a new CVE fails here without failing the test run, and
+  # scheduled, because a vulnerability is disclosed on its own timetable, not on ours.
   dependencies:
     name: Vulnerability scan
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
       - uses: actions/checkout@v7
@@ -99,37 +102,9 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      # The NVD API refuses a zero-length key outright, so passing an unset
-      # secret through is worse than omitting it: the job fails on
-      # configuration rather than on a CVE, every run, and stops being read.
-      # Skip loudly instead, and start working the moment the secret exists.
-      - name: Check for an NVD API key
-        id: nvd
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: |
-          if [ -n "$NVD_API_KEY" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Skipping the vulnerability scan: no NVD_API_KEY secret." \
-              "Get a free key at https://nvd.nist.gov/developers/request-an-api-key" \
-              "and add it under Settings > Secrets and variables > Actions."
-          fi
-
-      - name: OWASP dependency-check
-        if: steps.nvd.outputs.present == 'true'
+      - name: Package the jar
         working-directory: backend
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: >-
-          ./mvnw -B org.owasp:dependency-check-maven:check
-          -DfailBuildOnCVSS=7
-          -DnvdApiKey="$NVD_API_KEY"
+        run: ./mvnw -B -q -DskipTests package
 
-      - name: Upload report
-        if: always() && steps.nvd.outputs.present == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: dependency-check-report
-          path: backend/target/dependency-check-report.html
+      - name: Scan the jar
+        run: ./scripts/cve-scan.sh

@@ -12,10 +12,17 @@ COPY mvnw pom.xml ./
 RUN ./mvnw -B -q dependency:go-offline
 
 COPY src/ src/
+# GET /api/v1/version's commit. This context is backend/ and this image has
+# no git, so the build skips the pom's git step and takes the SHA the redeploy
+# passes (deploy/README.md section 7). Unset, it is "unknown" -- never an
+# empty -D, which fails build-info outright -- and the endpoint reports the
+# commit as null. After the dependency layer, so a new SHA does not
+# re-download Spring Boot.
+ARG GIT_COMMIT=
 # Tests are skipped here on purpose: the suite is Testcontainers-based and
 # wants a Docker daemon, which an image build does not have. CI runs
 # `./mvnw -B verify` on every push and is the gate -- this stage only packages.
-RUN ./mvnw -B -q clean package -DskipTests
+RUN ./mvnw -B -q clean package -DskipTests -Dmaven.antrun.skip=true "-Dgit.commit.short=${GIT_COMMIT:-unknown}"
 
 # Alpine over the Ubuntu-based tag purely on measurement: 455 MB against
 # 675 MB for an otherwise identical image, and every dependency here is pure

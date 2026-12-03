@@ -133,6 +133,13 @@ line. **Verify a pin took rather than trusting that it was declared:**
 unzip -l backend/target/backend-0.0.1-SNAPSHOT.jar | grep tomcat-embed-core   # must say 10.1.59
 ```
 
+**Four more pins, 2026-12-02**, through the parent's own properties: `jackson-bom` 2.21.7,
+`netty` 4.1.137.Final, `postgresql` 42.7.12 and `log4j2` 2.25.5. Each is the first release that
+fixes what Trivy reported against the version Boot 3.5.16 manages; `pom.xml` lists the advisories.
+`./scripts/cve-scan.sh` is how the next one is found, and CI runs it as "Vulnerability scan".
+Verify these took the same way, with
+`grep -E 'jackson-(core|databind)|netty-(handler|codec)-4|postgresql|log4j-api'`.
+
 **The pin is a stopgap and the clock keeps running.** Every month on 3.5.x is a month where the
 next Spring or Tomcat CVE has no free upgrade path — and pinning only works for dependencies whose
 version the parent exposes as a property. Phase 11.5 is now a **security obligation with a date
