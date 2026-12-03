@@ -700,8 +700,10 @@ Slices 3 and 4 can run in parallel; 5 needs both.
     a pfr id and a game that resolve, and a team that is a side of that game.
   - Every appearance is stored, with or without a stat line. "Zero-stat" is decided when it is
     read, so ingest order cannot double-count or drop a game.
-  - The stored zero-stat counts reproduce research v2 exactly: 730 / 796 / 806 / 851 / 818 / 687
-    in 2020–25, and 158 in 2026 weeks 1–4.
+  - The stored zero-stat counts reproduced research v2 exactly when measured for Slice 3: 730 / 796 / 806 /
+    851 / 818 / 687 in 2020–25, and 158 in 2026 weeks 1–4. Since 2026-12-03 they read 731 / 796 / 806 /
+    858 / 820 / 687. The players master now links two more players' pfr ids; the snap files are unchanged
+    (`deploy/README.md` section 9).
   - Decided before any projection row exists, so `weighted-average-v1` has one meaning from its
     first locked row.
 
