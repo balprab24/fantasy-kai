@@ -240,6 +240,7 @@ export function GameLog({
   return (
     <div className={`transition-opacity ${stale ? "opacity-60" : ""}`}>
       <StatTable
+        label="Game log"
         caption="Game log: every game this season, with fantasy points under the selected scoring and the box score"
         lead={lead}
         groups={columnsFor(position, weeks)}
@@ -371,6 +372,7 @@ export function CareerTable({
   return (
     <div className={`transition-opacity ${stale ? "opacity-60" : ""}`}>
       <StatTable
+        label="Career"
         caption={`Career: every regular season on record, scored under the selected ruleset${mode === "game" ? ", box score per game" : ""}`}
         lead={lead}
         groups={columnsFor(position, seasons)}

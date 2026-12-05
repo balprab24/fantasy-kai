@@ -77,16 +77,17 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 25 files
+#### `api/` — Phase 3 onward · 26 files
 
 | Class | Does |
 |---|---|
 | `RankingsController` · `PlayerController` · `ScoringProfileController` | **Nine endpoints** — 6 public `GET` plus, since Phase 5, three profile mutations behind `@PreAuthorize` |
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
-| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `excluded` (unavailable from the served lines; `noHistory` and `bye` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
-| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`; its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
-| `ProjectionSource` | Which method made a projection: id (≤ 40 chars, versioned), label, `summary`, and a `TypicalError` (the baseline's measured PPR MAE, 5.5, over the research's population P, with the three measurements pinned to the committed reports). The headline is constructible only within 0.2 of every measurement |
+| `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
+| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
+| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
+| `ProjectionSource` | Which method made a projection: id (≤ 40 chars, versioned), label, `summary`, and a `TypicalError`: the metric (PPR MAE) and a list of `ErrorFigure`s, one per `FigureKind`: `IF_HE_PLAYS` (5.5, the research's population P) and `BEFORE_KICKOFF` (5.9, the same players with those who then sat counted as zeros, P0), each with its population and three measurements pinned to the committed reports. A headline is constructible only within 0.2 of every measurement of its own figure |
 | `RankingsService` | Scores every player-week in Java, aggregates per player, sorts, pages; then looks up the page's ESPN ids by primary key |
 | `PlayerService` | Player list, detail, the scored game log, and the **career** — regular-season totals plus season and weekly positional ranks from one position-wide scan |
 | `PointsTally` | One player's points, **summed in week order**, and the one ranking comparator (points desc, id asc). Shared by rankings and career, so a career's positional rank equals the board's by construction |
@@ -100,7 +101,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 
 | Class | Does |
 |---|---|
-| `SecurityConfig` | **The filter chain, and it is default-deny.** `permitAll` on an explicit short list — since 2026-09-29 only `/api/v1/auth/**` and health, every read included in `authenticated()` — so a new endpoint is private until someone lists it. Also the CORS allowlist and HSTS. The chain bean is `@ConditionalOnWebApplication(SERVLET)` — the headless ingest entrypoint has no `HttpSecurity` and died on it for three days; `@EnableMethodSecurity` stays unconditional on purpose |
+| `SecurityConfig` | **The filter chain, and it is default-deny.** `permitAll` on an explicit short list — since 2026-09-29 only `/api/v1/auth/**` and health, every read included in `authenticated()`; since 2026-12-02 also `GET /api/v1/version`, that exact path — so a new endpoint is private until someone lists it. Also the CORS allowlist and HSTS. The chain bean is `@ConditionalOnWebApplication(SERVLET)` — the headless ingest entrypoint has no `HttpSecurity` and died on it for three days; `@EnableMethodSecurity` stays unconditional on purpose |
 | `AuthController` | Register · login · refresh · logout. Access token in the body, refresh token in an `HttpOnly` cookie — the asymmetry is the design, not an inconsistency |
 | `AuthDtos` | The codebase's **first request bodies**, which is why §8's `@Valid` row starts mattering here and not in Phase 3 |
 | `JwtService` | Issues and verifies the 15-minute HS256 access token. **Pins `Jwts.SIG.HS256`** — `hmacShaKeyFor` otherwise picks the algorithm from the key's length, so the env var would decide it |
@@ -170,7 +171,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/ruleset.ts               the ruleset document + a mirror of RulesetValidator's bounds
   src/lib/board.ts                 what the board derives, never invents: positional rank,
                                    % of leader, tiers (natural breaks over the top 60), and a
-                                   per-game quality band against 12-team starter lines
+                                   per-game quality band against 12-team starter lines; the
+                                   two figures' names (figureLabels), one definition for the
+                                   table's label band and the phone's
+  src/lib/compactRow.ts            what a phone row says: its accessible name, one line
+                                   ("1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game")
+  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
+                                   picks table or compact list with it, at Tailwind's md (48rem)
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
@@ -214,12 +221,12 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    clear it when the bar's links are followed; default.tsx for loads
   src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
                                    Movement, Attribution, AuthForm
-    shell/                         AppShell, TopBar (the product's bar: wordmark, Rankings,
-                                   Scoring, ComingMenu -- a native popover of the six unbuilt
-                                   sections, never links -- and AccountButton), Wordmark (logo
-                                   mark + the orb-dotted i), MobileNav (<dialog> below md: the live
-                                   sections, what is coming, the account), nav.ts -- one nav
-                                   definition. RequireAccount -- the website's sign-in gate
+    shell/                         AppShell (bar, rail, a skip link to `main`, footer), TopBar
+                                   (the product's bar: wordmark, the section links, AccountButton),
+                                   Sidebar (the member rail from lg), Wordmark (logo mark + the
+                                   orb-dotted i), MobileNav (<dialog> below lg: the sections and
+                                   the account), nav.ts -- one nav definition, of what exists
+                                   only. RequireAccount -- the website's sign-in gate
     landing/                       the public pages: SiteHeader (links scroll to the landing's
                                    sections; its join turns orange only while neither of the page's
                                    asks is on screen), RuleMixer (the hero: six captured boards
@@ -228,18 +235,20 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    ways), PlayerShowcase (the player view's parts over captured
                                    rows, both tabs working, no likeness), RulesSheet (what a
                                    ruleset holds), EmailStart, StillPlate (the board beside
-                                   sign-in and register), heroImage (no likeness until one is
-                                   licensed), heroData (every capture, written by
+                                   sign-in and register), heroData (every capture, written by
                                    scripts/capture-landing.mjs)
     ui/                            Icon (inline SVG), FormatBar (the scoring switch, each ruleset
                                    saying what it pays a catch), SegmentedControl (native radios),
-                                   Tabs + TabPanel, PositionChip, SeasonSelect, SearchField,
+                                   Tabs + TabPanel, PositionChip, SeasonSelect,
                                    StatusMessage + Skeleton, buttons.ts (button, panel and link looks)
     rankings/                      RankingsWorkspace (the /rankings page; its filters write the
                                    URL through router.replace -- a bare replaceState broke the
                                    overlay's interception, measured 2026-10-20),
                                    FilterBar, PlayerRow, TierHeader, PositionBadge, PlayerAvatar
-                                   (headshot with a monogram fallback)
+                                   (headshot with a monogram fallback); below md the board is
+                                   CompactList (tiers as headings over ordered lists, a sticky
+                                   label band) of CompactRow (two lines, the whole row one link;
+                                   presentational, no board types, so /week can reuse it)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the board -- a sticky sidebar and a column of panels under
                                    section links that follow the scroll), PlayerOverlay (the
@@ -399,7 +408,7 @@ closes it. Nothing here is a surprise to the docs unless marked **new**.
 | No auth at all; five endpoints world-readable | Phase 5a/5b — default-deny chain, `show-details: never` |
 | `ScoringProfiles.byId` had no ownership check | Phase 5a/5b — filtered in the query, and the compile cache carries its owner so a warm entry is not a bypass |
 | `ScoringProfiles.evict(long)` had zero callers | Phase 5a/5b — every profile write calls it |
-| §8's dependency row: "Dependabot on, `dependency-check` in CI" | `4f30bb6` — `.github/dependabot.yml`, weekly and grouped because a PR queue nobody reads is the same as no Dependabot. The scan is its own job in `ci.yml`, `continue-on-error`, and `da28c9b` made it **skip loudly** rather than fail every run when `NVD_API_KEY` is unset |
+| §8's dependency row: "Dependabot on, `dependency-check` in CI" | `4f30bb6` — `.github/dependabot.yml`, weekly and grouped because a PR queue nobody reads is the same as no Dependabot. The scan is its own job in `ci.yml`, `continue-on-error`, and `da28c9b` made it **skip loudly** rather than fail every run when `NVD_API_KEY` is unset. The key never existed, so it scanned nothing. **Replaced 2026-12-02** by Trivy over the built jar (`scripts/cve-scan.sh`, the image pinned by digest): it fails the job on a CRITICAL or HIGH advisory with a fix available, less the reviewed exceptions in `backend/.trivyignore.yaml` (each with a statement and an expiry), and the job is no longer `continue-on-error`. Required on `main` since 2026-12-02 |
 
 ### Operational, and unscheduled
 
@@ -441,7 +450,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | ~~The API is still public~~ | **Closed 2026-09-29** (`feat/members-only-api`, owner decision): every read needs a token, proven by `ReadApiTests.everyReadNeedsAnAccount` across all 6 GETs; the signed-in app reads 200 everywhere (measured in a browser). Production is public until the backend redeploys |
-| The hero wants a real player, and has none | `components/landing/heroImage.ts` is `null` until an image clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent. Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would take that stage. An owner call, next to the ESPN one above |
+| The hero wants a real player, and has none | No photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would take that stage. An owner call, next to the ESPN one above |
 | ~~Every anonymous page load spends an auth token~~ | **Closed 2026-09-29, twice over.** A visitor with no `fk_member` hint makes no `/auth/refresh` call at all (measured: 0 on the landing page), and a member's refreshes spend their own 30/min bucket, not login's 5/min (measured: 8 refreshes, then a login still judged on its password) |
 | ~~A member can glimpse the landing page~~ | **Closed 2026-09-29.** `proxy.ts` reads the hint and answers `/` with a 307 to `/rankings` before anything renders (measured: the landing form never mounted). A never-signed-in visitor's deep link likewise goes straight to sign-in. One-time cost: a member who signed in before this shipped has no hint, and signs in once more |
 | ~~Two tabs refreshing at once sign the member out~~ | **Closed 2026-09-29** (`fix/refresh-rotation-races`). Pre-existing, found testing the hint: two refreshes presenting one cookie revoked the whole family — the race path silently — and so did a reload that aborted a rotation. Now: the browser serializes refreshes across tabs (Web Locks) and sends them `keepalive`; the server exchanges a token consumed ≤10 s ago once more if its family has not moved on, and logs every revocation. Measured in a browser: 8 rapid reloads → one clean chain, 0 grace reuses needed; two uncoordinated concurrent refreshes → both 200, 1 grace reuse logged; the same pair under the lock → serialized, none. **The trade:** a thief replaying within 10 s, before the owner refreshes again, is let through |

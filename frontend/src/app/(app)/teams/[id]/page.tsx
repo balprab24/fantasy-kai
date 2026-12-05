@@ -101,12 +101,13 @@ export default function LeaguePage() {
         </div>
       ) : league.isError ? (
         <div className="mt-6">
+          {/* Either message replaces the whole page, so its title is the page's h1. */}
           {league.error instanceof ApiError && league.error.status === 404 ? (
-            <StatusMessage tone="info" title="No such league">
+            <StatusMessage tone="info" title="No such league" heading="h1">
               It may have been removed. <Link href="/teams" className={LINK_QUIET}>Back to your leagues</Link>.
             </StatusMessage>
           ) : (
-            <StatusMessage tone="error" title="The league could not be loaded" action={{ label: "Try again", onClick: () => league.refetch() }}>
+            <StatusMessage tone="error" title="The league could not be loaded" heading="h1" action={{ label: "Try again", onClick: () => league.refetch() }}>
               {league.error instanceof ApiError ? league.error.message : "Check the API is running."}
             </StatusMessage>
           )}

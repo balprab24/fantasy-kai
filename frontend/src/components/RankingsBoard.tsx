@@ -8,11 +8,20 @@ import { saveBoardSequence } from "@/lib/boardSequence";
 import { biggestMovers, type Mover } from "@/lib/movers";
 import { FIRST_SEASON } from "@/lib/season";
 import type { MemberBoardRow, Scope } from "@/lib/types";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { CompactList } from "./rankings/CompactList";
 import { PlayerRow } from "./rankings/PlayerRow";
 import { ColumnHeaders, TierHeader } from "./rankings/TierHeader";
 import { BoardColumns, boardTableClass } from "./rankings/BoardColumns";
 import { PositionChip } from "./ui/PositionChip";
 import { Skeleton, StatusMessage } from "./ui/StatusMessage";
+
+/**
+ * Where the board becomes a table: Tailwind's md, in Tailwind's own unit, so it switches at
+ * the same width as every `md:` class on the page (tests/compact-row.test.ts holds the two
+ * together). Below it a phone gets compact rows; at it and above, the table, unchanged.
+ */
+export const BOARD_TABLE_QUERY = "(min-width: 48rem)";
 
 /**
  * Remembers where every player stood under the previously selected ruleset, so
@@ -132,6 +141,10 @@ export function RankingsBoard({
   const { tiers, rest } = useMemo(() => assignTiers(board), [board]);
   const needle = normalize(find);
   const labels = useRef<HTMLDivElement>(null);
+  // One or the other, never both: a phone does not build a hidden 200-row table. Rows only
+  // exist in the browser (the board renders under RequireAccount, from a client query), so the
+  // server's answer -- the table -- never reaches a phone as rows.
+  const wide = useMediaQuery(BOARD_TABLE_QUERY, true);
 
   const hrefFor = (playerId: number) => `/players/${playerId}?season=${season}&profileId=${profileId ?? ""}`;
   const movers = useMemo(
@@ -228,6 +241,19 @@ export function RankingsBoard({
           The search covers the {rows.length} players loaded so far, not the whole league. Try part of a
           surname, or load more of the board below.
         </StatusMessage>
+      ) : !wide ? (
+        <CompactList
+          groups={groups}
+          showTiers={showTiers}
+          metric={metric}
+          showMove={previous !== null}
+          baseline={previous?.size ?? 0}
+          delta={delta}
+          hrefFor={hrefFor}
+          onOpen={open}
+          openPlayerId={openPlayerId}
+          fetching={fetching}
+        />
       ) : (
         <div className="relative border border-line bg-surface">
           {/* Outside the horizontal scroller: otherwise overflow-x captures vertical sticky.
@@ -372,11 +398,37 @@ function MoversStrip({
 /**
  * The board's shape before it has rows: the column-label band and eighteen row
  * lines at the real heights, so the answer lands without moving anything.
- * The workspace's Suspense fallback draws the same thing.
+ * The workspace's Suspense fallback draws the same thing. Below md that shape
+ * is the compact list's -- its band and two-line rows -- and it is switched in
+ * CSS, not by `useMediaQuery`, because this also renders on the server.
  */
 export function BoardSkeleton() {
   return (
-    <div aria-hidden className="border border-line bg-surface">
+    <>
+      <div aria-hidden className="md:hidden">
+        <div className="h-6 border-b border-line bg-well" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <div key={i} className="grid h-[57px] grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line pr-2">
+            <div />
+            <div>
+              <Skeleton className="h-3.5 w-36 max-w-full" />
+              <Skeleton className="mt-2 h-3 w-24 max-w-full" />
+            </div>
+            <div>
+              <Skeleton className="ml-auto h-3.5 w-10" />
+              <Skeleton className="mt-2 ml-auto h-3 w-8" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <TableSkeleton />
+    </>
+  );
+}
+
+function TableSkeleton() {
+  return (
+    <div aria-hidden className="border border-line bg-surface max-md:hidden">
       <div className="h-6 border-b border-line" />
       {Array.from({ length: 18 }, (_, i) => (
         <div key={i} className="flex h-[38px] items-center gap-3 border-t border-line px-3">

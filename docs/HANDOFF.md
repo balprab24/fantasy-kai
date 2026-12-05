@@ -55,7 +55,7 @@ its usage cap mid-review (resets 15:30 CT). The security review (Opus) finished 
 
 ## 3. Open decisions (the plan does not make these)
 
-1. **D3, which population "about 5.5" describes.** The figure is over the research's P (a fixed
+1. **D3, which population "about 5.5" describes. Decided 2026-11-27: show both figures, labelled PPR** ("about 5.5 if he plays, about 5.9 counting every player who then sat as a zero"). The API carries only the first today, so Slice 6 starts with a small contract change to carry the second (its 2024 and 2025 figures are pinned in `ProjectionSourceTests`; 2026's is in the v2 prospective report). Original question: The figure is over the research's P (a fixed
    top-224-by-opportunity group who played). Over every player the board ranks the same baseline reads
    about **4.5**; counting players who then sat as zeros, **5.8 to 5.9**; and it is a *PPR* figure (4.579
    under 0 PPR, 5.003 under Half in 2024). The API now says which P it is. Decide what the popover leads
@@ -79,7 +79,7 @@ its usage cap mid-review (resets 15:30 CT). The security review (Opus) finished 
 
 ## 4. D4: the earliest date the projection job can be switched on
 
-**Earliest realistic first run: Tue 2026-12-01 06:00 ET (week 13).** Last clean slot for week 13: Thu
+**Decided 2026-11-27, moved 2026-12-03: the first run is Wed 2026-12-09 06:00 ET (week 14, first game Thu 12-10 20:15 ET)**, after nflverse's daily roster refresh at about 02:00 ET, so week 14 runs with week-14 rosters: in production's pulls, weeks 11 and 13 first appeared on the Wednesday refresh (week 12, a short week, on Tuesday), and a Tuesday run would have projected from week 13's rosters carried forward. Earliest possible was: Tue 2026-12-01 06:00 ET (week 13). Last clean slot for week 13: Thu
 12-03 06:00 ET (TNF kicks off 20:15 ET). The week-12 slot (last pull before its first game: **Wed
 11-25 06:00 ET**, GB-LA kicks off Wed 20:00 ET, then Thanksgiving) is theoretically open but needs all of
 the list below finished and verified in about 39 hours, with production writes and a deploy in between.
@@ -96,13 +96,24 @@ projection for the week (R5; and hole 3 above).
 
 | | Status | Evidence |
 |---|---|---|
-| R2 production appearance backfill, 2020 to 2025 | **Owed.** Production holds 2026 only (3,219 rows) as of 2026-11-17; I did not re-check production | plan section 7; a production write is yours (D5(a): laptop, SSH tunnel, existing `BackfillRunner`, which never exits the JVM: stop it after "backfill finished") |
-| R2a the +2 to +20 zero-stat gap against research | **Unexplained**, first task of R2 | plan section 7 |
-| R3 rehearsal on a restored production copy | **Not done.** Also time the resolver (105 ms warm locally) and the history read (`withoutHistory`, one index probe per rowless candidate) on production-sized data | plan section 7; security review |
-| R4 a way to set the flag in production | **Absent.** No `PROJECTIONS_JOB_ENABLED` in `deploy/compose.prod.yml` or `.env.example` (grepped today): needs the line, `deploy/.env`, and a backend redeploy per `deploy/README.md` section 7 | grep |
+| R2 production appearance backfill, 2020 to 2025 | **Done 2026-12-03**, rehearsed first on a restored copy, and accepted on both of `deploy/README.md` section 9's checks (the job's zero-stat counts and the per-season checksums, as revised in R2a) | plan section 7; D5(a): laptop, SSH tunnel, existing `BackfillRunner`. Run headless (`--spring.main.web-application-type=none`, scheduler off), the JVM exited on its own after "backfill finished" |
+| R2a the +2 to +20 zero-stat gap against research | **Resolved 2026-11-27: two predicates, nothing wrong.** The job's predicate (current position QB/RB/WR/TE) gave 730 / 796 / 806 / 851 / 818 / 687, identical to research; 746 / 816 / ... was the count without the position filter. **Expected values revised 2026-12-03 to 731 / 796 / 806 / 858 / 820 / 687**, and three checksums: see "The mirror refresh" below the table | verified by query; the plan's R2a row |
+| R3 rehearsal on a restored production copy | **Done 2026-12-03**, on a copy taken after R2, with the job switched on there only. On that production-sized copy (laptop Postgres), the resolver's query took 70 to 72 ms warm in `EXPLAIN ANALYZE` (81 ms cold, seven runs), against 105 ms on the 2026-11-18 mirror; the `withoutHistory` read took under 1 ms per board request. The board was `READY`; you have its top 20 for R8 | plan section 7; security review |
+| R4 a way to set the flag in production | **Was absent on 2026-11-23; built 2026-11-27** on `chore/projections-job-flag` (yml placeholder, compose line defaulting off, `.env.example`, `deploy/README.md` sections 8 and 9). **Not merged and not deployed**: it takes effect only after a backend redeploy per `deploy/README.md` section 7 | grep; `ProjectionConfigTests` |
 | R1 Slice 5 merged and deployed | PR #101 open, not merged, not deployed. D4(a) lets the plan relax it to "before Slice 6", which I read as not binding for switch-on; if you read it as binding, it is on the path | plan R1 |
-| R8 your sign-off on the first board | after R3's top 20 | plan section 7 |
-| Re-run the parity checks on `main` immediately before | `scripts/backtest.sh parity` and `ProviderParityTests`. **The command behind the "14,906-week" input parity of plan section 6.2 was never confirmed** (5.0's task, still open) | plan section 10 |
+| R8 your sign-off on the first board | after R3's top 20, which you have (2026-12-03). The job stays off in production until then | plan section 7 |
+| Re-run the parity checks on `main` immediately before | **Done 2026-12-03 on `main`, 0 mismatches**, against the refreshed mirror and again against production after R2: `scripts/backtest.sh parity` and `ProviderParityTests`. **The "14,906-week" input parity is that script's "production inputs against v2" rows** (7,404 + 7,502 player-weeks before the mirror refresh, 7,409 + 7,502 after it), so its command is confirmed | plan section 10 |
+
+**The mirror refresh (2026-12-03).** The local mirror's players table was refreshed from nflverse's current
+`players.csv` before R2. Its older copy lacked the pfr ids that link two players to their snap rows, Fred Brown
+(WR) and Rod Williams (TE), so 17 of their appearances never resolved in the mirror: 1 in 2020, 13 in 2023 and
+3 in 2024. The snap files themselves are byte-identical to the research cache, and no code changed. The backfill
+reads the players master before the snap files, so a fresh backfill resolves those rows. After the refresh, the
+mirror and production agree on every per-season count and checksum, and `deploy/README.md` section 9's expected
+values now come from the refreshed mirror. Research's recorded counts (730 / 796 / 806 / 851 / 818 / 687) are
+unchanged: they describe the research dataset as built in October, when the players master did not yet link
+those two ids. `backtest.sh parity` rebuilds its v2 histories through today's master, which is why its 2024 row
+grew from 7,404 to 7,409 player-weeks, still with 0 mismatches.
 
 Nothing in the code blocks it: `DailyPull` runs the job when the flag is on and records it as
 `ingest_runs.source = 'fantasykai.projections'`, so freshness is already watched (R6). The first stored
@@ -141,4 +152,4 @@ or availability semantics must be a new id).
 
 1. Review PR #101 (retargeted to `main`) and decide the open items above, D3 first if Slice 6 is next.
 2. Merge, and deploy the backend when you want the endpoints live (they are members-only and nothing calls them).
-3. Either Slice 6 (the UI), or the switch-on work in section 4 (R2a, R2, R3, R4, R8), in that order.
+3. Either Slice 6 (the UI), or the switch-on work in section 4 (R2, R3, R8; R2a is explained and R4 is built), in that order.
