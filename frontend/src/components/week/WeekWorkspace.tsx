@@ -170,9 +170,13 @@ export function WeekWorkspace() {
               </button>
             </>
           )}
-          {miss?.caption && <span>· {miss.caption}</span>}
         </p>
-        <p>{data ? availabilityStamp(data.availabilityAsOf) : ""}</p>
+        {/* How far to trust it and how fresh: two items, no separator, so a phone's wrap never
+            starts a line with a dot. */}
+        <p className="flex flex-wrap gap-x-3">
+          {miss?.caption && <span>{miss.caption}</span>}
+          {data && <span>{availabilityStamp(data.availabilityAsOf)}</span>}
+        </p>
       </div>
       {body}
       {data && miss && (

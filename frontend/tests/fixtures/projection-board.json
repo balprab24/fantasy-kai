@@ -1,0 +1,320 @@
+{
+  "state": "READY",
+  "season": 2026,
+  "week": 13,
+  "rowsWeek": 13,
+  "source": {
+    "id": "weighted-average-v1",
+    "label": "Fantasy-Kai Baseline",
+    "summary": "A weighted average of the player's recent games: the latest counts most, and a game four games older counts half as much.",
+    "typicalError": {
+      "metric": "PPR MAE",
+      "figures": [
+        {
+          "kind": "IF_HE_PLAYS",
+          "value": 5.5,
+          "population": "each week's most-used skill players (top 32 QB, 64 RB, 96 WR, 32 TE by opportunity) who played",
+          "measured": [
+            {
+              "season": 2024,
+              "mae": 5.48,
+              "n": 3808
+            },
+            {
+              "season": 2025,
+              "mae": 5.512,
+              "n": 3807
+            },
+            {
+              "season": 2026,
+              "weeks": "1-4",
+              "mae": 5.688,
+              "n": 896
+            }
+          ]
+        },
+        {
+          "kind": "BEFORE_KICKOFF",
+          "value": 5.9,
+          "population": "the same players, chosen before kickoff (those who played their team's previous game), counting each who then did not play as a zero",
+          "measured": [
+            {
+              "season": 2024,
+              "mae": 5.845,
+              "n": 3808
+            },
+            {
+              "season": 2025,
+              "mae": 5.887,
+              "n": 3808
+            },
+            {
+              "season": 2026,
+              "weeks": "1-4",
+              "mae": 5.934,
+              "n": 896
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dataThrough": {
+    "season": 2026,
+    "week": 12
+  },
+  "generatedAt": "2026-12-06T18:33:37.069313Z",
+  "availabilityAsOf": "2026-12-06T18:33:35.337957Z",
+  "excluded": {
+    "unavailable": 48,
+    "noHistory": 25,
+    "bye": 74,
+    "notProjected": 282
+  },
+  "page": {
+    "content": [
+      {
+        "playerId": 17878,
+        "name": "Dak Prescott",
+        "position": "QB",
+        "team": "DAL",
+        "opponent": "SEA",
+        "home": false,
+        "kickoff": "2026-12-08T01:15:00Z",
+        "locked": false,
+        "points": 23.51,
+        "gamesUsed": 87,
+        "history": "ESTABLISHED",
+        "availability": {
+          "week": {
+            "season": 2026,
+            "week": 13
+          },
+          "status": "AVAILABLE",
+          "rosterStatus": "ACT",
+          "rosterDetail": "A01",
+          "rosterWeek": 13,
+          "teamId": 9,
+          "reportStatus": null,
+          "rosterAsOf": "2026-12-06T18:33:34.460480Z",
+          "reportAsOf": null
+        },
+        "espnId": "2577417",
+        "generatedAt": "2026-12-06T18:33:37.069313Z",
+        "parts": [
+          {
+            "stat": "pass_yd",
+            "value": 285.4713390474644,
+            "rate": 0.04,
+            "points": 11.418853561898578
+          },
+          {
+            "stat": "pass_td",
+            "value": 2.403750850147064,
+            "rate": 4.0,
+            "points": 9.615003400588256
+          },
+          {
+            "stat": "pass_int",
+            "value": 0.5621696818908081,
+            "rate": -2.0,
+            "points": -1.1243393637816161
+          },
+          {
+            "stat": "pass_2pt",
+            "value": 0.0537155061973448,
+            "rate": 2.0,
+            "points": 0.1074310123946896
+          },
+          {
+            "stat": "rush_yd",
+            "value": 10.855498153559264,
+            "rate": 0.1,
+            "points": 1.0855498153559264
+          },
+          {
+            "stat": "rush_td",
+            "value": 0.3821141780003994,
+            "rate": 6.0,
+            "points": 2.2926850680023962
+          },
+          {
+            "stat": "rush_2pt",
+            "value": 0.17939854268838773,
+            "rate": 2.0,
+            "points": 0.35879708537677546
+          },
+          {
+            "stat": "rec",
+            "value": 1.0729146536171958e-07,
+            "rate": 0.5,
+            "points": 5.364573268085979e-08
+          },
+          {
+            "stat": "rec_yd",
+            "value": 1.1802061189789152e-06,
+            "rate": 0.1,
+            "points": 1.1802061189789153e-07
+          },
+          {
+            "stat": "rec_td",
+            "value": 1.0729146536171958e-07,
+            "rate": 6.0,
+            "points": 6.437487921703175e-07
+          },
+          {
+            "stat": "rec_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "fum_lost",
+            "value": 0.12135667913451612,
+            "rate": -2.0,
+            "points": -0.24271335826903223
+          },
+          {
+            "stat": "ret_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          }
+        ],
+        "bonuses": [],
+        "season": 2026,
+        "week": 13,
+        "rank": 1,
+        "positionRank": 1,
+        "usage": {
+          "passAtt": 35.81899723927247,
+          "rushAtt": 3.0361419087162065,
+          "targets": 1.0729146536171958e-07
+        }
+      },
+      {
+        "playerId": 20474,
+        "name": "DeVonta Smith",
+        "position": "WR",
+        "team": "PHI",
+        "opponent": "ARI",
+        "home": false,
+        "kickoff": "2026-12-06T21:05:00Z",
+        "locked": false,
+        "points": 14.98,
+        "gamesUsed": 86,
+        "history": "ESTABLISHED",
+        "availability": {
+          "week": {
+            "season": 2026,
+            "week": 13
+          },
+          "status": "QUESTIONABLE",
+          "rosterStatus": "ACT",
+          "rosterDetail": "A01",
+          "rosterWeek": 13,
+          "teamId": 28,
+          "reportStatus": "Questionable",
+          "rosterAsOf": "2026-12-06T18:33:34.460480Z",
+          "reportAsOf": "2026-12-06T18:33:35.548494Z"
+        },
+        "espnId": "4241478",
+        "generatedAt": "2026-12-06T18:33:37.069313Z",
+        "parts": [
+          {
+            "stat": "pass_yd",
+            "value": 0.0,
+            "rate": 0.04,
+            "points": 0.0
+          },
+          {
+            "stat": "pass_td",
+            "value": 0.0,
+            "rate": 4.0,
+            "points": 0.0
+          },
+          {
+            "stat": "pass_int",
+            "value": 0.0,
+            "rate": -2.0,
+            "points": -0.0
+          },
+          {
+            "stat": "pass_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rush_yd",
+            "value": 0.0020904637371511525,
+            "rate": 0.1,
+            "points": 0.00020904637371511525
+          },
+          {
+            "stat": "rush_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rush_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rec",
+            "value": 6.193679114989874,
+            "rate": 0.5,
+            "points": 3.096839557494937
+          },
+          {
+            "stat": "rec_yd",
+            "value": 83.2940275749008,
+            "rate": 0.1,
+            "points": 8.32940275749008
+          },
+          {
+            "stat": "rec_td",
+            "value": 0.5925877443029022,
+            "rate": 6.0,
+            "points": 3.555526465817413
+          },
+          {
+            "stat": "rec_2pt",
+            "value": 1.2759178083197952e-07,
+            "rate": 2.0,
+            "points": 2.5518356166395904e-07
+          },
+          {
+            "stat": "fum_lost",
+            "value": 0.00018975568504095124,
+            "rate": -2.0,
+            "points": -0.0003795113700819025
+          },
+          {
+            "stat": "ret_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          }
+        ],
+        "bonuses": [],
+        "season": 2026,
+        "week": 13,
+        "rank": 13,
+        "positionRank": 4,
+        "usage": {
+          "passAtt": 0.0,
+          "rushAtt": 0.0020904637371511525,
+          "targets": 9.813301431095406
+        }
+      }
+    ],
+    "page": 0,
+    "size": 200,
+    "total": 168,
+    "totalPages": 1
+  }
+}
