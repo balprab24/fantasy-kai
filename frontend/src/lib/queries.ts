@@ -2,6 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanst
 import { ApiError, api } from "./api";
 import { withoutBoardMetrics } from "./board";
 import { useAuth } from "./auth";
+import { loadWeekBoard, type WeekBoard } from "./weekBoard";
 import type {
   CareerResponse,
   GamelogResponse,
@@ -9,6 +10,7 @@ import type {
   PlayerDetail,
   Position,
   MemberBoardRow,
+  ProjectionBoard,
   RankingRow,
   ScoringProfile,
   Scope,
@@ -100,6 +102,34 @@ export function useRankingsBoard(q: BoardQuery) {
     // Kept well past the default five minutes: the board unmounts while a
     // player page is open, and coming back to a board that has to be scored
     // again -- with the pages you had loaded gone -- loses your place in it.
+    gcTime: 30 * 60_000,
+  });
+}
+
+/**
+ * The week's projection board under a ruleset, for `/week`: every page loaded (`lib/weekBoard.ts`)
+ * so the name search runs over the whole week in the browser. The position filter is the API's,
+ * because the board's "not ranked" counts follow it.
+ *
+ * Waits for a resolved profile like every member query: the endpoint is members-only, and a
+ * request sent before the session is restored would cache the signed-out answer.
+ */
+export function useWeekBoard(profileId: number | null, position: Position | null) {
+  return useQuery<WeekBoard>({
+    queryKey: ["week-board", profileId, position],
+    enabled: profileId !== null,
+    queryFn: () =>
+      loadWeekBoard((page) => {
+        const params = new URLSearchParams({
+          profileId: String(profileId ?? ""),
+          page: String(page),
+          size: String(BOARD_PAGE_SIZE),
+        });
+        if (position) params.set("position", position);
+        return api<ProjectionBoard>(`/api/v1/projections?${params}`);
+      }),
+    // The last board stays up while a new position or ruleset loads; the page marks it as loading.
+    placeholderData: keepPreviousData,
     gcTime: 30 * 60_000,
   });
 }
