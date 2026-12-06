@@ -19,6 +19,7 @@ export interface NavItem {
  */
 export const PRIMARY_NAV: NavItem[] = [
   { label: "Rankings", href: "/rankings", icon: "rankings" },
+  { label: "This Week", href: "/week", icon: "week" },
   { label: "My Teams", href: "/teams", icon: "teams" },
   { label: "Scoring", href: "/profiles", icon: "scoring" },
 ];

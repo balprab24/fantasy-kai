@@ -39,8 +39,8 @@ describe("easternTime", () => {
 });
 
 describe("kickoffLabel", () => {
-  it("is the Eastern time of the kickoff", () => {
-    assert.equal(kickoffLabel("2026-12-11T01:15:00Z"), "Thu 8:15 PM ET");
+  it("is the Eastern wall-clock time, the zone left to the list header", () => {
+    assert.equal(kickoffLabel("2026-12-11T01:15:00Z"), "Thu 8:15 PM");
   });
 
   it("says the time is to be decided when the schedule has none", () => {
