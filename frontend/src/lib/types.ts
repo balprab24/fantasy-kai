@@ -288,3 +288,149 @@ export interface TeamNeedsView {
   players: PlayerOutlook[];
   noProjection: number;
 }
+
+// ---- Weekly projections: `GET /api/v1/projections` (ProjectionController) ----------------------
+
+/**
+ * `ProjectionBoard.state`. READY; STALE (the rows are for an earlier week than the one being
+ * played, or every game of theirs is at least 48 hours old); UNAVAILABLE (a week to project and
+ * nothing stored for it); NO_UPCOMING_WEEK (the schedule has none left; no rows are served).
+ */
+export type ProjectionBoardState = "READY" | "STALE" | "UNAVAILABLE" | "NO_UPCOMING_WEEK";
+
+/** `AvailabilityStatus`. The board ranks every status but OUT, RESERVE and NOT_ON_ROSTER. */
+export type AvailabilityStatus =
+  | "AVAILABLE"
+  | "QUESTIONABLE"
+  | "DOUBTFUL"
+  | "OUT"
+  | "RESERVE"
+  | "NOT_ON_ROSTER"
+  | "UNKNOWN";
+
+export interface SeasonWeek {
+  season: number;
+  week: number;
+}
+
+/** `projections.Availability`: what decided a player's status, every source nullable. */
+export interface Availability {
+  week: SeasonWeek;
+  status: AvailabilityStatus;
+  rosterStatus: string | null;
+  rosterDetail: string | null;
+  rosterWeek: number | null;
+  teamId: number | null;
+  reportStatus: string | null;
+  rosterAsOf: string | null;
+  reportAsOf: string | null;
+}
+
+/** One measurement behind a typical-error figure: a season, or some of its weeks ("1-4"). */
+export interface ErrorMeasurement {
+  season: number;
+  weeks: string | null;
+  mae: number;
+  n: number | null;
+}
+
+/**
+ * IF_HE_PLAYS is "about 5.5 if he plays"; BEFORE_KICKOFF counts every player who then sat as a
+ * zero (docs/projections-slice-6-plan.md D6.1). Both are PPR figures.
+ */
+export interface ErrorFigure {
+  kind: "IF_HE_PLAYS" | "BEFORE_KICKOFF";
+  value: number;
+  population: string;
+  measured: ErrorMeasurement[];
+}
+
+/** `ProjectionSource`: the method, in a member's words, and how far off it has been. */
+export interface ProjectionSource {
+  id: string;
+  label: string;
+  summary: string;
+  typicalError: { metric: string; figures: ErrorFigure[] };
+}
+
+/**
+ * Projected volume: fractional expectations (12.5 carries), never scored. Its own type on purpose:
+ * the season board's `Usage` requires `passCmp` and holds whole counts.
+ */
+export interface ProjectionUsage {
+  passAtt: number;
+  rushAtt: number;
+  targets: number;
+}
+
+/** `ExplainedScore.Part`: one stat as value x rate = points, unrounded. */
+export interface ScorePart {
+  stat: string;
+  value: number;
+  rate: number;
+  points: number;
+}
+
+/** `ExplainedScore.BonusLine`. On a projection a bonus is all-or-nothing at the line's mean. */
+export interface BonusLine {
+  stat: string;
+  gte: number;
+  value: number;
+  points: number;
+  triggered: boolean;
+}
+
+/**
+ * `ProjectionRow`: a projected line, scored under the member's ruleset. `rank` follows the
+ * unrounded total, so two rows that both read 10.0 can differ by a place: never infer a tie from
+ * equal points. `rank` and `positionRank` are null for a line the board does not rank.
+ */
+export interface ProjectionRow {
+  playerId: number;
+  name: string;
+  position: Position;
+  team: string;
+  opponent: string;
+  home: boolean;
+  /** ISO-8601 instant in UTC; null when the schedule has no time yet. */
+  kickoff: string | null;
+  locked: boolean;
+  points: number;
+  gamesUsed: number;
+  history: "LIMITED" | "ESTABLISHED";
+  availability: Availability;
+  espnId: string | null;
+  generatedAt: string;
+  parts: ScorePart[];
+  bonuses: BonusLine[];
+  season: number;
+  week: number;
+  rank: number | null;
+  positionRank: number | null;
+  usage: ProjectionUsage;
+}
+
+/**
+ * Who the board left out, so no player disappears uncounted. `unavailable` is always known; the
+ * other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
+ */
+export interface ProjectionExcluded {
+  unavailable: number;
+  noHistory: number | null;
+  bye: number | null;
+  notProjected: number | null;
+}
+
+/** `ProjectionBoard`: the week's ranked rows (one page) and what the rows alone cannot say. */
+export interface ProjectionBoard {
+  state: ProjectionBoardState;
+  season: number | null;
+  week: number | null;
+  rowsWeek: number | null;
+  source: ProjectionSource;
+  dataThrough: SeasonWeek | null;
+  generatedAt: string | null;
+  availabilityAsOf: string | null;
+  excluded: ProjectionExcluded;
+  page: Page<ProjectionRow>;
+}
