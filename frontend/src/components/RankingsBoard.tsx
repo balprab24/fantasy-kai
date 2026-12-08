@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { assignTiers, toMemberOrLegacyRows, type BoardRow, type Metric } from "@/lib/board";
 import { ApiError } from "@/lib/api";
 import { saveBoardSequence } from "@/lib/boardSequence";
+import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { biggestMovers, type Mover } from "@/lib/movers";
 import { FIRST_SEASON } from "@/lib/season";
 import type { MemberBoardRow, Scope } from "@/lib/types";
@@ -64,27 +65,6 @@ function usePreviousRanks(
   return previous;
 }
 
-/**
- * Case-, accent- and punctuation-insensitive. Apostrophes and periods are
- * dropped rather than spaced, so "jamarr" finds Ja'Marr Chase and "aj brown"
- * finds A.J. Brown; hyphens become spaces, so "amon ra" finds Amon-Ra.
- */
-function normalize(s: string) {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // combining accents, split off by NFD
-    .replace(/['\u2019.]/g, "")
-    .replace(/[^a-z0-9]+/gi, " ")
-    .trim()
-    .toLowerCase();
-}
-
-function matches(name: string, needle: string) {
-  const hay = normalize(name);
-  // Spaces ignored as a second chance: "amonra" and "de von" still land.
-  return hay.includes(needle) || hay.replaceAll(" ", "").includes(needle.replaceAll(" ", ""));
-}
-
 export function RankingsBoard({
   rows,
   comparisonKey,
@@ -139,7 +119,7 @@ export function RankingsBoard({
   const previous = prior?.ranks ?? null;
   const board = useMemo(() => toMemberOrLegacyRows(rows ?? [], metric), [rows, metric]);
   const { tiers, rest } = useMemo(() => assignTiers(board), [board]);
-  const needle = normalize(find);
+  const needle = searchKey(find);
   const labels = useRef<HTMLDivElement>(null);
   // One or the other, never both: a phone does not build a hidden 200-row table. Rows only
   // exist in the browser (the board renders under RequireAccount, from a client query), so the
@@ -203,7 +183,7 @@ export function RankingsBoard({
       ...g,
       high: g.rows[0].value,
       low: g.rows[g.rows.length - 1].value,
-      shown: needle ? g.rows.filter((r) => matches(r.name, needle)) : g.rows,
+      shown: needle ? g.rows.filter((r) => nameMatches(r.name, needle)) : g.rows,
     }))
     .filter((g) => g.shown.length > 0);
 
