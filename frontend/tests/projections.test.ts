@@ -10,9 +10,12 @@ import {
   availabilityBadge,
   boardNotice,
   excludedLine,
+  matchupLabel,
   METHOD_IGNORES,
   typicalMiss,
+  weekRowWords,
 } from "../src/lib/projections.ts";
+import { compactRowName } from "../src/lib/compactRow.ts";
 import type { AvailabilityStatus, ErrorFigure, ProjectionSource } from "../src/lib/types.ts";
 
 describe("boardNotice", () => {
@@ -60,11 +63,11 @@ describe("availabilityBadge", () => {
   });
 
   it("marks Questionable as a caution", () => {
-    assert.deepEqual(availabilityBadge("QUESTIONABLE"), { label: "Questionable", tone: "caution", note: null });
+    assert.deepEqual(availabilityBadge("QUESTIONABLE"), { label: "Questionable", short: "Q", tone: "caution", note: null });
   });
 
   it("makes Doubtful loud and says the number assumes he plays", () => {
-    assert.deepEqual(availabilityBadge("DOUBTFUL"), { label: "Doubtful", tone: "alert", note: "if he plays" });
+    assert.deepEqual(availabilityBadge("DOUBTFUL"), { label: "Doubtful", short: "D", tone: "alert", note: "if he plays" });
   });
 
   it("says an unranked player is not ranked", () => {
@@ -158,4 +161,51 @@ describe("typicalMiss", () => {
 
 it("says what the method ignores, the betting line included", () => {
   for (const word of [/matchups/, /betting lines/, /weather/, /official report/]) assert.match(METHOD_IGNORES, word);
+});
+
+describe("a /week row's words", () => {
+  const row = { home: false, opponent: "CLE", locked: false, status: "AVAILABLE" as const };
+
+  it("names the matchup the way a box score does", () => {
+    assert.equal(matchupLabel(false, "CLE"), "@ CLE");
+    assert.equal(matchupLabel(true, "DAL"), "vs DAL");
+  });
+
+  it("reads where and when he plays", () => {
+    assert.deepEqual(weekRowWords(row, "Sun 1:00 PM ET"), ["away at CLE", "kicks off Sun 1:00 PM ET"]);
+  });
+
+  it("reads a lock instead of a kickoff once the game has started", () => {
+    assert.deepEqual(weekRowWords({ ...row, locked: true }, "Sun 1:00 PM ET"), [
+      "away at CLE",
+      "locked, his game has kicked off",
+    ]);
+  });
+
+  it("says a missing kickoff rather than skipping it", () => {
+    assert.deepEqual(weekRowWords(row, null), ["away at CLE", "kickoff time to be decided"]);
+  });
+
+  it("reads the badge in words, the Doubtful qualifier included", () => {
+    assert.deepEqual(weekRowWords({ ...row, status: "DOUBTFUL" }, "Sun 1:00 PM ET").at(-1), "Doubtful, if he plays");
+    assert.deepEqual(weekRowWords({ ...row, status: "QUESTIONABLE" }, "Sun 1:00 PM ET").at(-1), "Questionable");
+  });
+
+  it("ends a compact row's name with them, and leaves the season board's name as it was", () => {
+    const base = {
+      rank: 33,
+      name: "Ja'Marr Chase",
+      position: "WR",
+      posRank: 6,
+      team: "CIN",
+      primary: { value: "15.1", label: "Projected points" },
+      secondary: null,
+      move: null,
+    };
+    assert.equal(compactRowName(base), "33, Ja'Marr Chase, WR6, CIN, 15.1 projected points");
+    assert.equal(
+      compactRowName({ ...base, extra: weekRowWords(row, "Sun 1:00 PM ET") }),
+      "33, Ja'Marr Chase, WR6, CIN, 15.1 projected points, away at CLE, kicks off Sun 1:00 PM ET",
+    );
+  });
 });
