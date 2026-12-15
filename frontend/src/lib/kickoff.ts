@@ -25,18 +25,27 @@ const EASTERN = new Intl.DateTimeFormat("en-US", {
   hour12: true,
 });
 
-/** `"Thu 8:15 PM ET"` for an ISO-8601 instant such as the API's `"2026-12-11T01:15:00Z"`. */
-export function easternTime(iso: string): string {
+/** `"Thu 8:15 PM"`: the Eastern wall-clock time, unlabelled. */
+function wallClock(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) throw new RangeError(`not an instant: ${JSON.stringify(iso)}`);
   const parts = EASTERN.formatToParts(at);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("weekday")} ${part("hour")}:${part("minute")} ${part("dayPeriod")} ET`;
+  return `${part("weekday")} ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
 }
 
-/** A row's kickoff, or "Time TBD" when the schedule has none yet (`games.kickoff_at` is nullable). */
+/** `"Thu 8:15 PM ET"` for an ISO-8601 instant such as the API's `"2026-12-11T01:15:00Z"`. */
+export function easternTime(iso: string): string {
+  return `${wallClock(iso)} ET`;
+}
+
+/**
+ * A row's kickoff as the list draws it, `"Thu 8:15 PM"`: the zone is labelled once, in the list's
+ * header, not on every row (plan section 5, "times are Eastern, labelled once"). "Time TBD" when the
+ * schedule has none yet (`games.kickoff_at` is nullable). A screen reader gets `easternTime`.
+ */
 export function kickoffLabel(kickoff: string | null): string {
-  return kickoff === null ? "Time TBD" : easternTime(kickoff);
+  return kickoff === null ? "Time TBD" : wallClock(kickoff);
 }
 
 /**

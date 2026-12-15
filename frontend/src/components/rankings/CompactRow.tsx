@@ -44,6 +44,8 @@ export function CompactRow({
   secondary,
   move,
   trailing,
+  badge,
+  extraName,
   open = false,
 }: {
   rank: number;
@@ -61,6 +63,13 @@ export function CompactRow({
   /** Null when the board shows no movement. */
   move: CompactMove | null;
   trailing?: ReactNode;
+  /**
+   * A mark after the position chip on the second line -- /week's Questionable or Doubtful. Drawn
+   * and hidden like the rest of the row, so whatever it says must also be in `extraName`.
+   */
+  badge?: ReactNode;
+  /** Words for what the caller drew beyond the row's own fields, read after them. */
+  extraName?: readonly string[];
   /** The player whose view is open over the board keeps an energy edge. */
   open?: boolean;
 }) {
@@ -70,7 +79,7 @@ export function CompactRow({
         href={href}
         onClick={onOpen}
         scroll={false}
-        aria-label={compactRowName({ rank, name, position, posRank, team, primary, secondary, move })}
+        aria-label={compactRowName({ rank, name, position, posRank, team, primary, secondary, move, extra: extraName })}
         aria-current={open || undefined}
         className={`grid min-h-14 ${trailing ? "grid-cols-[3rem_minmax(0,1fr)_auto_auto]" : "grid-cols-[3rem_minmax(0,1fr)_auto]"} items-center gap-x-3 py-1.5 pr-2 transition-colors duration-150 hover:bg-well active:bg-well ${open ? "shadow-[inset_3px_0_0_var(--color-energy)]" : ""}`}
       >
@@ -82,6 +91,7 @@ export function CompactRow({
           <span className="block truncate text-[15px] leading-5 font-semibold text-ink">{name}</span>
           <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] leading-5 text-mute">
             <PositionChip position={position} rank={posRank} />
+            {badge}
             <span className="min-w-0 truncate">
               {team ?? "—"} · {meta}
             </span>

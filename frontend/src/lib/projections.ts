@@ -48,9 +48,14 @@ export function boardNotice(
   }
 }
 
-/** How an availability badge reads. `note` qualifies the number beside it. */
+/**
+ * How an availability badge reads. `short` is the chip's letters on a phone row, the convention
+ * fantasy apps share (Q, D, O); `label` is the word, for a screen reader and wider screens. `note`
+ * qualifies the number beside it.
+ */
 export interface AvailabilityBadge {
   label: string;
+  short: string;
   tone: "caution" | "alert";
   note: string | null;
 }
@@ -66,20 +71,43 @@ export function availabilityBadge(status: AvailabilityStatus): AvailabilityBadge
     case "UNKNOWN":
       return null;
     case "QUESTIONABLE":
-      return { label: "Questionable", tone: "caution", note: null };
+      return { label: "Questionable", short: "Q", tone: "caution", note: null };
     case "DOUBTFUL":
-      return { label: "Doubtful", tone: "alert", note: "if he plays" };
+      return { label: "Doubtful", short: "D", tone: "alert", note: "if he plays" };
     case "OUT":
-      return { label: "Out", tone: "alert", note: "not ranked" };
+      return { label: "Out", short: "O", tone: "alert", note: "not ranked" };
     case "RESERVE":
-      return { label: "Reserve list", tone: "alert", note: "not ranked" };
+      return { label: "Reserve list", short: "RES", tone: "alert", note: "not ranked" };
     case "NOT_ON_ROSTER":
-      return { label: "Not on roster", tone: "alert", note: "not ranked" };
+      return { label: "Not on roster", short: "NR", tone: "alert", note: "not ranked" };
     default: {
       const unhandled: never = status;
       return unhandled;
     }
   }
+}
+
+/** Where a row plays: "vs DAL" at home, "@ DAL" away. */
+export function matchupLabel(home: boolean, opponent: string): string {
+  return `${home ? "vs" : "@"} ${opponent}`;
+}
+
+/**
+ * What a /week row adds to its accessible name after rank, name, position, team and points: where
+ * and when it plays, and the badge in words, so nothing drawn is missing from what is read.
+ * `kickoffSpoken` is the full Eastern time ("Thu 8:15 PM ET", `lib/kickoff.ts`), passed in so this
+ * module stays import-free; null when the schedule has no time.
+ */
+export function weekRowWords(
+  row: { home: boolean; opponent: string; locked: boolean; status: AvailabilityStatus },
+  kickoffSpoken: string | null,
+): string[] {
+  const words = [`${row.home ? "home against" : "away at"} ${row.opponent}`];
+  if (row.locked) words.push("locked, his game has kicked off");
+  else words.push(kickoffSpoken === null ? "kickoff time to be decided" : `kicks off ${kickoffSpoken}`);
+  const badge = availabilityBadge(row.status);
+  if (badge) words.push(badge.note ? `${badge.label}, ${badge.note}` : badge.label);
+  return words;
 }
 
 /**

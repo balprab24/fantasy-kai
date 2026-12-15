@@ -33,7 +33,8 @@ export function moveWords(move: CompactMove | null): string | null {
  * The row's accessible name, read as one line because the whole row is one link:
  * "1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game" -- then the movement, when the
  * board shows one. A position rank that cannot be known leaves the letters alone, and a
- * player with no team says so rather than reading out a dash.
+ * player with no team says so rather than reading out a dash. `extra` is what a caller drew
+ * that the row does not know about -- /week's matchup, kickoff and availability -- read last.
  */
 export function compactRowName(row: {
   rank: number;
@@ -44,6 +45,7 @@ export function compactRowName(row: {
   primary: CompactFigure;
   secondary: CompactFigure | null;
   move: CompactMove | null;
+  extra?: readonly string[];
 }): string {
   const parts = [
     String(row.rank),
@@ -55,6 +57,7 @@ export function compactRowName(row: {
   if (row.secondary) parts.push(figureWords(row.secondary));
   const moved = moveWords(row.move);
   if (moved) parts.push(moved);
+  if (row.extra) parts.push(...row.extra);
   return parts.join(", ");
 }
 

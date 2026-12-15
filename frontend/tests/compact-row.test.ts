@@ -98,7 +98,11 @@ describe("the compact row's accessible name", () => {
 
   it("is the link's name, and the drawing inside is hidden so nothing is read twice", () => {
     const link = /<Link\b[\s\S]*?\n {6}>/.exec(row)?.[0] ?? "";
-    assert.match(link, /aria-label=\{compactRowName\(\{ rank, name, position, posRank, team, primary, secondary, move \}\)\}/);
+    // `extra` carries what a caller drew beyond the row's fields (/week's matchup, kickoff, badge).
+    assert.match(
+      link,
+      /aria-label=\{compactRowName\(\{ rank, name, position, posRank, team, primary, secondary, move, extra: extraName \}\)\}/,
+    );
     // The rank and move, the name and position line, and the figures: each hidden.
     assert.equal(row.match(/<span aria-hidden className=/g)?.length, 3);
   });
