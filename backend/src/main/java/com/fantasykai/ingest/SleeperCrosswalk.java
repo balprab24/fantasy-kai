@@ -3,19 +3,12 @@ package com.fantasykai.ingest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -24,15 +17,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Attaches independently matched Sleeper and Yahoo identities during the daily ingest.
- *
- * <p>Sleeper is free for non-commercial use only, which this project is, and its
- * full player map is documented as a once-a-day call at most: one fetch per ingest.
+ * Attaches independently matched Sleeper and Yahoo identities, from the player file
+ * {@link SleeperIngestor} fetched. Makes no request of its own.
  */
 @Component
 public class SleeperCrosswalk {
-
-    static final String SOURCE = "sleeper.players";
 
     private static final Logger log = LoggerFactory.getLogger(SleeperCrosswalk.class);
 
@@ -46,30 +35,15 @@ public class SleeperCrosswalk {
                AND (external_ids->>'sleeper' IS NULL OR external_ids->>'sleeper' = ?)
             """;
 
-    private final HttpClient http;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
-    private final IngestProperties props;
-    private final TransactionTemplate transaction;
 
-    public SleeperCrosswalk(ObjectMapper json, JdbcTemplate jdbc, IngestProperties props,
-            PlatformTransactionManager transactions) {
+    public SleeperCrosswalk(ObjectMapper json, JdbcTemplate jdbc) {
         this.json = json;
         this.jdbc = jdbc;
-        this.props = props;
-        this.transaction = new TransactionTemplate(transactions);
-        this.http = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(20))
-                .build();
     }
 
-    public IngestResult ingest() {
-        JsonNode snapshot = fetch();
-        return transaction.execute(status -> attach(snapshot));
-    }
-
-    /** Package-visible for fixture tests; caller supplies the transaction. */
+    /** @param snapshot Sleeper's whole player file; the caller supplies the transaction */
     IngestResult attach(JsonNode snapshot) {
         if (!snapshot.isObject()) throw new IngestException("Sleeper player response is not an object");
         List<PlayerMatcher.Player> players = jdbc.query(
@@ -135,7 +109,7 @@ public class SleeperCrosswalk {
         int matched = 0;
         for (int count : jdbc.batchUpdate(ATTACH, updates)) matched += Math.max(count, 0);
         log.info("sleeper crosswalk: {} read, {} attached", snapshot.size(), matched);
-        return new IngestResult(SOURCE, snapshot.size(), matched, snapshot.size() - matched);
+        return new IngestResult(SleeperIngestor.SOURCE, snapshot.size(), matched, snapshot.size() - matched);
     }
 
     private void seedOverride(String sleeper, String gsis, String reason) {
@@ -155,32 +129,5 @@ public class SleeperCrosswalk {
         if (value == null) return null;
         try { return LocalDate.parse(value); }
         catch (DateTimeParseException e) { return null; }
-    }
-
-    private JsonNode fetch() {
-        URI uri = URI.create("%s/v1/players/nfl".formatted(props.sleeperBaseUrl()));
-        HttpRequest request = HttpRequest.newBuilder(uri)
-                .timeout(Duration.ofMinutes(2))
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-        try {
-            HttpResponse<java.io.InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            try (var body = response.body()) {
-                if (response.statusCode() != 200) {
-                    throw new IngestException("GET %s returned %d".formatted(uri, response.statusCode()));
-                }
-                byte[] bytes = body.readNBytes(32 * 1024 * 1024 + 1);
-                if (bytes.length > 32 * 1024 * 1024) {
-                    throw new IngestException("Sleeper player response exceeds 32 MiB");
-                }
-                return json.readTree(bytes);
-            }
-        } catch (IOException e) {
-            throw new IngestException("failed reading " + uri, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IngestException("interrupted reading " + uri, e);
-        }
     }
 }

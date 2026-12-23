@@ -1,7 +1,6 @@
 package com.fantasykai.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.ProjectionDatabase;
@@ -9,7 +8,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.PlatformTransactionManager;
 
 /** Explicitly run with -Dtest=CrosswalkCoverageMeasurement and snapshot paths. No live DB writes. */
 class CrosswalkCoverageMeasurement {
@@ -31,7 +29,7 @@ class CrosswalkCoverageMeasurement {
                 INSERT INTO players (id, gsis_id, full_name, position, birth_date, external_ids)
                 OVERRIDING SYSTEM VALUE VALUES (?, ?, ?, ?, CAST(? AS date), CAST(? AS jsonb))
                 """, rows);
-        var crosswalk = new SleeperCrosswalk(json, db.jdbc, null, mock(PlatformTransactionManager.class));
+        var crosswalk = new SleeperCrosswalk(json, db.jdbc);
         long start = System.nanoTime();
         crosswalk.attach(snapshot);
         long elapsed = (System.nanoTime() - start) / 1_000_000;

@@ -10,8 +10,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Component;
 
 /**
- * One daily pull -- the current season's ingest, then next week's projections
- * ({@link DailyPull}) -- then exit. This is what {@code scripts/ingest-once.sh} runs.
+ * One daily pull -- the current season's ingest, next week's projections, then Sleeper if today's
+ * one call is unspent ({@link DailyPull#once}) -- then exit. This is what {@code scripts/ingest-once.sh} runs.
  *
  * <p>Separate from {@link IngestScheduler} on purpose. The scheduler needs a
  * long-lived JVM, which means keeping the app running on a laptop that sleeps;
@@ -48,7 +48,7 @@ public class IngestOnceRunner implements ApplicationRunner {
     private int pull() {
         long start = System.currentTimeMillis();
         try {
-            dailyPull.run();
+            dailyPull.once();
             log.info("daily pull finished in {} ms", System.currentTimeMillis() - start);
             return 0;
         } catch (RuntimeException e) {

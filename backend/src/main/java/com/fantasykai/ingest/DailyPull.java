@@ -11,9 +11,10 @@ import org.springframework.stereotype.Component;
 /**
  * The daily job: the current season's ingest, then next week's projections.
  *
- * <p>The one entrypoint both schedules share -- {@link IngestScheduler} in the deployed JVM and
- * {@link IngestOnceRunner} for a one-shot run -- so they cannot drift into doing different
- * things.
+ * <p>The one entrypoint {@link IngestScheduler} in the deployed JVM and {@link IngestOnceRunner}
+ * for a one-shot run share, so they cannot drift into doing different things. The evening and
+ * Sunday pulls do not project: they read injuries, lines and Sleeper, and a projection is made
+ * from stats and rosters. An injury designation reaches the board when it is read.
  *
  * <p>The projection job runs <em>even when the ingest failed</em>. It reads only what is
  * stored, and the ingest is deliberately non-transactional ({@link IngestService}): a failed
@@ -48,6 +49,39 @@ public class DailyPull {
         this.clock = clock;
     }
 
+    /** 8:00 PM Monday to Saturday. */
+    public void evening() {
+        ingest.ingestEvening();
+    }
+
+    /** 11:45 AM Sunday. */
+    public void sunday() {
+        ingest.ingestSleeper();
+    }
+
+    /** Everything a day holds, by hand: {@link #run}, then Sleeper unless today's call is spent. */
+    public void once() {
+        RuntimeException failure = null;
+        try {
+            run();
+        } catch (RuntimeException e) {
+            failure = e;
+        }
+        try {
+            ingest.ingestSleeper();
+        } catch (RuntimeException e) {
+            if (failure == null) {
+                failure = e;
+            } else {
+                failure.addSuppressed(e);
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    /** 6:00 AM every day: nflverse, then the projections. */
     public void run() {
         RuntimeException failure = null;
         try {

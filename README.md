@@ -23,7 +23,7 @@ Docker Compose on Oracle Cloud · Vercel
 | **Player pages** | Opened over the board or on their own URL: a player card with the season in figures and the scoring beside it, then the game log and career as heat tables (career per game or in totals), his last 17 games charted across seasons, and the same season under every ruleset side by side -- all scored under the selected ruleset. |
 | **Scoring-rule builder** | Build and save your own rulesets: per-stat rates, threshold bonuses and per-position overrides. They are private to your account. |
 | **Accounts** | Email sign-up and sign-in. Every data read requires an account. |
-| **Daily data** | Production pulls nflverse and Sleeper data at 06:00 ET every day, so in-season weeks fill in as stat corrections land. |
+| **Daily data** | Production pulls nflverse at 06:00 ET every day, and injuries, betting lines and Sleeper again each evening (Sleeper before kickoff on Sundays), so in-season weeks fill in as stat corrections land. |
 | **Historical data** | 110K+ weekly stat lines for every NFL player since the 2020 season. |
 
 ### Status
@@ -104,6 +104,8 @@ as real leagues do, while nflverse counts only offensive fumbles. A 53-row fixtu
 
 - An in-app scheduler pulls the current season at 06:00 ET every day. nflverse revises weeks as
   stat corrections land, so the pull is daily and every write is an idempotent upsert.
+- Injury reports, betting lines and Sleeper's depth charts are overwritten at the source, so each
+  day's copy is kept: one row a day, never deleted. One source failing does not stop the others.
 - Each CSV's header is checked against the columns the ingestor reads, so an upstream rename fails
   the run loudly instead of silently zeroing a stat.
 - A health indicator reports ingest freshness. Liveness is a separate check, so a stalled pull
@@ -159,7 +161,7 @@ reviewed exceptions in `backend/.trivyignore.yaml`.
 - **Site:** [www.fantasykai.com](https://www.fantasykai.com), Next.js on Vercel.
 - **API:** `api.fantasykai.com`. Spring Boot, PostgreSQL, Redis and Caddy run in Docker Compose
   on an Oracle Cloud VM, with TLS terminated by Caddy.
-- **Data:** refreshed daily at 06:00 ET by the API's own scheduler.
+- **Data:** refreshed at 06:00 ET daily, and again each evening, by the API's own scheduler.
 - **Runbook:** [`deploy/README.md`](deploy/README.md) covers setup, redeploys with a tested
   rollback, and the acceptance checks in `deploy/acceptance.sh`. How the deployment was verified
   and what went wrong along the way: [`docs/deployment.md`](docs/deployment.md).

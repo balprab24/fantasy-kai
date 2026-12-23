@@ -3,7 +3,6 @@ package com.fantasykai.ingest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +25,11 @@ import org.springframework.stereotype.Component;
  * staleness check that ignored the calendar would sit DOWN for six months and
  * train everyone to ignore it.
  *
+ * <p><strong>In season every {@link Ingestor} is held to the limit, not just the newest run.</strong>
+ * Since V12 there are three schedules, and a dead evening pull would otherwise hide behind a
+ * healthy morning one while each day of Sleeper went unsaved. A source with no run at all counts
+ * as stopped, so a new one is DOWN from the deploy until its first pull.
+ *
  * <p><strong>Do not put this component behind a platform liveness probe.</strong>
  * A missed 06:00 ingest is degraded, not down -- the API still serves six
  * seasons correctly. {@code application.yml} defines a {@code liveness} health
@@ -38,6 +42,8 @@ public class IngestFreshnessHealthIndicator implements HealthIndicator {
     /**
      * One missed 06:00 is tolerated; two is a stopped pipeline. A laptop that
      * slept through one morning should not read the same as a broken job.
+     * Sleeper's longest normal gap also fits: Sunday 11:45 AM to Monday 8:00 PM
+     * is 32 hours 15 minutes.
      */
     private static final Duration STALE_AFTER = Duration.ofHours(36);
 
@@ -48,10 +54,12 @@ public class IngestFreshnessHealthIndicator implements HealthIndicator {
             """;
 
     private final JdbcTemplate jdbc;
+    private final List<String> expected;
     private final Clock clock;
 
-    public IngestFreshnessHealthIndicator(JdbcTemplate jdbc, Clock clock) {
+    public IngestFreshnessHealthIndicator(JdbcTemplate jdbc, List<Ingestor> ingestors, Clock clock) {
         this.jdbc = jdbc;
+        this.expected = ingestors.stream().map(Ingestor::source).toList();
         this.clock = clock;
     }
 
@@ -64,7 +72,7 @@ public class IngestFreshnessHealthIndicator implements HealthIndicator {
                 rs.getString("error")));
 
         Map<String, Object> details = new LinkedHashMap<>();
-        boolean inSeason = IngestProperties.inSeason(LocalDate.now(clock));
+        boolean inSeason = IngestProperties.inSeason(IngestProperties.today(clock));
         details.put("inSeason", inSeason);
 
         if (runs.isEmpty()) {
@@ -96,6 +104,18 @@ public class IngestFreshnessHealthIndicator implements HealthIndicator {
         if (inSeason && age.compareTo(STALE_AFTER) > 0) {
             details.put("reason", "no ingest in %d hours, in season".formatted(age.toHours()));
             return Health.down().withDetails(details).build();
+        }
+
+        if (inSeason) {
+            List<String> stopped = expected.stream()
+                    .filter(source -> runs.stream().noneMatch(run -> run.source().equals(source)
+                            && Duration.between(run.startedAt(), now).compareTo(STALE_AFTER) <= 0))
+                    .toList();
+            if (!stopped.isEmpty()) {
+                details.put("reason", "no run in %d hours, in season, for %s"
+                        .formatted(STALE_AFTER.toHours(), String.join(", ", stopped)));
+                return Health.down().withDetails(details).build();
+            }
         }
 
         return Health.up().withDetails(details).build();

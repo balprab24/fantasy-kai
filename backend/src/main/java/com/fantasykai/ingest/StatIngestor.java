@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  * that points are computed on demand.
  */
 @Component
-public class StatIngestor {
+public class StatIngestor implements Ingestor {
 
     static final String SOURCE = "nflverse.stats_player_week";
 
@@ -174,6 +174,12 @@ public class StatIngestor {
         this.jdbc = jdbc;
     }
 
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
     public IngestResult ingest(int season) {
         List<CSVRecord> records =
                 client.read("stats_player", "stats_player_week_%d.csv".formatted(season),

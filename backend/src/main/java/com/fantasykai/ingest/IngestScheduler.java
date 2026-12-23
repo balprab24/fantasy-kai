@@ -9,11 +9,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Daily in-season pull: the ingest, then next week's projections ({@link DailyPull}).
+ * The in-season schedule, in US Eastern ({@link DailyPull} says what each pull reads):
  *
- * <p>Daily rather than weekly on purpose: nflverse revises the current week
- * mid-week as corrections land, the upsert is idempotent, and a day-old number
- * is the difference between a useful waiver view and a stale one.
+ * <ul>
+ *   <li><strong>6:00 AM daily</strong> -- nflverse, then the projections. Daily rather than weekly
+ *       because nflverse revises the current week as corrections land.</li>
+ *   <li><strong>8:00 PM Monday to Saturday</strong> -- injuries, lines and Sleeper. Practice reports
+ *       come out in the afternoon.</li>
+ *   <li><strong>11:45 AM Sunday</strong> -- Sleeper's one call, after the inactives for the 1:00
+ *       games and before kickoff, instead of the evening.</li>
+ * </ul>
  */
 @Component
 @ConditionalOnProperty(prefix = "fantasykai.ingest", name = "scheduled-enabled", havingValue = "true")
@@ -31,11 +36,25 @@ public class IngestScheduler {
 
     @Scheduled(cron = "${fantasykai.ingest.cron}", zone = "America/New_York")
     public void pullCurrentSeason() {
-        LocalDate today = LocalDate.now(clock);
+        inSeason("daily", dailyPull::run);
+    }
+
+    @Scheduled(cron = "${fantasykai.ingest.evening-cron}", zone = "America/New_York")
+    public void pullEvening() {
+        inSeason("evening", dailyPull::evening);
+    }
+
+    @Scheduled(cron = "${fantasykai.ingest.sunday-cron}", zone = "America/New_York")
+    public void pullSunday() {
+        inSeason("Sunday", dailyPull::sunday);
+    }
+
+    private void inSeason(String name, Runnable pull) {
+        LocalDate today = IngestProperties.today(clock);
         if (!IngestProperties.inSeason(today)) {
-            log.debug("out of season on {}, skipping the daily pull", today);
+            log.debug("out of season on {}, skipping the {} pull", today, name);
             return;
         }
-        dailyPull.run();
+        pull.run();
     }
 }

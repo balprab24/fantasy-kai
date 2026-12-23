@@ -1,13 +1,11 @@
 package com.fantasykai.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.ProjectionDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.transaction.PlatformTransactionManager;
 
 class SleeperCrosswalkTests {
     private final ObjectMapper json = new ObjectMapper();
@@ -17,7 +15,7 @@ class SleeperCrosswalkTests {
     @BeforeEach void setup() {
         db = ProjectionDatabase.get();
         db.reset();
-        crosswalk = new SleeperCrosswalk(json, db.jdbc, null, mock(PlatformTransactionManager.class));
+        crosswalk = new SleeperCrosswalk(json, db.jdbc);
     }
 
     @Test void attachesBothIdsAndKeepsOtherIdsOnRepeat() throws Exception {

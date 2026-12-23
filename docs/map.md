@@ -26,26 +26,32 @@ files, migrations, rows) come from `./scripts/session-check.sh`.
 longer the only `@Bean` source outside `ingest`: `SecurityConfig` owns the chain and the CORS
 allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — that is Phase 11.
 
-#### `ingest/` — Phase 1 · 19 files
+#### `ingest/` — Phase 1
 
 | Class | Does |
 |---|---|
-| `IngestService` | Orchestrator. Sequences the six sources, wraps each in an `ingest_runs` row |
-| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms` |
+| `Ingestor` | One source, pulled for one season. Every one is under the freshness check |
+| `IngestService` | Orchestrator. Says which sources each pull reads and in what order, and wraps each in an `ingest_runs` row. One failing stops no other |
+| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections |
+| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
 | `GameIngestor` | `schedules/games.csv` → `games`. 18 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
-| `SleeperCrosswalk` | Sleeper API → `players.external_ids.sleeper`, matched on gsis id |
+| `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
+| `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
+| `SleeperIngestor` | Sleeper, once a day → `player_day` (`V12`), and hands the player file to the crosswalk. Enforces one player call a day |
+| `SleeperClient` | One bounded GET of a Sleeper JSON document |
+| `SleeperCrosswalk` | Sleeper's player file → `players.external_ids.sleeper`, matched by `PlayerMatcher` |
 | `CsvValues` | Null-safe typed accessors over a `CSVRecord`. **`shortValue` defaults to 0, `shortOrNull` doesn't** — the distinction matters |
 | `IntegrityChecks` | Post-ingest invariant: `player_game_stats.season/week` vs the joined game |
 | `IngestRunRecorder` | `start` / `succeed` / `skip` / `fail` writes to `ingest_runs` |
 | `IngestFreshnessHealthIndicator` | Reads `ingest_runs` back out as an actuator component. **DOWN means degraded, not dead** — which is why `application.yml` carries a `liveness` group for deploy probes |
 | `IngestProperties` | `@ConfigurationProperties` + the season-boundary maths |
-| `IngestScheduler` | `@Scheduled` daily in-season pull |
+| `IngestScheduler` | The three `@Scheduled` in-season pulls: 6:00 AM, 8:00 PM Monday to Saturday, 11:45 AM Sunday, all Eastern |
 | `BackfillRunner` | One-shot historical load, `backfill-on-startup=true` |
-| `IngestOnceRunner` | One-shot current-season pull, `once=true`; exits 0 or 1 |
+| `IngestOnceRunner` | One-shot current-season pull with Sleeper, `once=true`; exits 0 or 1 |
 | `IngestResult` · `IngestException` · `AssetNotPublishedException` | Result record and the two exception types. The 404 → `SKIPPED` path lives here |
 
 #### `scoring/` — Phase 2 · 12 files
@@ -332,7 +338,7 @@ scored before a page can be taken. That is the [§9 baseline](perf/baseline.md),
 | Add an endpoint | a controller in `api/`, a whitelist in `query/` for any new string param, and a handler in `ApiExceptionHandler` |
 | Add a request filter or sort | a **new whitelist enum** in `query/`. Never concatenate into SQL |
 | Change the schema | a new `V{n}` migration. Never edit an applied one. `ddl-auto` stays `validate` |
-| Add an ingest source | a new `*Ingestor` + a line in `IngestService.ingest()`. Reuse `NflverseClient` and `CsvValues` |
+| Add an ingest source | a new `Ingestor`, placed in the pulls that read it in `IngestService`. Reuse `NflverseClient` and `CsvValues`. Freshness covers it by itself |
 | Understand a perf number | [`perf/baseline.md`](perf/baseline.md) · reproduce with `scripts/perf-explain.sh` and `perf/rankings.js` |
 | Know why a type was chosen | the migration's own comment — every column carries its measured range |
 | Know what is true right now | `./scripts/session-check.sh` — it runs itself at session start. A `drift` row means a doc is wrong, including this one |

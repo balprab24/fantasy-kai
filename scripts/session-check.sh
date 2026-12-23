@@ -45,11 +45,11 @@ cd "$repo" || exit 70
 EXPECT_STAT_ROWS=114479     # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_PLAYERS=25066        # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_GAMES=1965           # baseline
-EXPECT_TESTS=546            # baseline
+EXPECT_TESTS=577            # baseline
 EXPECT_ENDPOINTS=26         # baseline (includes board/performance, projection, league, needs and version routes)
-EXPECT_MIGRATIONS=11         # baseline ("V1 … V11")
-EXPECT_BACKEND_FILES=142     # baseline
-EXPECT_FRONTEND_FILES=98    # baseline (.ts/.tsx under frontend/src)
+EXPECT_MIGRATIONS=12         # baseline ("V1 … V12")
+EXPECT_BACKEND_FILES=147     # baseline
+EXPECT_FRONTEND_FILES=107   # baseline (.ts/.tsx under frontend/src)
 EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xml enforcer
 
 # The deployed API's hostname, and it is deliberately empty until Phase 5d has
@@ -58,8 +58,9 @@ EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xm
 # look the same. Override for a staging host with FK_DEPLOY_HOST=... .
 DEPLOY_HOST="${FK_DEPLOY_HOST:-api.fantasykai.com}"   # docs/north-star.md §5d · deploy/README.md
 
-# Mirrors IngestFreshnessHealthIndicator.STALE_AFTER exactly. One missed 06:00
-# is a laptop that slept; two is a stopped pipeline. If that constant moves,
+# Mirrors IngestFreshnessHealthIndicator.STALE_AFTER, on the newest run only: the
+# indicator also holds each source to it, which a hand-refreshed mirror cannot pass.
+# One missed 06:00 is a laptop that slept; two is a stopped pipeline. If that constant moves,
 # move this one -- they are the same claim about the same table.
 STALE_AFTER_HOURS=36
 

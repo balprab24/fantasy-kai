@@ -55,7 +55,8 @@ docker compose exec postgres psql -U fantasykai -d fantasykai
 cd backend && ./mvnw spring-boot:run \
   -Dspring-boot.run.arguments=--fantasykai.ingest.backfill-on-startup=true
 
-# one-shot current-season pull (the same pull production runs daily at 06:00 ET)
+# one-shot current-season pull: production's 06:00 ET pull, plus Sleeper. It uses up the day's one
+# Sleeper player call for that database, so a second run the same day leaves Sleeper alone.
 ./scripts/ingest-once.sh
 
 # build the ingest jar AND record what it was built from. Use this, not a bare
@@ -80,7 +81,7 @@ VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against t
 # is the pipeline fresh?  /actuator/health shows the status only, to everyone
 # (application.yml: show-details: never), so `jq .components.ingestFreshness` prints null.
 # Read what the indicator reads instead: the latest run per source. It goes DOWN when a
-# source's latest run FAILED, or -- in season -- when the newest run is over 36 hours old.
+# source's latest run FAILED, or -- in season -- when any source has not run for 36 hours.
 docker compose exec postgres psql -U fantasykai -d fantasykai -c \
   "SELECT DISTINCT ON (source) source, status, started_at, error FROM ingest_runs ORDER BY source, started_at DESC"
 # production: run that query inside the prod compose file's postgres, on the VM, from the checkout
@@ -106,6 +107,29 @@ pieces, and that is the daily pull's entire justification**: on 2026-09-12, with
 played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate was published —
 1,041 read, **1,040 stored**. Before week 1 published at all, those runs correctly recorded
 `SKIPPED`. A weekly pull would have held a 13%-complete week 1 for days.
+
+**Since V12 there are three pulls** (`IngestScheduler`, all US Eastern, in season only):
+
+| When | Reads |
+|---|---|
+| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. Then the projections |
+| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
+| 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
+
+After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
+Sleeper fills `player_day`. A lost day of these cannot be pulled again.
+
+**Check on or after December 30, 2026: when does nflverse really update injuries?** Its schedule
+does not say, and a file that lands after Thursday's kickoff is no use for Thursday's games. Every
+fetch now logs the file's own `last_modified`. On the VM, from the checkout:
+
+```bash
+docker compose --env-file deploy/.env -f deploy/compose.prod.yml logs backend \
+  | grep 'injuries_2026.csv ok' | grep -o 'last_modified="[^"]*"' | sort | uniq -c
+```
+
+Recreating the backend container throws its logs away, so run this **before** any redeploy that
+week and keep the output. One reading so far: Wednesday, December 23, 17:01 UTC (12:01 PM Eastern).
 
 ## Spring Boot 3.5 is past open-source end of life
 
@@ -162,6 +186,12 @@ compares anything.
 
 ## Traps — each of these cost real time
 
+- **8:00 PM Eastern is already tomorrow in UTC, and the server runs in UTC.** A day taken from
+  `LocalDate.now(clock)` would file every evening pull under the next date, and on the last evening of
+  February under the next season. Use `IngestProperties.today(clock)`. `DailyHistoryTests` runs on a
+  UTC clock for this reason.
+- **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
+  2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.
 - **`def_sacks` is fractional.** A shared sack credits 0.5; 1,660 rows are non-integer. The column is `NUMERIC(4,1)`. `SMALLINT` would round 4.5 to 5 and silently corrupt the data.
 - **Nullable FK columns inside a `UNIQUE` constraint do not constrain.** Postgres treats NULLs as distinct, so `uq_games_matchup` admitted exact duplicate games until `home_team_id`/`away_team_id` were made `NOT NULL`. Proven by inserting a duplicate, not by reasoning.
