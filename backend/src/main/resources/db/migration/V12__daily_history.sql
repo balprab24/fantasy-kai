@@ -64,6 +64,11 @@ CREATE TABLE line_day (
 --
 -- Sleeper's strings are TEXT, with the longest seen in the comment. The vocabulary is not
 -- documented, and one longer word must not cost the whole day's rows.
+--
+-- rostered_pct and adds come from two other endpoints, and either can be down while the day is
+-- still saved. A list that was read always names somebody, so if a column is NULL on EVERY row of
+-- a day, that list was not read: ignore the column for that day. If it is NULL on some, those
+-- players were not listed.
 CREATE TABLE player_day (
     player_id              BIGINT      NOT NULL,
     seen_on                DATE        NOT NULL,

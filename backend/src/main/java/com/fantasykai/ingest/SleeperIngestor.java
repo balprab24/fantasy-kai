@@ -76,21 +76,27 @@ public class SleeperIngestor implements Ingestor {
     }
 
     /**
-     * Today's rows are stored, or today's call was made and failed. A SUCCESS with no rows is not
-     * counted: only the code before V12 could leave one, and on the day V12 is deployed it would
-     * otherwise cost the first day of history.
+     * Today's rows are stored. A SUCCESS without any does not count: only the code before V12
+     * could leave one, and on the day V12 is deployed it would cost the first day of history.
+     *
+     * @throws IngestException today's call was made and failed. It is not made again, and whoever
+     *         ran this has to hear that rather than see a clean exit
      */
     @Override
     public boolean spentToday() {
         LocalDate today = IngestProperties.today(clock);
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM player_day WHERE seen_on = ?)
-                    OR EXISTS (SELECT 1 FROM ingest_runs
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM ingest_runs
                                 WHERE source = ? AND status IN ('FAILED', 'RUNNING')
                                   AND started_at >= ? AND started_at < ?)
-                """, Boolean.class, today, SOURCE,
+                """, Boolean.class, SOURCE,
                 Timestamp.from(today.atStartOfDay(IngestProperties.EASTERN).toInstant()),
-                Timestamp.from(today.plusDays(1).atStartOfDay(IngestProperties.EASTERN).toInstant())));
+                Timestamp.from(today.plusDays(1).atStartOfDay(IngestProperties.EASTERN).toInstant())))) {
+            throw new IngestException("today's one Sleeper call already failed or did not finish;"
+                    + " it is not repeated until tomorrow (ingest_runs has the error)");
+        }
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM player_day WHERE seen_on = ?)", Boolean.class, today));
     }
 
     /** {@code rowsRead} is the players in Sleeper's file; {@code rowsUpserted} the {@code player_day} rows. */

@@ -237,7 +237,8 @@ prints no `Tomcat started`, and leaves no `backend-run` container.
 
 **It uses up the day's one Sleeper player call** (since `V12`). The evening pull then leaves Sleeper
 alone, and that day's `player_day` rows say what was true when you ran it. On a Sunday, run it after
-the 11:45 AM ET pull, or the 1:00 games' inactives are missed.
+the 11:45 AM ET pull, or the 1:00 games' inactives are missed. Run before about 8 AM ET, it also
+leaves more than 36 hours until the next Sleeper pull, so health goes DOWN the next day until then.
 
 `--no-deps` because Postgres and Redis are already up; `run --rm` so the one-shot
 does not become a second long-lived backend. `web-application-type=none` is the

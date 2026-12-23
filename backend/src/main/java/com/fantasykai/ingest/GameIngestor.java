@@ -164,7 +164,12 @@ public class GameIngestor implements Ingestor {
 
     @Override
     public IngestResult ingest(int season) {
-        return ingest(List.of(season));
+        IngestResult result = ingest(List.of(season));
+        if (result.rowsRead() == 0) {
+            // Nothing was refreshed, and LineDayIngestor would save yesterday's lines as today's.
+            throw new IngestException("the schedule lists no usable " + season + " game");
+        }
+        return result;
     }
 
     /** @param seasons the seasons to keep; the source file spans 1999-present */

@@ -215,7 +215,7 @@ timestamp.
 |---|---|---|---|---|
 | Player | both | `gsis_id` | `00-0036900` | The only join key: never a name, jersey or team. A blank id (2026: 6 roster rows) or one the player master lacks (26 rows) is skipped and logged |
 | Team | both | `team` | `CIN`, `LA` (Rams, as in the schedule) | The team that week; the projection's team since Slice 4 |
-| Week | both | `week`, `game_type` | `5`, `REG` / `WC` | Regular season only, weeks 1–18. The wild card is week 18 in 2020, so `game_type` decides |
+| Week | both | `week`, `game_type` | `5`, `REG` / `WC` | Regular season only, weeks 1–18; since V12 injuries are also stored for the playoffs (weeks 19–22), which nothing here reads. The wild card is week 18 in 2020, so `game_type` decides |
 | Roster status | roster | `status` | `ACT` `INA` `RES` `DEV` `CUT` `RET` `EXE` (+ rare `TRD` `TRC` `TRT`) | Membership, and reserve lists. One row per player per week; a bye team has no rows that week |
 | Roster detail | roster | `status_description_abbr` | `A01`, `R01`, `R48`, `P07` | Stored, never decides: it only refines `status` |
 | Game status | injuries | `report_status` | `Out` `Doubtful` `Questionable`, blank; `Note` (2024 only) | The week's designation. Pregame by nature: final Friday for a Sunday game |

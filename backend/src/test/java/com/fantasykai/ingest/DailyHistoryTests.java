@@ -352,6 +352,19 @@ class DailyHistoryTests {
         assertThat(lines("2026_16_TB_ATL")).as("the lines did not depend on it").hasSize(2);
     }
 
+    /** The same mistake without an error: both files arrive, empty but for the header. */
+    @Test
+    void anEmptyFileNeverSavesYesterdayAsTodayEither() {
+        at(WED_EVENING).ingestEvening();
+        serve(INJURIES, fixture("injuries_2026.csv").lines().findFirst().orElseThrow() + "\n");
+        serve(GAMES, fixture("games.csv").lines().findFirst().orElseThrow() + "\n");
+
+        assertThatThrownBy(() -> at(THU_MORNING).ingestCurrentSeason()).hasMessageContaining("no usable 2026 game");
+
+        assertThat(days("injury_day", barkley)).containsExactly(WEDNESDAY);
+        assertThat(lines("2026_16_TB_ATL")).hasSize(1);
+    }
+
     /** A week's history cannot be re-run, so an unrelated broken file must not cost a day of it. */
     @Test
     void aBrokenStatFileDoesNotCostTheDaysHistory() {
@@ -393,7 +406,8 @@ class DailyHistoryTests {
         assertThatThrownBy(() -> at(Instant.now()).ingestSleeper()).isInstanceOf(IngestException.class);
         statuses.remove(PLAYERS);
 
-        at(Instant.now()).ingestSleeper();
+        assertThatThrownBy(() -> at(Instant.now()).ingestSleeper())
+                .as("a retry by hand must not look like it worked").hasMessageContaining("already failed");
 
         assertThat(calls).containsEntry(PLAYERS, 1);
         assertThat(runs()).as("no SKIPPED row over the failure").containsEntry(SleeperIngestor.SOURCE, "FAILED");
