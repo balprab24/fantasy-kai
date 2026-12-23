@@ -391,21 +391,28 @@ by number still point at something written down:
   says no player photos or team logos and no red or green. The site hotlinks ESPN headshots and
   logos (owner decision 2026-10-20, `HEADSHOTS_ENABLED`) and colours the player view's heat tables
   green to red (also an owner decision). Its nav has no My Teams or Scoring, and both pages exist.
-  P4 needs an owner call on each before it starts.
+  P4 needs an owner call on each before it starts. **Decided 2026-12-23 (owner): My Teams and
+  Scoring stay in the nav**, so P4 adds them to `DESIGN.md`'s nav list. Photos, logos and heat
+  colours are still undecided. **Ask the owner before starting P4.**
 - **P9's `V16` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
   and PATs, and individual defensive stats that add up to a team line for everything but points
   and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).
   A second copy of 2020–2026 kicks can disagree with the first after a stat correction. P9 should
   say why it needs new tables (the 2015–2019 backfill may be the reason) or read the existing
-  columns.
+  columns. **Decided 2026-12-23 (owner): reuse the kicking and defense stats already stored, and
+  add only what is missing.**
 - **"The reasons always add up" and "one decimal" ([`DESIGN.md`](../DESIGN.md)) conflict on screen.**
   Rounded one at a time, the parts can miss the rounded total. In
   [`kai/design/source/Injuries.html`](kai/design/source/Injuries.html) 3 of 19 rows miss by 0.1 to
   0.2; Barkley shows 9.8 − 1.0 − 0.6 = 8.3. P6 and P7 need a display rule before they show parts.
+  **Decided 2026-12-23 (owner): the parts shown must add up to the total shown, and any leftover
+  goes in a small "other" part.**
 - **[`kai/data/venues.csv`](kai/data/venues.csv), P2's seed, fixes the roof per stadium.** nflverse
   records `roof` per game, and five of these stadiums can open: ARI is `open`, and ATL, DAL, HOU and
   IND are `closed`. P2 has to decide what a retractable roof means for "outdoor games only". The
-  HOU row also still says Reliant Stadium, which has been NRG Stadium since 2014.
+  HOU row also still says Reliant Stadium, which has been NRG Stadium since 2014. **Decided
+  2026-12-23 (owner): for those five stadiums, save the forecast, but count no weather unless the
+  roof is known to be open.**
 
 ### What Phase 3.5 found — and why it was worth doing first
 
