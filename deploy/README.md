@@ -307,8 +307,9 @@ curl -s https://api.<domain>/api/v1/version    # "commit" must be the SHA you ju
 119 s to build and 18 s from swap to healthy on 2026-09-29, of which the new JVM took ~12 s from
 container creation to *Started*. Caddy answers `502` while nothing listens — how long that window
 lasts from outside has not been measured.
-The pin check must still say **10.1.59** for Tomcat, and **2.21.7**, **4.1.137.Final**, **42.7.12** and
-**2.25.5** for the 2026-12-02 pins — docs/development.md, "Spring Boot 3.5 is past open-source end of life".
+The pin check must still say **10.1.63** for Tomcat (10.1.59 until 2026-12-23), and **2.21.7**,
+**4.1.137.Final**, **42.7.12** and **2.25.5** for the 2026-12-02 pins — docs/development.md, "Spring
+Boot 3.5 is past open-source end of life".
 
 **6. If the Caddyfile changed, recreate Caddy — never just reload it:**
 

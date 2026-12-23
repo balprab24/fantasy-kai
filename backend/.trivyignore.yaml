@@ -9,3 +9,8 @@ vulnerabilities:
   - id: CVE-2026-47890
     statement: "unreachable: no XSLT views, SSE emitters or view fragments in backend/src/main; fix needs Spring Boot 4"
     expired_at: 2027-03-01
+  - id: CVE-2026-47889
+    # Trivy files this one under spring-web only, so it cannot notice WebFlux or Jetty arriving:
+    # whoever adds either removes this entry.
+    statement: "unreachable: WebFlux cookies on Jetty lose SameSite, and the jar has neither; Spring MVC on Tomcat sends it (AuthTests pins SameSite=Strict); fix needs Spring Boot 4"
+    expired_at: 2027-03-01
