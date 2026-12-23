@@ -10,9 +10,22 @@ the handoff's §1 or §11 disagree, this file wins; those two sections are marke
 It exists for one reason: to make going off the rails **detectable** rather than gradual. Read §4
 before adding anything.
 
+**2026-12-23: five owner decisions and a new order after Phase 7 changed the pitch (§1), two
+invariants (§4), the trade calculator (§7), the K/DST gap (§8), what is not built (§9) and the
+roadmap (§10).** Each change is dated where it lands, with the text it replaced kept. The plan, the
+tests behind its numbers and the prompts that build it are in [`kai/`](kai/).
+
 ---
 
 ## 1. What this is
+
+**Changed 2026-12-23, by owner decision: every story has a number.** The product is what changed
+this week, priced in points: an injury, a betting line, a forecast or a role change becomes points
+for your team, and then a move to make. The scoring engine is how it works, not the pitch — it is
+what turns a story into a number under any league's rules. The plan is
+[`kai/plan.md`](kai/plan.md); the tests behind its numbers are [`kai/findings.md`](kai/findings.md).
+The pitch below, as written on 2026-09-07, is kept as history. The decision does not touch the
+three claims in it, so they still have to stay true.
 
 A free fantasy football tool that tells you **why**, not just what — and computes it for *your*
 league, not a generic 12-team PPR.
@@ -134,9 +147,10 @@ New, on top of the ones in [`architecture.md`](architecture.md).
 | **Store signal components, never a blended rank** | A rank is a function of (signals × recipe × league). Storing it freezes the recipe and turns a weight change into a backfill. §3.2 | never |
 | **Every ranked number carries its parts** — `ExplainedScore`, not `double` | "Why is he ranked here" *is* the product. If explanation is a UI afterthought it will end up absent, or worse, wrong. | never |
 | **Every external signal is optional; a ranking computes without it** | $0 budget, unlicensed sources, and ESPN *will* break mid-season. A missing signal must degrade the explanation, never 500 the endpoint. | never |
-| **A trade is valued in expected wins, never a per-player number** | A context-free player value is precisely the thing every basic calculator gets wrong. §7 | never |
+| **A trade is valued in expected wins — until the win model passes its bar, in the points a week it adds to each team's best lineup — and never as a per-player number** | A context-free player value is precisely the thing every basic calculator gets wrong. §7. **Amended 2026-12-23 by owner decision:** until then this row said expected wins with no exception. The bar is Brier ≤ 0.225 and a reliability slope in [0.8, 1.2] ([`perf/trade-calibration.md`](perf/trade-calibration.md)) | never |
 | **Third-party league data is fetched as the user, with the user's own credentials, and never redistributed or aggregated** | This is the line that separates legitimate league import from scraping someone's product. It is what makes ESPN import defensible under handoff §2's warning. | never |
 | **No expert rankings ingested, ever.** Consensus means **market** consensus | Handoff §0. Real drafts (FFC), real roster rates (Sleeper), real betting lines (nflverse). Legal, ethical, and it survives being asked how it works. | never |
+| **A report is our one-line note plus a link. Nobody else's text is stored or shown** | Owner decision 2026-12-23. A reporter's post or article is their work; ours is the note and the pointer to it. `report_link` (V17 in [`kai/plan.md`](kai/plan.md)) holds the source, author, time, URL and our note — never their words. It is the line above drawn around news as well as rankings, and X's terms require deleted posts to come down, which a stored copy would not | never |
 | **No paywall, no ads, no sportsbook links, no affiliate** | The product promise — and it keeps Apple guideline 5.3 (real-money gaming) out of scope entirely. | never |
 | **`player_game_stats` stays unindexed past its primary key** | Existing invariant, now at much higher risk: every new phase adds compute on top of an uncaptured baseline. | Phase 11 |
 
@@ -208,6 +222,16 @@ backtest to reject.
 
 ## 7. The trade calculator
 
+**Changed 2026-12-23, by owner decision.** Until the win model passes its pre-registered bar —
+Brier ≤ 0.225 and a reliability slope in [0.8, 1.2]; attempt 3 missed by 0.0007
+([`perf/trade-calibration.md`](perf/trade-calibration.md)) — a trade is valued by **the points a
+week it adds to each team's best lineup**: `LineupOptimizer` solves both teams before and after,
+for every remaining week, and the change is reported per week and on average, for both sides. It
+is still never a number attached to one player. For that interval this reverses two owner
+decisions of 2026-10-29 ([`research/2026-10-28-leagues-trades-plan.md`](research/2026-10-28-leagues-trades-plan.md)):
+that ΔEW is the headline (4), and that Trades ships only after the gate, with no fallback (5). The
+expected-wins design below is kept, unchanged: it replaces points a week once the model passes.
+
 > **A trade's value is not a number attached to a player. It is the change in your expected wins** —
 > given your roster, your starting slots, your scoring, and your remaining schedule.
 
@@ -247,6 +271,12 @@ Per the working agreement: report design gaps you are *not* fixing.
   flagged `unmodeled` in the explanation, rather than silently omitted from ΔEW. The usual defence —
   that K/DST week-to-week scoring is nearly uncorrelated — is *widely believed and not yet measured
   here*. Six seasons are already loaded; **measure it before relying on it.**
+  **Superseded 2026-12-23 by owner decision (§9):** kickers and defenses get their own stats,
+  projections and scoring, and a real slot in `LineupOptimizer` (roadmap P9), so the
+  positional-constant workaround is not built. The measurement is still owed here:
+  [`kai/findings.md`](kai/findings.md) puts a defense's season average at .10 for predicting next
+  week's points and its model at .29, but outside this repo's backtest harness, and P9 refits it in
+  the harness.
 - **`ScoringPosition` is a 4-constant whitelist** (QB/RB/WR/TE). League import introduces
   FLEX/SUPERFLEX/K/DST slot types that it cannot currently express.
 - **ESPN player mapping is already solved and nobody noticed.** `PlayerIngestor` packs `espn` into
@@ -285,7 +315,8 @@ Per the working agreement: report design gaps you are *not* fixing.
 | Anything real-money | Product promise, and it keeps Apple 5.3 out of scope |
 | Android | After iOS ships and is used |
 | Push notifications | Meaningless before the Expo app (Phase 10) |
-| K/DST **scoring rulesets** | Still deferred per handoff §6. §8 covers the lineup-optimizer workaround. |
+| ~~K/DST **scoring rulesets**~~ | ~~Still deferred per handoff §6. §8 covers the lineup-optimizer workaround.~~ **Reversed 2026-12-23 by owner decision:** kickers and defenses get stats, projections and scoring (roadmap P9). |
+| A college-stats model for rookies | Owner decision 2026-12-23. Once the draft pick is known, college stats added almost nothing in [`kai/findings.md`](kai/findings.md) ("Rookies"): share of points explained went 28.1% → 28.6% for receivers and 42.4% → 43.8% for backs. Tight ends moved more, 30.8% → 37.5%, on few players. Measured outside this repo's harness. Rookies get a report built on draft pick and open work instead (roadmap P10). |
 
 ---
 
@@ -296,6 +327,13 @@ Supersedes handoff §11 from Phase 4 onward. Phases 0–3 keep their numbers and
 **From Phase 5 on, every phase ships its own slice of UI.** There is no monolithic frontend phase —
 a product you can't open is not one you'll use, and this only gets built if it gets used.
 
+**From 2026-12-23 the rows after Phase 7 follow the order in [`kai/plan.md`](kai/plan.md) (owner
+decision).** P*n* is prompt *n* in [`kai/prompts.md`](kai/prompts.md), one PR unless the prompt
+says more; prompt 0 put the plan in the repo, and prompt 3 is row 11.5. They are numbered P*n*, not
+8, 9, 10, because code comments and docs still cite Phases 8–11 by their old meaning — those rows
+are kept below the table. If time gets short, protect P0 to P2 and P5; the rest can slip, and a day
+of injuries, lines and forecasts not saved cannot be got back.
+
 | # | Phase | Ships | Status |
 |---|---|---|---|
 | 0–3 | Foundation · Ingestion · Scoring · Read API | see handoff §11 | ✅ |
@@ -305,11 +343,76 @@ a product you can't open is not one you'll use, and this only gets built if it g
 | **5** | **Auth + web shell** | **5a/5b shipped.** Handoff §8 in full, all twelve rows — Argon2id, JWT, rotating refresh, Bucket4j, `@PreAuthorize`, `@Valid`, HSTS, Dependabot. First write endpoints (`POST/PUT/DELETE /scoring-profiles`). Next.js 16 (see 5c): login, rankings table, player detail, profile switcher, public landing page. Attribution footer. **End of phase = a deployed site you can log into. Brief below.** | ✅ **5a–5d done — live at `www.fantasykai.com` 2026-09-23.** 10/11 acceptance checks since the 2026-09-29 redeploy closed 4c; 4b owed. See [`deployment.md`](deployment.md) |
 | 6 | Projections | `player_week_projection`, `ProjectionEngine`, `ExplainedScore`, backtest + published MAE. The heart of "valid reasons for ranking." **V1 is next week only, with expected bonuses; `SignalKey` moved to Phase 9** — brief below | ⬅ **in progress** — owner decision 2026-10-08, ahead of 11.5. **Slice 1 (6a + 6b, the backtest) done 2026-10-09:** model v1 beats the best baseline by 2.7% on 2025 (CI below 0), short of the pre-registered 3%, so **v1 does not ship**. Next is an experiment, not infrastructure: [`perf/projection-accuracy.md`](perf/projection-accuracy.md) |
 | 7 | League import | `LeagueProvider` interface. **Sleeper first** (a username, no secret; owner decision 2026-10-28, reversing "ESPN first"), then ESPN public leagues, then ESPN private with cookies stored encrypted only on opt-in, then Yahoo OAuth — the order and contracts are in [`research/2026-10-28-leagues-trades-plan.md`](research/2026-10-28-leagues-trades-plan.md) Part B. Sleeper `scoring_settings` → `Ruleset`, auto-creating your profile; ESPN `mSettings.scoringItems` the same in S4. Manual ruleset builder as the fallback for when a platform breaks — because one will. | Sleeper built (S1) |
-| 8 | Roster tools | `LineupOptimizer`, `SeasonSimulator`, `TradeEvaluator`, `WaiverBoard`. §7 made real. | |
-| 9 | Consensus board | FFC ADP ingest + `player_adp` + Sleeper `owned%`/trending → the market board (a members' board since 2026-09-28, §2; it was "the logged-out top 100"). In-season it's rest-of-season; **August 2027 it becomes the draft board** with no rework. | |
-| 10 | iOS (Expo) | ~Nov. Same REST API. Native navigation + push — a webview wrapper fails Apple guideline 4.2 (minimum functionality). | |
-| 11.5 | **Spring Boot 3.5 → 4** | **Now a security obligation with a date on it, not a nicety.** This row said "3.5.16 is the head of its line and current" until 2026-09-21. It is the head of its line **because the line ended**: per [Spring's support policy](https://spring.io/support-policy/), **3.5's OSS support ended 2026-06-30 and 3.5.16 (2026-06-25) was the last OSS release**. Commercial support runs to 2032; free patches do not exist. Consequence already felt — the parent manages Tomcat **10.1.55**, which sits inside the affected range of **all 19 CVEs** fixed in 10.1.56/57/59, four rated Important, and there will never be a 3.5.17 to bump it. `pom.xml` now pins `<tomcat.version>10.1.59</tomcat.version>` as a **stopgap**: it works only for dependencies the parent exposes as a property, and it does nothing about Spring Framework or Spring Security themselves. **The first build blocker is still the one measured twice** — PR #11 and PR #21 both die before a test runs, because Boot 4's `spring-boot-dependencies` no longer manages `org.testcontainers:postgresql` or `:junit-jupiter`, which `pom.xml` declares version-less, so the POM does not parse. Testcontainers BOM or explicit versions, and that is only the error the build reaches *first*. **Do not let 5d slip behind this, and do not let this slip behind the perf pass.** | ⬅ **overdue** — and sequenced **after Phase 6** by owner decision on 2026-10-08. The end-of-life risk above is unchanged and keeps accruing while it waits |
-| 11 | Perf pass | Cache → matview → indexes, measuring after each. **Order survives Phase 3.5's finding, expected magnitudes do not** — the matview and index attack the dominant cost (the scan), so they should beat §9's prediction rather than trail it. Sample Postgres CPU, not just the JVM's. Plus the trade simulator as a second endpoint for the ruleset-hash cache. | |
+| **P1** | **Save it before it's gone** | `V12`: `injury_day`, `line_day` and `player_day`, plus `injury_report.practice_injury` — the body part, which `report_primary_injury` leaves blank until the final report. After each pull, that day's injuries and lines are copied: one row a day, never deleted. A Sleeper ingestor for `player_day` (depth chart order, injury status, practice participation, rostered %, adds) on one `/v1/players/nfl` call a day. The `Ingestor` interface §8 asks for. A pull at 8 PM ET Monday to Saturday for injuries, lines and Sleeper, and Sleeper at 11:45 AM Sunday. **Deploy the same day: nothing is saved until the API runs it.** | ⬅ **next** — before week 17 |
+| **P2** | Forecasts | `V13`: `venues`, seeded from [`kai/data/venues.csv`](kai/data/venues.csv), and `game_forecast` from weather.gov — outdoor US games in the next seven days, kickoff to three hours after. Each issued forecast is a new row, never changed. Pulled at 6 AM, noon and 6 PM ET, and 10 AM Sunday. No forecast is normal and blocks nothing. Deploy after | before week 17 |
+| 11.5 | **Spring Boot 3.5 → 4** | **Now a security obligation with a date on it, not a nicety.** This row said "3.5.16 is the head of its line and current" until 2026-09-21. It is the head of its line **because the line ended**: per [Spring's support policy](https://spring.io/support-policy/), **3.5's OSS support ended 2026-06-30 and 3.5.16 (2026-06-25) was the last OSS release**. Commercial support runs to 2032; free patches do not exist. Consequence already felt — the parent manages Tomcat **10.1.55**, which sits inside the affected range of **all 19 CVEs** fixed in 10.1.56/57/59, four rated Important, and there will never be a 3.5.17 to bump it. `pom.xml` now pins `<tomcat.version>10.1.63</tomcat.version>` (10.1.59 until 2026-12-23, #123) as a **stopgap**: it works only for dependencies the parent exposes as a property, and it does nothing about Spring Framework or Spring Security themselves. **The first build blocker is still the one measured twice** — PR #11 and PR #21 both die before a test runs, because Boot 4's `spring-boot-dependencies` no longer manages `org.testcontainers:postgresql` or `:junit-jupiter`, which `pom.xml` declares version-less, so the POM does not parse. Testcontainers BOM or explicit versions, and that is only the error the build reaches *first*. **Do not let 5d slip behind this, and do not let this slip behind the perf pass.** | ⬅ **overdue** — and sequenced **after Phase 6** by owner decision on 2026-10-08. The end-of-life risk above is unchanged and keeps accruing while it waits. **2026-12-23: now P3, January 2027** — after P1 and P2, ahead of the new look (owner decision). |
+| **P4** | The new look | [`DESIGN.md`](../DESIGN.md)'s tokens in `globals.css`; Mona Sans and the zero font self-hosted, with `csp.ts` as strict as it is; the shared pieces (Beam, PracticeLamp, OddsFork, WeekLamps, Segmented, DetailPanel, the nav, the phone tab bar). Every current page restyled, keeping every feature, URL parameter and the player overlay. No new pages. Frontend only. **Until P4 merges, `DESIGN.md` describes the target and the live site still follows the one it replaced (`git show 738040a:DESIGN.md`)** | January 2027 |
+| **P5** | **Injury odds** | An `injuries` mode in `scripts/backtest.sh` — fit 2015–2024, choose on 2025, test once on 2026 — against a bar committed before the test: each practice group within 5 points of what happened, and a Brier score at least 40% below always guessing the average. Rates frozen as versioned JSON, by body part and last practice. Next man up as a multiplier on his stat line, never points. `V14`: `player_week_call`, locked at kickoff. `GET /api/v1/injuries`. **A miss is published to `docs/perf` and stops the phase; nothing is tuned until it passes** | January 2027 |
+| **P6** | Injuries page | The first new page, on `GET /api/v1/injuries`: odds now and after each kind of practice, practice by day, the next man up, and our note with the official report's link | January 2027 |
+| **P7** | Lines, weather and roles in every projection | `V15`: `player_week_signal` — one multiplier on the stat line per player, week and signal (line, weather, back, teammate), with the inputs behind it, never points. A signal's points are the score after it minus the score before it, in a fixed order, so the parts add up under every ruleset. Refit 2015–2024, choose on 2025, test once on 2026, against a bar committed first: no position worse, and players a signal touches at least 2% better. The depth chart keeps a healthy backup quarterback off the board. A missing line or forecast skips its signal and says so | February–March 2027 |
+| **P8** | Games, Rankings and Player pages | `GET /api/v1/games` (each team's expected score, the line, the latest forecast, the players who change most) and the Games page with the stadium map; Rankings and Player in the new look, keeping every scoring profile, filter, URL parameter and the player overlay. Three PRs | February–March 2027 |
+| **P9** | Kickers and defenses | `V16`: kicker and defense stats and projection tables, backfilled 2015–2026 from nflverse; `player_game_stats` untouched. Raw stats projected and scored on read under each league's Sleeper settings, or Sleeper's defaults; points allowed taken as a spread around the opponent's expected score, so any tier table works. A season-by-season backtest from 2018 against a bar committed first. A real slot in `LineupOptimizer`. `GET /api/v1/streamers` and its page. Reverses §9 | February–March 2027 |
+| **P10** | Rookies | `V17`: `player_draft` and `report_link`. Open work computed on read. Starter odds by draft slot and the week-by-week curve, frozen as versioned JSON. `GET /api/v1/rookies` and its page. Next year's class from CollegeFootballData, labelled a list, not a ranking. No college-stats model (§9) | before the draft, April 29, 2027 |
+| **P11** | Moves, waivers and This week | For a member's league: the best lineup, then the free player, kicker or defense that adds the most, then the next with the first one added, until a move adds under a point — each with who he replaces, both numbers and the reasons. `GET /leagues/{id}/moves` and `/waivers`; the This week and Waivers pages. Three PRs | May–July 2027 |
+| **P12** | Trades | `POST /api/v1/leagues/{id}/trades/evaluate`: both teams' best lineups solved before and after for every remaining week, the change per week and on average for both sides (§7, 2026-12-23), and up to four trades that help both, the search capped from a measurement on the server. The Trades page, with the trade in the URL. Never a value beside a single player | May–July 2027 |
+| **P13** | Track record, then the landing page | `GET /api/v1/record` grades every locked call against what happened — what didn't work included, nothing typed in by hand. Then the landing, sign-up and link preview: a section only for a feature that is live, and every number traced to the record or [`kai/findings.md`](kai/findings.md). Two PRs | August 2027 |
+| **P14** | Preseason dry run | Replay 2026 week 16 pull by pull from our own tables, and rank, with evidence, every number that changed, anything late, missing or wrong, response times while a pull runs, and what each source going down does. Fixes nothing | August 2027 |
+
+**Rows 8–11 as they stood until 2026-12-23**, kept so that the code comments and docs that cite them
+by number still point at something written down:
+
+| # | Phase | Ships |
+|---|---|---|
+| 8 | Roster tools | `LineupOptimizer`, `SeasonSimulator`, `TradeEvaluator`, `WaiverBoard`. §7 made real. |
+| 9 | Consensus board | FFC ADP ingest + `player_adp` + Sleeper `owned%`/trending → the market board (a members' board since 2026-09-28, §2; it was "the logged-out top 100"). In-season it's rest-of-season; **August 2027 it becomes the draft board** with no rework. |
+| 10 | iOS (Expo) | ~Nov. Same REST API. Native navigation + push — a webview wrapper fails Apple guideline 4.2 (minimum functionality). |
+| 11 | Perf pass | Cache → matview → indexes, measuring after each. **Order survives Phase 3.5's finding, expected magnitudes do not** — the matview and index attack the dominant cost (the scan), so they should beat §9's prediction rather than trail it. Sample Postgres CPU, not just the JVM's. Plus the trade simulator as a second endpoint for the ruleset-hash cache. |
+
+**What the new order leaves open** — written down now rather than discovered later:
+
+- **No prompt schedules the perf pass (old 11), iOS (old 10) or the market-consensus board (old 9).**
+  `player_game_stats`' no-index invariant (§4, [`architecture.md`](architecture.md)) still expires at
+  "Phase 11", which now has no date. [`kai/plan.md`](kai/plan.md) lists Fantasy Football Calculator
+  as a source for August drafts, but no prompt ingests it.
+- **Of old 8, `LineupOptimizer` and `RestOfSeason` exist (`leagues/`); `TradeEvaluator`,
+  `WaiverBoard` and `SeasonSimulator` do not.** P11 and P12 cover moves, waivers and trades. No
+  prompt names `SeasonSimulator`.
+- **P7 is the first table of signals.** The Phase 6 brief moved `SignalKey` to Phase 9, and §3.3
+  and [`architecture.md`](architecture.md) make it the only place a blendable signal is named.
+  Whether P7's four multipliers are `SignalKey`'s is for P7 to settle against that invariant, not to
+  drift into.
+- **P9 adds scorable stats that `StatKey` does not name** — kicks by distance, team sacks and
+  takeaways, points allowed. [`architecture.md`](architecture.md) makes `StatKey` the only place a
+  scorable stat is named, so P9 has to settle how kicker and defense stats meet that rule before
+  `V16` is written.
+- **§7 still ranks waivers by ΔEW.** P11 ranks moves by the points they add to the best lineup, and
+  no owner decision covers waivers yet; the 2026-12-23 one covers trades.
+- **The new `DESIGN.md` forbids things the live site ships, and P4 says keep every feature.** It
+  says no player photos or team logos and no red or green. The site hotlinks ESPN headshots and
+  logos (owner decision 2026-10-20, `HEADSHOTS_ENABLED`) and colours the player view's heat tables
+  green to red (also an owner decision). Its nav has no My Teams or Scoring, and both pages exist.
+  P4 needs an owner call on each before it starts. **Decided 2026-12-23 (owner): My Teams and
+  Scoring stay in the nav**, so P4 adds them to `DESIGN.md`'s nav list. Photos, logos and heat
+  colours are still undecided. **Ask the owner before starting P4.**
+- **P9's `V16` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
+  and PATs, and individual defensive stats that add up to a team line for everything but points
+  and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).
+  A second copy of 2020–2026 kicks can disagree with the first after a stat correction. P9 should
+  say why it needs new tables (the 2015–2019 backfill may be the reason) or read the existing
+  columns. **Decided 2026-12-23 (owner): reuse the kicking and defense stats already stored, and
+  add only what is missing.**
+- **"The reasons always add up" and "one decimal" ([`DESIGN.md`](../DESIGN.md)) conflict on screen.**
+  Rounded one at a time, the parts can miss the rounded total. In
+  [`kai/design/source/Injuries.html`](kai/design/source/Injuries.html) 3 of 19 rows miss by 0.1 to
+  0.2; Barkley shows 9.8 − 1.0 − 0.6 = 8.3. P6 and P7 need a display rule before they show parts.
+  **Decided 2026-12-23 (owner): the parts shown must add up to the total shown, and any leftover
+  goes in a small "other" part.**
+- **[`kai/data/venues.csv`](kai/data/venues.csv), P2's seed, fixes the roof per stadium.** nflverse
+  records `roof` per game, and five of these stadiums can open: ARI is `open`, and ATL, DAL, HOU and
+  IND are `closed`. P2 has to decide what a retractable roof means for "outdoor games only". The
+  HOU row also still says Reliant Stadium, which has been NRG Stadium since 2014. **Decided
+  2026-12-23 (owner): for those five stadiums, save the forecast, but count no weather unless the
+  roof is known to be open.**
 
 ### What Phase 3.5 found — and why it was worth doing first
 

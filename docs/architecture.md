@@ -28,9 +28,10 @@ Full PPR, half PPR, standard and TE premium stop being three code paths and beco
 | `SignalKey` is the only place a blendable signal is named | Same three-jobs trick as `StatKey`, one level up: recipe allowlist, dot-product index, signals-table column name. north-star §3.3 | never |
 | **Every ranked number carries its parts** — `ExplainedScore`, not `double` | "Why is he ranked here" *is* the product. Explanation bolted on afterwards ends up absent or wrong. | never |
 | Every external signal is optional; a ranking computes without it | $0 budget, unlicensed sources, and ESPN will break mid-season. Degrade the explanation, never 500 the endpoint. | never |
-| A trade is valued in **expected wins**, never a per-player number | A context-free player value is exactly what every basic calculator gets wrong. north-star §7 | never |
+| A trade is valued in **expected wins** — until the win model passes its bar, in **the points a week it adds to each team's best lineup** — never a per-player number | A context-free player value is exactly what every basic calculator gets wrong. north-star §7. The interim is an owner decision of 2026-12-23; until then this row said expected wins with no exception | never |
 | Third-party league data is fetched **as the user, with their own credentials**, never redistributed or aggregated | The line that separates legitimate league import from scraping. It is what makes ESPN import defensible. | never |
 | **No expert rankings ingested, ever** — consensus means *market* consensus | Real drafts (FFC), real roster rates (Sleeper), real lines (nflverse). Handoff §0. | never |
+| **A report is our one-line note plus a link** — nobody else's text is stored or shown | Their post is their work; we keep the source, author, time and URL. Owner decision 2026-12-23, north-star §4 | never |
 | No paywall, no ads, no sportsbook links, no affiliate | The product promise — and it keeps Apple guideline 5.3 out of scope entirely. | never |
 
 ## Code map
