@@ -49,8 +49,16 @@
               unzip -l target/backend-0.0.1-SNAPSHOT.jar | grep tomcat-embed-core
 
           A stopgap. The fix is Boot 4, north-star section 10 row 11.5.
+
+          2026-12-23: 10.1.63, up from 10.1.59. On 2026-12-22 Trivy reported
+          CVE-2026-118028 against 10.1.59 (CRITICAL to Trivy, Important to Apache:
+          RewriteValve [F]/[G]/[R] rule matches do not stop processing), fixed in
+          10.1.62. Apache's page, read 2026-12-23, lists 46 advisories fixed in
+          10.1.60 to 10.1.63, and 44 of them affect 10.1.59. 18 are fixed only in
+          10.1.63, and a Trivy scan of a 10.1.62 jar flagged none of them. So the
+          pin follows Apache's page, not the gate: a green scan is not a current pin.
         -->
-        <tomcat.version>10.1.59</tomcat.version>
+        <tomcat.version>10.1.63</tomcat.version>
 
         <!--
           Four more security pins, for the same reason as Tomcat's: the versions

@@ -122,16 +122,23 @@ and never from *"is the thing we are reverting to still supported"*. Both questi
 one got asked.
 
 **What the pin buys, and what it does not.** `pom.xml` now carries
-`<tomcat.version>10.1.59</tomcat.version>`, ahead of the parent, because Boot 3.5.16 manages Tomcat
-**10.1.55** and — reading Apache's own affected ranges — 10.1.55 sits inside **every advisory fixed
-in 10.1.56, 10.1.57 and 10.1.59**: 19 CVEs, four rated Important. Most are very likely unreachable
-here (Spring Security rather than a Tomcat realm; no RewriteValve, DIGEST, FORM auth, WebSocket or
-clustering), but "very likely unreachable" is a judgement about today's code and the pin costs one
-line. **Verify a pin took rather than trusting that it was declared:**
+`<tomcat.version>10.1.63</tomcat.version>` (10.1.59 until 2026-12-23), ahead of the parent,
+because Boot 3.5.16 manages Tomcat **10.1.55** and — reading Apache's own affected ranges — 10.1.55
+sits inside **every advisory fixed in 10.1.56, 10.1.57 and 10.1.59**: 19 CVEs, four rated
+Important. Most are very likely unreachable here (Spring Security rather than a Tomcat realm; no
+RewriteValve, DIGEST, FORM auth, WebSocket or clustering), but "very likely unreachable" is a
+judgement about today's code and the pin costs one line. **Verify a pin took rather than trusting that it was declared:**
 
 ```bash
-unzip -l backend/target/backend-0.0.1-SNAPSHOT.jar | grep tomcat-embed-core   # must say 10.1.59
+unzip -l backend/target/backend-0.0.1-SNAPSHOT.jar | grep tomcat-embed-core   # must say 10.1.63
 ```
+
+**10.1.59 → 10.1.63, 2026-12-23, and a green gate is not a current pin.** The Vulnerability scan
+went red on 2026-12-22 on CVE-2026-118028, a RewriteValve advisory fixed in 10.1.62. Apache's page,
+read the next day, lists **46 advisories fixed in 10.1.60–10.1.63, and 44 of them affect 10.1.59**.
+18 are fixed only in 10.1.63, and a Trivy scan of a 10.1.62 jar flagged none of them, so the gate
+alone would have moved the pin to a version Apache already knew was affected. When a pin moves,
+read [Apache's own list](https://tomcat.apache.org/security-10.html), not just the scan.
 
 **Four more pins, 2026-12-02**, through the parent's own properties: `jackson-bom` 2.21.7,
 `netty` 4.1.137.Final, `postgresql` 42.7.12 and `log4j2` 2.25.5. Each is the first release that
