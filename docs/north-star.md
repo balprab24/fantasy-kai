@@ -316,7 +316,7 @@ Per the working agreement: report design gaps you are *not* fixing.
 | Android | After iOS ships and is used |
 | Push notifications | Meaningless before the Expo app (Phase 10) |
 | ~~K/DST **scoring rulesets**~~ | ~~Still deferred per handoff §6. §8 covers the lineup-optimizer workaround.~~ **Reversed 2026-12-23 by owner decision:** kickers and defenses get stats, projections and scoring (roadmap P9). |
-| A college-stats model for rookies | Owner decision 2026-12-23. Once the draft pick is known, college stats added almost nothing in [`kai/findings.md`](kai/findings.md) ("Rookies"): share of points explained went 28.1% → 28.6% for receivers and 42.4% → 43.8% for backs. Tight ends moved more, 30.8% → 37.5%, on few players. Rookies get a report built on draft pick and open work instead (roadmap P10). |
+| A college-stats model for rookies | Owner decision 2026-12-23. Once the draft pick is known, college stats added almost nothing in [`kai/findings.md`](kai/findings.md) ("Rookies"): share of points explained went 28.1% → 28.6% for receivers and 42.4% → 43.8% for backs. Tight ends moved more, 30.8% → 37.5%, on few players. Measured outside this repo's harness. Rookies get a report built on draft pick and open work instead (roadmap P10). |
 
 ---
 
@@ -331,7 +331,7 @@ a product you can't open is not one you'll use, and this only gets built if it g
 decision).** P*n* is prompt *n* in [`kai/prompts.md`](kai/prompts.md), one PR unless the prompt
 says more; prompt 0 put the plan in the repo, and prompt 3 is row 11.5. They are numbered P*n*, not
 8, 9, 10, because code comments and docs still cite Phases 8–11 by their old meaning — those rows
-are kept below the table. If school gets heavy, protect P0 to P2 and P5; the rest can slip, and a day
+are kept below the table. If time gets short, protect P0 to P2 and P5; the rest can slip, and a day
 of injuries, lines and forecasts not saved cannot be got back.
 
 | # | Phase | Ships | Status |
@@ -346,7 +346,7 @@ of injuries, lines and forecasts not saved cannot be got back.
 | **P1** | **Save it before it's gone** | `V12`: `injury_day`, `line_day` and `player_day`, plus `injury_report.practice_injury` — the body part, which `report_primary_injury` leaves blank until the final report. After each pull, that day's injuries and lines are copied: one row a day, never deleted. A Sleeper ingestor for `player_day` (depth chart order, injury status, practice participation, rostered %, adds) on one `/v1/players/nfl` call a day. The `Ingestor` interface §8 asks for. A pull at 8 PM ET Monday to Saturday for injuries, lines and Sleeper, and Sleeper at 11:45 AM Sunday. **Deploy the same day: nothing is saved until the API runs it.** | ⬅ **next** — before week 17 |
 | **P2** | Forecasts | `V13`: `venues`, seeded from [`kai/data/venues.csv`](kai/data/venues.csv), and `game_forecast` from weather.gov — outdoor US games in the next seven days, kickoff to three hours after. Each issued forecast is a new row, never changed. Pulled at 6 AM, noon and 6 PM ET, and 10 AM Sunday. No forecast is normal and blocks nothing. Deploy after | before week 17 |
 | 11.5 | **Spring Boot 3.5 → 4** | **Now a security obligation with a date on it, not a nicety.** This row said "3.5.16 is the head of its line and current" until 2026-09-21. It is the head of its line **because the line ended**: per [Spring's support policy](https://spring.io/support-policy/), **3.5's OSS support ended 2026-06-30 and 3.5.16 (2026-06-25) was the last OSS release**. Commercial support runs to 2032; free patches do not exist. Consequence already felt — the parent manages Tomcat **10.1.55**, which sits inside the affected range of **all 19 CVEs** fixed in 10.1.56/57/59, four rated Important, and there will never be a 3.5.17 to bump it. `pom.xml` now pins `<tomcat.version>10.1.59</tomcat.version>` as a **stopgap**: it works only for dependencies the parent exposes as a property, and it does nothing about Spring Framework or Spring Security themselves. **The first build blocker is still the one measured twice** — PR #11 and PR #21 both die before a test runs, because Boot 4's `spring-boot-dependencies` no longer manages `org.testcontainers:postgresql` or `:junit-jupiter`, which `pom.xml` declares version-less, so the POM does not parse. Testcontainers BOM or explicit versions, and that is only the error the build reaches *first*. **Do not let 5d slip behind this, and do not let this slip behind the perf pass.** | ⬅ **overdue** — and sequenced **after Phase 6** by owner decision on 2026-10-08. The end-of-life risk above is unchanged and keeps accruing while it waits. **2026-12-23: now P3, January 2027** — after P1 and P2, ahead of the new look (owner decision). |
-| **P4** | The new look | [`DESIGN.md`](../DESIGN.md)'s tokens in `globals.css`; Mona Sans and the zero font self-hosted, with `csp.ts` as strict as it is; the shared pieces (Beam, PracticeLamp, OddsFork, WeekLamps, Segmented, DetailPanel, the nav, the phone tab bar). Every current page restyled, keeping every feature, URL parameter and the player overlay. No new pages. Frontend only | January 2027 |
+| **P4** | The new look | [`DESIGN.md`](../DESIGN.md)'s tokens in `globals.css`; Mona Sans and the zero font self-hosted, with `csp.ts` as strict as it is; the shared pieces (Beam, PracticeLamp, OddsFork, WeekLamps, Segmented, DetailPanel, the nav, the phone tab bar). Every current page restyled, keeping every feature, URL parameter and the player overlay. No new pages. Frontend only. **Until P4 merges, `DESIGN.md` describes the target and the live site still follows the one it replaced (`git show 738040a:DESIGN.md`)** | January 2027 |
 | **P5** | **Injury odds** | An `injuries` mode in `scripts/backtest.sh` — fit 2015–2024, choose on 2025, test once on 2026 — against a bar committed before the test: each practice group within 5 points of what happened, and a Brier score at least 40% below always guessing the average. Rates frozen as versioned JSON, by body part and last practice. Next man up as a multiplier on his stat line, never points. `V14`: `player_week_call`, locked at kickoff. `GET /api/v1/injuries`. **A miss is published to `docs/perf` and stops the phase; nothing is tuned until it passes** | January 2027 |
 | **P6** | Injuries page | The first new page, on `GET /api/v1/injuries`: odds now and after each kind of practice, practice by day, the next man up, and our note with the official report's link | January 2027 |
 | **P7** | Lines, weather and roles in every projection | `V15`: `player_week_signal` — one multiplier on the stat line per player, week and signal (line, weather, back, teammate), with the inputs behind it, never points. A signal's points are the score after it minus the score before it, in a fixed order, so the parts add up under every ruleset. Refit 2015–2024, choose on 2025, test once on 2026, against a bar committed first: no position worse, and players a signal touches at least 2% better. The depth chart keeps a healthy backup quarterback off the board. A missing line or forecast skips its signal and says so | February–March 2027 |
@@ -387,6 +387,25 @@ by number still point at something written down:
   `V16` is written.
 - **§7 still ranks waivers by ΔEW.** P11 ranks moves by the points they add to the best lineup, and
   no owner decision covers waivers yet; the 2026-12-23 one covers trades.
+- **The new `DESIGN.md` forbids things the live site ships, and P4 says keep every feature.** It
+  says no player photos or team logos and no red or green. The site hotlinks ESPN headshots and
+  logos (owner decision 2026-10-20, `HEADSHOTS_ENABLED`) and colours the player view's heat tables
+  green to red (also an owner decision). Its nav has no My Teams or Scoring, and both pages exist.
+  P4 needs an owner call on each before it starts.
+- **P9's `V16` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
+  and PATs, and individual defensive stats that add up to a team line for everything but points
+  and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).
+  A second copy of 2020–2026 kicks can disagree with the first after a stat correction. P9 should
+  say why it needs new tables (the 2015–2019 backfill may be the reason) or read the existing
+  columns.
+- **"The reasons always add up" and "one decimal" ([`DESIGN.md`](../DESIGN.md)) conflict on screen.**
+  Rounded one at a time, the parts can miss the rounded total. In
+  [`kai/design/source/Injuries.html`](kai/design/source/Injuries.html) 3 of 19 rows miss by 0.1 to
+  0.2; Barkley shows 9.8 − 1.0 − 0.6 = 8.3. P6 and P7 need a display rule before they show parts.
+- **[`kai/data/venues.csv`](kai/data/venues.csv), P2's seed, fixes the roof per stadium.** nflverse
+  records `roof` per game, and five of these stadiums can open: ARI is `open`, and ATL, DAL, HOU and
+  IND are `closed`. P2 has to decide what a retractable roof means for "outdoor games only". The
+  HOU row also still says Reliant Stadium, which has been NRG Stadium since 2014.
 
 ### What Phase 3.5 found — and why it was worth doing first
 
