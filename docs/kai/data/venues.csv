@@ -1,0 +1,31 @@
+stadium_id,name,lat,lon,roof,teams
+SEA00,Lumen Field,47.5952,-122.3316,outdoors,SEA
+SFO01,Levi's Stadium,37.403,-121.9698,outdoors,SF
+LAX01,SoFi Stadium,33.9535,-118.3392,dome,LA/LAC
+VEG00,Allegiant Stadium,36.0909,-115.1833,dome,LV
+PHO00,State Farm Stadium,33.5276,-112.2626,open,ARI
+DEN00,Empower Field at Mile High,39.7439,-105.0201,outdoors,DEN
+KAN00,GEHA Field at Arrowhead Stadium,39.0489,-94.4839,outdoors,KC
+DAL00,AT&T Stadium,32.7473,-97.0945,closed,DAL
+HOU00,Reliant Stadium,29.6847,-95.4107,closed,HOU
+NOR00,Caesars Superdome,29.9511,-90.0812,dome,NO
+MIN01,U.S. Bank Stadium,44.9737,-93.2575,dome,MIN
+GNB00,Lambeau Field,44.5013,-88.0622,outdoors,GB
+CHI98,Soldier Field,41.8623,-87.6167,outdoors,CHI
+DET00,Ford Field,42.34,-83.0456,dome,DET
+IND00,Lucas Oil Stadium,39.7601,-86.1639,closed,IND
+CIN00,Paycor Stadium,39.0955,-84.5161,outdoors,CIN
+NAS00,Nissan Stadium,36.1665,-86.7713,outdoors,TEN
+ATL97,Mercedes-Benz Stadium,33.7554,-84.4009,closed,ATL
+CAR00,Bank of America Stadium,35.2258,-80.8528,outdoors,CAR
+JAX00,EverBank Stadium,30.3239,-81.6373,outdoors,JAX
+TAM00,Raymond James Stadium,27.9759,-82.5033,outdoors,TB
+MIA00,Hard Rock Stadium,25.958,-80.2389,outdoors,MIA
+WAS00,Northwest Stadium,38.9076,-76.8645,outdoors,WAS
+BAL00,M&T Bank Stadium,39.278,-76.6227,outdoors,BAL
+PHI00,Lincoln Financial Field,39.9008,-75.1675,outdoors,PHI
+NYC01,MetLife Stadium,40.8135,-74.0745,outdoors,NYG/NYJ
+BOS00,Gillette Stadium,42.0909,-71.2643,outdoors,NE
+BUF00,Highmark Stadium,42.7738,-78.787,outdoors,BUF
+PIT00,Acrisure Stadium,40.4468,-80.0158,outdoors,PIT
+CLE00,Huntington Bank Field,41.5061,-81.6995,outdoors,CLE
