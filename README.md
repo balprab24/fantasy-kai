@@ -23,7 +23,7 @@ Docker Compose on Oracle Cloud · Vercel
 | **Player pages** | Opened over the board or on their own URL: a player card with the season in figures and the scoring beside it, then the game log and career as heat tables (career per game or in totals), his last 17 games charted across seasons, and the same season under every ruleset side by side -- all scored under the selected ruleset. |
 | **Scoring-rule builder** | Build and save your own rulesets: per-stat rates, threshold bonuses and per-position overrides. They are private to your account. |
 | **Accounts** | Email sign-up and sign-in. Every data read requires an account. |
-| **Daily data** | Production pulls nflverse at 06:00 ET every day, and injuries, betting lines and Sleeper again each evening (Sleeper before kickoff on Sundays), so in-season weeks fill in as stat corrections land. |
+| **Daily data** | Production pulls nflverse at 06:00 ET every day, and injuries, betting lines and Sleeper again each evening (Sleeper before kickoff on Sundays), and weather.gov through the day, so in-season weeks fill in as stat corrections land. |
 | **Historical data** | 110K+ weekly stat lines for every NFL player since the 2020 season. |
 
 ### Status
@@ -105,7 +105,7 @@ as real leagues do, while nflverse counts only offensive fumbles. A 53-row fixtu
 - An in-app scheduler pulls the current season at 06:00 ET every day. nflverse revises weeks as
   stat corrections land, so the pull is daily and every write is an idempotent upsert.
 - Injury reports, betting lines and Sleeper's depth charts are overwritten at the source, so each
-  day's copy is kept: one row a day, never deleted. One source failing does not stop the others.
+  day's copy is kept: one row a day, never deleted. Every forecast weather.gov issues for a game is kept too. One source failing does not stop the others.
 - Each CSV's header is checked against the columns the ingestor reads, so an upstream rename fails
   the run loudly instead of silently zeroing a stat.
 - A health indicator reports ingest freshness. Liveness is a separate check, so a stalled pull
@@ -244,7 +244,9 @@ Player and statistical data comes from **[nflverse](https://github.com/nflverse/
 
 Player identifiers and ownership signals come from the **[Sleeper API](https://docs.sleeper.com/)**, which is free for **non-commercial use only**. This project is a non-commercial portfolio project and uses the API within those terms.
 
-This project is not affiliated with, endorsed by, or connected to the NFL, ESPN, Sleeper, or any fantasy football provider.
+Game forecasts come from the **[National Weather Service API](https://www.weather.gov/documentation/services-web-api)** (weather.gov), which is free and in the public domain.
+
+This project is not affiliated with, endorsed by, or connected to the NFL, ESPN, Sleeper, the National Weather Service, or any fantasy football provider.
 
 ## License
 

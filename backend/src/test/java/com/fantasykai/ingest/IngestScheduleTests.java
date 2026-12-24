@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Instant;
@@ -35,6 +36,20 @@ class IngestScheduleTests {
         assertThat(firings("pullSunday")).containsExactly("SUNDAY 11:45");
     }
 
+    @Test
+    void forecastsAreReadThreeTimesADayAndBeforeSundaysGames() throws Exception {
+        assertThat(firings("pullForecasts")).hasSize(22)
+                .contains("MONDAY 06:00", "MONDAY 12:00", "MONDAY 18:00", "SATURDAY 18:00")
+                .contains("SUNDAY 06:00", "SUNDAY 10:00", "SUNDAY 12:00", "SUNDAY 18:00")
+                .doesNotContain("MONDAY 10:00");
+    }
+
+    /** On the default single thread, a slow weather.gov at 6:00 AM would hold up the nflverse pull. */
+    @Test
+    void forecastsHaveAThreadToThemselves() throws Exception {
+        assertThat(yml().getProperty("spring.task.scheduling.pool.size")).isEqualTo(2);
+    }
+
     /** Sleeper is in the evening and Sunday pulls, and allows one player call a day. */
     @Test
     void theTwoPullsThatReadSleeperNeverShareADay() throws Exception {
@@ -56,6 +71,8 @@ class IngestScheduleTests {
         verify(pull).evening();
         scheduler.pullSunday();
         verify(pull).sunday();
+        scheduler.pullForecasts();
+        verify(pull).forecasts();
     }
 
     @Test
@@ -66,6 +83,7 @@ class IngestScheduleTests {
         scheduler.pullCurrentSeason();
         scheduler.pullEvening();
         scheduler.pullSunday();
+        scheduler.pullForecasts();
 
         verifyNoInteractions(pull);
     }
@@ -88,19 +106,22 @@ class IngestScheduleTests {
 
     private static Set<String> firings(String method) throws Exception {
         Method scheduled = IngestScheduler.class.getMethod(method);
-        Scheduled annotation = scheduled.getAnnotation(Scheduled.class);
-        assertThat(annotation.zone()).isEqualTo("America/New_York");
-        String key = annotation.cron().replace("${", "").replace("}", "");
-        PropertySource<?> yml = new YamlPropertySourceLoader()
-                .load("application", new ClassPathResource("application.yml")).getFirst();
-        CronExpression cron = CronExpression.parse((String) yml.getProperty(key));
-
         ZonedDateTime monday = LocalDate.of(2026, 12, 28).atStartOfDay(IngestProperties.EASTERN);
         Set<String> firings = new LinkedHashSet<>();
-        for (ZonedDateTime next = cron.next(monday.minusSeconds(1)); next.isBefore(monday.plusDays(7));
-                next = cron.next(next)) {
-            firings.add(next.getDayOfWeek() + " " + next.toLocalTime());
+        for (Scheduled annotation : scheduled.getAnnotationsByType(Scheduled.class)) {
+            assertThat(annotation.zone()).isEqualTo("America/New_York");
+            String key = annotation.cron().replace("${", "").replace("}", "");
+            CronExpression cron = CronExpression.parse((String) yml().getProperty(key));
+            for (ZonedDateTime next = cron.next(monday.minusSeconds(1)); next.isBefore(monday.plusDays(7));
+                    next = cron.next(next)) {
+                firings.add(next.getDayOfWeek() + " " + next.toLocalTime());
+            }
         }
         return firings;
+    }
+
+    private static PropertySource<?> yml() throws IOException {
+        return new YamlPropertySourceLoader()
+                .load("application", new ClassPathResource("application.yml")).getFirst();
     }
 }

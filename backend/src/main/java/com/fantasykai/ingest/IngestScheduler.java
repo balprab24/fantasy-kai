@@ -18,7 +18,11 @@ import org.springframework.stereotype.Component;
  *       come out in the afternoon.</li>
  *   <li><strong>11:45 AM Sunday</strong> -- Sleeper's one call, after the inactives for the 1:00
  *       games and before kickoff, instead of the evening.</li>
+ *   <li><strong>6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday</strong> -- weather.gov.</li>
  * </ul>
+ *
+ * <p>The scheduler has two threads ({@code spring.task.scheduling.pool.size}), so the 6:00 AM
+ * forecasts and the 6:00 AM nflverse pull run side by side and a slow weather.gov delays nobody.
  */
 @Component
 @ConditionalOnProperty(prefix = "fantasykai.ingest", name = "scheduled-enabled", havingValue = "true")
@@ -47,6 +51,12 @@ public class IngestScheduler {
     @Scheduled(cron = "${fantasykai.ingest.sunday-cron}", zone = "America/New_York")
     public void pullSunday() {
         inSeason("Sunday", dailyPull::sunday);
+    }
+
+    @Scheduled(cron = "${fantasykai.ingest.forecast-cron}", zone = "America/New_York")
+    @Scheduled(cron = "${fantasykai.ingest.forecast-sunday-cron}", zone = "America/New_York")
+    public void pullForecasts() {
+        inSeason("forecast", dailyPull::forecasts);
     }
 
     private void inSeason(String name, Runnable pull) {

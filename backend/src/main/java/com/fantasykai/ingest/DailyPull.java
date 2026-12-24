@@ -4,6 +4,7 @@ import com.fantasykai.projections.ProjectionJob;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionRun;
 import java.time.Clock;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -12,9 +13,9 @@ import org.springframework.stereotype.Component;
  * The daily job: the current season's ingest, then next week's projections.
  *
  * <p>The one entrypoint {@link IngestScheduler} in the deployed JVM and {@link IngestOnceRunner}
- * for a one-shot run share, so they cannot drift into doing different things. The evening and
- * Sunday pulls do not project: they read injuries, lines and Sleeper, and a projection is made
- * from stats and rosters. An injury designation reaches the board when it is read.
+ * for a one-shot run share, so they cannot drift into doing different things. The other
+ * pulls do not project: they read injuries, lines, Sleeper and forecasts, and a projection is
+ * made from stats and rosters. An injury designation reaches the board when it is read.
  *
  * <p>The projection job runs <em>even when the ingest failed</em>. It reads only what is
  * stored, and the ingest is deliberately non-transactional ({@link IngestService}): a failed
@@ -59,21 +60,26 @@ public class DailyPull {
         ingest.ingestSleeper();
     }
 
-    /** Everything a day holds, by hand: {@link #run}, then Sleeper unless today's call is spent. */
+    /** 6:00 AM, noon and 6:00 PM every day, and 10:00 AM Sunday. */
+    public void forecasts() {
+        ingest.ingestForecasts();
+    }
+
+    /**
+     * Everything a day holds, by hand: {@link #run}, then Sleeper unless today's call is spent,
+     * then the forecasts. Each runs whatever happened to the one before it.
+     */
     public void once() {
         RuntimeException failure = null;
-        try {
-            run();
-        } catch (RuntimeException e) {
-            failure = e;
-        }
-        try {
-            ingest.ingestSleeper();
-        } catch (RuntimeException e) {
-            if (failure == null) {
-                failure = e;
-            } else {
-                failure.addSuppressed(e);
+        for (Runnable step : List.<Runnable>of(this::run, ingest::ingestSleeper, ingest::ingestForecasts)) {
+            try {
+                step.run();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
             }
         }
         if (failure != null) {

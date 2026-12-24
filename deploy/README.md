@@ -297,6 +297,10 @@ never in the repository.
 
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
+A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`
+command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONTACT`: put it in
+`deploy/.env` before this pull.
+
 **5. Build and swap the backend:**
 
 ```bash

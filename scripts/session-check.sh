@@ -45,10 +45,10 @@ cd "$repo" || exit 70
 EXPECT_STAT_ROWS=114479     # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_PLAYERS=25066        # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_GAMES=1965           # baseline
-EXPECT_TESTS=578            # baseline
+EXPECT_TESTS=603            # baseline
 EXPECT_ENDPOINTS=26         # baseline (includes board/performance, projection, league, needs and version routes)
-EXPECT_MIGRATIONS=12         # baseline ("V1 … V12")
-EXPECT_BACKEND_FILES=147     # baseline
+EXPECT_MIGRATIONS=13         # baseline ("V1 … V13")
+EXPECT_BACKEND_FILES=151     # baseline
 EXPECT_FRONTEND_FILES=107   # baseline (.ts/.tsx under frontend/src)
 EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xml enforcer
 

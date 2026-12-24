@@ -390,7 +390,7 @@ class IngestionTests {
                 .contains("player_id", "game_id", "team", "season", "week");
 
         assertThat(GameIngestor.REQUIRED_COLUMNS)
-                .contains("spread_line", "total_line", "temp", "wind", "roof", "surface")
+                .contains("spread_line", "total_line", "temp", "wind", "roof", "surface", "stadium_id", "location")
                 .contains("game_id", "home_team", "away_team", "gameday");
 
         // Display-only columns are read but never required: they must not stop a run.
@@ -490,7 +490,9 @@ class IngestionTests {
                 .containsEntry("roof", "outdoors")
                 .containsEntry("surface", "grass")
                 .containsEntry("temp", 67)
-                .containsEntry("wind", 8);
+                .containsEntry("wind", 8)
+                .containsEntry("stadium_id", "KAN00")
+                .containsEntry("location", "Home");
         assertThat((BigDecimal) row.get("spread_line")).isEqualByComparingTo("3");
         assertThat((BigDecimal) row.get("total_line")).isEqualByComparingTo("46");
     }

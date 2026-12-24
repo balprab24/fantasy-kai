@@ -43,6 +43,7 @@ public class IngestService {
     private final InjuryDayIngestor injuryDay;
     private final LineDayIngestor lineDay;
     private final SleeperIngestor sleeper;
+    private final ForecastIngestor forecasts;
     private final IntegrityChecks integrity;
     private final IngestRunRecorder recorder;
     private final IngestProperties props;
@@ -51,8 +52,8 @@ public class IngestService {
     public IngestService(TeamIngestor teams, PlayerIngestor players, GameIngestor games,
             StatIngestor stats, SnapCountIngestor snaps, RosterWeekIngestor rosters,
             InjuryReportIngestor injuries, InjuryDayIngestor injuryDay, LineDayIngestor lineDay,
-            SleeperIngestor sleeper, IntegrityChecks integrity, IngestRunRecorder recorder,
-            IngestProperties props, Clock clock) {
+            SleeperIngestor sleeper, ForecastIngestor forecasts, IntegrityChecks integrity,
+            IngestRunRecorder recorder, IngestProperties props, Clock clock) {
         this.teams = teams;
         this.players = players;
         this.games = games;
@@ -63,6 +64,7 @@ public class IngestService {
         this.injuryDay = injuryDay;
         this.lineDay = lineDay;
         this.sleeper = sleeper;
+        this.forecasts = forecasts;
         this.integrity = integrity;
         this.recorder = recorder;
         this.props = props;
@@ -108,6 +110,11 @@ public class IngestService {
     /** 11:45 AM Sunday, once the 1:00 games' inactives are in, and part of a one-shot pull. */
     public List<IngestResult> ingestSleeper() {
         return pull(sleeper).finish();
+    }
+
+    /** weather.gov, on a schedule of its own: nothing else waits for it, and it waits for nothing. */
+    public List<IngestResult> ingestForecasts() {
+        return pull(forecasts).finish();
     }
 
     private Pull pull(Ingestor... sources) {

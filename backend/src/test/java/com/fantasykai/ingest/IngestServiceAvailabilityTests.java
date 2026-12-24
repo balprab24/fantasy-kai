@@ -38,6 +38,7 @@ class IngestServiceAvailabilityTests {
     private final InjuryDayIngestor injuryDay = mock(InjuryDayIngestor.class);
     private final LineDayIngestor lineDay = mock(LineDayIngestor.class);
     private final SleeperIngestor sleeper = mock(SleeperIngestor.class);
+    private final ForecastIngestor forecasts = mock(ForecastIngestor.class);
 
     private IngestService service;
 
@@ -45,14 +46,14 @@ class IngestServiceAvailabilityTests {
     void wire() {
         IngestResult nothing = new IngestResult("test", 0, 0, 0);
         for (Ingestor source : List.of(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
-                lineDay, sleeper)) {
+                lineDay, sleeper, forecasts)) {
             when(source.source()).thenReturn("test");
             when(source.copiesFrom()).thenReturn(Optional.empty());
             when(source.ingest(anyInt())).thenReturn(nothing);
         }
         when(games.ingest(anyList())).thenReturn(nothing);
         service = new IngestService(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
-                lineDay, sleeper,
+                lineDay, sleeper, forecasts,
                 mock(IntegrityChecks.class), mock(IngestRunRecorder.class),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
@@ -75,5 +76,17 @@ class IngestServiceAvailabilityTests {
 
         verify(rosters).ingest(2026);
         verify(injuries).ingest(2026);
+    }
+
+    /** weather.gov is read by its own pull, so no other pull can wait for it or fail with it. */
+    @Test
+    void onlyTheForecastPullReadsForecasts() {
+        service.ingestCurrentSeason();
+        service.ingestEvening();
+        service.ingestSleeper();
+        verify(forecasts, never()).ingest(anyInt());
+
+        service.ingestForecasts();
+        verify(forecasts).ingest(2026);
     }
 }

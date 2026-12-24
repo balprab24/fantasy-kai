@@ -23,6 +23,13 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+  # Two threads, not the default one: weather.gov is read at 6:00 AM, when the nflverse pull runs,
+  # and neither may wait for the other.
+  task:
+    scheduling:
+      pool:
+        size: 2
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -87,10 +94,14 @@ fantasykai:
     # Six seasons. Volume is the point -- see the handoff doc section 9.
     first-season: 2020
     # All US Eastern, in season only: the jobs no-op from March to August. IngestScheduler says
-    # what each reads. Sleeper is in the last two only, which between them run once a day.
+    # what each reads. Sleeper is in evening-cron and sunday-cron only, which between them
+    # run once a day.
     cron: "0 0 6 * * *"
     evening-cron: "0 0 20 * * MON-SAT"
     sunday-cron: "0 45 11 * * SUN"
+    # weather.gov, with a last look before Sunday's 1:00 PM games.
+    forecast-cron: "0 0 6,12,18 * * *"
+    forecast-sunday-cron: "0 0 10 * * SUN"
     scheduled-enabled: true
     # Both are one-shot switches, off by default -- see BackfillRunner and
     # IngestOnceRunner. `once` is what scripts/ingest-once.sh sets.
@@ -100,6 +111,15 @@ fantasykai:
     # (stats_player_week, 8.7 MB) took 0.60 s when measured on 2026-09-24, so
     # this is a stall guard, not a speed limit.
     fetch-timeout: 3m
+
+  # weather.gov (V13). ForecastProperties documents each value.
+  forecast:
+    base-url: https://api.weather.gov
+    site: https://www.fantasykai.com
+    # An email, never committed. Required in production by compose.prod.yml.
+    contact: ${WEATHER_CONTACT:}
+    # Two requests a stadium, about 0.3 s together when measured on 2026-12-24.
+    timeout: 10s
 
   # League import (league plan S1). LeagueProperties documents each value.
   leagues:

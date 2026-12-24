@@ -61,7 +61,7 @@ services:
     # THIS IS LOAD-BEARING, NOT A CONVENIENCE. It is the replacement for
     # fly.toml's auto_stop_machines = false and it exists for the same reason:
     # IngestScheduler is @Scheduled(cron = "0 0 6 * * *", zone="America/New_York")
-    # (and 20:00 Monday to Saturday, and 11:45 Sunday, since V12)
+    # (and 20:00 Monday to Saturday, and 11:45 Sunday, since V12; weather.gov four times, since V13)
     # and only fires inside a running JVM. 06:00 ET is not an HTTP request, so a
     # process that stops when idle silently restores the exact three-day outage
     # this deploy exists to end.
@@ -81,6 +81,8 @@ services:
       # Comma-separated. The browser origins, not this machine's -- see
       # CorsBindingTests for why this is one variable and not a yml list.
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS in deploy/.env}
+      # An email address, sent to weather.gov in the User-Agent, which asks for one.
+      WEATHER_CONTACT: ${WEATHER_CONTACT:?set WEATHER_CONTACT in deploy/.env -- weather.gov asks for a contact}
       # Whether the daily pull also writes next week's projections. OFF unless deploy/.env says
       # true, and not required: an unset or empty value is "off". Turning it on is a deliberate,
       # preconditioned step (deploy/README.md section 9): a row the job writes locks at kickoff

@@ -36,22 +36,25 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
-| `GameIngestor` | `schedules/games.csv` → `games`. 18 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
+| `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
 | `SleeperIngestor` | Sleeper, once a day → `player_day` (`V12`), and hands the player file to the crosswalk. Enforces one player call a day |
 | `SleeperClient` | One bounded GET of a Sleeper JSON document |
+| `ForecastIngestor` | weather.gov → `game_forecast` (`V13`): one row per forecast issued, for the coming week's games in the US without a fixed roof. Keeps each stadium's forecast address in `venues` |
+| `GameWindowForecast` | The lowest temperature, highest wind and highest rain chance over the three hours from kickoff. Null is unknown; a changed format throws |
+| `WeatherClient` · `ForecastProperties` | One bounded GET of a weather.gov JSON document, with the site and a contact in the User-Agent |
 | `SleeperCrosswalk` | Sleeper's player file → `players.external_ids.sleeper`, matched by `PlayerMatcher` |
 | `CsvValues` | Null-safe typed accessors over a `CSVRecord`. **`shortValue` defaults to 0, `shortOrNull` doesn't** — the distinction matters |
 | `IntegrityChecks` | Post-ingest invariant: `player_game_stats.season/week` vs the joined game |
 | `IngestRunRecorder` | `start` / `succeed` / `skip` / `fail` writes to `ingest_runs` |
 | `IngestFreshnessHealthIndicator` | Reads `ingest_runs` back out as an actuator component. **DOWN means degraded, not dead** — which is why `application.yml` carries a `liveness` group for deploy probes |
 | `IngestProperties` | `@ConfigurationProperties` + the season-boundary maths |
-| `IngestScheduler` | The three `@Scheduled` in-season pulls: 6:00 AM, 8:00 PM Monday to Saturday, 11:45 AM Sunday, all Eastern |
+| `IngestScheduler` | The `@Scheduled` in-season pulls: 6:00 AM, 8:00 PM Monday to Saturday, 11:45 AM Sunday, and weather.gov at 6:00 AM, noon, 6:00 PM and 10:00 AM Sunday, all Eastern. Two threads, so weather.gov holds up nobody |
 | `BackfillRunner` | One-shot historical load, `backfill-on-startup=true` |
-| `IngestOnceRunner` | One-shot current-season pull with Sleeper, `once=true`; exits 0 or 1 |
+| `IngestOnceRunner` | One-shot current-season pull with Sleeper and the forecasts, `once=true`; exits 0 or 1 |
 | `IngestResult` · `IngestException` · `AssetNotPublishedException` | Result record and the two exception types. The 404 → `SKIPPED` path lives here |
 
 #### `scoring/` — Phase 2 · 12 files

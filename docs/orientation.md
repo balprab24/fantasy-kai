@@ -120,7 +120,7 @@ automatically at the start of every session. These are what it is looking for an
 | The build dies with "release version 25 not supported" | `java_home -v 25` returns whatever JDK it *does* have and exits 0. It only looks in two directories. Check what `java -version` **prints**. |
 | Rankings are empty | The app starts against an empty database. You have to load the data — see [README](../README.md). |
 | `role "fantasykai" does not exist` | Something else owns port 5432. This project's Postgres is on **5433**. |
-| The data is days out of date and nothing said so | The only scheduled pulls run in production, inside the API: 06:00 ET daily, and each evening (late morning on Sundays). `session-check.sh` reports production's health as a FAIL when any source fails or stops. The local database is a mirror refreshed by hand with `./scripts/ingest-once.sh`, so it drifts behind production between refreshes, and that is expected. |
+| The data is days out of date and nothing said so | The only scheduled pulls run in production, inside the API: 06:00 ET daily, each evening (late morning on Sundays), and forecasts through the day. `session-check.sh` reports production's health as a FAIL when any source fails or stops. The local database is a mirror refreshed by hand with `./scripts/ingest-once.sh`, so it drifts behind production between refreshes, and that is expected. |
 | The app won't start after you touched a migration | Flyway checksums every migration it has already applied. Editing one — even a comment — breaks local startup while CI stays green, because the test database always starts empty. The check recomputes every applied migration's checksum. |
 
 ## 7. Glossary

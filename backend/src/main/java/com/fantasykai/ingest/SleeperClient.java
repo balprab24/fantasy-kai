@@ -18,9 +18,9 @@ import org.springframework.stereotype.Component;
  * GETs one JSON document from Sleeper's public API. No auth; free for non-commercial use.
  *
  * <p>The whole exchange is bounded, body included, for {@link NflverseClient}'s reason: a request
- * timeout stops counting once the headers arrive. It matters more here, because every scheduled
- * pull shares one thread, and a Sleeper body that stalled for good would stop tomorrow's nflverse
- * pull too.
+ * timeout stops counting once the headers arrive. It matters more here, because the
+ * scheduled pulls share two threads, and Sleeper bodies that stalled for good would soon stop
+ * tomorrow's nflverse pull too.
  */
 @Component
 public class SleeperClient {

@@ -108,16 +108,24 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 1,041 read, **1,040 stored**. Before week 1 published at all, those runs correctly recorded
 `SKIPPED`. A weekly pull would have held a 13%-complete week 1 for days.
 
-**Since V12 there are three pulls** (`IngestScheduler`, all US Eastern, in season only):
+**There are four pulls** (`IngestScheduler`, all US Eastern, in season only):
 
 | When | Reads |
 |---|---|
 | 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. Then the projections |
 | 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
 | 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
+| 6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday | weather.gov: the coming week's forecasts |
 
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
+
+Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
+The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
+the game's**: a game that moves keeps the rows made for its old time. Never go by `fetched_at`:
+weather.gov's caches can answer with an older forecast after a newer one (seen 2026-12-24). Domes, games abroad and games more than six and a
+half days out have none, which is normal. A stadium weather.gov fails on twice makes the run `FAILED` and turns
+aggregate health DOWN until the next pull. It touches nothing else.
 
 **Check on or after December 30, 2026: when does nflverse really update injuries?** Its schedule
 does not say, and a file that lands after Thursday's kickoff is no use for Thursday's games. Every
@@ -190,6 +198,12 @@ compares anything.
   `LocalDate.now(clock)` would file every evening pull under the next date, and on the last evening of
   February under the next season. Use `IngestProperties.today(clock)`. `DailyHistoryTests` runs on a
   UTC clock for this reason.
+- **nflverse can put a game in the wrong country.** All seven 2025 games abroad, and 2026's PHI at
+  JAX in London, carry the home team's own `stadium_id`, and in 2025 its name too. Only `location`
+  = `Neutral` gives them away. `ForecastIngestor` holds the rule that tells them from a Super Bowl
+  or a game moved within the country; anything else that reads `games.stadium_id` needs it too.
+- **A retractable roof is blank until the game is played.** `games.roof` was empty for all nine
+  unplayed games at those five stadiums on 2026-12-24. Blank means not known yet, not open.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.
