@@ -72,11 +72,13 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ExplainedScore` | A scored line with its parts: each stat as value × rate = points, and a `BonusLine` for each bonus that bears on the line (it has some of the stat, or the bonus was paid) with whether it was reached. Parts, then reached bonuses, summed in order, are the engine's total to the bit |
 | `InvalidRulesetException` · `NoSuchProfileException` | Drive the 422-vs-404 split |
 
-#### `query/` — Phase 3 · 14 files
+#### `query/` — Phase 3 · 17 files
 
 | Class | Does |
 |---|---|
 | `PlayerQueryRepository` | Every read the API makes, as parameterized JDBC |
+| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at` |
+| `VenueSql` | The rule for a game played abroad but filed under the home team's stadium. Shared with `ForecastIngestor` |
 | `StatColumns` | Generates the `SELECT` list from `StatKey`; reads a `ResultSet` into `double[]` by name |
 | `PlayerSort` · `RankingScope` · `ScoringPosition` | **The three whitelists.** Each resolves a request string to an enum constant or throws |
 | `ScoringProfileQueryRepository` | Preset metadata only — never the `rules` column. **Phase 5 grew it `OR user_id = ?`, bound in the query** — a member sees the presets and their own; since 2026-09-29 a logged-out caller never reaches it |
@@ -86,13 +88,14 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 26 files
+#### `api/` — Phase 3 onward · 28 files
 
 | Class | Does |
 |---|---|
 | `RankingsController` · `PlayerController` · `ScoringProfileController` | **Nine endpoints** — 6 public `GET` plus, since Phase 5, three profile mutations behind `@PreAuthorize` |
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
+| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most arrive with P7 |
 | `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
 | `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
 | `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
@@ -203,19 +206,17 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/player.ts                age, season to open on, playoff round names, his last name
   src/lib/boardParams.ts           the board's URL state: parse against whitelists, serialize
   src/lib/boardReturn.ts           sessionStorage note of where the board was left, for back
-  src/lib/landing.ts               the landing page's sections (one list for the header and the
-                                   page) and safeNext() -- the sign-in redirect, resolved twice
-                                   so `/..//evil` cannot come out as a host
+  src/lib/landing.ts               where signing in sends you, and safeNext() -- the sign-in
+                                   redirect, resolved twice so `/..//evil` cannot come out as a host
   src/lib/useNextParam.ts          ?next= read without useSearchParams (prerendered routes)
-  src/lib/mixer.ts                 the landing's rule mixer as data: the dials, each row's slot
-                                   on a board (parked under it when outside), the ruleset in words
-  src/lib/receipt.ts               V3's preset rates and a stat line priced under them -- the
-                                   landing's receipt only; npm test holds every total to the API's
+  src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
+                                   expected in it, when weather is loud, the wording, the headline.
+                                   Read by the Games page and the landing alike
+  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games scores by too
+  src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
                                    (scripts/heat-bands.sql | heat-bands.mjs regenerates it)
-  src/lib/rulesSheet.ts            the landing's ruleset sheet: every stat once, its values worked
-                                   out from rates (npm test holds them to V3's Half PPR)
   src/lib/movers.ts                the biggest moves between two boards' API ranks (top 60)
   src/lib/boardSequence.ts         the board's visible order when a player was opened, for the
                                    player view's previous / next (sessionStorage)
@@ -242,16 +243,17 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    same pages under the thumb, below md), Brand (five lamps and
                                    the name), nav.ts -- one nav definition for both, of what
                                    exists only. RequireAccount -- the website's sign-in gate
-    landing/                       the public pages: SiteHeader (links go to the landing's
-                                   sections; its join lights up only while neither of the page's
-                                   asks is on screen), RuleMixer (the hero: six captured boards
-                                   under two dials, rows travelling when one is turned; nothing
-                                   moves by itself), Receipt (one real game priced three
-                                   ways), PlayerShowcase (the player view's parts over captured
-                                   rows, both tabs working, no likeness), RulesSheet (what a
-                                   ruleset holds), EmailStart, StillPlate (the board beside
-                                   sign-in and register), heroData (every capture, written by
-                                   scripts/capture-landing.mjs)
+    map/                           StadiumMap: the dark country with a light laid over it for every
+                                   game (public/map, placed by layers.json; both copied from
+                                   docs/kai/assets/map). A drawing for a pointer; what it says is
+                                   always written beside it
+    games/                         GamesWorkspace (the headline, the map, the week), GameRow,
+                                   GamePlayers (who is projected to score in the open game, one
+                                   quarterback a team)
+    landing/                       the public pages: SiteHeader, HeroMap (a captured week on the
+                                   map and a card that reads one game out), StillPlate (the board
+                                   beside sign-in and register), heroData (every capture, written
+                                   by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
                                    and OddsFork (built and tested; no page has their data until
                                    P5), WeekLamps, Segmented (native radios), DetailPanel (a
@@ -281,7 +283,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    games across seasons, or one season; dependency-free columns),
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / /login /register -- the site header
-                                   (app): /week /rankings /players/[id] /teams /teams/[id]
+                                   (app): /week /games /rankings /players/[id] /teams /teams/[id]
                                    /profiles -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
@@ -370,36 +372,31 @@ scored before a page can be taken. That is the [§9 baseline](perf/baseline.md),
 
 ### Re-capturing the landing hero
 
-The hero is the real 2026 board under four scorings, **captured** into
-`frontend/src/components/landing/heroData.ts` -- the landing is public and the board is for
-members (north-star §2), so the page cannot fetch it. The page says "through Week N", read off
-the rows (`HERO_THROUGH_WEEK`, the highest `gamesPlayed`), so an old capture is never wrong,
-only old. Nothing refreshes it. `session-check.sh` warns (`hero`) once the schedule has a
-finished regular-season week the capture does not hold.
+**On launch day use the short version in [`development.md`](development.md)**, against production. This is
+the long one, from a local database.
 
-1. **A current local mirror.** `docker compose up -d`; a backend on :8080
-   (`curl localhost:8080/actuator/health`). If the `hero` row says the mirror is behind:
-   `./scripts/package.sh`, then `./scripts/ingest-once.sh`.
+The hero is a real week -- every game's line and forecast -- and the sign-in pages show the real
+season board, both **captured** into `frontend/src/components/landing/heroData.ts`: those pages are
+public and the data is for members (north-star §2), so they cannot fetch it. They say which week and
+which day they are from, so an old capture is never wrong, only old. Nothing refreshes it.
+`session-check.sh` warns (`hero`) once the week on the map is over.
+
+1. **A database with this week's lines and forecasts.** `./scripts/package.sh`, then
+   `./scripts/ingest-once.sh`, and a backend on :8080. Forecasts reach six and a half days out, so
+   capture from about Wednesday.
 2. **A throwaway local account**: `POST /api/v1/auth/register` with
-   `landing-capture-<hex>@example.test` and a random 24-byte password. Prefer a throwaway Postgres
-   loaded from the mirror (a data-only `pg_dump` of the nflverse tables) over the dev database, so no
-   account is ever registered there; if you do use the dev database, step 6 is not optional.
+   `landing-capture-<hex>@example.test` and a random 24-byte password. Prefer a throwaway copy of the
+   database (`CREATE DATABASE`, then `pg_dump | psql`) over the dev one, so no account is ever
+   registered there; if you do use the dev database, step 5 is not optional.
 3. **Run the script** from `frontend/`:
    `FK_API=http://localhost:8080 FK_EMAIL=... FK_PASSWORD=... node scripts/capture-landing.mjs`.
-   It saves the mixer's three 6-point-passing-TD rulesets to that account itself if they are missing
-   (`Mixer <rec> a catch, 6-pt pass TD`), reads **six** boards -- the three presets and the three mixer
-   rulesets, top 60 each, `espnId` set to `null` -- plus the followed player's identity, career and game
-   logs, and rewrites `frontend/src/components/landing/heroData.ts` (`MIXER_BOARDS`, `HERO_THROUGH_WEEK`,
-   `HERO_TOTAL`, `HERO_CAPTURED`). Nothing is edited by hand.
-4. **Check the week is whole.** `HERO_THROUGH_WEEK` is the highest `gamesPlayed` on a board, so a capture
-   taken before a week's last game says "through Week N" with a game missing (2026-11-17: week 10 was
-   13 of 14 games). Re-run after the last game when that matters; it is one command.
-5. **Gates:** `npm run lint && npm test && npm run build`, then `./scripts/session-check.sh` and its `hero`
-   row. The tests check structure -- 60 ranks per board, `espnId` null, `HERO_THROUGH_WEEK` equal to the
-   most games on any board -- and name no player; the landing code hard-codes no rank (searched
-   2026-11-17), so a new capture needs no test or prose changes unless the story itself stops holding
-   (the followed player should still climb from 0 PPR to PPR: 9th, 3rd, 1st in the week-10 capture).
-6. **Delete the account** with psql on stdin (`-c` does not interpolate `:'email'`):
+   It makes two reads, `GET /api/v1/games` and the top 60 of the Half PPR board, and rewrites
+   `heroData.ts`. It writes nothing if any game has no line. Nothing is edited by hand.
+   `HERO_THROUGH_WEEK` is the API's own `dataThrough`. It used to be the most games anyone had played,
+   which falls one short once every team has had its bye (2026-12-24: 14 games, through Week 15).
+4. **Gates:** `npm run lint && npm test && npm run build`, then `./scripts/session-check.sh` and its
+   `hero` row. The tests check structure and name no player or team, so a new capture needs no edits.
+5. **Delete the account** with psql on stdin (`-c` does not interpolate `:'email'`):
    `DELETE FROM users WHERE email = :'email';` -- tokens and profiles cascade.
 
 ---
@@ -473,14 +470,14 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | ~~The API is still public~~ | **Closed 2026-09-29** (`feat/members-only-api`, owner decision): every read needs a token, proven by `ReadApiTests.everyReadNeedsAnAccount` across all 6 GETs; the signed-in app reads 200 everywhere (measured in a browser). Production is public until the backend redeploys |
-| ~~The hero wants a real player, and has none~~ | **Closed 2026-12-24 by owner decision:** no player photos anywhere, licensed or not; the showcase leads with his name and season instead of his initials. As it stood: no photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would have taken that stage |
+| ~~The hero wants a real player, and has none~~ | **Closed 2026-12-24 by owner decision:** no player photos anywhere, licensed or not; his name and numbers are enough. As it stood: no photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-12-24 it is the map of the week's games, and the rule mixer and the player showcase it replaced are gone |
 | ~~Every anonymous page load spends an auth token~~ | **Closed 2026-09-29, twice over.** A visitor with no `fk_member` hint makes no `/auth/refresh` call at all (measured: 0 on the landing page), and a member's refreshes spend their own 30/min bucket, not login's 5/min (measured: 8 refreshes, then a login still judged on its password) |
 | ~~A member can glimpse the landing page~~ | **Closed 2026-09-29.** `proxy.ts` reads the hint and answers `/` with a 307 to `/rankings` before anything renders (measured: the landing form never mounted). A never-signed-in visitor's deep link likewise goes straight to sign-in. One-time cost: a member who signed in before this shipped has no hint, and signs in once more |
 | ~~Two tabs refreshing at once sign the member out~~ | **Closed 2026-09-29** (`fix/refresh-rotation-races`). Pre-existing, found testing the hint: two refreshes presenting one cookie revoked the whole family — the race path silently — and so did a reload that aborted a rotation. Now: the browser serializes refreshes across tabs (Web Locks) and sends them `keepalive`; the server exchanges a token consumed ≤10 s ago once more if its family has not moved on, and logs every revocation. Measured in a browser: 8 rapid reloads → one clean chain, 0 grace reuses needed; two uncoordinated concurrent refreshes → both 200, 1 grace reuse logged; the same pair under the lock → serialized, none. **The trade:** a thief replaying within 10 s, before the owner refreshes again, is let through |
 | ~~Daylight on a browser without `color-mix`~~ | **Gone with Daylight, 2026-10-19.** One set of tokens now, so an opacity modifier's literal fallback is the same colour the variable holds |
-| The landing goes stale weekly | Every figure on it is a capture of the current season (`heroData.ts`). `frontend/scripts/capture-landing.mjs` rewrites it from a running API in one command (a throwaway local account; it saves the mixer's three 6-point rulesets there if missing), and `session-check.sh` warns once a newer week has finished. `lib/receipt.ts` carries a copy of V3's preset rates for the receipt; `npm test` fails if they stop matching the migration or adding up to the API's totals |
+| The landing goes stale weekly | The week on its map and the board beside the sign-in form are captures (`heroData.ts`). `frontend/scripts/capture-landing.mjs` rewrites both from a running API in one command, and `session-check.sh` warns once a newer week has finished. The page says the week and the day it was read |
 | Sign-up on a Vercel preview fails | The landing page renders there, because its data is static, but the API's CORS allowlist is the real domain only, the same as every other call |
-| Magic-link sign-in | Not built. It needs an email provider, SPF/DKIM at Porkbun, and a one-time token table. The landing form asks for the email first and the password second, which keeps north-star §2's "an email and a password" true |
+| Magic-link sign-in | Not built. It needs an email provider, SPF/DKIM at Porkbun, and a one-time token table. `/register` asks for an email and a password and nothing else, which keeps north-star §2's "an email and a password" true |
 
 ### Follow-ups from the new look — **new** 2026-12-24
 

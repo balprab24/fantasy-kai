@@ -48,9 +48,9 @@ enough to act on it, because every number can be traced to the stat lines that p
 
 ## Capabilities and Constraints
 
-- Live: This week (the week's projections under the member's ruleset), rankings board, player
-  workspace (weekly chart, game log, career), scoring ruleset builder, landing page with email-first
-  sign-up, My Teams (Sleeper league import, with team needs from rest-of-season projections).
+- Live: This week (the week's projections under the member's ruleset), Games (each team's expected
+  points, the line and the forecast, on a map), rankings board, player workspace (weekly chart, game
+  log, career), scoring ruleset builder, landing page, My Teams (Sleeper league import, with team needs from rest-of-season projections).
 - Not built, and never presented as working: ESPN and Yahoo league import, start/sit and waivers,
   trades, market consensus, draft tools, a player index, the iPhone app.
 - Every page renders per request under a nonce-based CSP: images and fonts only from the site itself,
@@ -74,17 +74,17 @@ enough to act on it, because every number can be traced to the stat lines that p
 - No player photos and no team logos, anywhere (owner decision 2026-12-24, north-star §10). It
   replaces 2026-10-20's, which kept ESPN's inside the member area.
 - Owner decisions of 2026-09-29: the landing hero stays free of any real player's likeness (now true
-  of the whole product); the hero headline is "Ranked by your rules." That day's navigation -- a top bar with one "Coming" entry for everything
+  of the whole product); the hero headline is "Every story has a number."
+  (2026-12-24; it was "Ranked by your rules."). That day's navigation -- a top bar with one "Coming" entry for everything
   unbuilt -- is superseded: since 2026-11-30 no unbuilt section is shown in the product at all
   (docs/frontend-rescope.md).
 
 ## Evidence on Hand
 
 - Real captured API rows for the landing page, in `frontend/src/components/landing/heroData.ts`:
-  the current season's board under six rulesets (0 / 0.5 / 1 a catch, 4- or 6-point passing
-  touchdowns), one followed player's season and his most-catches game under the three presets.
+  one week's games with their lines and forecasts, and the top 60 of the season under Half PPR.
   Written by `frontend/scripts/capture-landing.mjs`, which lists every request; the page says which
-  week it runs through.
+  week and which day it is from.
 - No licensed player photography, no testimonials, no customer logos, no usage numbers. None may be
   invented, and no metric the product does not compute may be shown.
 

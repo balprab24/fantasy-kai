@@ -100,6 +100,28 @@ cd backend && docker build -t fantasykai-backend:local .
 
 **Postgres is on 5433** because a Homebrew `postgresql@16` launchd service owns 5432 on the dev Mac and wins the connection. Symptom when this bites: `role "fantasykai" does not exist`.
 
+## Capture the landing page: run this on launch day
+
+The landing page's map and the board beside sign-in are a copy of one real week, because those pages
+are public and the data is for members. Nothing updates the copy. **Run this on launch day**, after the
+backend is deployed and before the site goes live, or visitors see the week it was last run (Week 16,
+December 24, 2026). It works with any account:
+
+```bash
+cd frontend
+printf 'Password: '; read -rs FK_PASSWORD; echo
+FK_API=https://api.fantasykai.com FK_EMAIL=you@example.com FK_PASSWORD="$FK_PASSWORD" \
+  node scripts/capture-landing.mjs
+unset FK_PASSWORD
+npm run lint && npm test && npm run build   # then commit src/components/landing/heroData.ts
+```
+
+- Any day from Wednesday to Monday works, and Wednesday or Thursday is best: every game is still to be
+  played. Before that the week's forecasts are not out.
+- It writes nothing if a game has no line, or if the season has no Week 1 results yet.
+- After launch, run it again whenever `session-check.sh` warns `hero`: the week on the map is over.
+- To capture from a local API instead, see "Re-capturing the landing hero" in [`map.md`](map.md) §4.
+
 ## Why the pull is daily
 
 2026 season opens **Sept 10**. The 2026 schedule is loaded (272 games). **Week 1 arrived in two
@@ -187,10 +209,15 @@ and Phase 11 re-captures before it compares anything.
   UTC clock for this reason.
 - **nflverse can put a game in the wrong country.** All seven 2025 games abroad, and 2026's PHI at
   JAX in London, carry the home team's own `stadium_id`, and in 2025 its name too. Only `location`
-  = `Neutral` gives them away. `ForecastIngestor` holds the rule that tells them from a Super Bowl
-  or a game moved within the country; anything else that reads `games.stadium_id` needs it too.
+  = `Neutral` gives them away. `VenueSql` holds the rule that tells them from a Super Bowl or a
+  game moved within the country; anything that reads `games.stadium_id` needs it.
 - **A retractable roof is blank until the game is played.** `games.roof` was empty for all nine
   unplayed games at those five stadiums on 2026-12-24. Blank means not known yet, not open.
+- **Two quarterbacks on one team both have a projection, and only one plays.** A projection comes from a
+  player's own past games. `StartingQuarterbacks` picks the healthy one highest on Sleeper's chart, and
+  "healthy" has to include Questionable: on 2026-12-24 that was Joe Burrow and Trevor Lawrence. The one
+  it picks can have no projection (Will Howard, no games before that week), so show his name, not the
+  backup's number.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.
@@ -251,6 +278,13 @@ and Phase 11 re-captures before it compares anything.
   base rate; an empty override block), so enumerating them is the wrong fix. The hash now runs over
   the compiled arrays in `ResolvedRuleset`, where two rulesets hash the same exactly when they
   score the same. An override *to* zero stays correctly distinct — zero is not the base rate.
+- **`:focus-visible` outside every cascade layer beats every `focus-visible:` utility.** Tailwind 4's
+  utilities are in a layer, and unlayered CSS wins over any layer. Seven places asked for their ring to
+  be drawn inside a box that scrolls and none of them got it, so the ring was cut off at the edge. The
+  rule is in `@layer base` now.
+- **A plain `transition-colors` can run on a page's first load**, from the browser's own link and
+  button colours to ours. Seen on the landing page on 2026-12-24 on one cold load and not on the next.
+  Colours fade with `hover:transition-colors`; `tests/look.test.ts` fails on a plain one.
 - **Jackson 3 throws where Jackson 2 guessed.** `asInt()`, `asDouble()` and `asString()` throw on a
   value that does not convert, such as an object, `"soon"` or a number too big for the type. Jackson 2
   answered 0 or `""`, and wrapped 4294967396 to 100. On JSON we did not write (Sleeper, weather.gov, a
@@ -448,6 +482,14 @@ and Phase 11 re-captures before it compares anything.
   previous/next load a page. **The state argument must be `null`:** passing `history.state` (which
   carries Next's tree) makes Next skip syncing `useSearchParams`, so the URL changed and the view
   kept the old ruleset. Found by a scripted review counting `dialog[open]`, not by reading the code.
+- **With a player open over a page, `useParams()` on that page answers with the player's id.** The overlay
+  is a route of its own. The league page asked for league 344, which was Josh Allen, showed "No such
+  league" behind him, and had no row left to give focus back to. A page something can open over reads
+  its own `params` prop. `tests/leagues.test.ts` keeps `useParams()` to the two player pages.
+- **`router.replace` with the URL you are already on is a refresh.** Pressing "Season" while on Season
+  rebuilt the board under the overlay, so closing it left keyboard focus nowhere. `PlayerWorkspace`
+  writes a URL only when it changes. Both found on 2026-12-24 by checking which element had focus after
+  Escape; every outline on screen was fine.
 - **`useSearchParams` on a prerendered route needs a `<Suspense>` boundary, and `next dev` hides
   it.** Dev renders on demand, so a missing boundary works there and fails `npm run build`. `/`
   and `/rankings` wrap the board; its fallback copies the header, control-row and row heights so
