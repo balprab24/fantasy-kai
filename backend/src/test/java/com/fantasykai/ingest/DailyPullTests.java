@@ -138,6 +138,29 @@ class DailyPullTests {
         verify(job).run(2026);
     }
 
+    /** Only the 6:00 AM pull projects: the other two read nothing a projection is made from. */
+    @Test
+    void theEveningAndSundayPullsReadTheirSourcesAndDoNotProject() {
+        pull(true, OCTOBER).evening();
+        verify(ingest).ingestEvening();
+        pull(true, OCTOBER).sunday();
+        verify(ingest).ingestSleeper();
+
+        verifyNoInteractions(job);
+    }
+
+    /** A one-shot is a whole day by hand, and a failed morning does not cost it Sleeper. */
+    @Test
+    void aOneShotPullsSleeperTooEvenAfterAFailure() {
+        IngestException ingestFailure = new IngestException("stats file 500");
+        IngestException sleeperFailure = new IngestException("sleeper 500");
+        doThrow(ingestFailure).when(ingest).ingestCurrentSeason();
+        doThrow(sleeperFailure).when(ingest).ingestSleeper();
+
+        assertThatThrownBy(() -> pull(false, OCTOBER).once()).isSameAs(ingestFailure)
+                .satisfies(e -> assertThat(e.getSuppressed()).containsExactly(sleeperFailure));
+    }
+
     private DailyPull pull(boolean jobEnabled, Clock clock) {
         return new DailyPull(ingest, job, new ProjectionProperties("weighted-average-v1", jobEnabled),
                 new IngestRunRecorder(db.jdbc),

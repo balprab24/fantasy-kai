@@ -41,7 +41,7 @@ import org.springframework.stereotype.Component;
  * {@code backtest.sh parity} matches its histories game by game.
  */
 @Component
-public class SnapCountIngestor {
+public class SnapCountIngestor implements Ingestor {
 
     static final String SOURCE = "nflverse.snap_counts";
 
@@ -79,6 +79,12 @@ public class SnapCountIngestor {
         this.jdbc = jdbc;
     }
 
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
     public IngestResult ingest(int season) {
         // NB: `external_ids ? 'pfr'` would be the natural jsonb test, but JdbcTemplate
         // reads the ? as a bind placeholder. Compare the extracted value instead.

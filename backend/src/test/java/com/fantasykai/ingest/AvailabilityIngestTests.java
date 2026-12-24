@@ -132,12 +132,13 @@ class AvailabilityIngestTests {
 
         assertThat(result.rowsUpserted()).isEqualTo(10);
         assertThat(db.jdbc.queryForMap("""
-                SELECT report_status, practice_status, report_injury FROM injury_report
+                SELECT report_status, practice_status, report_injury, practice_injury FROM injury_report
                  WHERE season = 2026 AND week = 5 AND player_id = ?
                 """, ids.get("Josh Palmer")))
                 .containsEntry("report_status", "Out")
                 .containsEntry("practice_status", "Did Not Participate In Practice")
-                .containsEntry("report_injury", "Shoulder");
+                .containsEntry("report_injury", "Shoulder")
+                .containsEntry("practice_injury", "Shoulder");
     }
 
     /** The real players, week 5, through the production service: every case, end to end. */

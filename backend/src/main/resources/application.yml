@@ -86,14 +86,17 @@ fantasykai:
     sleeper-base-url: https://api.sleeper.app
     # Six seasons. Volume is the point -- see the handoff doc section 9.
     first-season: 2020
-    # 6am ET daily. In-season only; the job no-ops from March to August.
+    # All US Eastern, in season only: the jobs no-op from March to August. IngestScheduler says
+    # what each reads. Sleeper is in the last two only, which between them run once a day.
     cron: "0 0 6 * * *"
+    evening-cron: "0 0 20 * * MON-SAT"
+    sunday-cron: "0 45 11 * * SUN"
     scheduled-enabled: true
     # Both are one-shot switches, off by default -- see BackfillRunner and
     # IngestOnceRunner. `once` is what scripts/ingest-once.sh sets.
     backfill-on-startup: false
     once: false
-    # One nflverse download, headers and body together. The largest asset
+    # One nflverse or Sleeper download, headers and body together. The largest asset
     # (stats_player_week, 8.7 MB) took 0.60 s when measured on 2026-09-24, so
     # this is a stall guard, not a speed limit.
     fetch-timeout: 3m

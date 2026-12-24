@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.Month;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -14,11 +15,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param baseUrl           nflverse release download root
  * @param sleeperBaseUrl    Sleeper API root
  * @param firstSeason       earliest season a backfill reaches
- * @param cron              schedule for the in-season pull
+ * @param cron              schedule for the 6:00 AM pull; {@link IngestScheduler} reads the other two
+ *                          ({@code evening-cron}, {@code sunday-cron}) straight from the environment
  * @param scheduledEnabled  master switch for the scheduled job (off in tests)
  * @param backfillOnStartup runs a full backfill once at boot, for the initial load
  * @param once              pulls the current season once, then exits; the daily launchd job
- * @param fetchTimeout      bounds one nflverse download end to end -- headers AND body. Measured
+ * @param fetchTimeout      bounds one nflverse or Sleeper download end to end -- headers AND body. Measured
  *                          on the monotonic clock, so time the Mac spends asleep does not count;
  *                          see {@code NflverseClient#read}
  */
@@ -32,6 +34,9 @@ public record IngestProperties(
         boolean backfillOnStartup,
         boolean once,
         Duration fetchTimeout) {
+
+    /** The league's clock. Every schedule and every saved day is in it, whatever the server's zone. */
+    public static final ZoneId EASTERN = ZoneId.of("America/New_York");
 
     /** September through February. Outside this the scheduled pull is a no-op. */
     private static final Set<Month> IN_SEASON = EnumSet.of(
@@ -47,11 +52,16 @@ public record IngestProperties(
         return date.getMonthValue() >= 3 ? date.getYear() : date.getYear() - 1;
     }
 
+    /** Today in US Eastern. At the 8:00 PM pull it is already tomorrow in UTC, the server's zone. */
+    public static LocalDate today(Clock clock) {
+        return LocalDate.ofInstant(clock.instant(), EASTERN);
+    }
+
     public static boolean inSeason(LocalDate date) {
         return IN_SEASON.contains(date.getMonth());
     }
 
     public int currentSeason(Clock clock) {
-        return seasonFor(LocalDate.now(clock));
+        return seasonFor(today(clock));
     }
 }

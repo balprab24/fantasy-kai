@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * row means a team lookup never misses on a relocation or a rebrand.
  */
 @Component
-public class TeamIngestor {
+public class TeamIngestor implements Ingestor {
 
     static final String SOURCE = "nflverse.teams";
 
@@ -48,7 +48,13 @@ public class TeamIngestor {
         this.jdbc = jdbc;
     }
 
-    public IngestResult ingest() {
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
+    public IngestResult ingest(int season) {
         // Optional to the run, not invisible: a logo that is missing or not https
         // is counted and said.
         AtomicInteger noLogo = new AtomicInteger();

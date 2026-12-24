@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * {@link SleeperCrosswalk}.
  */
 @Component
-public class PlayerIngestor {
+public class PlayerIngestor implements Ingestor {
 
     static final String SOURCE = "nflverse.players";
 
@@ -81,7 +81,13 @@ public class PlayerIngestor {
         this.json = json;
     }
 
-    public IngestResult ingest() {
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
+    public IngestResult ingest(int season) {
         // birth_date is optional to the run, not invisible: a missing column or a
         // value that will not parse is counted and said, so "no ages" is never
         // mistaken for "nflverse has no birth dates".

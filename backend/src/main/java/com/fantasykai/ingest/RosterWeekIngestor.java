@@ -37,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 6 blank and 26 unknown of 13,048 rows, practice-squad players the master has not caught up with.
  */
 @Component
-public class RosterWeekIngestor {
+public class RosterWeekIngestor implements Ingestor {
 
     public static final String SOURCE = "nflverse.weekly_rosters";
 
@@ -69,6 +69,12 @@ public class RosterWeekIngestor {
         this.clock = clock;
     }
 
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
     public IngestResult ingest(int season) {
         List<Row> rows = client.read("weekly_rosters", "roster_weekly_%d.csv".formatted(season),
                 REQUIRED_COLUMNS, record -> {

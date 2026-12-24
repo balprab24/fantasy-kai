@@ -43,7 +43,7 @@ import org.springframework.stereotype.Component;
  * once -- fails instead, delisting nothing.
  */
 @Component
-public class GameIngestor {
+public class GameIngestor implements Ingestor {
 
     static final String SOURCE = "nflverse.schedules";
 
@@ -155,6 +155,21 @@ public class GameIngestor {
     public GameIngestor(NflverseClient client, JdbcTemplate jdbc) {
         this.client = client;
         this.jdbc = jdbc;
+    }
+
+    @Override
+    public String source() {
+        return SOURCE;
+    }
+
+    @Override
+    public IngestResult ingest(int season) {
+        IngestResult result = ingest(List.of(season));
+        if (result.rowsRead() == 0) {
+            // Nothing was refreshed, and LineDayIngestor would save yesterday's lines as today's.
+            throw new IngestException("the schedule lists no usable " + season + " game");
+        }
+        return result;
     }
 
     /** @param seasons the seasons to keep; the source file spans 1999-present */

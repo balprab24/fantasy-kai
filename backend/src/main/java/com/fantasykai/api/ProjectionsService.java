@@ -31,7 +31,6 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -432,7 +431,7 @@ public class ProjectionsService {
         // Through the ownership filter first: someone else's profile is a 404.
         ResolvedRuleset rules = profiles.byId(profileId, userId);
         Instant now = clock.instant();
-        Optional<TargetWeek> found = targets.resolve(IngestProperties.seasonFor(LocalDate.now(clock)), now);
+        Optional<TargetWeek> found = targets.resolve(IngestProperties.seasonFor(IngestProperties.today(clock)), now);
         if (found.isEmpty()) {
             return View.empty("NO_UPCOMING_WEEK", null);
         }

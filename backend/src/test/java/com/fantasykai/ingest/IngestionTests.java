@@ -2,6 +2,7 @@ package com.fantasykai.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
 import java.io.StringReader;
@@ -16,6 +17,7 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -148,7 +150,7 @@ class IngestionTests {
     }
 
     @MockitoBean
-    private SleeperCrosswalk sleeper; // calls Sleeper's API; not this test's concern
+    private SleeperIngestor sleeper; // calls Sleeper's API; not this test's concern
 
     @Autowired
     private IngestService ingestService;
@@ -162,7 +164,9 @@ class IngestionTests {
     @BeforeEach
     void runTheIngest() {
         renameInHeader = null;
-        when(sleeper.ingest()).thenReturn(new IngestResult(SleeperCrosswalk.SOURCE, 0, 0, 0));
+        when(sleeper.source()).thenReturn(SleeperIngestor.SOURCE);
+        when(sleeper.copiesFrom()).thenReturn(Optional.empty());
+        when(sleeper.ingest(anyInt())).thenReturn(new IngestResult(SleeperIngestor.SOURCE, 0, 0, 0));
         jdbc.update("TRUNCATE ingest_runs");
         ingestService.backfill();
     }

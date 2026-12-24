@@ -61,6 +61,7 @@ services:
     # THIS IS LOAD-BEARING, NOT A CONVENIENCE. It is the replacement for
     # fly.toml's auto_stop_machines = false and it exists for the same reason:
     # IngestScheduler is @Scheduled(cron = "0 0 6 * * *", zone="America/New_York")
+    # (and 20:00 Monday to Saturday, and 11:45 Sunday, since V12)
     # and only fires inside a running JVM. 06:00 ET is not an HTTP request, so a
     # process that stops when idle silently restores the exact three-day outage
     # this deploy exists to end.

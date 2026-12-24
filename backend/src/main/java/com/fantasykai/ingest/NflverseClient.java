@@ -72,7 +72,8 @@ public class NflverseClient {
      *
      * <p>Every fetch logs one line with both clocks. {@code wall_ms} minus
      * {@code monotonic_ms} is roughly how long the process was suspended, which
-     * is what tells "the Mac slept" apart from "the server failed".
+     * is what tells "the Mac slept" apart from "the server failed". {@code last_modified} is the
+     * asset's own header: when nflverse last replaced the file, which its schedule does not say.
      *
      * @param required source columns that must be present in the header. A
      *                 caller passes the columns it reads; see the class note on
@@ -114,8 +115,9 @@ public class NflverseClient {
             }
             byte[] body = response.body();
             List<T> mapped = parse(uri, body, required, mapper);
-            log.info("nflverse fetch {} ok status=200 bytes={} rows={} monotonic_ms={} wall_ms={}",
-                    uri, body.length, mapped.size(), elapsedNanosAsMillis(startNanos),
+            log.info("nflverse fetch {} ok status=200 last_modified=\"{}\" bytes={} rows={} monotonic_ms={} wall_ms={}",
+                    uri, response.headers().firstValue("Last-Modified").orElse("not sent"),
+                    body.length, mapped.size(), elapsedNanosAsMillis(startNanos),
                     System.currentTimeMillis() - startMillis);
             return mapped;
         } catch (AssetNotPublishedException e) {

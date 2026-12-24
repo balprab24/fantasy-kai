@@ -113,6 +113,24 @@ class NflverseClientHttpTests {
         assertThat(ids).isNotEmpty().isEqualTo(parseLocally(games));
     }
 
+    /** When nflverse last replaced the file: the only way to learn when injuries really update. */
+    @Test
+    void logsTheAssetsOwnLastModifiedTime() throws Exception {
+        byte[] games = fixture("games.csv");
+        serve("/schedules/games.csv", exchange -> {
+            exchange.getResponseHeaders().add("Last-Modified", "Wed, 23 Dec 2026 17:01:32 GMT");
+            exchange.sendResponseHeaders(200, games.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(games);
+            }
+        });
+
+        client().read("schedules", "games.csv", REQUIRED, r -> r.get("game_id"));
+
+        assertThat(logs.list).extracting(ILoggingEvent::getFormattedMessage)
+                .anyMatch(line -> line.contains("last_modified=\"Wed, 23 Dec 2026 17:01:32 GMT\""));
+    }
+
     @Test
     void anUnpublishedAssetIsStillSkippedNotFailed() {
         serve("/schedules/games.csv", exchange -> {

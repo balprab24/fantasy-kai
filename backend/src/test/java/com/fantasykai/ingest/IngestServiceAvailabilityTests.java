@@ -12,6 +12,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -33,22 +35,24 @@ class IngestServiceAvailabilityTests {
     private final SnapCountIngestor snaps = mock(SnapCountIngestor.class);
     private final RosterWeekIngestor rosters = mock(RosterWeekIngestor.class);
     private final InjuryReportIngestor injuries = mock(InjuryReportIngestor.class);
-    private final SleeperCrosswalk sleeper = mock(SleeperCrosswalk.class);
+    private final InjuryDayIngestor injuryDay = mock(InjuryDayIngestor.class);
+    private final LineDayIngestor lineDay = mock(LineDayIngestor.class);
+    private final SleeperIngestor sleeper = mock(SleeperIngestor.class);
 
     private IngestService service;
 
     @BeforeEach
     void wire() {
         IngestResult nothing = new IngestResult("test", 0, 0, 0);
-        when(teams.ingest()).thenReturn(nothing);
-        when(players.ingest()).thenReturn(nothing);
+        for (Ingestor source : List.of(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
+                lineDay, sleeper)) {
+            when(source.source()).thenReturn("test");
+            when(source.copiesFrom()).thenReturn(Optional.empty());
+            when(source.ingest(anyInt())).thenReturn(nothing);
+        }
         when(games.ingest(anyList())).thenReturn(nothing);
-        when(stats.ingest(anyInt())).thenReturn(nothing);
-        when(snaps.ingest(anyInt())).thenReturn(nothing);
-        when(rosters.ingest(anyInt())).thenReturn(nothing);
-        when(injuries.ingest(anyInt())).thenReturn(nothing);
-        when(sleeper.ingest()).thenReturn(nothing);
-        service = new IngestService(teams, players, games, stats, snaps, rosters, injuries, sleeper,
+        service = new IngestService(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
+                lineDay, sleeper,
                 mock(IntegrityChecks.class), mock(IngestRunRecorder.class),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),

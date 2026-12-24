@@ -232,8 +232,13 @@ compose *appends* the command to it — so it lands in `sh -c`'s `$0`/`$1`, whic
 entrypoint string never reads. Both flags vanish silently, Tomcat starts, the
 healthcheck goes green, and the "one-shot" runs forever as **a second backend with
 its own `IngestScheduler`** — two ingests at 06:00. This file carried that command
-until 2026-09-23; running it is how it was found. The fixed form exits 0 in ~5s,
+until 2026-09-23; running it is how it was found. The fixed form exits 0,
 prints no `Tomcat started`, and leaves no `backend-run` container.
+
+**It uses up the day's one Sleeper player call** (since `V12`). The evening pull then leaves Sleeper
+alone, and that day's `player_day` rows say what was true when you ran it. On a Sunday, run it after
+the 11:45 AM ET pull, or the 1:00 games' inactives are missed. Run before about 8 AM ET, it also
+leaves more than 36 hours until the next Sleeper pull, so health goes DOWN the next day until then.
 
 `--no-deps` because Postgres and Redis are already up; `run --rm` so the one-shot
 does not become a second long-lived backend. `web-application-type=none` is the
@@ -326,7 +331,8 @@ the old config, reported success, and left all three 4c bypasses open behind a g
 Certificates survive a recreate because they live in the `caddy_data` volume.
 
 **7. Ingest once** (the command in §6) if the change adds columns the ingest fills — then query
-those columns. The exit code says the pull ran, not that it wrote what you added.
+those columns. The exit code says the pull ran, not that it wrote what you added. A change that adds
+an *ingest source* needs this too: in season, aggregate health is DOWN until the new source has run.
 
 **8. Run the acceptance checks:** `VM=<vm-ip> ./deploy/acceptance.sh` from the laptop, with the local stack up
 for check 9. It exits 1 on any failure and prints `?`, never PASS, for a check it could not run.
