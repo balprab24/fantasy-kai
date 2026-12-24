@@ -27,9 +27,10 @@ import org.springframework.stereotype.Component;
  * exits non-zero and {@code ingest_runs} carries both.
  *
  * <p>The projection run gets its own {@code ingest_runs} row, {@value ProjectionJob#SOURCE}, so
- * {@code ingestFreshness} reports a failed or stopped job with no change of its own. The injury
- * calls have theirs too, {@value InjuryCallJob#SOURCE}, and one switch turns both jobs off: a call
- * is made on a projected player.
+ * {@code ingestFreshness} reports a failed run with no change of its own. The injury calls have
+ * theirs too, {@value InjuryCallJob#SOURCE}. A job that stops running is not noticed by itself: only
+ * the pulls it follows are. One switch turns both jobs off, because a call is made on a projected
+ * player.
  */
 @Component
 public class DailyPull {

@@ -29,10 +29,11 @@ to make it pass.
   `injury-odds-v1.json` is committed.
 - **Body parts** are pulled toward the all-injury rate: `(played + 40 x all-injury rate) / (cases + 40)`.
 - **The next man** is the lowest order below the hurt player at his position on the depth chart, healthy by
-  that week's report. When two share an order, it is the one with more usual points. The site reads
-  Sleeper's chart, which moves a man down once he is ruled out; for him it is the highest healthy player who
-  is not ahead of him on both the chart and usual points (at quarterback, just the highest). That rule was
-  written from the real week 16 chart and has not been backtested.
+  that week's report. Receivers go three to a string, so behind any starter is the second string. When two
+  share an order, it is the one with more usual points. The site does the same with Sleeper's chart, except
+  that Sleeper moves a man down once he is ruled out. He is put back above the first man without more usual
+  points (at quarterback, on top). That step was written from the real week 16 charts and has not been
+  backtested.
 - Data is nflverse's: reports, stats, snap counts, weekly rosters and depth charts. No database.
 
 ```bash
@@ -49,9 +50,8 @@ The full report is [`injury-odds/validate-2025.md`](injury-odds/validate-2025.md
   (84% where 171 of 174 played). This is the one place the rates differ from the table in
   `docs/kai/findings.md`.
 - **Cleared is its own rate.** Once a team posts its game statuses, a player who practiced and has none played
-  97% of the time. His practice alone would say 73% after a limited one. The rule was first tried for everybody
-  with no status, and was worse on 2025 (.0596 against .0588 without it): a player who did not practice and
-  has no status is either resting or on his way to injured reserve.
+  97% of the time. His practice alone would say 73% after a limited one. It is not used for a player
+  who did not practice: with no status he is either resting or on his way to injured reserve.
 - **Questionable is by last practice only.** Splitting it by body part as well changed nothing (.0552 both).
 - **A Questionable player who plays scores 14% less than usual**, measured against healthy players with the
   same usual points, who also drift down a little.
@@ -59,9 +59,7 @@ The full report is [`injury-odds/validate-2025.md`](injury-odds/validate-2025.md
   error of 4.53 against 4.49 on 82 cases); all four positions together it was 6.62 against 7.37.
 
 **2025 itself would have missed line 1.** Players limited in their last practice played 62% of the time that
-year, against 75% over the ten before. They were mostly stars practicing for weeks before a return (Burrow,
-Daniels, Godwin, Purdy), 36 of them ruled Out after a limited practice where 10 a year is normal. Nothing was
-changed for it.
+year, against 75% said. Nothing was changed for it.
 
 ## Result on 2026: passed
 

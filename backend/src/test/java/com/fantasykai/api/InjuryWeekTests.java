@@ -118,6 +118,15 @@ class InjuryWeekTests {
         assertThat(only().nextMan().hurt()).isTrue();
     }
 
+    /** An empty week is one nobody has made calls for, and says so. */
+    @Test
+    void aWeekWithNoCallsHasNoTime() {
+        assertThat(controller(NOW).week(2026, 16, null, null)).isEqualTo(new InjuryWeek(2026, 16, null, java.util.List.of()));
+        call(barkley, 16, game, "PRACTICE", 0.4, 500, 1, null, null);
+        InjuryWeek week = controller(NOW).week(2026, 16, null, null);
+        assertThat(week.updatedAt()).isNotNull().isEqualTo(week.players().getFirst().updatedAt());
+    }
+
     /** Thursday 8:15 PM Eastern is Friday in UTC: the 24th counts and the 25th does not. */
     @Test
     void practiceIsByTheDayWeReadItAndStopsAtTheGame() {
@@ -167,7 +176,7 @@ class InjuryWeekTests {
     @Test
     void withNoWeekLeftThereIsNobody() {
         InjuryWeek over = controller(Instant.parse("2027-02-20T18:00:00Z")).week(null, null, null, null);
-        assertThat(over).isEqualTo(new InjuryWeek(2026, null, java.util.List.of()));
+        assertThat(over).isEqualTo(new InjuryWeek(2026, null, null, java.util.List.of()));
     }
 
     private Hurt only() {

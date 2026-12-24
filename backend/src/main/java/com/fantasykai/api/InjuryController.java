@@ -1,11 +1,14 @@
 package com.fantasykai.api;
 
 import com.fantasykai.projections.ProjectionProperties;
+import com.fantasykai.query.InjuryCallRow;
 import com.fantasykai.query.InjuryQueryRepository;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringProfiles;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,11 +52,13 @@ class InjuryController {
         int of = season == null ? currentWeek.season() : season;
         Integer shown = week == null ? currentWeek.of(of) : week;
         if (shown == null) {
-            return new InjuryWeek(of, null, List.of());
+            return new InjuryWeek(of, null, null, List.of());
         }
         var practice = injuries.practice(of, shown);
         String report = reportUrl(of, shown);
-        return new InjuryWeek(of, shown, injuries.calls(of, shown, projections.provider()).stream()
+        List<InjuryCallRow> calls = injuries.calls(of, shown, projections.provider());
+        Instant updated = calls.stream().map(InjuryCallRow::generatedAt).max(Comparator.naturalOrder()).orElse(null);
+        return new InjuryWeek(of, shown, updated, calls.stream()
                 .map(row -> InjuryWeek.hurt(row, practice.getOrDefault(row.player().id(), List.of()), rules, report))
                 .toList());
     }

@@ -5,7 +5,11 @@ import java.util.OptionalDouble;
 
 /**
  * The odds a hurt player plays, and what his absence does for the man behind him. Pure: the job, the
- * endpoint and the backtest all ask this class, so what was tested is what is served.
+ * endpoint and the backtest all ask this class.
+ *
+ * <p>The rates were counted, and tested, on the <em>last</em> practice of the week, which is all the source
+ * keeps. Asked on a Wednesday they answer "if that is how his week ends", and nobody has measured how far
+ * off that is (docs/perf/injury-odds.md).
  *
  * <p>First match wins: a reserve list, then the team's game status, then his last practice.
  */

@@ -205,9 +205,11 @@ and Phase 11 re-captures before it compares anything.
   backup's number.
 - **Sleeper moves a player down its depth chart once he is ruled out, or off it.** On 2026-12-24 Drake Maye
   was New England's third quarterback, behind the one starting for him, and Puka Nacua was on no chart. So
-  "the healthy player behind him" named the fourth-string quarterback. `InjuryCallJob.nextMan` trusts a
-  man's place only while he may still play. Found on the real chart; every made-up one had passed.
-- **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4, not three charts of their own.
+  "the healthy player behind him" named the fourth-string quarterback. `InjuryCallJob.nextMan` puts a
+  man who has been ruled out back in his place first. Found on the real chart; every made-up one had passed.
+- **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
+  2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
+  is never edited. So "the next one down" from a receiver is another starter: count in threes.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on

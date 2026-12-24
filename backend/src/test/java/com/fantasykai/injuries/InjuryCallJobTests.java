@@ -136,6 +136,26 @@ class InjuryCallJobTests {
                 .containsEntry("next_player_id", bigsby);
     }
 
+    /**
+     * Sleeper has him on injured reserve this evening and the roster not until morning. His team's report
+     * without him does not mean he is healthy, and a practice before it does not give him a chance.
+     */
+    @Test
+    void aPlayerJustPutOnInjuredReserveStaysOnTheList() {
+        db.jdbc.update("UPDATE player_day SET injury_status = 'IR' WHERE player_id = ?", barkley);
+        db.practiced(2026, 16, db.player("Eagle", "LB", phi), phi, DNP, null, "Knee");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley)).containsEntry("reason", "RESERVE").containsEntry("odds", 0.0);
+
+        db.practiced(2026, 16, barkley, phi, LIMITED, null, "Neck");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley)).containsEntry("reason", "RESERVE");
+
+        db.practiced(2026, 16, barkley, phi, LIMITED, "Questionable", "Neck");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley)).as("his team's word wins").containsEntry("reason", "QUESTIONABLE");
+    }
+
     /** The rates were counted on players with three games and seven usual points, and speak for no others. */
     @Test
     void nobodyTheRatesWereNotCountedOnGetsACall() {
@@ -228,23 +248,45 @@ class InjuryCallJobTests {
         assertThat(call(bigsby)).containsEntry("next_player_id", shipley);
     }
 
-    /** Sleeper's receivers are one line whatever side they play. Two in one place go by usual points. */
+    /**
+     * Sleeper numbers receivers in one line, and the first three start. Behind any of them is the best of
+     * the next three. It was the second receiver, who is already playing.
+     */
     @Test
-    void receiversAreOneChartAndTheMostUsualPointsBreaksATie() {
+    void behindAReceiverIsTheBestOfTheSecondString() {
         long brown = player("A.J. Brown", "WR", 16);
         long smith = player("DeVonta Smith", "WR", 13);
-        long dotson = player("Jahan Dotson", "WR", 4);
+        long lemon = player("Makai Lemon", "WR", 8);
         long wilson = player("Johnny Wilson", "WR", 3);
-        long tightEnd = player("Dallas Goedert", "TE", 11);
+        long dotson = player("Jahan Dotson", "WR", 4);
         db.charted(brown, WEDNESDAY_EVENING, "LWR", 1, null);
-        db.charted(smith, WEDNESDAY_EVENING, "RWR", 1, null);
-        db.charted(wilson, WEDNESDAY_EVENING, "LWR", 2, null);
-        db.charted(dotson, WEDNESDAY_EVENING, "SWR", 2, null);
-        db.charted(tightEnd, WEDNESDAY_EVENING, "TE", 2, null);
-        db.practiced(2026, 16, brown, phi, DNP, null, "Hamstring");
-
+        db.charted(smith, WEDNESDAY_EVENING, "RWR", 2, null);
+        db.charted(lemon, WEDNESDAY_EVENING, "SWR", 3, null);
+        db.charted(wilson, WEDNESDAY_EVENING, "LWR", 4, null);
+        db.charted(dotson, WEDNESDAY_EVENING, "SWR", 5, null);
+        db.charted(player("Dallas Goedert", "TE", 11), WEDNESDAY_EVENING, "TE", 2, null);
+        for (long receiver : new long[] {brown, lemon}) {
+            db.practiced(2026, 16, receiver, phi, DNP, null, "Hamstring");
+        }
         run(WEDNESDAY_EVENING);
         assertThat(call(brown)).containsEntry("next_player_id", dotson);
+        assertThat(call(lemon)).containsEntry("next_player_id", dotson);
+
+        // Ruled out, so Sleeper moves everyone up a place and him to the bottom. The answer does not move.
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = depth_chart_order - 1 WHERE player_id IN (?, ?, ?, ?)",
+                smith, lemon, wilson, dotson);
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = 6, injury_status = 'IR' WHERE player_id = ?", brown);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(brown)).containsEntry("reason", "RESERVE").containsEntry("next_player_id", dotson);
+    }
+
+    /** Two in one place on the chart: the one with more usual points. */
+    @Test
+    void usualPointsBreakATieOnTheChart() {
+        db.practiced(2026, 16, barkley, phi, DNP, null, "Knee");
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = 2 WHERE player_id = ?", shipley);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley)).containsEntry("next_player_id", bigsby);
     }
 
     /** One carry a game, or two games: he is named, and nothing is claimed about his points. */
@@ -310,25 +352,40 @@ class InjuryCallJobTests {
     }
 
     /**
-     * The playoffs have no rosters or projections: week 18's stand in. A man then on injured reserve who
-     * is on this week's report has come off it.
+     * The playoffs have no rosters or projections, so week 18's stand in. Sleeper says who has come off the
+     * reserve list since, and who has gone on it. A man practicing toward a return is still on it.
      */
     @Test
     void aPlayoffWeekGetsOddsFromWeek18sRosterAndLines() {
         Instant wildCard = Instant.parse("2027-01-17T18:00:00Z");
+        Instant friday = wildCard.minus(Duration.ofDays(2));
         long last = db.game(2026, 18, phi, hou, Instant.parse("2027-01-10T18:00:00Z"));
-        for (long player : List.of(barkley, bigsby)) {
-            db.roster(2026, 18, player, phi, "RES");
+        long goedert = db.player("Dallas Goedert", "TE", phi);
+        db.roster(2026, 18, barkley, phi, "RES");
+        db.roster(2026, 18, bigsby, phi, "RES");
+        db.roster(2026, 18, shipley, phi, "ACT");
+        db.roster(2026, 18, goedert, phi, "RES");
+        for (long player : List.of(barkley, bigsby, shipley, goedert)) {
             db.projected(2026, 18, player, last, phi, 15, 6);
         }
         db.game(2026, 19, "WC", phi, hou, wildCard);
-        db.practiced(2026, 19, barkley, phi, FULL, null, "Knee");
         db.jdbc.update("UPDATE games SET delisted_at = now() WHERE week = 16");
+        db.charted(barkley, friday, "RB", 1, "Questionable");
+        db.charted(bigsby, friday, "RB", 2, "IR");
+        db.charted(shipley, friday, "RB", 3, "IR");
+        db.charted(goedert, friday, "TE", 1, null);
+        db.practiced(2026, 19, barkley, phi, FULL, null, "Knee");
+        db.practiced(2026, 19, bigsby, phi, LIMITED, null, "Knee");
 
-        InjuryCallJob.Run run = run(wildCard.minus(Duration.ofDays(2)));
-        assertThat(run.week()).isEqualTo(19);
+        assertThat(run(friday).week()).isEqualTo(19);
         assertThat(call(barkley)).containsEntry("week", 19).containsEntry("reason", "PRACTICE");
-        assertThat(call(bigsby)).containsEntry("reason", "RESERVE");
+        assertThat(call(bigsby)).as("practicing, not activated").containsEntry("reason", "RESERVE");
+        assertThat(call(shipley)).as("put on it since week 18").containsEntry("reason", "RESERVE");
+        assertThat(calls()).as("back and healthy").noneMatch(call -> call.get("player_id").equals(goedert));
+
+        db.jdbc.update("DELETE FROM player_day");
+        run(friday);
+        assertThat(call(bigsby)).as("no Sleeper: the report has him").containsEntry("reason", "PRACTICE");
     }
 
     // ---- the small print ---------------------------------------------------------------

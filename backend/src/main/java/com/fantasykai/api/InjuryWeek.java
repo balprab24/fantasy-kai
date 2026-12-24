@@ -16,9 +16,12 @@ import java.util.List;
 /**
  * One week of hurt players.
  *
- * @param week null when the season has no week left to show, and then there are no players
+ * @param week      null when the season has no week left to show, and then there are no players
+ * @param updatedAt when the newest of these calls was made. Null is that none have been: the week is from
+ *                  before there were any, or the job has not run. It is never that nobody is hurt, since a
+ *                  real week has dozens (70 on 2026-12-24)
  */
-public record InjuryWeek(int season, Integer week, List<Hurt> players) {
+public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt> players) {
 
     /**
      * One hurt player, as the last pull saw him, or as he stood at kickoff once {@code lockedAt} is set.
@@ -26,7 +29,8 @@ public record InjuryWeek(int season, Integer week, List<Hurt> players) {
      * @param injury        the report's own words; null when no source says
      * @param odds          from 0 to 1. Null is too early to say, never 0
      * @param reason        what the odds rest on
-     * @param cases         how many past players that is; 0 where it is a rule, such as Out
+     * @param cases         how many past players that is; 0 where it is a rule, such as Out. For a practice,
+     *                      players for whom it was the last of the week, so early in one the odds are rougher
      * @param afterPractice null once a game status or a reserve list has settled it
      * @param practice      by the day we read the report, oldest first. nflverse puts a practice out a
      *                      while after it, so a day can still show the one before

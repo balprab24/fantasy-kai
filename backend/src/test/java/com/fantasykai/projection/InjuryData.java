@@ -342,7 +342,7 @@ final class InjuryData {
             });
             return charts;
         }
-        // Since 2025 the file is one chart a day, about 7:30 AM UTC: the newest up to game day.
+        // Since 2025 the file is one chart a day, by its date in UTC: the newest up to game day.
         Map<String, NavigableMap<LocalDate, Map<String, Map<String, Integer>>>> days = new HashMap<>();
         each(file, Set.of("dt", "team", "gsis_id", "pos_abb", "pos_rank"), r -> {
             String position = r.get("pos_abb");

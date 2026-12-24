@@ -34,6 +34,7 @@ import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,7 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * still be about last week, so it is not used.
  *
  * <p>The playoffs get odds too. They have no rosters and no projections of their own, so both are week
- * 18's, and a player on this week's report is not still on the reserve list he was on then.
+ * 18's.
  */
 @Component
 public class InjuryCallJob {
@@ -174,13 +175,9 @@ public class InjuryCallJob {
         Practice last = report == null ? null : report.last();
         String injury = report != null && report.injury() != null ? report.injury()
                 : sleeper == null ? null : sleeper.bodyPart();
-        if (report == null && status != AvailabilityStatus.RESERVE && status != AvailabilityStatus.OUT) {
-            if (data.reported.contains(player.teamId()) || sleeper == null || sleeper.injury() == null) {
-                return null;
-            }
-            if (AvailabilityRules.onReserve(sleeper.injury())) {
-                status = AvailabilityStatus.RESERVE;
-            }
+        if (report == null && status == AvailabilityStatus.AVAILABLE
+                && (data.reported.contains(player.teamId()) || sleeper == null || sleeper.injury() == null)) {
+            return null;
         }
         BodyPart part = BodyPart.of(injury);
         Call call = InjuryOdds.call(rates, status, last, part, data.posted.contains(player.teamId()));
@@ -189,13 +186,13 @@ public class InjuryCallJob {
     }
 
     /**
-     * The healthy player behind him: the next one down their position's chart, and the one with more
-     * usual points if two share a place. That is the man the fit was made on.
+     * The healthy player behind him: the best of the next string down their position's chart, by usual
+     * points. That is the man the fit was made on. A string is three receivers, or one of anybody else, so
+     * the man behind a receiver is not the one starting across from him.
      *
      * <p>Sleeper moves a man down the chart, or off it, once he is ruled out: on 2026-12-24 Drake Maye was
-     * New England's third quarterback, behind the one starting for him. His place no longer says what his
-     * role was, so then it is the highest healthy player who is not ahead of him on both counts, the chart
-     * and usual points. Only one quarterback plays, so there it is the highest.
+     * New England's third quarterback, behind the one starting for him. So he is put back where he was,
+     * above the first man without more usual points. Only one quarterback plays, so he goes back on top.
      */
     private NextMan nextMan(Week data, RosterEntry starter, Usual starterUsual) {
         Integer his = data.order(starter);
@@ -203,17 +200,23 @@ public class InjuryCallJob {
         if (his == null && !ruledOut) {
             return null;
         }
-        Predicate<RosterEntry> behind = p -> his != null && data.order(p) > his
-                || ruledOut && (p.position().equals("QB") || !(data.usualPoints(p.playerId()) > starterUsual.points()));
-        return data.roster.values().stream()
-                .filter(p -> p.teamId() == starter.teamId() && p.position().equals(starter.position()))
+        String position = starter.position();
+        Comparator<RosterEntry> mostUsual = Comparator
+                .comparingDouble((RosterEntry p) -> -data.usualPoints(p.playerId())).thenComparing(RosterEntry::playerId);
+        List<RosterEntry> chart = data.roster.values().stream()
+                .filter(p -> p.teamId() == starter.teamId() && p.position().equals(position))
                 .filter(p -> p.playerId() != starter.playerId() && data.order(p) != null)
-                .filter(data::expectedToPlay)
-                .filter(behind)
-                .min(Comparator.<RosterEntry>comparingInt(data::order)
-                        .thenComparing(Comparator.comparingDouble((RosterEntry p) -> data.usualPoints(p.playerId()))
-                                .reversed())
-                        .thenComparing(RosterEntry::playerId))
+                .sorted(Comparator.<RosterEntry>comparingInt(data::order).thenComparing(mostUsual))
+                .toList();
+        Predicate<RosterEntry> below = p -> his != null && data.order(p) > his
+                || ruledOut && (position.equals("QB") || !(data.usualPoints(p.playerId()) > starterUsual.points()));
+        int place = (int) chart.stream().takeWhile(below.negate()).count();
+        int string = position.equals("WR") ? 3 : 1;
+        // With him back in, everybody from his place on is one further down.
+        return IntStream.range(place, chart.size()).boxed()
+                .filter(i -> (i + 1) / string > place / string && data.expectedToPlay(chart.get(i)))
+                .min(Comparator.<Integer>comparingInt(i -> (i + 1) / string).thenComparing(chart::get, mostUsual))
+                .map(chart::get)
                 .map(next -> {
                     Usual usual = data.usual.get(next.playerId());
                     OptionalDouble multiplier = usual == null || usual.games() < MIN_GAMES ? OptionalDouble.empty()
@@ -244,12 +247,26 @@ public class InjuryCallJob {
             this.week = week;
         }
 
-        /** An older week's reserve list does not outrank this week's report: he has come off it. */
+        /**
+         * The roster, then the team's game status, then Sleeper's reserve list, which has him the evening
+         * he goes on it and the roster not until morning. A roster from an earlier week is all there is
+         * early in a week and through the playoffs, so there Sleeper says whether he has come off the list,
+         * or this week's report does if Sleeper does not have him.
+         */
         AvailabilityStatus status(RosterEntry player) {
             Report report = reports.get(player.playerId());
+            SleeperDay day = sleeper.get(player.playerId());
             AvailabilityStatus roster = AvailabilityRules.classify(player.status(), null);
-            boolean cameOff = roster == AvailabilityStatus.RESERVE && report != null && player.week() < week;
-            return report != null && (cameOff || roster == AvailabilityStatus.AVAILABLE) ? report.status() : roster;
+            boolean cameOff = roster == AvailabilityStatus.RESERVE && player.week() < week
+                    && (day == null ? report != null : !AvailabilityRules.ruledOut(day.injury()));
+            if (roster != AvailabilityStatus.AVAILABLE && !cameOff) {
+                return roster;
+            }
+            if (report != null && report.status() != AvailabilityStatus.AVAILABLE) {
+                return report.status();
+            }
+            return day != null && AvailabilityRules.onReserve(day.injury()) ? AvailabilityStatus.RESERVE
+                    : AvailabilityStatus.AVAILABLE;
         }
 
         boolean expectedToPlay(RosterEntry player) {
