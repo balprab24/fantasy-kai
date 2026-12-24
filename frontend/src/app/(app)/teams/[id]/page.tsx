@@ -18,12 +18,20 @@ import {
   weakestSlot,
   weekSpan,
 } from "@/lib/leagues";
+import { teamHeadline } from "@/lib/headlines";
+import { positionHue } from "@/lib/positions";
 import { useProfiles } from "@/lib/queries";
 import type { League, LeagueTeam, PlayerOutlook, RosterSpot, TeamNeedsView } from "@/lib/types";
+import { Beam } from "@/components/ui/Beam";
+import { DetailPanel } from "@/components/ui/DetailPanel";
+import { FormError } from "@/components/ui/FormError";
 import { Icon } from "@/components/ui/Icon";
-import { PositionChip } from "@/components/ui/PositionChip";
+import { PageHead } from "@/components/ui/PageHead";
+import { PosLabel } from "@/components/ui/PosLabel";
+import { SECTION_HEADING, Section } from "@/components/ui/Section";
+import { Select } from "@/components/ui/Select";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
-import { BUTTON_SECONDARY, LINK_QUIET, PANEL } from "@/components/ui/buttons";
+import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 
 const TYPE: Record<League["leagueType"], string> = {
   REDRAFT: "redraft",
@@ -33,10 +41,11 @@ const TYPE: Record<League["leagueType"], string> = {
 };
 
 /**
- * One imported league: the member's roster by lineup slot, how the league
- * scores and what of that Fantasy Kai cannot model, the standings and the
- * schedule still to play. No points: the platform's are not stored, and ours
- * arrive with rest-of-season projections (plan S2).
+ * One imported league: where the member's team stands, its roster by lineup
+ * slot, where it is short, how the league scores and what of that Fantasy Kai
+ * cannot model, the standings and the schedule still to play. The platform's
+ * own points are not stored; the ones here are ours, computed on read from the
+ * league's ruleset (plan S2).
  */
 export default function LeaguePage() {
   const { id } = useParams<{ id: string }>();
@@ -87,31 +96,28 @@ export default function LeaguePage() {
   });
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-6 pb-10 sm:px-6 lg:px-8">
-      <Link href="/teams" className="inline-flex items-center gap-1.5 text-sm text-mute transition-colors hover:text-ink">
-        <Icon name="arrowLeft" size={16} />
+    <div className="page-width md:pt-4">
+      <Link href="/teams" className="-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft transition-colors hover:text-lit">
+        <Icon name="chevronLeft" size={18} />
         My Teams
       </Link>
 
       {league.isPending ? (
-        <div className="mt-4 space-y-4">
-          <Skeleton className="h-14 w-2/3" />
-          <Skeleton className="h-5 w-1/2" />
-          <Skeleton className="mt-8 h-80 w-full" />
+        <div role="status" aria-label="Loading the league">
+          <Skeleton className="mt-3 h-[132px] md:mt-7 md:h-[108px]" />
+          <Skeleton className="mt-9 h-80 md:mt-14" />
         </div>
       ) : league.isError ? (
-        <div className="mt-6">
-          {/* Either message replaces the whole page, so its title is the page's h1. */}
-          {league.error instanceof ApiError && league.error.status === 404 ? (
-            <StatusMessage tone="info" title="No such league" heading="h1">
-              It may have been removed. <Link href="/teams" className={LINK_QUIET}>Back to your leagues</Link>.
-            </StatusMessage>
-          ) : (
-            <StatusMessage tone="error" title="The league could not be loaded" heading="h1" action={{ label: "Try again", onClick: () => league.refetch() }}>
-              {league.error instanceof ApiError ? league.error.message : "Check the API is running."}
-            </StatusMessage>
-          )}
-        </div>
+        // Either message replaces the whole page, so its title is the page's h1.
+        league.error instanceof ApiError && league.error.status === 404 ? (
+          <StatusMessage tone="info" title="No such league" heading="h1">
+            It may have been removed. <Link href="/teams" className={LINK_QUIET}>Back to your leagues</Link>.
+          </StatusMessage>
+        ) : (
+          <StatusMessage tone="error" title="The league could not be loaded" heading="h1" action={{ label: "Try again", onClick: () => league.refetch() }}>
+            {league.error instanceof ApiError ? league.error.message : "Check the API is running."}
+          </StatusMessage>
+        )
       ) : (
         <LeagueView
           league={league.data}
@@ -125,37 +131,24 @@ export default function LeaguePage() {
           onChooseTeam={(team) => chooseTeam.mutate(team)}
           choosing={chooseTeam.isPending}
           remove={
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2">
               {confirming ? (
                 <>
-                  <span className="text-mute">Remove this league and the ruleset its import made?</span>
-                  <button
-                    type="button"
-                    onClick={() => remove.mutate()}
-                    disabled={remove.isPending}
-                    className="font-semibold text-danger"
-                  >
+                  <span className="mr-2 text-soft">Remove this league and the ruleset its import made?</span>
+                  <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className={BUTTON_SECONDARY}>
                     {remove.isPending ? "Removing…" : "Remove it"}
                   </button>
-                  <button type="button" onClick={() => setConfirming(false)} className={LINK_QUIET}>
+                  <button type="button" onClick={() => setConfirming(false)} className={`min-h-11 px-2 ${LINK_QUIET}`}>
                     Keep it
                   </button>
                 </>
               ) : (
-                // Destructive, so quiet until pointed at, as on the Scoring page.
-                <button
-                  type="button"
-                  onClick={() => setConfirming(true)}
-                  className="text-mute transition-colors hover:text-danger focus-visible:text-danger"
-                >
+                // Destructive, so quiet, and at the end of the page.
+                <button type="button" onClick={() => setConfirming(true)} className={`min-h-11 text-mute ${LINK_QUIET}`}>
                   Remove this league
                 </button>
               )}
-              {remove.isError && (
-                <span role="alert" className="text-danger">
-                  {errorText(remove.error)}
-                </span>
-              )}
+              {remove.isError && <FormError>{errorText(remove.error)}</FormError>}
             </div>
           }
         />
@@ -189,40 +182,41 @@ function LeagueView({
   choosing: boolean;
   remove: React.ReactNode;
 }) {
-  const mine = league.teams.find((team) => team.mine) ?? null;
+  const at = league.teams.findIndex((team) => team.mine);
+  const mine = at < 0 ? null : league.teams[at];
   const notices = unmodeledNotices(league.unmodeled);
 
   return (
     <>
-      <h1 className="type-display mt-3 text-[clamp(2.75rem,6vw,3.75rem)] break-words text-ink">{league.name}</h1>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <p className="text-[16px] leading-relaxed text-mute">
-          Sleeper · {league.season} · {league.numTeams} teams · {TYPE[league.leagueType]}. Synced{" "}
-          {syncedAgo(league.syncedAt)}.
-        </p>
-        <button type="button" onClick={onSync} disabled={syncing} className={BUTTON_SECONDARY}>
-          {syncing ? "Syncing…" : "Sync now"}
-        </button>
-      </div>
+      <PageHead
+        title={teamHeadline(mine && { ...mine, place: at + 1 }, league.teams.length)}
+        aside={
+          <button type="button" onClick={onSync} disabled={syncing} className={BUTTON_SECONDARY}>
+            {syncing ? "Syncing…" : "Sync now"}
+          </button>
+        }
+      >
+        {league.name}, {league.season}. Sleeper, {league.numTeams} teams, {TYPE[league.leagueType]}. Synced{" "}
+        {syncedAgo(league.syncedAt)}.
+      </PageHead>
       {syncError && (
-        <p role="alert" className="mt-3 text-[15px] text-danger">
-          {syncError}
-        </p>
+        <div className="mt-4">
+          <FormError>{syncError}</FormError>
+        </div>
       )}
 
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-12">
-        <section aria-labelledby="team-title" className={`${PANEL} lg:col-span-7`}>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-5 pb-4 sm:px-6">
-            <h2 id="team-title" className="type-heading min-w-0 break-words">
-              {mine ? mine.name : "Your team"}
-            </h2>
-            <label className="flex items-center gap-2 text-sm text-mute">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-y-16">
+        <Section
+          title={mine ? mine.name : "Your team"}
+          action={
+            <label className="flex items-center gap-3 type-small text-soft max-md:w-full">
               {mine ? "Not yours?" : "Which team is yours?"}
-              <select
+              <Select
+                label={mine ? "Pick another team as yours" : "Your team"}
+                className="w-44 max-md:flex-1"
                 value={mine?.externalTeamId ?? ""}
                 disabled={choosing}
                 onChange={(e) => e.target.value && onChooseTeam(e.target.value)}
-                className="h-9 max-w-52 cursor-pointer rounded-control bg-well px-2.5 text-sm font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
               >
                 {!mine && <option value="">Pick a team</option>}
                 {league.teams.map((team) => (
@@ -230,107 +224,101 @@ function LeagueView({
                     {team.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-          </div>
+          }
+        >
           {mine ? (
             <Roster team={mine} season={league.season} profileId={league.scoringProfileId} needs={needs} />
           ) : (
-            <p className="border-t border-line px-5 py-5 text-[15px] text-mute sm:px-6">
+            <p className="py-5 text-soft">
               Your Sleeper account does not manage a team here. Pick the one that is yours to see its roster.
             </p>
           )}
           {league.unmatched > 0 && (
-            <p className="border-t border-line px-5 py-4 text-[13px] leading-relaxed text-mute sm:px-6">
+            <p className="mt-4 type-small text-mute">
               {league.unmatched === 1 ? "One rostered player in this league is" : `${league.unmatched} rostered players in this league are`}{" "}
               not in Fantasy Kai&rsquo;s player list yet, so {league.unmatched === 1 ? "it shows" : "they show"} as not
               matched rather than as someone else.
             </p>
           )}
-        </section>
+        </Section>
 
-        <div className="grid gap-5 lg:col-span-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-12">
           {mine && <NeedsPanel needs={needs} state={needsState} error={needsError} />}
 
-          <section aria-labelledby="scoring-title" className={PANEL}>
-            <h2 id="scoring-title" className="type-heading px-5 pt-5 pb-4 sm:px-6">Scoring</h2>
-            <div className="space-y-3 border-t border-line px-5 py-5 text-[15px] leading-relaxed sm:px-6">
+          <Section title="Scoring">
+            <div className="grid gap-3 pt-4 text-soft">
               {league.scoringProfileId !== null ? (
-                <p className="text-mute">
+                <p>
                   Scored as the league scores it, saved as{" "}
-                  <span className="font-semibold text-ink">{profileName ?? "this league's ruleset"}</span>.{" "}
-                  <Link href={`/rankings?profileId=${league.scoringProfileId}`} className={LINK_QUIET}>
+                  <span className="font-semibold text-text">{profileName ?? "this league's ruleset"}</span>.{" "}
+                  <Link href={`/rankings?profileId=${league.scoringProfileId}`} className={`text-text ${LINK_QUIET}`}>
                     Rank with it
                   </Link>
                 </p>
               ) : (
-                <p className="text-danger">{league.scoringNote ?? "This league's scoring has no ruleset yet."}</p>
+                <p className="text-text">{league.scoringNote ?? "This league's scoring has no ruleset yet."}</p>
               )}
-              <p className="text-mute">Starts {lineupSentence(league.rosterSlots)}.</p>
+              <p>Starts {lineupSentence(league.rosterSlots)}.</p>
               {league.approximations.map((note) => (
-                <p key={note} className="text-mute">{note}</p>
+                <p key={note}>{note}</p>
               ))}
             </div>
             {notices.length > 0 && (
-              <ul className="border-t border-line">
+              <ul className="mt-4 border-t border-line">
                 {notices.map((notice) => (
-                  <li key={notice} className="flex gap-3 border-b border-line px-5 py-3 text-[14px] leading-relaxed text-mute last:border-b-0 sm:px-6">
-                    <Icon name="info" size={16} className="mt-0.5 shrink-0 text-faint" />
+                  <li key={notice} className="flex gap-3 border-b border-line py-3 type-small text-soft">
+                    <Icon name="info" size={18} className="mt-0.5 text-mute" />
                     {notice}
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </Section>
+        </div>
 
-          <section aria-labelledby="standings-title" className={PANEL}>
-            <h2 id="standings-title" className="type-heading px-5 pt-5 pb-4 sm:px-6">Standings</h2>
-            <ol className="border-t border-line">
-              {league.teams.map((team, i) => (
-                <li
-                  key={team.externalTeamId}
-                  aria-current={team.mine ? "true" : undefined}
-                  className={`flex min-h-12 items-center gap-4 border-b border-line px-5 py-2 last:border-b-0 sm:px-6 ${
-                    team.mine ? "shadow-[inset_3px_0_0_var(--color-energy)]" : ""
-                  }`}
-                >
-                  <span className="type-figure w-5 shrink-0 text-right text-mute tabular">{i + 1}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate ${team.mine ? "font-semibold text-ink" : "text-ink"}`}>{team.name}</span>
-                    {team.managerName && team.managerName !== team.name && (
-                      <span className="block truncate text-[13px] text-faint">{team.managerName}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 font-label font-semibold text-ink tabular">
-                    {record(team.wins, team.losses, team.ties)}
+        <Section title="Standings">
+          <ol>
+            {league.teams.map((team, i) => (
+              <li
+                key={team.externalTeamId}
+                aria-current={team.mine ? "true" : undefined}
+                className={`flex min-h-[60px] items-center gap-5 py-2 ${team.mine ? "-mx-3 rounded-row bg-board px-3" : "border-b border-line"}`}
+              >
+                <span className="w-6 shrink-0 text-mute">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="type-name block truncate">{team.name}</span>
+                  {team.managerName && team.managerName !== team.name && (
+                    <span className="block truncate type-small text-mute">{team.managerName}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-[18px] font-semibold">{record(team.wins, team.losses, team.ties)}</span>
+              </li>
+            ))}
+          </ol>
+        </Section>
+
+        <Section title="Still to play">
+          {!mine ? (
+            <p className="py-5 text-soft">Pick your team to see who it plays.</p>
+          ) : league.schedule.length === 0 ? (
+            <p className="py-5 text-soft">
+              Sleeper has not paired the rest of the regular season yet. It fills in on a sync once it has.
+            </p>
+          ) : (
+            <ul>
+              {league.schedule.map((week) => (
+                <li key={week.week} className="flex min-h-14 items-center gap-5 border-b border-line py-2">
+                  <span className="w-[72px] shrink-0 text-mute">Week {week.week}</span>
+                  <span className="type-name min-w-0 truncate">
+                    <span className="font-[420] text-soft">vs</span> {week.opponentName ?? `team ${week.opponentExternalTeamId}`}
                   </span>
                 </li>
               ))}
-            </ol>
-          </section>
-
-          <section aria-labelledby="schedule-title" className={PANEL}>
-            <h2 id="schedule-title" className="type-heading px-5 pt-5 pb-4 sm:px-6">Still to play</h2>
-            {!mine ? (
-              <p className="border-t border-line px-5 py-5 text-[15px] text-mute sm:px-6">
-                Pick your team to see who it plays.
-              </p>
-            ) : league.schedule.length === 0 ? (
-              <p className="border-t border-line px-5 py-5 text-[15px] leading-relaxed text-mute sm:px-6">
-                Sleeper has not paired the rest of the regular season yet. It fills in on a sync once it has.
-              </p>
-            ) : (
-              <ul className="border-t border-line">
-                {league.schedule.map((week) => (
-                  <li key={week.week} className="flex min-h-11 items-center gap-4 border-b border-line px-5 py-2 last:border-b-0 sm:px-6">
-                    <span className="w-16 shrink-0 font-label text-[13px] font-semibold text-mute tabular">Week {week.week}</span>
-                    <span className="min-w-0 truncate text-ink">vs {week.opponentName ?? `team ${week.opponentExternalTeamId}`}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+            </ul>
+          )}
+        </Section>
       </div>
 
       {remove}
@@ -340,8 +328,7 @@ function LeagueView({
 
 /**
  * Each starting slot against the league median over the weeks left, from every team's best
- * lineup each week. One quality hue: a surplus is Starter Green, a deficit stays ink and carries
- * its minus sign -- never red, which is RB's (DESIGN.md, One Quality Hue Rule).
+ * lineup each week. A surplus is lit; a deficit is soft and carries its minus sign.
  */
 function NeedsPanel({
   needs,
@@ -354,75 +341,68 @@ function NeedsPanel({
 }) {
   const weakest = needs ? weakestSlot(needs.slots) : null;
   return (
-    <section aria-labelledby="needs-title" className={PANEL}>
-      <h2 id="needs-title" className="type-heading px-5 pt-5 pb-1 sm:px-6">Team needs</h2>
+    <DetailPanel label="Team needs" sticky={false}>
+      <h2 className={SECTION_HEADING}>Team needs</h2>
       {state === "loading" ? (
-        <div className="space-y-3 px-5 pt-3 pb-5 sm:px-6">
-          <Skeleton className="h-4 w-3/4" />
-          <Skeleton className="h-28 w-full" />
-        </div>
+        <div role="status" aria-label="Loading team needs" className="h-[300px]" />
       ) : state === "error" || !needs ? (
-        <p role="alert" className="px-5 pt-2 pb-5 text-[15px] leading-relaxed text-danger sm:px-6">
+        <p role="alert" className="mt-2.5 text-soft">
           {error ?? "Team needs could not be worked out."}
         </p>
       ) : needs.weeks.length === 0 ? (
-        <p className="px-5 pt-2 pb-5 text-[15px] leading-relaxed text-mute sm:px-6">
+        <p className="mt-2.5 text-soft">
           No regular-season weeks are left before this league&rsquo;s playoffs, so there is nothing to project.
         </p>
       ) : (
         <>
-          <p className="max-w-[56ch] px-5 pb-4 text-[15px] leading-relaxed text-mute sm:px-6">
-            Your best lineup each week against the league&rsquo;s median team, in points a week over{" "}
-            {weekSpan(needs.weeks)}.
+          <p className="mt-2.5 text-soft">
             {weakest && (weakest.diff ?? 0) < 0 && (
               <>
-                {" "}
-                Furthest behind: <span className="font-semibold text-ink">{weakest.label}</span>,{" "}
-                {signedDiff(weakest.diff ?? 0)} a week.
+                <span className="font-semibold text-text">
+                  Furthest behind at {weakest.label}, {signedDiff(weakest.diff ?? 0)} a week.
+                </span>{" "}
               </>
             )}
+            Your best lineup each week against the league&rsquo;s median team, in points a week over{" "}
+            <span className="whitespace-nowrap">{weekSpan(needs.weeks)}</span>.
           </p>
-          {/* Fixed layout: the name takes what the figures leave, instead of being squeezed to "Dr…". */}
-          <table className="w-full table-fixed border-t border-line text-[14px]">
+          {/* Fixed layout: the name takes what the figures leave, on two lines if it needs them. */}
+          <table className="mt-4 w-full table-fixed">
             <colgroup>
-              <col className="w-[4.5rem] sm:w-20" />
+              <col className="w-[4.75rem]" />
               <col />
+              <col className="w-12" />
+              <col className="w-[3.75rem]" />
               <col className="w-14" />
-              <col className="w-14" />
-              <col className="w-[4.5rem] sm:w-20" />
             </colgroup>
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">Slot</th>
-                <th scope="col">Your starter</th>
-                <th scope="col">You, a week</th>
-                <th scope="col">League median</th>
-                <th scope="col">Difference</th>
+            <thead>
+              <tr className="type-small text-mute [&>th]:h-9 [&>th]:font-[420]">
+                <th scope="col" className="text-left">Slot</th>
+                <th scope="col" className="text-left">Starter</th>
+                <th scope="col" className="text-right" title="Your points a week from this slot">You</th>
+                <th scope="col" className="text-right" title="The league's median team">Median</th>
+                <th scope="col" className="text-right"><span className="sr-only">Difference</span></th>
               </tr>
             </thead>
             <tbody>
               {needs.slots.map((slot) => (
-                <tr key={`${slot.slot}-${slot.label}`} className="border-b border-line last:border-b-0">
-                  <th scope="row" className="py-2.5 pl-5 text-left font-label text-[13px] font-semibold text-mute sm:pl-6">
+                <tr key={`${slot.slot}-${slot.label}`} className="[&>*]:h-[52px] [&>*]:border-t [&>*]:border-seam">
+                  <th scope="row" className="truncate text-left font-[420] text-soft">
                     {slot.label}
                   </th>
                   {slot.modeled ? (
                     <>
-                      <td className="truncate py-2.5 pr-3 text-ink">{slot.starterName ?? <span className="text-faint">Empty</span>}</td>
-                      <td className="py-2.5 pr-3 text-right font-label font-semibold text-ink tabular">{perWeek(slot.mine ?? 0)}</td>
-                      <td className="py-2.5 pr-3 text-right font-label text-faint tabular" title="League median">
-                        {perWeek(slot.median ?? 0)}
+                      <td className="py-1.5 pr-2 leading-5 font-[580] break-words">
+                        {slot.starterName ?? <span className="font-[420] text-mute">Empty</span>}
                       </td>
-                      <td
-                        className={`py-2.5 pr-5 text-right font-label font-semibold tabular sm:pr-6 ${
-                          (slot.diff ?? 0) > 0.05 ? "text-q-good" : "text-ink"
-                        }`}
-                      >
+                      <td className="text-right font-semibold">{perWeek(slot.mine ?? 0)}</td>
+                      <td className="text-right text-mute">{perWeek(slot.median ?? 0)}</td>
+                      <td className={`text-right font-semibold ${(slot.diff ?? 0) > 0.05 ? "text-lit" : "text-soft"}`}>
                         {signedDiff(slot.diff ?? 0)}
                       </td>
                     </>
                   ) : (
-                    <td colSpan={4} className="py-2.5 pr-5 text-faint sm:pr-6">
+                    <td colSpan={4} className="text-mute">
                       Not modelled
                     </td>
                   )}
@@ -431,17 +411,20 @@ function NeedsPanel({
             </tbody>
           </table>
           {needs.noProjection > 0 && (
-            <p className="border-t border-line px-5 py-3 text-[13px] leading-relaxed text-mute sm:px-6">
+            <p className="mt-3 type-small text-mute">
               {needs.noProjection === 1 ? "One rostered player has" : `${needs.noProjection} rostered players have`} no
               game to project from yet, so {needs.noProjection === 1 ? "counts" : "count"} as 0.
             </p>
           )}
         </>
       )}
-    </section>
+    </DetailPanel>
   );
 }
 
+const MODELED = ["QB", "RB", "WR", "TE"];
+
+/** The roster by lineup slot, and what each player should score a week from here, as light. */
 function Roster({
   team,
   season,
@@ -456,35 +439,56 @@ function Roster({
   const outlooks = new Map<string, PlayerOutlook>((needs?.players ?? []).map((p) => [p.externalPlayerId, p]));
   const spots = [...team.roster].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
   if (spots.length === 0) {
-    return <p className="border-t border-line px-5 py-5 text-[15px] text-mute sm:px-6">This roster is empty.</p>;
+    return <p className="py-5 text-soft">This roster is empty.</p>;
   }
+  const best = Math.max(0, ...(needs?.players ?? []).map((p) => p.perWeek ?? 0));
   return (
-    <ul className="border-t border-line">
-      {spots.map((spot) => (
-        <li key={spot.externalPlayerId} className="flex min-h-12 items-center gap-4 border-b border-line px-5 py-2 last:border-b-0 sm:px-6">
-          <span className="w-20 shrink-0 font-label text-[13px] font-semibold text-mute">{slotLabel(spot.slot)}</span>
-          <span className="min-w-0 flex-1 truncate">
-            <SpotName spot={spot} season={season} profileId={profileId} />
-          </span>
-          {spot.position && ["QB", "RB", "WR", "TE"].includes(spot.position) ? (
-            <PositionChip position={spot.position} />
-          ) : spot.position ? (
-            <span className="font-label text-[12px] font-bold text-mute">{spot.position === "DST" ? "D/ST" : spot.position}</span>
-          ) : null}
-          <span className="w-10 shrink-0 text-right font-label text-[13px] text-faint">{spot.team ?? ""}</span>
-          {needs && (
-            <span
-              className="w-14 shrink-0 text-right font-label text-[13px] text-mute tabular"
-              title={outlooks.get(spot.externalPlayerId)?.perWeek != null ? "Expected points a week, rest of season" : undefined}
+    <>
+      {needs && (
+        <p aria-hidden className="pt-3 text-right type-small text-mute">
+          Expected points a week, rest of season
+        </p>
+      )}
+      <ul>
+        {spots.map((spot) => {
+          const points = outlooks.get(spot.externalPlayerId)?.perWeek ?? null;
+          return (
+            <li
+              key={spot.externalPlayerId}
+              className="grid min-h-[60px] grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line py-2.5 md:grid-cols-[76px_minmax(0,17rem)_minmax(0,1fr)_3rem]"
             >
-              {outlooks.get(spot.externalPlayerId)?.perWeek != null
-                ? perWeek(outlooks.get(spot.externalPlayerId)!.perWeek!)
-                : "–"}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+              <span className="type-small text-mute">{slotLabel(spot.slot)}</span>
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <SpotName spot={spot} season={season} profileId={profileId} />
+                {spot.position && <PosLabel position={spot.position === "DST" ? "D/ST" : spot.position} team={spot.team} />}
+              </span>
+              {needs && (
+                <>
+                  {points !== null && spot.position && MODELED.includes(spot.position) ? (
+                    <Beam value={points} max={best} hue={positionHue(spot.position)} className="h-2.5 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2" />
+                  ) : (
+                    <span aria-hidden className="max-md:hidden" />
+                  )}
+                  <span className="text-right text-[18px] font-semibold max-md:col-start-3 max-md:row-start-1">
+                    {points !== null ? (
+                      <>
+                        {perWeek(points)}
+                        <span className="sr-only"> expected points a week</span>
+                      </>
+                    ) : (
+                      <span className="font-[420] text-mute">
+                        <span aria-hidden>–</span>
+                        <span className="sr-only">not projected</span>
+                      </span>
+                    )}
+                  </span>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -493,13 +497,13 @@ function SpotName({ spot, season, profileId }: { spot: RosterSpot; season: numbe
     return (
       <Link
         href={`/players/${spot.playerId}?season=${season}&profileId=${profileId ?? ""}`}
-        className="font-semibold text-ink transition-colors hover:text-energy-text"
+        className="type-name -my-[11px] max-w-full truncate py-[11px] transition-colors hover:text-lit"
       >
         {spotName(spot)}
       </Link>
     );
   }
-  return <span className={spot.kind === "UNMATCHED" ? "text-faint" : "font-semibold text-ink"}>{spotName(spot)}</span>;
+  return <span className={spot.kind === "UNMATCHED" ? "text-mute" : "type-name max-w-full truncate"}>{spotName(spot)}</span>;
 }
 
 function errorText(error: unknown): string {

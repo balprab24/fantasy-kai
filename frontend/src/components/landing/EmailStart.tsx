@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { BUTTON_JOIN, LINK_QUIET } from "@/components/ui/buttons";
+import { BUTTON_JOIN, FIELD_LARGE, LINK_QUIET } from "@/components/ui/buttons";
+import { FormError } from "@/components/ui/FormError";
 import { useAuth } from "@/lib/auth";
 import { authErrorMessage, isEmailTaken } from "@/lib/authErrors";
 import { HOME_FOR_MEMBERS } from "@/lib/landing";
@@ -59,17 +60,14 @@ export function EmailStart() {
   }
 
   const open = step === "password";
-  const field =
-    "mt-1.5 h-14 w-full min-w-0 rounded-control border border-line-strong bg-well px-4 text-[16px] text-ink transition-colors placeholder:text-faint hover:border-mute focus-visible:border-energy disabled:cursor-not-allowed disabled:bg-canvas disabled:hover:border-line-strong";
-
   return (
     <form onSubmit={submit} className="w-full max-w-[60rem]">
       {/* From lg the two fields and the button share one row: one decision, on one line. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+      <div className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
         <div>
           {/* The same label row as the password's, so the two fields share a top edge. */}
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <label htmlFor={emailId} className="font-semibold text-ink">
+          <div className="flex items-baseline justify-between gap-3 text-[15.5px]">
+            <label htmlFor={emailId} className="text-soft">
               Email
             </label>
           </div>
@@ -83,15 +81,15 @@ export function EmailStart() {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className={field}
+            className={`mt-2 ${FIELD_LARGE}`}
           />
         </div>
         <div>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]">
-            <label htmlFor={passwordId} className="font-semibold text-ink">
+          <div className="flex items-baseline justify-between gap-3 text-[15.5px]">
+            <label htmlFor={passwordId} className="text-soft">
               Password
             </label>
-            <span id={hintId} className="text-mute">
+            <span id={hintId} className="text-[14.5px] text-mute">
               {open ? "12 characters or more" : "after your email"}
             </span>
           </div>
@@ -110,37 +108,39 @@ export function EmailStart() {
             aria-describedby={hintId}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className={field}
+            className={`mt-2 ${FIELD_LARGE}`}
           />
         </div>
         <button
           type="submit"
           disabled={busy}
-          className={`${BUTTON_JOIN} mt-1 w-full sm:w-auto sm:justify-self-start lg:mt-0`}
+          className={`${BUTTON_JOIN} w-full sm:w-auto sm:justify-self-start lg:h-14`}
         >
           {open ? (busy ? "Creating…" : "Create account") : "Join the Kai"}
         </button>
       </div>
 
-      <p className="mt-4 text-sm text-mute">
+      <p className="mt-3 text-soft">
         Already a member?{" "}
-        <Link href="/login" className={`whitespace-nowrap ${LINK_QUIET}`}>
+        <Link href="/login" className={`inline-flex min-h-11 items-center whitespace-nowrap text-text ${LINK_QUIET}`}>
           Sign in
         </Link>
       </p>
 
       {error && (
-        <p role="alert" className="mt-3 rounded-control bg-danger/[0.08] px-3 py-2 text-sm text-danger">
-          {error}
-          {taken && (
-            <>
-              {" "}
-              <Link href="/login" className="font-medium text-ink underline underline-offset-2">
-                Sign in instead
-              </Link>
-            </>
-          )}
-        </p>
+        <div className="mt-3">
+          <FormError>
+            {error}
+            {taken && (
+              <>
+                {" "}
+                <Link href="/login" className={LINK_QUIET}>
+                  Sign in instead
+                </Link>
+              </>
+            )}
+          </FormError>
+        </div>
       )}
     </form>
   );

@@ -48,33 +48,33 @@ enough to act on it, because every number can be traced to the stat lines that p
 
 ## Capabilities and Constraints
 
-- Live: rankings board, player workspace (weekly chart, game log, career), scoring ruleset builder,
-  landing page with email-first sign-up, My Teams (Sleeper league import, with team needs from
-  rest-of-season projections).
-- Not built, and never presented as working: weekly projections (the backend exists and is switched
-  off), ESPN and Yahoo league import, start/sit and waivers, trades (parked until projections ship),
-  market consensus, draft tools, a player index, the iPhone app.
-- Every page renders per request under a nonce-based CSP: images only from the site and
-  `a.espncdn.com`, fonts only self-hosted, no third-party script.
+- Live: This week (the week's projections under the member's ruleset), rankings board, player
+  workspace (weekly chart, game log, career), scoring ruleset builder, landing page with email-first
+  sign-up, My Teams (Sleeper league import, with team needs from rest-of-season projections).
+- Not built, and never presented as working: ESPN and Yahoo league import, start/sit and waivers,
+  trades, market consensus, draft tools, a player index, the iPhone app.
+- Every page renders per request under a nonce-based CSP: images and fonts only from the site itself,
+  no third-party script.
 - v1 scores and ranks QB, RB, WR and TE only; every position is stored.
 
 ## Brand Commitments
 
 - Name `fantasy-kai`; the call to action is "Join the Kai".
-- The logo mark is two slanted strokes, ki orange and energy blue; the wordmark's ı carries an orb
-  for its dot. Orange means the brand and the one thing to do; blue means "you are here" and
-  anything interactive. The two never trade jobs.
-- Position colours are semantic data colours (QB purple, RB red, WR blue/cyan, TE pink/magenta),
-  never decoration.
-- One ground (owner brief 2026-10-19, replacing the Daylight / Prime time split of 2026-09-30):
-  night-game navy on every page, public and member alike, with deep blue-black steps for depth and
-  rounded panels for a page's sections. The landing is the product's front room.
+- **Points are light** ([`DESIGN.md`](DESIGN.md), since 2026-12-24): more points, more light. It
+  owns every colour, size and piece; what follows is only what a brand question needs.
+- The logo is five lamps in a row, brightest in the middle, warm to cool, beside the name in Mona Sans.
+- `lit`, a warm pale gold, means points gained and the one thing to do. No red or green anywhere.
+- Position colours are semantic data colours (RB orange, QB pale gold, TE lilac, WR blue), never
+  decoration and never a status.
+- One dark ground on every page, public and member alike. Lists are rows on it with one line between
+  them, and a page has one panel at most. The landing is the product's front room.
 - Identity, in this order: premium fantasy analytics, sports broadcast / data terminal, subtle anime
   energy. The anime influence stays subtle enough that someone unfamiliar with anime still reads the
   product as a sports product; no copyrighted characters.
-- Owner decisions of 2026-09-29: the landing hero stays free of any real player's likeness until a
-  photo is licensed for promotion and the player consents (docs/map.md §5); the hero headline is
-  "Ranked by your rules." That day's navigation -- a top bar with one "Coming" entry for everything
+- No player photos and no team logos, anywhere (owner decision 2026-12-24, north-star §10). It
+  replaces 2026-10-20's, which kept ESPN's inside the member area.
+- Owner decisions of 2026-09-29: the landing hero stays free of any real player's likeness (now true
+  of the whole product); the hero headline is "Ranked by your rules." That day's navigation -- a top bar with one "Coming" entry for everything
   unbuilt -- is superseded: since 2026-11-30 no unbuilt section is shown in the product at all
   (docs/frontend-rescope.md).
 
@@ -85,10 +85,6 @@ enough to act on it, because every number can be traced to the stat lines that p
   touchdowns), one followed player's season and his most-catches game under the three presets.
   Written by `frontend/scripts/capture-landing.mjs`, which lists every request; the page says which
   week it runs through.
-- ESPN headshots (600×436 transparent cut-outs) and team logos, hotlinked and never stored, inside
-  the member area only. Kept by owner decision (2026-10-20) knowing ESPN's terms allow personal,
-  noncommercial use only and there is no licence; a one-line switch falls back to initials
-  (docs/map.md §5).
 - No licensed player photography, no testimonials, no customer logos, no usage numbers. None may be
   invented, and no metric the product does not compute may be shown.
 
@@ -105,6 +101,6 @@ enough to act on it, because every number can be traced to the stat lines that p
 ## Accessibility & Inclusion
 
 WCAG 2.1 AA as the floor: text contrast measured (not estimated) against every surface it sits on,
-3:1 for control boundaries, colour never the only cue (position badges carry letters, movement
-carries arrows and numbers), full keyboard use including the chart, and `prefers-reduced-motion`
+3:1 for control boundaries, colour and light never the only cue (a position is always in letters, a beam
+or a lamp has its figure beside it, movement carries arrows and numbers), full keyboard use including the chart, and `prefers-reduced-motion`
 honoured.

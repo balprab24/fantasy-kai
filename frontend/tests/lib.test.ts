@@ -22,7 +22,6 @@ import { boardSearch, parseBoardParams } from "../src/lib/boardParams.ts";
 import { neighbours } from "../src/lib/boardSequence.ts";
 import { biggestMovers } from "../src/lib/movers.ts";
 import { apiOriginOf, contentSecurityPolicy } from "../src/lib/csp.ts";
-import { CUTOUT_ASPECT, HEADSHOTS_ENABLED, headshotCutoutUrl, headshotUrl } from "../src/lib/headshot.ts";
 import { LANDING_SECTIONS, safeNext } from "../src/lib/landing.ts";
 import { CATCH_RATES, PASS_TDS, castOf, describeMix, formatRate, mixKey, slotOn } from "../src/lib/mixer.ts";
 import { presetRates, priceLine } from "../src/lib/receipt.ts";
@@ -36,7 +35,7 @@ import {
   refreshOutcome,
   routeFor,
 } from "../src/lib/memberHint.ts";
-import { ageOn, matchup, pickSeason, playoffRound } from "../src/lib/player.ts";
+import { ageOn, lastName, pickSeason, playoffRound } from "../src/lib/player.ts";
 import { finishStep, lastGames, lastWeekPlayed, parseTab, recentGames, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
 import { HEAT_INVERTED, HEAT_PER_GAME, HEAT_RELEVANT, HEAT_WEEK } from "../src/lib/heatBands.ts";
 import { COLUMNS, columnsFor, formatCount, printedCount, type StatSource } from "../src/lib/playerStats.ts";
@@ -130,27 +129,6 @@ describe("the Scoring page's states (profilesView)", () => {
   });
 });
 
-describe("headshotUrl", () => {
-  it("is on, by owner decision with the risk known -- the switch is the kill switch", () => {
-    assert.equal(HEADSHOTS_ENABLED, true);
-  });
-  it("builds a resized ESPN crop from a digits-only id", () => {
-    assert.equal(
-      headshotUrl("4429795", 64),
-      "https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4429795.png&w=64&h=64&scale=crop&cquality=80",
-    );
-  });
-  it("gives no URL for a missing or malformed id, so the monogram shows", () => {
-    for (const bad of [null, undefined, "", "4262921.0", "123abc", "../x", "1".repeat(13)]) {
-      assert.equal(headshotUrl(bad, 64), null, String(bad));
-    }
-  });
-  it("clamps the requested size", () => {
-    assert.match(headshotUrl("1", 9999)!, /w=512&h=512/);
-    assert.match(headshotUrl("1", 1)!, /w=16&h=16/);
-  });
-});
-
 describe("ageOn", () => {
   const on = (iso: string) => new Date(`${iso}T12:00:00`);
   it("counts whole years, turning over on the birthday", () => {
@@ -176,18 +154,22 @@ describe("pickSeason", () => {
   });
 });
 
-describe("playoffRound and matchup", () => {
+describe("playoffRound", () => {
   it("names the real nflverse rounds and returns null for the regular season", () => {
     assert.equal(playoffRound("REG"), null);
     assert.equal(playoffRound("WC"), "Wild card");
     assert.equal(playoffRound("SB"), "Super Bowl");
     assert.equal(playoffRound("XYZ"), "XYZ");
   });
-  it("reads the venue off home, and never guesses when it is unknown", () => {
-    assert.equal(matchup("NO", true), "vs NO");
-    assert.equal(matchup("BUF", false), "@ BUF");
-    assert.equal(matchup("NYJ", null), "NYJ");
-    assert.equal(matchup(null, true), "—");
+});
+
+describe("lastName", () => {
+  it("is everything after the first name, so a suffix or a two-part name survives", () => {
+    assert.equal(lastName("Jahmyr Gibbs"), "Gibbs");
+    assert.equal(lastName("Jaxon Smith-Njigba"), "Smith-Njigba");
+    assert.equal(lastName("Ollie Gordon II"), "Gordon II");
+    assert.equal(lastName("Amon-Ra St. Brown"), "St. Brown");
+    assert.equal(lastName("Madonna"), "Madonna");
   });
 });
 
@@ -485,34 +467,13 @@ describe("contentSecurityPolicy", () => {
     assert.ok(style.includes("'unsafe-inline'"));
     assert.ok(!style.some((source) => source.startsWith("'nonce-")));
   });
-  it("names only the API and ESPN's two image paths off the site, never a whole image host", () => {
+  it("names one server off the site, the API: no image, font or script comes from anywhere else", () => {
     const hosts = new Set(prod.split(/[ ;]+/).filter((token) => /^https?:\/\//.test(token)));
-    assert.deepEqual([...hosts].sort(), [
-      "https://a.espncdn.com/combiner/i",
-      "https://a.espncdn.com/i/teamlogos/",
-      "https://api.fantasykai.com",
-    ]);
+    assert.deepEqual([...hosts], ["https://api.fantasykai.com"]);
     assert.deepEqual(directive(prod, "connect-src"), ["'self'", "https://api.fantasykai.com"]);
-    assert.deepEqual(directive(prod, "img-src"), [
-      "'self'",
-      "data:",
-      "blob:",
-      "https://a.espncdn.com/i/teamlogos/",
-      "https://a.espncdn.com/combiner/i",
-    ]);
-  });
-  it("admits exactly the URLs the app builds: a team logo and a headshot", () => {
-    // CSP path matching: a source ending in "/" admits every path under it; one
-    // without admits that exact path, whatever the query string.
-    const sources = directive(prod, "img-src")!.filter((s) => s.includes("espncdn"));
-    const admitted = (url: string) => {
-      const u = new URL(url);
-      return sources.some((s) => (s.endsWith("/") ? (u.origin + u.pathname).startsWith(s) : u.origin + u.pathname === s));
-    };
-    assert.ok(admitted("https://a.espncdn.com/i/teamlogos/nfl/500/sea.png"));
-    assert.ok(admitted(headshotUrl("4429795", 64)!));
-    assert.ok(admitted(headshotCutoutUrl("3117251", 600)!));
-    assert.ok(!admitted("https://a.espncdn.com/i/headshots/nfl/players/full/1.png"), "the raw headshot path is not needed");
+    // ESPN's photos and logos were here until 2026-12-24 (owner decision, docs/north-star.md).
+    assert.deepEqual(directive(prod, "img-src"), ["'self'", "data:", "blob:"]);
+    assert.deepEqual(directive(prod, "font-src"), ["'self'"]);
   });
   it("has no wildcard or scheme-only source anywhere, which would allow every host", () => {
     for (const source of prod.split("; ").flatMap((d) => d.split(" ").slice(1))) {
@@ -602,26 +563,6 @@ describe("member hint", () => {
   });
 });
 
-describe("headshotCutoutUrl", () => {
-  it("asks for the whole cut-out at its own aspect, not a square crop", () => {
-    assert.equal(
-      headshotCutoutUrl("3117251", 600),
-      "https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/3117251.png&w=600&h=436",
-    );
-    assert.doesNotMatch(headshotCutoutUrl("3117251", 300)!, /scale=crop/);
-    assert.equal(Math.round(300 * CUTOUT_ASPECT), 218);
-  });
-  it("never asks past the native 600px, which would only upscale", () => {
-    assert.match(headshotCutoutUrl("1", 5000)!, /w=600&h=436$/);
-    assert.match(headshotCutoutUrl("1", 10)!, /w=120&h=87$/);
-  });
-  it("gives no URL for a missing or malformed id, so the initials show", () => {
-    for (const bad of [null, undefined, "", "4262921.0", "123abc", "../x"]) {
-      assert.equal(headshotCutoutUrl(bad, 600), null, String(bad));
-    }
-  });
-});
-
 describe("starterWeeks", () => {
   it("counts the weeks inside the position's 12-team starter line, and no byes", () => {
     assert.equal(starterWeeks([{ posRank: 24 }, { posRank: 25 }, { posRank: null }, { posRank: 1 }], "RB"), 2);
@@ -631,16 +572,16 @@ describe("starterWeeks", () => {
 });
 
 describe("text colours are used at full strength", () => {
-  // Every text pair in globals.css and DESIGN.md is measured at the token's own
-  // value. An opacity modifier on a text colour (`text-faint/50`) is a new,
-  // unmeasured colour: the weekly chart's no-game weeks were 2.08:1 that way.
+  // Every text pair in globals.css is measured at the token's own value
+  // (tests/a11y.test.ts). An opacity modifier on a text colour (`text-mute/50`)
+  // is a new, unmeasured colour: the weekly chart's no-game weeks were 2.08:1 that way.
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   const colours = [...new Set([...css.matchAll(/--color-([\w-]+):/g)].map((m) => m[1]))];
   const src = new URL("../src/", import.meta.url);
   const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f));
 
   it("finds the colours and the sources it checks", () => {
-    assert.ok(colours.includes("faint") && colours.includes("ink"), "no colour tokens parsed from globals.css");
+    assert.ok(colours.includes("mute") && colours.includes("text"), "no colour tokens parsed from globals.css");
     assert.ok(files.some((f) => f.endsWith("PerformanceChart.tsx")), "no component sources found");
   });
 

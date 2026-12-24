@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Wordmark } from "@/components/shell/Wordmark";
-import { BUTTON_PRIMARY_COMPACT, BUTTON_SECONDARY } from "@/components/ui/buttons";
+import { Brand } from "@/components/shell/Brand";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "@/components/ui/buttons";
 import { useAuth } from "@/lib/auth";
 import { CLOSING_ID, HERO_JOIN_ID, HOME_FOR_MEMBERS, LANDING_SECTIONS } from "@/lib/landing";
 import { useActiveSection, useAnyOnScreen } from "./useActiveSection";
@@ -15,22 +15,21 @@ const NO_SECTIONS: string[] = [];
 const PAGE_ASKS = [HERO_JOIN_ID, CLOSING_ID];
 
 /**
- * The bar above the landing page and the sign-in pages -- the product's own
- * bar (`shell/TopBar.tsx`) in the same vocabulary, so the two read as one
- * product: the wordmark, plain links, one orange action.
+ * The bar above the landing page and the sign-in pages, in the vocabulary of
+ * the product's own (`shell/TopNav.tsx`), so the two read as one product: the
+ * lamps and the name, plain links, one lit action.
  *
- * Its links do not open the features -- they scroll to the part of the page
- * that shows each one, and the one being read is underlined in blue. Opening
- * the feature itself takes an account. They are the landing page's alone: on
- * sign-in and register the page is the task. Below md they step away: the
- * page is one column, and scrolling is the navigation.
+ * Its links do not open the features -- they jump to the part of the page
+ * that shows each one, and the one being read is marked with a short lit bar.
+ * Opening the feature itself takes an account. They are the landing page's
+ * alone: on sign-in and register the page is the task. Below lg they step
+ * away: scrolling is the navigation.
  *
- * "Join the Kai" is secondary while the page's own ask is in view (the hero's
- * button, the closing form) and becomes the orange primary once neither is:
- * one orange action on screen at a time, and always one within reach.
- *
- * It rests on the page itself, with no edge; once the page scrolls under it,
- * one hairline says where the bar ends. Nothing else changes.
+ * "Join the Kai" is an outline while the page's own ask is in view (the hero's
+ * button, the closing form) and becomes the lit button once neither is: one
+ * lit action on screen at a time, and always one within reach. A phone has
+ * room for one word at the end of the bar, so it shows the sign-in until the
+ * join is needed.
  *
  * A member who arrives at `/` is sent on to the board: the landing page is
  * for people deciding whether to join. While the session is still being
@@ -57,28 +56,17 @@ export function SiteHeader() {
     if (onLanding && status === "signed-in") router.replace(HOME_FOR_MEMBERS);
   }, [onLanding, status, router]);
 
-  // On /register the page IS the ask, so the bar has none. Elsewhere off the
-  // landing (sign-in) the form's button is the orange, so the join is quiet.
-  const join =
-    pathname === "/register" ? null : (
-      <Link href="/register" className={onLanding && !askInView ? BUTTON_PRIMARY_COMPACT : BUTTON_SECONDARY}>
-        Join the Kai
-      </Link>
-    );
+  const joinIsLit = onLanding && !askInView;
 
   return (
-    <header
-      className={`sticky top-0 z-30 bg-veil backdrop-blur-md transition-shadow ${
-        scrolled ? "shadow-[0_1px_0_var(--color-line)]" : ""
-      }`}
-    >
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6 md:gap-8 lg:px-8">
-        <Wordmark />
+    <header className={`sticky top-0 z-30 border-b bg-night ${scrolled ? "border-bar" : "border-transparent"}`}>
+      <div className="page-width flex h-16 items-center gap-[clamp(18px,2.4vw,40px)] md:h-[76px]">
+        <Brand large />
         {/* Only on the landing page: on sign-in the page is the task, and links into
             another page's sections read as places a visitor cannot go yet. */}
         {onLanding && (
-          <nav aria-label="On this page" className="hidden md:block">
-            <ul className="flex items-center">
+          <nav aria-label="On this page" className="hidden lg:block">
+            <ul className="flex items-center gap-[clamp(13px,1.65vw,26px)]">
               {LANDING_SECTIONS.map((section) => {
                 const current = active === section.id;
                 return (
@@ -86,13 +74,10 @@ export function SiteHeader() {
                     <a
                       href={`#${section.id}`}
                       aria-current={current ? "location" : undefined}
-                      className={`relative flex h-16 items-center px-3 text-[15px] whitespace-nowrap transition-colors ${
-                        current
-                          ? "text-ink after:slash after:absolute after:inset-x-2.5 after:bottom-0 after:h-[3px] after:bg-energy"
-                          : "text-mute hover:text-ink"
-                      }`}
+                      className={`relative block py-5 text-[15.5px] leading-6 whitespace-nowrap transition-colors hover:text-lit ${current ? "font-semibold" : "text-soft"}`}
                     >
                       {section.label}
+                      {current && <span aria-hidden className="absolute bottom-[9px] left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
                     </a>
                   </li>
                 );
@@ -100,14 +85,24 @@ export function SiteHeader() {
             </ul>
           </nav>
         )}
-        <div className="ml-auto flex items-center gap-1 sm:gap-3">
-          <Link
-            href="/login"
-            className="flex h-9 items-center px-2 text-[15px] whitespace-nowrap text-mute transition-colors hover:text-ink sm:px-3"
-          >
-            Sign in
-          </Link>
-          {join}
+        <div className="ml-auto flex items-center gap-5">
+          {/* Each sign-in page leaves out the link to itself. */}
+          {pathname !== "/login" && (
+            <Link
+              href="/login"
+              className={`inline-flex h-11 items-center text-[16px] whitespace-nowrap text-soft transition-colors hover:text-lit ${joinIsLit ? "max-md:hidden" : ""}`}
+            >
+              Sign in
+            </Link>
+          )}
+          {pathname !== "/register" && (
+            <Link
+              href="/register"
+              className={`${joinIsLit ? BUTTON_PRIMARY : BUTTON_SECONDARY} ${onLanding && !joinIsLit ? "max-md:hidden" : ""}`}
+            >
+              Join the Kai
+            </Link>
+          )}
         </div>
       </div>
     </header>

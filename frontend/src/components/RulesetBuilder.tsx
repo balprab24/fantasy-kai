@@ -11,13 +11,26 @@ import {
   type OverridePosition,
   type RulesetDoc,
 } from "@/lib/ruleset";
+import { STAT_NAMES } from "@/lib/receipt";
 import type { StatKey } from "@/lib/types";
 import { RateInput } from "./RateInput";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "./ui/buttons";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "./ui/buttons";
+import { DetailPanel, PanelPart } from "./ui/DetailPanel";
+import { FormError } from "./ui/FormError";
+import { SECTION_HEADING } from "./ui/Section";
+import { Select } from "./ui/Select";
 
-/** A native select or text field, in the same well as every other input. */
-const FIELD = "h-9 rounded-control border border-line-strong bg-well px-2 text-ink transition-colors hover:border-mute focus-visible:border-energy";
+const GROUP = "text-[17px] leading-6 font-semibold";
+const REMOVE = `min-h-11 px-1 text-mute ${LINK_QUIET}`;
 
+/** A stat as a person says it, in the menus and in what is wrong with a rate. */
+const statName = (stat: string) => (Object.hasOwn(STAT_NAMES, stat) ? STAT_NAMES[stat as StatKey] : stat);
+
+/**
+ * A new ruleset, in the page's one panel: a name, a rate for every stat, and
+ * under them the two things that make a league unusual -- a rate for one
+ * position only, and a bonus at a threshold.
+ */
 export function RulesetBuilder({
   onSave,
   onCancel,
@@ -59,99 +72,95 @@ export function RulesetBuilder({
   }
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(name, doc);
-      }}
-      className="mt-6"
-    >
-      <label className="block max-w-sm">
-        <span className="text-sm text-mute">Ruleset name</span>
-        <input
-          required
-          maxLength={64}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Bob's dynasty league"
-          className="mt-1.5 h-11 w-full rounded-control border border-line-strong bg-well px-3 text-[15px] text-ink transition-colors hover:border-mute focus-visible:border-energy"
-        />
-      </label>
+    <DetailPanel label="New ruleset" sticky={false} className="mt-6">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(name, doc);
+        }}
+      >
+        <h3 className={SECTION_HEADING}>New ruleset</h3>
+        <label className="mt-4 block max-w-md text-[15.5px] text-soft">
+          Ruleset name
+          <input
+            required
+            maxLength={64}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Bob's dynasty league"
+            className={`mt-2 ${FIELD_LARGE}`}
+          />
+        </label>
 
-      <div className="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2">
-        {STAT_GROUPS.map((group) => (
-          <fieldset key={group.heading}>
-            <legend className="font-label text-[15px] font-bold">{group.heading}</legend>
-            <div className="mt-2 space-y-2">
-              {group.stats.map(([stat, label]) => (
-                <label key={stat} className="flex items-center justify-between gap-4">
-                  <span className="text-sm text-mute">{label}</span>
-                  <RateInput
-                    step="0.01"
-                    min={-LIMITS.rate}
-                    max={LIMITS.rate}
-                    value={doc.base[stat]}
-                    onChange={(v) => setRate(stat, v)}
-                    className="w-24"
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-      </div>
+        <div className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+          {STAT_GROUPS.map((group) => (
+            <fieldset key={group.heading} className="min-w-0">
+              <legend className={GROUP}>{group.heading}</legend>
+              <div className="mt-2.5 grid gap-2">
+                {group.stats.map(([stat, label]) => (
+                  <label key={stat} className="flex items-center justify-between gap-4 text-soft">
+                    {label}
+                    <RateInput
+                      step="0.01"
+                      min={-LIMITS.rate}
+                      max={LIMITS.rate}
+                      value={doc.base[stat]}
+                      onChange={(v) => setRate(stat, v)}
+                      className="w-24 shrink-0 text-text"
+                    />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+        </div>
 
-      <section className="mt-10">
-        <h3 className="font-label text-[15px] font-bold">By position</h3>
-        <p className="mt-1 max-w-[52ch] text-sm leading-relaxed text-mute">
-          Override a rate for one position only. A TE-premium league is this and nothing else: tight
-          ends get a higher rate per reception than everyone else.
-        </p>
+        <PanelPart className="mt-8">
+          <h4 className={GROUP}>By position</h4>
+          <p className="mt-1 max-w-[52ch] text-soft">
+            Override a rate for one position only. A TE-premium league is this and nothing else: tight
+            ends get a higher rate per reception than everyone else.
+          </p>
 
-        <div className="mt-3 space-y-2">
           {(Object.keys(overrides) as OverridePosition[]).map((position) => (
-            <div key={position} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="w-10 font-medium">{position}</span>
+            <div key={position} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span className="w-10 font-semibold">{position}</span>
               {Object.entries(overrides[position] ?? {}).map(([stat, rate]) => (
-                <span key={stat} className="flex items-center gap-2">
-                  <span className="text-mute">{stat}</span>
+                <label key={stat} className="flex items-center gap-3 text-soft">
+                  {statName(stat)}
                   <RateInput
                     step="0.01"
                     value={rate}
                     onChange={(v) => setOverride(position, stat as StatKey, v)}
-                    className="w-20"
+                    className="w-24 text-text"
                   />
-                </span>
+                </label>
               ))}
-              <button
-                type="button"
-                onClick={() => dropOverride(position)}
-                className="text-mute transition-colors hover:text-danger focus-visible:text-danger"
-              >
+              <button type="button" onClick={() => dropOverride(position)} aria-label={`Remove the ${position} override`} className={REMOVE}>
                 Remove
               </button>
             </div>
           ))}
-        </div>
 
-        <AddOverride
-          taken={Object.keys(overrides) as OverridePosition[]}
-          onAdd={(position, stat) => setOverride(position, stat, String(doc.base[stat]))}
-        />
-      </section>
+          <AddOverride
+            taken={Object.keys(overrides) as OverridePosition[]}
+            onAdd={(position, stat) => setOverride(position, stat, String(doc.base[stat]))}
+          />
+        </PanelPart>
 
-      <section className="mt-10">
-        <h3 className="font-label text-[15px] font-bold">Bonuses</h3>
-        <p className="mt-1 max-w-[52ch] text-sm leading-relaxed text-mute">
-          Extra points once a stat reaches a threshold in a single game. These are what make scoring
-          non-linear, which is why a season total is the sum of scored games and never one score
-          over summed stats.
-        </p>
+        <PanelPart>
+          <h4 className={GROUP}>Bonuses</h4>
+          <p className="mt-1 max-w-[52ch] text-soft">
+            Extra points once a stat reaches a threshold in a single game. These are what make scoring
+            non-linear, which is why a season total is the sum of scored games and never one score
+            over summed stats.
+          </p>
 
-        <div className="mt-3 space-y-2">
           {bonuses.map((bonus, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2 text-sm">
-              <select
+            <div key={i} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-soft">
+              <Select
+                label={`Bonus ${i + 1}: the stat`}
+                className="w-[200px] text-text"
                 value={bonus.stat}
                 onChange={(e) =>
                   setDoc((d) => ({
@@ -161,101 +170,94 @@ export function RulesetBuilder({
                     ),
                   }))
                 }
-                className={FIELD}
               >
                 {ALL_STATS.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {statName(s)}
                   </option>
                 ))}
-              </select>
-              <span className="text-mute">at or above</span>
-              <RateInput
-                value={bonus.gte}
-                min={0}
-                max={LIMITS.bonusThreshold}
-                onChange={(v) =>
-                  setDoc((d) => ({
-                    ...d,
-                    bonuses: (d.bonuses ?? []).map((b, j) =>
-                      j === i ? { ...b, gte: Number(v || 0) } : b,
-                    ),
-                  }))
-                }
-                className="w-24"
-              />
-              <span className="text-mute">is worth</span>
-              <RateInput
-                step="0.5"
-                value={bonus.points}
-                onChange={(v) =>
-                  setDoc((d) => ({
-                    ...d,
-                    bonuses: (d.bonuses ?? []).map((b, j) =>
-                      j === i ? { ...b, points: Number(v || 0) } : b,
-                    ),
-                  }))
-                }
-                className="w-20"
-              />
+              </Select>
+              <label className="flex items-center gap-3">
+                at or above
+                <RateInput
+                  value={bonus.gte}
+                  min={0}
+                  max={LIMITS.bonusThreshold}
+                  onChange={(v) =>
+                    setDoc((d) => ({
+                      ...d,
+                      bonuses: (d.bonuses ?? []).map((b, j) =>
+                        j === i ? { ...b, gte: Number(v || 0) } : b,
+                      ),
+                    }))
+                  }
+                  className="w-24 text-text"
+                />
+              </label>
+              <label className="flex items-center gap-3">
+                is worth
+                <RateInput
+                  step="0.5"
+                  value={bonus.points}
+                  onChange={(v) =>
+                    setDoc((d) => ({
+                      ...d,
+                      bonuses: (d.bonuses ?? []).map((b, j) =>
+                        j === i ? { ...b, points: Number(v || 0) } : b,
+                      ),
+                    }))
+                  }
+                  className="w-20 text-text"
+                />
+              </label>
               <button
                 type="button"
+                aria-label={`Remove bonus ${i + 1}`}
                 onClick={() =>
                   setDoc((d) => ({ ...d, bonuses: (d.bonuses ?? []).filter((_, j) => j !== i) }))
                 }
-                className="text-mute transition-colors hover:text-danger focus-visible:text-danger"
+                className={REMOVE}
               >
                 Remove
               </button>
             </div>
           ))}
-        </div>
 
-        {bonuses.length < LIMITS.maxBonuses && (
-          <button
-            type="button"
-            onClick={() =>
-              setDoc((d) => ({
-                ...d,
-                bonuses: [...(d.bonuses ?? []), { stat: "rush_yd", gte: 100, points: 3 }],
-              }))
-            }
-            className={`mt-3 ${BUTTON_SECONDARY}`}
-          >
-            Add a bonus
-          </button>
+          {bonuses.length < LIMITS.maxBonuses && (
+            <button
+              type="button"
+              onClick={() =>
+                setDoc((d) => ({
+                  ...d,
+                  bonuses: [...(d.bonuses ?? []), { stat: "rush_yd", gte: 100, points: 3 }],
+                }))
+              }
+              className={`mt-4 ${BUTTON_SECONDARY}`}
+            >
+              Add a bonus
+            </button>
+          )}
+        </PanelPart>
+
+        {(problems.length > 0 || serverError) && (
+          <div className="mt-7 grid gap-2">
+            {serverError && <FormError>{serverError}</FormError>}
+            {problems.map((p) => (
+              <FormError key={p}>{p.replace(/^[a-z0-9_]+/, statName)}</FormError>
+            ))}
+          </div>
         )}
-      </section>
 
-      {(problems.length > 0 || serverError) && (
-        <ul
-          role="alert"
-          className="mt-8 space-y-1 rounded-control bg-danger/[0.08] px-3 py-2 text-sm text-danger"
-        >
-          {serverError && <li>{serverError}</li>}
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-8 flex gap-3">
-        <button
-          type="submit"
-          disabled={saving || problems.length > 0}
-          className={BUTTON_PRIMARY}
-        >
-          {saving ? "Saving…" : "Save ruleset"}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={`${BUTTON_SECONDARY} h-11`}
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+        <div className="mt-7 flex gap-3">
+          <button type="submit" disabled={saving || problems.length > 0} className={BUTTON_PRIMARY}>
+            {saving ? "Saving…" : "Save ruleset"}
+          </button>
+          <button type="button" onClick={onCancel} className={BUTTON_SECONDARY}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </DetailPanel>
   );
 }
 
@@ -267,40 +269,31 @@ function AddOverride({
   onAdd: (position: OverridePosition, stat: StatKey) => void;
 }) {
   const available = OVERRIDE_POSITIONS.filter((p) => !taken.includes(p));
-  const [position, setPosition] = useState<OverridePosition>(available[0] ?? "TE");
+  const [picked, setPicked] = useState<OverridePosition | null>(null);
   const [stat, setStat] = useState<StatKey>("rec");
+  // Once a position has its override it leaves the menu, which then shows the next one. Read what
+  // the menu shows: the last pick would put the next override on the position just done.
+  const position = picked && available.includes(picked) ? picked : available[0];
 
   if (available.length === 0) return null;
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-      <select
-        value={position}
-        onChange={(e) => setPosition(e.target.value as OverridePosition)}
-        className={FIELD}
-      >
+    <div className="mt-4 flex flex-wrap items-center gap-2.5">
+      <Select label="Position to override" value={position} onChange={(e) => setPicked(e.target.value as OverridePosition)}>
         {available.map((p) => (
           <option key={p} value={p}>
             {p}
           </option>
         ))}
-      </select>
-      <select
-        value={stat}
-        onChange={(e) => setStat(e.target.value as StatKey)}
-        className={FIELD}
-      >
+      </Select>
+      <Select label="Stat to override" value={stat} onChange={(e) => setStat(e.target.value as StatKey)}>
         {ALL_STATS.map((s) => (
           <option key={s} value={s}>
-            {s}
+            {statName(s)}
           </option>
         ))}
-      </select>
-      <button
-        type="button"
-        onClick={() => onAdd(position, stat)}
-        className={BUTTON_SECONDARY}
-      >
+      </Select>
+      <button type="button" onClick={() => onAdd(position, stat)} className={BUTTON_SECONDARY}>
         Add override
       </button>
     </div>

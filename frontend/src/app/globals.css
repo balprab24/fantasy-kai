@@ -1,344 +1,270 @@
 @import "tailwindcss";
 
 /*
- * "Prime time", rebuilt (2026-10-19): a broadcast package for one idea -- your
- * rules decide the order. DESIGN.md at the repo root is the rulebook; this file
- * is the vocabulary it is written in.
+ * The look, 2026-12-24: DESIGN.md at the repo root is the rulebook, and this file is its
+ * vocabulary. One idea runs through all of it -- points are light. More points, more light.
  *
- * The ground is night-game navy, not a neutral black: the stage under the
- * lights. Depth comes from four steps that each have one job:
+ * `--color-*: initial` drops Tailwind's own palette, so a colour that is not in the rulebook does
+ * not compile. `static` writes every token into the page whether or not a class uses it, because
+ * the beams and lamps read them from inline styles.
  *
- *   canvas   the stage: every page background, and the board's rows
- *   surface  a panel: a section of a page, the console, the player stage,
- *            the sticky table header, popovers
- *   well     things you type into or pick from: inputs, segmented tracks,
- *            hover on a row
- *   lift     the chosen one: a selected segment, a tooltip
- *
- * Panels are rounded and bordered by one hairline -- sections of a page read
- * as separate, deliberate pieces. Rows inside them stay lines, never cards.
- *
- * The two accents come from the logo's two strokes and never trade jobs:
- *
- *   ki (orange)     the brand and the one thing to do: the primary action, the
- *                   wordmark, the S tier. "The best."
- *   energy (blue)   you are here, and live: selection, focus, links, the
- *                   fetching sweep, the open player's row. "You are here."
- *
- * Every text/background pair below was measured (WCAG 2 relative luminance),
- * not eyeballed, on canvas / surface / well / lift (2026-10-19, the
- * script is in the PR):
- *   ink 17.7 / 16.8 / 15.5 / 13.4 · mute 8.1 / 7.7 / 7.1 / 6.1
- *   faint 5.7 / 5.4 / 5.0 / 4.3 -- so faint never sits on lift
- *   energy-text 9.8 / 9.3 / 8.6 / 7.4 · ki 8.5 / 8.0 / 7.4 / 6.4
- *   pos-* 7.1 / 6.8 / 6.3 / 5.4 (rb, the lowest) · q-good 10.4 / 9.9 / 9.1 / 7.9
- *   q-mid 11.1 / 10.5 / 9.7 / 8.4 · danger 8.3 / 7.9 / 7.3 / 6.3
- *   /week's availability chips, letters over their own 14% tint (2026-12-06):
- *   q-mid 8.7 / 8.1 / 7.3 / 6.2 (Questionable) · danger 6.9 / 6.4 / 5.8 / 5.0 (Doubtful)
- *   on-ki over ki 8.3
- *   line-strong 4.0 / 3.8 / 3.5 / 3.1 -- the 3:1 edge of every input and
- *   secondary button (WCAG 1.4.11), on every step including lift.
- *   `line` is structure and is allowed not to.
+ * Contrast was measured, not judged by eye (WCAG 2 relative luminance), on
+ * night / board / raise:
+ *   text 13.8 / 12.8 / 11.4 · soft 9.6 / 8.9 / 8.0 · mute 6.2 / 5.7 / 5.1 · lit 14.6 / 13.5 / 12.0
+ *   RB 8.0 / 7.4 / 6.6 · QB 14.3 / 13.2 / 11.8 · TE 11.7 / 10.8 / 9.7 · WR 7.8 / 7.2 / 6.4
+ *   edge 4.1 / 3.8 / 3.4 -- the 3:1 a button's or a field's border needs
+ *   on-lit over lit 14.5
+ * On `chosen`, text is 8.0 and mute only 3.5, so mute never sits on it.
+ * tests/a11y.test.ts reads the hex values below and holds every one of those pairs.
  */
-@theme {
-  --color-canvas: #060a12;
-  --color-surface: #0b1120;
-  --color-well: #121a2c;
-  --color-lift: #1b2640;
+@theme static {
+  --color-*: initial;
 
-  --color-ink: #eef2fa;
-  --color-mute: #9aa6bd;
-  --color-faint: #7d8aa3;
-  --color-line: rgb(148 170 210 / 0.12);
-  --color-line-strong: #64718c;
+  /* The rulebook's table, under its own names. */
+  --color-night: #0f1714;
+  --color-board: #151f1b;
+  --color-raise: #1d2924;
+  --color-line: #22302a;
+  --color-edge: #697b70;
+  --color-text: #e6e0d2;
+  --color-soft: #b7bfb3;
+  --color-mute: #8d998f;
+  --color-lit: #ffe2b4;
+  --color-on-lit: #1b1509;
+  --color-hot: #fff3dd;
 
-  --color-ki: #ff8a3d;
-  --color-on-ki: #140a02;
-  /* Orange read as a figure rather than laid down as a fill: the S tier
-     letter. Kept as its own token so a light ground could deepen it (#ff8a3d
-     on paper is 2.1:1) without touching the fill. */
-  --color-ki-text: #ff8a3d;
-  --color-energy: #3d8bff;
-  --color-energy-text: #8ab8ff;
-  --color-danger: #f28b8b;
+  /* A position, never a status. */
+  --color-pos-rb: #ff8f3d;
+  --color-pos-qb: #ffe0a3;
+  --color-pos-te: #d9c6ff;
+  --color-pos-wr: #5caeff;
 
-  /* The empty part of a gauge, and the top edge of a floating piece catching
-     the light. */
-  --color-track: rgb(255 255 255 / 0.06);
-  --color-highlight: rgb(255 255 255 / 0.07);
-  /* A bar's see-through ground over the page scrolling under it. A token, not
-     `bg-canvas/85`: Tailwind compiles an opacity modifier to a literal colour
-     first and the variable only inside @supports (color-mix). */
-  --color-veil: rgb(6 10 18 / 0.82);
-  /* The backdrop behind a dialog: the board stays visible, dimmed, so the
-     player overlay is a room off the board rather than a new page. */
-  --color-scrim: rgb(2 4 9 / 0.72);
+  /* Parts of the pieces. The table does not name these; the values are the design source's
+     (docs/kai/design/source), each with one job. */
+  --color-lit-hover: #fff0d6; /* the primary button under the pointer */
+  --color-hover: #131c18; /* a row under the pointer */
+  --color-field: #131d19; /* the ground of a text field */
+  --color-tray: #1a2621; /* what a row of segments sits in */
+  --color-chosen: #33433b; /* the chosen segment, and a half-lit lamp's dark half */
+  --color-bar: #283630; /* the line under the header and over the phone's tabs */
+  --color-seam: #2b3a33; /* a line inside a panel */
+  --color-track: #17211d; /* the empty part of a beam */
+  --color-dash: #61736a; /* a beam's lost end */
+  --color-dim: #6d7d74; /* a beam that is there to compare with */
+  --color-ring: #5f7268; /* a lamp that is out */
+  --color-later: #26342d; /* a practice still to come */
+  --color-speck: #3d4d45; /* a bye */
+  --color-glow-1: #4b4a3c; /* the player's tables, a figure in the top band: `lit` over `night` at 25%, */
+  --color-glow-2: #31332a; /* then 14%, */
+  --color-glow-3: #1d231e; /* then 6%. The last band sits on `board`. */
 
-  /* Positions: QB purple, RB red, WR cyan, TE pink. Data colours. Their
-     letters always travel with them, so colour is never the only cue -- as
-     marks alone the four fail colour-blind separation (WR against QB is dE
-     0.5 under deuteranopia, dataviz validator, 2026-09-29), so no chart
-     encodes a position by hue alone. A chip may tint its own ground with its
-     hue at 14% behind those letters (`PositionChip`). Over that tint on the
-     palest ground a chip sits on, lift, the letters measure QB 5.5, WR 5.9 and
-     TE 5.6, but RB 4.47 -- under 4.5 (axe read 4.45 on the page, 2026-11-30) --
-     so RB letters take pos-rb-text: 5.1 there, 5.9 to 6.9 on well, surface and
-     canvas.
-     tests/a11y.test.ts holds every chip to 4.5:1 on all four grounds. */
-  --color-pos-qb: #c3a6ff;
-  --color-pos-rb: #ff6b6b;
-  --color-pos-rb-text: #ff7f7f;
-  --color-pos-wr: #5cc8ff;
-  --color-pos-te: #ff8fd4;
+  --font-sans: var(--font-kai-zero), var(--font-mona), "Helvetica Neue", Arial, sans-serif;
 
-  /* Quality of a figure against its position's starter line (lib/board.ts
-     `Quality`) takes ONE hue: q-good, "inside a 12-team league's starters".
-     The bench range is plain ink and beyond it faint. q-mid is the notice
-     amber: a roster status, a playoff round. Text only. */
-  --color-q-good: #6fcf97;
-  --color-q-mid: #d9c162;
+  --radius-segment: 8px; /* a segment in its tray, and the primary button */
+  --radius-control: 9px; /* anything else you operate */
+  --radius-row: 12px; /* the chosen row of a list */
+  --radius-panel: 18px; /* a page's one panel */
 
-  /* The performance chart's bar for a game with no weekly rank to colour it;
-     ranked games take the heat scale below. (Its green partner, chart-starter,
-     went with the two-colour chart on 2026-10-20.) */
-  --color-chart-rest: #5d667c;
-
-  /* The player view's four-step data scale (owner decision, 2026-10-20): where
-     a figure falls, top band to bottom. Fantasy figures by where the week
-     finished at his position (1-12, 13-24, 25-36, 37+); box-score figures
-     against the league's games (lib/heatBands.ts). Each on canvas/surface:
-     green 7.5/7.1, yellow 11.2/10.7, orange 7.9/7.5, red 5.5/5.2 -- every bar
-     and label clears 3:1 and 4.5:1. A tile is the colour at 20% over surface
-     with its figure in the colour: green 5.2, yellow 7.1, orange 5.5, and red
-     4.2 -- short of 4.5, so a red figure takes heat-red-text (5.6). Tried and
-     dropped: ink on a half-strength tint (yellow turns olive and orange brown
-     over this blue, and the scale stops reading as its names), and solid tiles
-     under canvas figures (correct, and too loud for a table of them).
-     Red and green are not told apart by every eye, so every tile and bar
-     prints its figure and the legend names the bands: the colour is never the
-     only cue. Data colours only -- never a control, never the brand. */
-  --color-heat-green: #36b37e;
-  --color-heat-yellow: #e3c04b;
-  --color-heat-orange: #ee8a3c;
-  --color-heat-red: #e5574f;
-  --color-heat-red-text: #f07a72;
-
-  --font-display: var(--font-sofia-extra), ui-sans-serif, system-ui, sans-serif;
-  --font-label: var(--font-sofia-semi), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-sofia), ui-sans-serif, system-ui, sans-serif;
-
-  /* Radii by hierarchy, never one value on everything:
-       nested   2px   a control inside a control
-       control  8px   anything you operate: buttons, inputs, segments
-       panel   16px   a section of a page
-       plate   24px   the one focal plate: the player stage, the landing's
-                      product window
-     Structure (rows, rules, table cells) is square. */
-  --radius-nested: 2px;
-  --radius-control: 8px;
-  --radius-panel: 16px;
-  --radius-plate: 24px;
-
-  /* The only shadow: things that float (popovers, tooltips, the overlay).
-     Offset and soft, so it reads as height, never as a glow. */
-  --shadow-float: 0 24px 48px -20px rgb(0 0 0 / 0.9), 0 2px 8px -2px rgb(0 0 0 / 0.6);
+  /* The only shadow: things that float (a tooltip, a popover, the player view). */
+  --shadow-float: 0 24px 48px -20px rgb(0 0 0 / 0.8), 0 2px 8px -2px rgb(0 0 0 / 0.5);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ---- One mode ---------------------------------------------------------------
-   Until 2026-10-19 the public pages ran a light "Daylight" token set and showed
-   the product in islands of its own dark skin. The landing now stands on the
-   product's own night ground, so there is one set of tokens, the @theme above,
-   and nothing to keep in parity. */
+/* ---- Type -------------------------------------------------------------------
+   The rulebook's table. Every role is Mona Sans at a width and a weight; the size
+   moves between the phone's and the desktop's. None of them sets a colour. */
 
-/* ---- Type roles -------------------------------------------------------------
-   Size lives with the role where the role has one size (titles, headings,
-   labels); the display role is sized where it is used, because the landing and
-   the player page need different scales of the same voice. None of these set a
-   colour, so they never fight a text-* utility. */
-
-/* The voice: extra-condensed, heavy, leaning forward like the logo's strokes. */
-@utility type-display {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 850;
-  text-transform: uppercase;
-  line-height: 0.86;
-  letter-spacing: -0.004em;
+@utility type-hero {
+  font-size: clamp(2.75rem, 7.3vw, 6.75rem);
+  font-stretch: 125%;
+  font-weight: 560;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-/* A page's name: RANKINGS, SCORING RULESETS. */
+/* A page's headline: the answer, never the page's name. */
 @utility type-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: 2.25rem;
-  line-height: 1;
+  font-size: 2.375rem;
+  font-stretch: 125%;
+  font-weight: 560;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: clamp(2.875rem, 3.9vw, 4.25rem);
+  }
 }
 
-/* A segment inside a page: PERFORMANCE, GAME LOG. */
-@utility type-heading {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: 1.5rem;
-  line-height: 1;
+@utility type-section {
+  font-size: 2.0625rem;
+  font-stretch: 125%;
+  font-weight: 560;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+  @media (width >= 48rem) {
+    font-size: clamp(2.5rem, 3.5vw, 3.75rem);
+  }
 }
 
-/* Column headers, meta, captions. Sentence case, never tracked capitals:
-   short words in capitals are read letter by letter. */
-@utility type-label {
-  font-family: var(--font-label);
+/* A row's title, and the heading of a part of a page. */
+@utility type-row {
+  font-size: 1.3125rem;
+  font-stretch: 118%;
   font-weight: 600;
-  font-size: 0.75rem;
-  line-height: 1.3;
-}
-
-/* A rank in a column: italic like a broadcast call sign, figures aligned. */
-@utility type-rank {
-  font-family: var(--font-label);
-  font-style: italic;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A number standing on its own (the player's season line, the hero's chips).
-   Proportional figures: tabular gives every digit the width of a 0, and a
-   lone "121" at this size looks loose. Tabular is for columns only. */
-@utility type-stat {
-  font-family: var(--font-label);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.01em;
-}
-
-/* A big figure that leads: a rank, a tier letter, the metric strip's values.
-   The display face's lean, at the semi-condensed width so digits stay
-   readable at size. Proportional figures: these stand alone. */
-@utility type-figure {
-  font-family: var(--font-label);
-  font-style: italic;
-  font-weight: 750;
-  line-height: 1;
+  line-height: 1.25;
   letter-spacing: -0.015em;
 }
 
-/* ---- The slash ---------------------------------------------------------------
-   The logo is two slanted strokes, so a mark that says "this one" -- a
-   position chip, a tier plate, the chosen tab -- is cut on the same slant.
-   A clip, not a skew transform: the letters inside stay upright and crisp.
-   Used on small marks only; panels and controls stay rectangles. */
-@utility slash {
-  clip-path: polygon(0.32em 0, 100% 0, calc(100% - 0.32em) 100%, 0 100%);
+/* A name in a list. */
+@utility type-name {
+  font-size: 1.0625rem;
+  font-weight: 580;
+  line-height: 1.375rem;
 }
 
-/* ---- Browser surfaces: the parts nobody draws still carry the design ---- */
+/* The second line, labels, notes. */
+@utility type-small {
+  font-size: 0.90625rem;
+  line-height: 1.375rem;
+}
+
+/* A number that leads. The size is set where it is used. */
+@utility type-big {
+  font-stretch: 125%;
+  font-weight: 560;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* ---- Layout -----------------------------------------------------------------
+   1312px of content at 1440, growing to 1800. The side margins are 64px there, 20px on a
+   phone, and shrink between. */
+@utility page-width {
+  box-sizing: content-box;
+  max-width: clamp(1312px, 72vw, 1800px);
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4.45vw, 64px);
+}
+
+/* ---- Lamps ------------------------------------------------------------------
+   Rings are drawn with a radial gradient: Firefox drops an inset shadow this thin. */
+@utility lamp {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+
+@utility lamp-full {
+  background: var(--color-lit);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--color-lit) 33%, transparent);
+}
+
+@utility lamp-limited {
+  background: linear-gradient(90deg, var(--color-lit) 50%, var(--color-chosen) 50%);
+}
+
+@utility lamp-ring {
+  background: radial-gradient(
+    circle closest-side,
+    transparent 61%,
+    var(--color-ring) 69%,
+    var(--color-ring) 79%,
+    transparent 87%
+  );
+}
+
+@utility lamp-today {
+  border: 1.6px dashed var(--color-lit);
+}
+
+@utility lamp-later {
+  background: var(--color-later);
+}
+
+/* ---- The page ---------------------------------------------------------------- */
 
 html {
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--color-night);
+  color: var(--color-text);
   color-scheme: dark;
-  scrollbar-color: #2a3550 var(--color-canvas);
+  scrollbar-color: #3b4a43 transparent;
   -webkit-text-size-adjust: 100%;
 }
 
+/* Numbers line up everywhere: they are what the pages are made of. */
 body {
   font-family: var(--font-sans);
+  font-weight: 420;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A paragraph does not leave its last word alone on a line. */
+p {
+  text-wrap: pretty;
 }
 
 ::selection {
-  background: rgb(61 139 255 / 0.42);
-  color: #fff;
+  background: var(--color-lit);
+  color: var(--color-on-lit);
 }
 
 input,
 textarea,
 select {
-  caret-color: var(--color-energy);
-  accent-color: var(--color-energy);
+  caret-color: var(--color-lit);
+  accent-color: var(--color-lit);
 }
 
 a {
-  text-underline-offset: 0.22em;
-}
-
-/* Figures in a column must line up or the column stops being scannable. Set
-   where numbers stack, never on body: prose and lone numbers stay
-   proportional. Sofia Sans keeps its tabular punctuation tight, so "1,202"
-   reads as one number here. */
-.tabular {
-  font-variant-numeric: tabular-nums;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-energy);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-lit);
+  outline-offset: 3px;
 }
 
-/* ---- The orb ---------------------------------------------------------------
-   The dot of the i in kai: an orb of ki, amber glass lit from the upper left;
-   its red star is an SVG inside it (`Orb`). Drawn here, not taken from
-   anywhere. Its placement over the dotless ı is set against Sofia Sans Extra
-   Condensed italic, in `shell/Wordmark.tsx`. */
-.orb {
-  display: inline-block;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle at 34% 30%,
-    #fff4cf 0 7%,
-    #ffc35c 20%,
-    #ff9426 52%,
-    #d9620f 82%,
-    #9f4308 100%
-  );
-  box-shadow: inset 0 -0.06em 0.12em rgb(0 0 0 / 0.35);
+/* A name whose link is the whole row it sits in: the row is what a click opens, so the row is what
+   the focus ring goes round. The row is `position: relative`. */
+.covers-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
-/* ---- Motion -----------------------------------------------------------------
-   The product moves only to say what changed. Every animation is written for
-   `no-preference` and so simply does not run when someone asked for less
-   motion -- the final state is the default state, never a hidden one. */
+.covers-row:focus-visible {
+  outline: none;
+}
 
-/* A row that moved when the ruleset changed says so, briefly. On the cells,
-   not the row: in a separated-border table the cells own the background. */
+.covers-row:focus-visible::after {
+  outline: 2px solid var(--color-lit);
+  outline-offset: -2px;
+}
+
+/* ---- Motion ------------------------------------------------------------------
+   Only in answer to the person, and 350ms at the most. Nothing moves on load or on scroll. */
+
+/* A row that moved when the ruleset changed. On the cells, not the row: in a
+   separated-border table the cells own the background. */
 @keyframes settle {
   from {
-    background-color: rgb(61 139 255 / 0.16);
-  }
-  to {
-    background-color: transparent;
+    background-color: var(--color-raise);
   }
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
+.settled > * {
+  animation: settle 350ms ease-out;
 }
 
-/* An indeterminate line along the top of the board while the next answer is
-   being computed. The previous board stays on screen underneath it. */
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
-
-/* The player view arriving over the board: it rises a little and the board
-   dims behind it. The one entrance in the product, because it is the one place
-   the member moves into another room. */
+/* The player view opening over the board it was opened from. */
 @keyframes overlay-in {
   from {
-    transform: translateY(18px);
+    transform: translateY(14px);
     opacity: 0;
   }
 }
@@ -349,51 +275,20 @@ a {
   }
 }
 
-.skeleton {
-  background: linear-gradient(
-      90deg,
-      var(--color-surface) 25%,
-      var(--color-well) 50%,
-      var(--color-surface) 75%
-    )
-    0 0 / 200% 100%;
+.player-overlay[open] {
+  animation: overlay-in 280ms var(--ease-out);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-
-  .settled > td {
-    animation: settle 900ms ease-out;
-  }
-
-  .player-overlay[open] {
-    animation: overlay-in 340ms var(--ease-out);
-  }
-
-  .player-overlay[open]::backdrop {
-    animation: scrim-in 240ms ease-out;
-  }
-
-  .skeleton {
-    animation: shimmer 1.4s linear infinite;
-  }
-
-  .sweep {
-    animation: sweep 1.1s ease-in-out infinite;
-  }
+.player-overlay[open]::backdrop {
+  animation: scrim-in 200ms ease-out;
 }
 
-/* Member board, owner decision 2026-11-02. WCAG 2 luminance, sRGB alpha
-   compositing, measured with the standard 0.04045 / 12.92 transfer function:
-   energy-text on lift 7.43:1 (rail selected); faint on canvas 5.70:1;
-   ink / mute / faint on well 15.47 / 7.08 / 4.99:1 (menus, weekly cells);
-   ki on surface 8.03:1 (S band);
-   q-good on q-good at 10% over surface 8.37:1, over hover well 7.55:1.
-   Existing position chips and the open-row energy treatment are unchanged.
-   This adds no global style affecting the public landing.
-   Phone rows (CompactRow, below md, 2026-12-02) sit on canvas: mute 8.08:1 and
-   faint 5.70:1 there (the no-change dash), and the up-move chip is ink on
-   highlight 15.35:1 over canvas, 12.78:1 over the hover well. Their label band
-   and tier headings reuse the well pairs above; chips are held by a11y.test. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

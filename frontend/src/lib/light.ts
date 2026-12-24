@@ -1,0 +1,68 @@
+/**
+ * How much light a number gives off: how far a beam reaches, and how bright one week's lamp burns.
+ * "Points are light" (DESIGN.md) is one rule, so it is worked out once, here. Pure and import-free:
+ * tests/light.test.ts holds it to the design source's own drawings.
+ */
+
+export interface BeamParts {
+  /** Percent of the track the solid part covers, from the left. */
+  solid: number;
+  /** Percent of the track the end piece covers, straight after the solid part. */
+  end: number;
+  /** What the end piece is: points gained this week, points lost, or nothing to say. */
+  kind: "gained" | "lost" | "even";
+}
+
+const share = (n: number, max: number) => (max > 0 && n > 0 ? Math.min(1, n / max) * 100 : 0);
+
+/**
+ * A beam for `now` points, on a track where `max` points reach the end. With `usual`, the difference
+ * is drawn as the end piece: a gain sits past what he usually scores, a loss is the empty stretch
+ * short of it. A score below zero is a dark track, not a beam running backwards.
+ */
+export function beamParts(now: number, max: number, usual: number | null = null): BeamParts {
+  const reach = share(now, max);
+  if (usual === null) return { solid: reach, end: 0, kind: "even" };
+  const was = share(usual, max);
+  if (reach === was) return { solid: reach, end: 0, kind: "even" };
+  return { solid: Math.min(reach, was), end: Math.abs(reach - was), kind: reach > was ? "gained" : "lost" };
+}
+
+export interface LampLight {
+  /** Diameter in px: 24 for nothing, 32 for full light. */
+  size: number;
+  /** Percent of the position's colour in the lamp's rim, over the page's ground. */
+  rim: number;
+  /** Percent of `hot` in the lamp's middle. */
+  core: number;
+  /** The glow around it in px, 0 when he scored too little to throw any. */
+  glow: number;
+}
+
+/** A week this good is full light, unless he has had a better one. A backup's best game stays dim. */
+export const FULL_LIGHT = 20;
+
+/** What full light means over a stretch of weeks. */
+export function fullLight(points: readonly number[]): number {
+  return Math.max(FULL_LIGHT, ...points);
+}
+
+/** One week's lamp: bigger, whiter in the middle and, past half light, glowing. */
+export function lampLight(points: number, full: number): LampLight {
+  const t = full > 0 ? Math.min(1, Math.max(0, points / full)) : 0;
+  return {
+    size: Math.round(24 + 8 * t),
+    rim: Math.round(29 + 71 * t ** 0.65),
+    core: Math.round(100 * t ** 0.8),
+    glow: t >= 0.5 ? Math.round(2 + 18 * t) : 0,
+  };
+}
+
+/**
+ * One week on the row of lamps (`components/ui/WeekLamps.tsx`). `out` and `bye` are for data that
+ * knows which it was; `none` is for data that only knows there was no game -- the career
+ * endpoint's, today -- and says no more than that.
+ */
+export type LampWeek =
+  | { week: number; state: "played"; points: number; note?: string }
+  | { week: number; state: "out" | "bye" | "none" };

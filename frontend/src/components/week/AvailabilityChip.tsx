@@ -1,18 +1,10 @@
 import type { AvailabilityBadge } from "@/lib/projections";
 
 /**
- * Full class names, so Tailwind can see every one. The letters over their own 14% tint were
- * measured on canvas, surface, well and lift: q-mid 6.2:1 at worst, danger 5.0:1 (globals.css,
- * 2026-12-06). Amber is the notice colour DESIGN.md gives availability; Doubtful takes danger
- * because it is the louder claim (the 2026-12-06 decision, lib/projections.ts).
- */
-const TONE = {
-  caution: "bg-q-mid/14 text-q-mid",
-  alert: "bg-danger/14 text-danger",
-} as const;
-
-/**
- * A row's availability mark: the letters fantasy apps share (Q, D), so it is never colour alone.
+ * A row's availability mark. Questionable is the letter fantasy apps share (Q) on a phone and the
+ * word from md; Doubtful is the louder claim (the 2026-12-06 decision, lib/projections.ts), so it is
+ * spelled out at every width. No status colour: the palette has none, and the words carry it.
+ *
  * It sits inside the row's hidden drawing; the row's accessible name says it in words
  * (`weekRowWords`), and the title says it to a pointer.
  */
@@ -20,9 +12,16 @@ export function AvailabilityChip({ badge }: { badge: AvailabilityBadge }) {
   return (
     <span
       title={badge.note ? `${badge.label}: ${badge.note}` : badge.label}
-      className={`inline-flex h-5 shrink-0 items-center rounded-control px-1.5 font-label text-[11px] font-semibold ${TONE[badge.tone]}`}
+      className="shrink-0 rounded-[5px] border border-edge px-1.5 text-[12.5px] leading-[18px] font-semibold text-text"
     >
-      {badge.short}
+      {badge.tone === "alert" ? (
+        badge.label
+      ) : (
+        <>
+          <span className="md:hidden">{badge.short}</span>
+          <span className="max-md:hidden">{badge.label}</span>
+        </>
+      )}
     </span>
   );
 }

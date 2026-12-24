@@ -1,3 +1,4 @@
+import type { LampWeek } from "./light";
 import type { CareerSeason, CareerWeek, GamelogWeek } from "./types";
 
 /**
@@ -62,6 +63,18 @@ export function weekSlots(season: Pick<CareerSeason, "weeks">): { week: number; 
   return Array.from({ length: last }, (_, i) => ({ week: i + 1, game: byWeek.get(i + 1) ?? null }));
 }
 
+/**
+ * A season as a row of lamps: each week's points and, under them, where they finished at his
+ * position that week. A gap stays a gap, for the reason above.
+ */
+export function seasonLamps(season: Pick<CareerSeason, "weeks">, position: string): LampWeek[] {
+  return weekSlots(season).map(({ week, game }) =>
+    game === null
+      ? { week, state: "none" }
+      : { week, state: "played", points: game.points, note: game.posRank === null ? undefined : `${position}${game.posRank}` },
+  );
+}
+
 /** One game on the performance chart: his season and week, and the API's figures for it. */
 export interface ChartGame {
   season: number;
@@ -83,8 +96,9 @@ export function lastGames(seasons: readonly Pick<CareerSeason, "season" | "weeks
 }
 
 /**
- * The four-step scale the player view colours figures by: 0 is the top band
- * (green), then yellow, orange, and 3 the bottom (red).
+ * The four bands the player view lights figures by: 0 is the top one and the
+ * brightest, 3 the bottom one and the darkest. Light, never red and green:
+ * more is brighter, as everywhere else (DESIGN.md).
  */
 export type HeatStep = 0 | 1 | 2 | 3;
 
@@ -100,12 +114,12 @@ export function finishStep(rank: number | null): HeatStep | null {
 
 /**
  * Where a box-score figure falls against the league's cut-offs
- * (`lib/heatBands.ts`, passed in so this module stays import-free):
- * [green, yellow, orange], at or above each -- or at or below each, for a
- * stat where fewer is better.
+ * (`lib/heatBands.ts`, passed in so this module stays import-free): the
+ * figures that open the first, second and third band, at or above each -- or
+ * at or below each, for a stat where fewer is better.
  */
 export function statStep(value: number, cuts: readonly [number, number, number], fewerIsBetter = false): HeatStep {
-  const [g, y, o] = cuts;
-  if (fewerIsBetter) return value <= g ? 0 : value <= y ? 1 : value <= o ? 2 : 3;
-  return value >= g ? 0 : value >= y ? 1 : value >= o ? 2 : 3;
+  const [first, second, third] = cuts;
+  if (fewerIsBetter) return value <= first ? 0 : value <= second ? 1 : value <= third ? 2 : 3;
+  return value >= first ? 0 : value >= second ? 1 : value >= third ? 2 : 3;
 }

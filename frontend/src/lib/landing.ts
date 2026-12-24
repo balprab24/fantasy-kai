@@ -23,7 +23,7 @@ export const LANDING_SECTIONS: readonly LandingSection[] = [
 
 /**
  * The page's own asks: the hero's "Join the Kai" and the closing section.
- * While either is on screen the header's join stays secondary, so one orange
+ * While either is on screen the header's join stays an outline, so one lit
  * action is in view at a time. Here and not in the header: a constant
  * exported from a "use client" module reaches a server component as a client
  * reference, not as the string.

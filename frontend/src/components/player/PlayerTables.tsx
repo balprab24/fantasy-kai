@@ -1,19 +1,22 @@
 "use client";
 
 import { ApiError } from "@/lib/api";
-import { formatPoints } from "@/lib/board";
-import { matchup, playoffRound } from "@/lib/player";
+import { formatPoints, gamesLabel } from "@/lib/board";
+import { playoffRound } from "@/lib/player";
 import { columnsFor, printedCount, type StatSource } from "@/lib/playerStats";
 import { HEAT_INVERTED, HEAT_PER_GAME, HEAT_RELEVANT, HEAT_SEASONS, HEAT_WEEK } from "@/lib/heatBands";
 import { finishStep, statStep, type HeatStep } from "@/lib/playerView";
+import { ordinal, positionPlural } from "@/lib/positions";
+import { matchup, teamNickname } from "@/lib/teams";
 import type { CareerSeason, GamelogWeek, StatKey, Usage } from "@/lib/types";
 import { Skeleton, StatusMessage } from "../ui/StatusMessage";
 import { NEUTRAL_TILE, StatTable, TILE, type LeadColumn } from "./StatTable";
 
 /**
- * A fantasy tile's ground, by where the figure finished at his position: 1st
- * to 12th green, 13th to 24th yellow, 25th to 36th orange, below that red --
- * a 12-team league's first, second and third string, and the rest.
+ * How brightly a fantasy tile is lit, by where the figure finished at his
+ * position: 1st to 12th the brightest, then 13th to 24th, 25th to 36th, and
+ * below that the darkest -- a 12-team league's first, second and third
+ * string, and the rest.
  */
 export function finishTone(rank: number | null): string {
   const step = finishStep(rank);
@@ -27,8 +30,8 @@ function leagueStep(table: typeof HEAT_WEEK, position: string, key: string, valu
 }
 
 /**
- * What the colours in a heat table mean, shown above the game log and the
- * career. Two scales share four colours, so the legend names which is which:
+ * What the light in the two tables means, shown above the game log and the
+ * career. Two scales share four steps, so the legend names which is which:
  * fantasy tiles are a positional rank tier (this week's, or this season's),
  * box-score tiles a percentile against history. Each key is drawn as the tile
  * it explains.
@@ -36,13 +39,13 @@ function leagueStep(table: typeof HEAT_WEEK, position: string, key: string, valu
 export function HeatLegend({ position, per }: { position: string; per: "game" | "season" }) {
   const relevant = HEAT_RELEVANT[position];
   const key = (step: HeatStep, label: string) => (
-    <span className={`tabular inline-flex h-5 items-center rounded-[3px] px-1.5 ${TILE[step]}`}>{label}</span>
+    <span className={`inline-flex h-6 items-center rounded-[5px] px-2 ${TILE[step]}`}>{label}</span>
   );
   return (
-    <div className="flex flex-col gap-2 text-[12px] text-mute">
+    <div className="flex flex-col gap-2.5 py-4 text-[14px] leading-5 text-soft">
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
         <span className="mr-1.5">
-          <span className="font-semibold text-ink">Fantasy points and rank</span>: his rank among {position}s that{" "}
+          <span className="font-[560] text-text">Points and rank</span>: his place among {positionPlural(position)} that{" "}
           {per === "game" ? "week" : "season"}
         </span>
         {key(0, `${position}1–12`)}
@@ -53,15 +56,15 @@ export function HeatLegend({ position, per }: { position: string; per: "game" | 
       {relevant !== undefined && (
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
           <span className="mr-1.5">
-            <span className="font-semibold text-ink">{per === "game" ? "Snaps and box score" : "Box score"}</span>:{" "}
+            <span className="font-[560] text-text">{per === "game" ? "Snaps and box score" : "Box score"}</span>:{" "}
             {per === "game" ? "against every game" : "per game, against every season"} by the top {relevant}{" "}
-            {position}s, {HEAT_SEASONS.replace("-", "–")}
+            {positionPlural(position)}, {HEAT_SEASONS.replace("-", " to ")}
           </span>
           {key(0, "Top 25%")}
           {key(1, "25–50%")}
           {key(2, "50–75%")}
           {key(3, "Bottom 25%")}
-          <span className="ml-1.5">Uncoloured: not graded.</span>
+          <span className="ml-1.5 text-mute">No tile: not graded.</span>
         </p>
       )}
     </div>
@@ -74,8 +77,14 @@ export function HeatLegend({ position, per }: { position: string; per: "game" | 
  * columns line up the same way (`columnsFor`).
  */
 
-function games(n: number) {
-  return `${n} ${n === 1 ? "game" : "games"}`;
+/** Nothing recorded, which is not a zero. */
+function None() {
+  return (
+    <>
+      <span aria-hidden className="text-mute">–</span>
+      <span className="sr-only">not recorded</span>
+    </>
+  );
 }
 
 export function CareerError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
@@ -92,10 +101,10 @@ export function CareerError({ error, onRetry }: { error: unknown; onRetry: () =>
 
 export function TableSkeleton({ rows }: { rows: number }) {
   return (
-    <div role="status" aria-label="Loading" className="space-y-1">
-      <Skeleton className="h-12" />
+    <div role="status" aria-label="Loading" className="space-y-0.5 pt-4">
+      <Skeleton className="h-[60px]" />
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-8" />
+        <Skeleton key={i} className="h-11 md:h-9" />
       ))}
     </div>
   );
@@ -115,7 +124,7 @@ export function GameLog({
   stale,
 }: {
   position: string;
-  /** False for a position v1 does not score: points read "—", not 0.0. */
+  /** False for a position v1 does not score: points read "–", not 0.0. */
   scored: boolean;
   weeks: GamelogWeek[] | undefined;
   loading: boolean;
@@ -134,7 +143,7 @@ export function GameLog({
   }
   if (loading || !weeks) return <TableSkeleton rows={6} />;
   if (weeks.length === 0) {
-    return <p className="py-6 text-sm text-mute">No games recorded this season.</p>;
+    return <p className="py-5 text-soft">No games recorded this season.</p>;
   }
 
   const weeklyRank = new Map(season?.weeks.map((w) => [w.week, w.posRank]) ?? []);
@@ -156,7 +165,7 @@ export function GameLog({
         const round = playoffRound(r.week.seasonType);
         return round ? (
           <span title={`${round} playoff game`}>
-            {r.week.week} <span className="text-[11px] text-q-mid">{r.week.seasonType}</span>
+            {r.week.week} <span className="text-[13px] text-mute">{r.week.seasonType}</span>
           </span>
         ) : (
           r.week.week
@@ -169,13 +178,8 @@ export function GameLog({
       title: "Opponent",
       group: "Game",
       align: "left",
-      width: "w-24",
-      cell: (r) =>
-        r.kind === "week" ? (
-          matchup(r.week.opponent, r.week.home)
-        ) : (
-          <span className="text-mute">{games(r.season.gamesPlayed)}</span>
-        ),
+      width: "w-36",
+      cell: (r) => (r.kind === "week" ? matchup(r.week.opponent, r.week.home) : gamesLabel(r.season.gamesPlayed)),
     },
     ...(traded
       ? [
@@ -197,11 +201,9 @@ export function GameLog({
       tone: (r) => (scored && r.kind === "week" ? finishTone(rankOf(r.week)) : undefined),
       cell: (r) =>
         scored ? (
-          <span className="tabular font-semibold">
-            {formatPoints(r.kind === "week" ? r.week.points : r.season.points)}
-          </span>
+          <span className="font-semibold">{formatPoints(r.kind === "week" ? r.week.points : r.season.points)}</span>
         ) : (
-          <span className="text-faint">—</span>
+          <None />
         ),
     },
     {
@@ -230,9 +232,9 @@ export function GameLog({
       },
       cell: (r) =>
         r.kind === "week" && r.week.snapPct !== null ? (
-          <span className="tabular">{Math.round(r.week.snapPct)}%</span>
+          `${Math.round(r.week.snapPct)}%`
         ) : (
-          <span className="text-faint">—</span>
+          <None />
         ),
     },
   ];
@@ -249,7 +251,7 @@ export function GameLog({
         rowKey={(r) => (r.kind === "week" ? `${r.week.season}-${r.week.week}` : "season")}
         shade={(key, value, r) => (r.kind === "week" ? leagueStep(HEAT_WEEK, position, key, value) : null)}
         rowProps={(r) =>
-          r.kind === "week" && r.week.seasonType !== "REG" ? { className: "[&>td]:text-mute" } : {}
+          r.kind === "week" && r.week.seasonType !== "REG" ? { className: "[&>td:nth-child(-n+2)]:text-mute" } : {}
         }
         // Not the sum of the rows above when playoff rows are there, so it says
         // which season it is -- short, because it sits in the pinned column.
@@ -299,8 +301,8 @@ export function CareerTable({
           onClick={() => onSelect(s.season)}
           aria-pressed={s.season === selected}
           title={`Show ${s.season} above`}
-          className={`tabular rounded-[2px] px-1 -mx-1 underline-offset-4 hover:text-energy-text hover:underline ${
-            s.season === selected ? "font-semibold text-energy-text" : "text-ink"
+          className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center rounded-[5px] px-2 transition-colors hover:text-lit md:h-9 ${
+            s.season === selected ? "font-semibold text-lit" : "underline decoration-edge"
           }`}
         >
           {s.season}
@@ -312,7 +314,7 @@ export function CareerTable({
       label: "Team",
       group: "",
       align: "left",
-      cell: (s) => <span className="text-mute">{s.teams.join("/")}</span>,
+      cell: (s) => s.teams.map(teamNickname).join(", "),
     },
     {
       key: "age",
@@ -320,14 +322,14 @@ export function CareerTable({
       title: "Age on 1 September of the season",
       group: "",
       cell: (s) =>
-        s.age !== null ? <span className="tabular text-mute">{s.age}</span> : <span className="text-faint">—</span>,
+        s.age ?? <None />,
     },
     {
       key: "gp",
       label: "GP",
       title: "Regular-season games played",
       group: "",
-      cell: (s) => <span className="tabular">{s.gamesPlayed}</span>,
+      cell: (s) => s.gamesPlayed,
     },
     {
       key: "rank",
@@ -347,9 +349,9 @@ export function CareerTable({
             tone: (s: CareerSeason) => (scored ? finishTone(s.posRank) : undefined),
             cell: (s: CareerSeason) =>
               scored ? (
-                <span className="tabular font-semibold">{formatPoints(s.points)}</span>
+                <span className="font-semibold">{formatPoints(s.points)}</span>
               ) : (
-                <span className="text-faint">—</span>
+                <None />
               ),
           },
         ]
@@ -362,9 +364,9 @@ export function CareerTable({
       tone: (s) => (scored ? finishTone(s.posRank) : undefined),
       cell: (s) =>
         scored ? (
-          <span className={`tabular ${mode === "game" ? "font-semibold" : ""}`}>{formatPoints(s.pointsPerGame)}</span>
+          <span className={mode === "game" ? "font-semibold" : ""}>{formatPoints(s.pointsPerGame)}</span>
         ) : (
-          <span className="text-faint">—</span>
+          <None />
         ),
     },
   ];
@@ -378,7 +380,7 @@ export function CareerTable({
         groups={columnsFor(position, seasons)}
         rows={seasons}
         source={mode === "game" ? perGame : (s) => s}
-        // Coloured by the per-game rate in both views, so a short season's
+        // Lit by the per-game rate in both views, so a short season's
         // totals are not marked down for the games it has not played yet.
         // Graded on the per-game figure as the per-game view prints it.
         shade={(key, value, s) =>
@@ -388,8 +390,8 @@ export function CareerTable({
         rowProps={(s) =>
           s.season === selected
             ? {
-                // The season the page is on: an energy edge on its pinned cell.
-                className: "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-energy)]",
+                // The season the page is on: a lit edge on its pinned cell.
+                className: "[&>td:first-child]:rounded-l-none [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-lit)]",
                 "aria-current": true,
               }
             : {}
@@ -399,16 +401,11 @@ export function CareerTable({
   );
 }
 
-/**
- * "RB3", in the tile's own text colour -- the tile carries the band -- with it in
- * words in the tooltip, so the colour is never the only cue.
- */
+/** "RB3", in the tile's own light, with it in words in the tooltip. */
 export function RankCell({ position, rank }: { position: string; rank: number | null }) {
-  if (rank === null) return <span className="text-faint">—</span>;
-  const step = finishStep(rank);
-  const words = step === null ? "" : ["1st to 12th", "13th to 24th", "25th to 36th", "37th or lower"][step];
+  if (rank === null) return <None />;
   return (
-    <span title={`${position}${rank}${words ? ` — ${words} among ${position}s` : ""}`} className="tabular font-semibold">
+    <span title={`${ordinal(rank)} among ${positionPlural(position)}`} className="font-semibold">
       {position}
       {rank}
     </span>

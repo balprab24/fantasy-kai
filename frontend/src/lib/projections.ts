@@ -87,11 +87,6 @@ export function availabilityBadge(status: AvailabilityStatus): AvailabilityBadge
   }
 }
 
-/** Where a row plays: "vs DAL" at home, "@ DAL" away. */
-export function matchupLabel(home: boolean, opponent: string): string {
-  return `${home ? "vs" : "@"} ${opponent}`;
-}
-
 /**
  * What a /week row adds to its accessible name after rank, name, position, team and points: where
  * and when it plays, and the badge in words, so nothing drawn is missing from what is read.

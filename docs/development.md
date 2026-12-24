@@ -469,7 +469,7 @@ and Phase 11 re-captures before it compares anything.
   been one more claim nobody executed.
 - **A nonce in `style-src` switches `'unsafe-inline'` off.** Next.js's own CSP example puts the
   nonce in both `script-src` and `style-src`. Copied as written, every React `style={}` attribute
-  here (`PlayerRow`'s bars, `WeeklyChart`'s columns) would silently stop applying, because a
+  here (`Beam`'s length, `PerformanceChart`'s columns) would silently stop applying, because a
   browser that sees a nonce or hash in a directive ignores `'unsafe-inline'` in it — and style
   attributes cannot carry a nonce. `lib/csp.ts` keeps the nonce out of `style-src` and a test
   pins it. Relatedly, **a CSP header is only half of it in Next.js**: the policy must be set on

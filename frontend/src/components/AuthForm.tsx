@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { StillPlate } from "@/components/landing/StillPlate";
-import { BUTTON_PRIMARY, LINK_QUIET } from "@/components/ui/buttons";
+import { BUTTON_JOIN, FIELD_LARGE, LINK_QUIET } from "@/components/ui/buttons";
+import { FormError } from "@/components/ui/FormError";
 import { useAuth } from "@/lib/auth";
 import { authErrorMessage } from "@/lib/authErrors";
 import { HOME_FOR_MEMBERS } from "@/lib/landing";
@@ -51,33 +52,35 @@ export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
 
   const carry = next ? `?next=${encodeURIComponent(next)}` : "";
 
-  // At lg the form stands on the page's content edge with the product beside
+  // From lg the form stands on the page's content edge with the product beside
   // it, rather than centred alone in an empty field.
   return (
-    <div className="mx-auto grid max-w-[1440px] items-center gap-x-20 px-4 pt-14 pb-8 sm:px-6 sm:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:px-8 lg:pb-24">
-      <div className="w-full max-w-sm">
-        <h1 className="type-display text-[3.25rem] text-ink">{registering ? "Join the Kai" : "Sign in"}</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-mute">
+    <div className="page-width grid items-center gap-x-[clamp(48px,7vw,112px)] pt-3.5 md:pt-13 lg:grid-cols-[430px_minmax(0,1fr)] lg:pt-20">
+      <div className="w-full max-w-[430px]">
+        <h1 className="type-big text-[44px] md:text-[clamp(56px,4.4vw,76px)] lg:whitespace-nowrap">
+          {registering ? "Join the Kai." : "Welcome back."}
+        </h1>
+        <p className="mt-4 text-[17px] leading-[26px] text-soft">
           {registering
-            ? "Free, with no ads and nothing to upgrade to. An email and a password is all it takes."
-            : "Sign in to open the rankings, player pages and the scoring you saved."}
+            ? "An email and a password. Free, no ads, nothing to upgrade to."
+            : "Sign in for this week, the rankings and the scoring you saved."}
         </p>
 
-        <form onSubmit={submit} className="mt-8 space-y-4">
-          <label className="block">
-            <span className="text-sm text-mute">Email</span>
+        <form onSubmit={submit} className="mt-7 grid gap-[18px]">
+          <label className="block text-[15.5px] text-soft">
+            Email
             <input
               type="email"
               required
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 h-12 w-full rounded-control border border-line-strong bg-well px-4 text-[15px] text-ink transition-colors hover:border-mute focus-visible:border-energy"
+              className={`mt-2 ${FIELD_LARGE}`}
             />
           </label>
 
-          <label className="block">
-            <span className="text-sm text-mute">Password</span>
+          <label className="block text-[15.5px] text-soft">
+            Password
             <input
               type="password"
               required
@@ -86,25 +89,21 @@ export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
               autoComplete={registering ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 h-12 w-full rounded-control border border-line-strong bg-well px-4 text-[15px] text-ink transition-colors hover:border-mute focus-visible:border-energy"
+              className={`mt-2 ${FIELD_LARGE}`}
             />
-            {registering && <span className="mt-1 block text-sm text-mute">At least 12 characters.</span>}
+            {registering && <span className="mt-2 block text-[14.5px] text-mute">At least 12 characters</span>}
           </label>
 
-          {error && (
-            <p role="alert" className="rounded-control bg-danger/[0.08] px-3 py-2 text-sm text-danger">
-              {error}
-            </p>
-          )}
+          {error && <FormError>{error}</FormError>}
 
-          <button type="submit" disabled={busy} className={`${BUTTON_PRIMARY} h-12 w-full`}>
+          <button type="submit" disabled={busy} className={`${BUTTON_JOIN} w-full`}>
             {busy ? "Working…" : registering ? "Create account" : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-6 text-sm text-mute">
+        <p className="mt-6 text-soft">
           {registering ? "Already a member? " : "Not a member yet? "}
-          <Link href={(registering ? "/login" : "/register") + carry} className={LINK_QUIET}>
+          <Link href={(registering ? "/login" : "/register") + carry} className={`inline-flex min-h-11 items-center text-text ${LINK_QUIET}`}>
             {registering ? "Sign in" : "Join the Kai"}
           </Link>
         </p>

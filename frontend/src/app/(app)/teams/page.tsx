@@ -5,12 +5,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
+import { leaguesHeadline } from "@/lib/headlines";
 import { leagueListUnavailable, syncedAgo } from "@/lib/leagues";
 import { currentSeason, seasons } from "@/lib/season";
 import type { Discovery, League, LeagueSummary } from "@/lib/types";
+import { DetailPanel, PanelPart } from "@/components/ui/DetailPanel";
+import { FormError } from "@/components/ui/FormError";
+import { PageHead } from "@/components/ui/PageHead";
 import { SeasonSelect } from "@/components/ui/SeasonSelect";
+import { SECTION_HEADING, Section } from "@/components/ui/Section";
 import { Skeleton } from "@/components/ui/StatusMessage";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, LINK_QUIET, PANEL } from "@/components/ui/buttons";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "@/components/ui/buttons";
 
 /** The API's own pattern (`LeagueDtos.USERNAME`), so a bad name is caught before a request. */
 const USERNAME = /^[A-Za-z0-9_]{1,40}$/;
@@ -62,119 +67,118 @@ export default function TeamsPage() {
   const found = discover.data;
   const searched = discover.variables;
   const coming = leagueListUnavailable(leagues.error instanceof ApiError ? leagues.error.status : undefined);
+  const state = leagues.isPending ? "loading" : coming ? "coming" : leagues.isError ? "failed" : "ready";
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-8 pb-10 sm:px-6 lg:px-8">
-      <h1 className="type-display text-[clamp(2.75rem,6vw,3.75rem)] text-ink">My Teams</h1>
-      <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-mute">
+    <div className="page-width">
+      <PageHead title={leaguesHeadline(state, leagues.data?.length ?? 0)}>
         Bring in a league and Fantasy Kai reads it the way the league does: its scoring becomes a ruleset you
         can rank with, and its lineup slots, rosters and schedule come with it. Sleeper for now; ESPN and Yahoo
         are next.
-      </p>
+      </PageHead>
 
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-2">
-        <section aria-labelledby="leagues-title" className={PANEL}>
-          <h2 id="leagues-title" className="type-heading px-5 pt-5 pb-4 sm:px-6">Your leagues</h2>
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px]">
+        <Section title="Your leagues">
           {leagues.isPending ? (
-            <div className="space-y-3 border-t border-line px-5 py-5 sm:px-6">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-5 w-1/2" />
-            </div>
+            Array.from({ length: 2 }, (_, i) => (
+              <div key={i} className="flex h-[73px] items-center border-b border-line">
+                <Skeleton className="h-10 w-64 max-w-full" />
+              </div>
+            ))
           ) : coming ? (
-            <p id="league-coming" role="status" className="border-t border-line px-5 py-5 text-[15px] text-mute sm:px-6">
+            <p id="league-coming" role="status" className="py-5 text-soft">
               League import is coming to your account shortly
             </p>
           ) : leagues.isError ? (
-            <p role="alert" className="border-t border-line px-5 py-5 text-[15px] text-danger sm:px-6">
+            <div role="alert" className="py-5 text-soft">
               Your leagues could not be loaded.{" "}
-              <button type="button" onClick={() => leagues.refetch()} className={LINK_QUIET}>
+              <button type="button" onClick={() => leagues.refetch()} className={`min-h-11 text-text ${LINK_QUIET}`}>
                 Try again
               </button>
-            </p>
+            </div>
           ) : leagues.data.length === 0 ? (
-            <p className="border-t border-line px-5 py-5 text-[15px] leading-relaxed text-mute sm:px-6">
+            <p className="max-w-[44em] py-5 text-soft">
               No leagues yet. Find yours by your Sleeper username, then import the ones you want.
             </p>
           ) : (
-            <ul className="border-t border-line">
+            <ul>
               {leagues.data.map((league) => (
-                <li key={league.id} className="border-b border-line last:border-b-0">
+                <li key={league.id} className="border-b border-line">
                   <Link
                     href={`/teams/${league.id}`}
-                    className="flex min-h-16 items-center justify-between gap-6 px-5 py-3 transition-colors hover:bg-well sm:px-6"
+                    className="-mx-3 flex min-h-[72px] items-center justify-between gap-6 rounded-row px-3 py-2.5 transition-colors hover:bg-hover active:bg-board"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold text-ink">{league.name}</span>
-                      <span className="block text-[13px] text-mute">
-                        {league.season} · {league.numTeams} teams
-                        {league.myTeamName ? ` · ${league.myTeamName}` : ""}
+                      <span className="type-name block truncate">{league.name}</span>
+                      <span className="block type-small text-soft">
+                        {league.myTeamName ? `${league.myTeamName}, ` : ""}
+                        {league.numTeams} teams, {league.season}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[13px] text-faint">Synced {syncedAgo(league.syncedAt)}</span>
+                    <span className="shrink-0 text-right type-small text-mute">Synced {syncedAgo(league.syncedAt)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </Section>
 
-        <section aria-labelledby="connect-title" className={PANEL}>
-          <h2 id="connect-title" className="type-heading px-5 pt-5 pb-1 sm:px-6">Connect Sleeper</h2>
-          <p className="max-w-[56ch] px-5 pb-4 text-[15px] leading-relaxed text-mute sm:px-6">
+        <DetailPanel label="Connect Sleeper">
+          <h2 className={SECTION_HEADING}>Connect Sleeper</h2>
+          <p className="mt-2.5 text-soft">
             Your username is all it takes. Sleeper&rsquo;s league data is public, so there is no password to give
             and nothing secret is kept.
           </p>
-          <form onSubmit={find}>
-          <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="flex flex-wrap items-end gap-3 border-t border-line px-5 py-5 sm:px-6">
-            <label className="flex min-w-48 flex-1 flex-col gap-1.5">
-              <span className="type-label text-mute">Sleeper username</span>
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={40}
-                aria-invalid={formError !== null}
-                aria-describedby={formError ? "connect-error" : undefined}
-                className="h-10 rounded-control bg-well px-3.5 text-[15px] text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] placeholder:text-faint hover:shadow-[inset_0_0_0_1px_var(--color-mute)]"
-              />
-            </label>
-            <SeasonSelect value={season} options={seasons()} onChange={setSeason} variant="field" />
-            <button type="submit" disabled={discover.isPending} className={BUTTON_PRIMARY}>
-              {discover.isPending ? "Finding…" : "Find leagues"}
-            </button>
-          </fieldset>
+          <form onSubmit={find} className="mt-5">
+            <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5">
+              <label className="block text-[15.5px] text-soft">
+                Sleeper username
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={40}
+                  aria-invalid={formError !== null}
+                  aria-describedby={formError ? "connect-error" : undefined}
+                  className={`mt-2 ${FIELD_LARGE}`}
+                />
+              </label>
+              <div className="flex gap-2.5">
+                <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 shrink-0" />
+                <button type="submit" disabled={discover.isPending} className={`flex-1 ${BUTTON_PRIMARY}`}>
+                  {discover.isPending ? "Finding…" : "Find leagues"}
+                </button>
+              </div>
+            </fieldset>
           </form>
 
           {(formError || discover.isError) && (
-            <p id="connect-error" role="alert" className="px-5 pb-5 text-[15px] text-danger sm:px-6">
-              {formError ?? errorText(discover.error)}
-            </p>
+            <div id="connect-error" className="mt-4">
+              <FormError>{formError ?? errorText(discover.error)}</FormError>
+            </div>
           )}
 
           {found && searched && (
-            <div className="border-t border-line">
-              <p className="px-5 pt-4 pb-3 text-[15px] text-mute sm:px-6">
+            <PanelPart>
+              <p className="text-soft">
                 {found.leagues.length === 0
                   ? `${found.displayName} has no ${searched.season} NFL leagues on Sleeper.`
                   : `${found.displayName}'s ${searched.season} leagues on Sleeper.`}
               </p>
-              <ul>
+              <ul className="mt-1">
                 {found.leagues.map((league) => {
                   const importing =
                     importLeague.isPending && importLeague.variables?.externalLeagueId === league.externalLeagueId;
                   return (
-                    <li
-                      key={league.externalLeagueId}
-                      className="flex min-h-14 items-center justify-between gap-6 border-t border-line px-5 py-2 sm:px-6"
-                    >
+                    <li key={league.externalLeagueId} className="flex min-h-[68px] items-center justify-between gap-5 border-b border-seam py-2 last:border-b-0">
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold text-ink">{league.name}</span>
-                        <span className="block text-[13px] text-mute">{league.numTeams} teams</span>
+                        <span className="type-name block truncate">{league.name}</span>
+                        <span className="block type-small text-soft">{league.numTeams} teams</span>
                       </span>
                       {league.importedLeagueId ? (
-                        <Link href={`/teams/${league.importedLeagueId}`} className={`shrink-0 text-sm ${LINK_QUIET}`}>
+                        <Link href={`/teams/${league.importedLeagueId}`} className={`inline-flex min-h-11 shrink-0 items-center ${LINK_QUIET}`}>
                           Open
                         </Link>
                       ) : (
@@ -198,13 +202,13 @@ export default function TeamsPage() {
                 })}
               </ul>
               {importLeague.isError && (
-                <p role="alert" className="border-t border-line px-5 py-4 text-[15px] text-danger sm:px-6">
-                  {errorText(importLeague.error)}
-                </p>
+                <div className="mt-3">
+                  <FormError>{errorText(importLeague.error)}</FormError>
+                </div>
               )}
-            </div>
+            </PanelPart>
           )}
-        </section>
+        </DetailPanel>
       </div>
     </div>
   );

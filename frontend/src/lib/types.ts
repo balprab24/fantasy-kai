@@ -26,7 +26,7 @@ export interface RankingRow {
   gamesPlayed: number;
   points: number;
   pointsPerGame: number;
-  /** Digits only, or null. The one input a headshot needs (`lib/headshot.ts`). */
+  /** Digits only, or null. Nothing draws it: the product shows no photos (owner decision 2026-12-24). */
   espnId: string | null;
 }
 
@@ -57,7 +57,7 @@ export interface PlayerDetail extends PlayerSummary {
   birthDate: string | null;
   /** The current team's full name; null for a free agent. */
   teamName: string | null;
-  /** An https URL (the API guarantees the scheme) or null. */
+  /** An https URL (the API guarantees the scheme) or null. Nothing draws it either: no logos. */
   teamLogo: string | null;
 }
 

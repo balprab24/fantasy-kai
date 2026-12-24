@@ -2,10 +2,11 @@
 
 import { useId, useState } from "react";
 import { formatPoints } from "@/lib/board";
-import { matchup } from "@/lib/player";
 import { finishStep, lastGames, weekSlots, type ChartGame, type HeatStep } from "@/lib/playerView";
+import { ordinal, positionPlural } from "@/lib/positions";
+import { matchup } from "@/lib/teams";
 import type { CareerSeason, CareerWeek } from "@/lib/types";
-import { SegmentedControl } from "../ui/SegmentedControl";
+import { Segmented } from "../ui/Segmented";
 
 /** A round axis step: 5, 10, 20, 25, 50... whichever gives three to five lines. */
 function niceStep(span: number) {
@@ -14,16 +15,13 @@ function niceStep(span: number) {
   return [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? 10 * pow;
 }
 
-function ordinal(n: number) {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
-}
-
-/** A bar, its figure and its zero ring in the colour of where the week finished. */
-const BAR: Record<HeatStep, string> = { 0: "bg-heat-green", 1: "bg-heat-yellow", 2: "bg-heat-orange", 3: "bg-heat-red" };
-const LABEL: Record<HeatStep, string> = { 0: "text-heat-green", 1: "text-heat-yellow", 2: "text-heat-orange", 3: "text-heat-red" };
-const RING: Record<HeatStep, string> = { 0: "border-heat-green", 1: "border-heat-yellow", 2: "border-heat-orange", 3: "border-heat-red" };
+/**
+ * A bar, its figure and its zero ring, as bright as where the week finished: the best is lit, then
+ * three steps down. Each is 3:1 or better on the page, and the figures are never the darkest step.
+ */
+const BAR: Record<HeatStep, string> = { 0: "bg-lit", 1: "bg-soft", 2: "bg-mute", 3: "bg-ring" };
+const LABEL: Record<HeatStep, string> = { 0: "text-lit", 1: "text-soft", 2: "text-mute", 3: "text-mute" };
+const RING: Record<HeatStep, string> = { 0: "border-lit", 1: "border-soft", 2: "border-mute", 3: "border-ring" };
 
 /** "Last 17" across seasons, or one season. */
 export type ChartPeriod = "last" | number;
@@ -37,9 +35,9 @@ const SEASON_CHOICES = 4;
  * Built from plain elements rather than SVG: a column chart is a row of boxes
  * with heights, and boxes lay themselves out at any width without measuring.
  *
- * Each bar is coloured by where the game finished at his position that week,
- * in a 12-team league's terms -- 1st to 12th green, 13th to 24th yellow, 25th
- * to 36th orange, below that red -- and named so in the legend. The weekly
+ * Each bar is as bright as where the game finished at his position that week,
+ * in a 12-team league's terms -- 1st to 12th lit, then 13th to 24th, 25th to
+ * 36th, and below that the darkest -- and named so in the legend. The weekly
  * rank behind it is the API's; this component draws, it does not score. The
  * one figure it works out is the average line over the last 17, the mean of
  * the 17 figures on screen; a season's line is the API's own points per game.
@@ -100,7 +98,7 @@ export function PerformanceChart({
 
   const stepOf = (w: CareerWeek) => finishStep(w.posRank);
   const steps = new Set(games.map((g) => stepOf(g)));
-  // An unranked game (no weekly rank came back) is slate, and says so in the legend.
+  // An unranked game (no weekly rank came back) is an outline, and says so in the legend.
   const paint = (w: CareerWeek, by: Record<HeatStep, string>, none: string) => {
     const st = stepOf(w);
     return st === null ? none : by[st];
@@ -108,7 +106,7 @@ export function PerformanceChart({
   const describe = (s: ChartGame) =>
     s.game
       ? `${period === "last" ? `${s.season}, ` : ""}week ${s.week}, ${matchup(s.game.opponent, s.game.home)}: ${formatPoints(s.game.points)} points` +
-        (s.game.posRank !== null ? `, ${ordinal(s.game.posRank)} among ${position}s that week` : "")
+        (s.game.posRank !== null ? `, ${ordinal(s.game.posRank)} among ${positionPlural(position)} that week` : "")
       : `Week ${s.week}: no game recorded`;
 
   const move = (to: number) => {
@@ -127,13 +125,11 @@ export function PerformanceChart({
   ];
 
   return (
-    <figure className={`transition-opacity ${stale ? "opacity-60" : ""}`}>
-      <figcaption className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+    <figure className={`pt-5 transition-opacity ${stale ? "opacity-60" : ""}`}>
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         {periods && seasons.length > 0 ? (
-          <SegmentedControl
+          <Segmented
             legend="Games shown"
-            hideLegend
-            fill
             options={choices}
             value={String(period)}
             onChange={(v) => {
@@ -145,69 +141,69 @@ export function PerformanceChart({
         ) : (
           <span />
         )}
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mute">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14px] leading-5 text-soft">
           {([0, 1, 2, 3] as HeatStep[]).map((step) => (
             <span key={step} className="inline-flex items-center gap-1.5">
-              <span aria-hidden className={`size-2.5 rounded-[2px] ${BAR[step]}`} />
+              <span aria-hidden className={`size-2.5 rounded-[3px] ${BAR[step]}`} />
+              {step === 0 ? position : ""}
               {["1–12", "13–24", "25–36", "37+"][step]}
-              {step === 0 ? ` ${position}` : ""}
             </span>
           ))}
           {steps.has(null) && (
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-[2px] bg-chart-rest" />
+              <span aria-hidden className="size-2.5 rounded-[3px] border border-ring" />
               Not ranked
             </span>
           )}
           {hasZero && (
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-full border-2 border-mute" />
+              <span aria-hidden className="size-2.5 rounded-full border-2 border-soft" />
               Zero points
             </span>
           )}
           {hasGap && (
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="h-3 w-2.5 rounded-[2px] border border-dashed border-line-strong" />
+              <span aria-hidden className="h-3 w-2.5 rounded-[3px] border border-dashed border-dash" />
               No game recorded
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="w-3 border-t border-dashed border-ink" />
+            <span aria-hidden className="w-3.5 border-t border-dashed border-text" />
             {period === "last" ? `${LAST}-game average` : "Season average"}
           </span>
         </span>
       </figcaption>
 
       {slots.length === 0 ? (
-        <p className="py-10 text-[14px] text-mute">No regular-season games to chart.</p>
+        <p className="py-10 text-soft">No regular-season games to chart.</p>
       ) : (
-        <div className="mt-5 flex gap-2">
+        <div className="mt-9 flex gap-2">
           {/* Y axis: round values only, recessive. */}
-          <div aria-hidden className="relative h-[200px] w-7 shrink-0 sm:h-[240px]">
+          <div aria-hidden className="relative h-[210px] w-6 shrink-0 md:h-[260px]">
             {ticks.map((t) => (
-              <span key={t} className="tabular absolute right-0 translate-y-1/2 text-[11px] text-faint" style={{ bottom: `${y(t)}%` }}>
+              <span key={t} className="absolute right-0 translate-y-1/2 text-[13px] text-mute" style={{ bottom: `${y(t)}%` }}>
                 {t}
               </span>
             ))}
           </div>
 
           <div className="relative min-w-0 flex-1">
-            <div className="relative h-[200px] sm:h-[240px]">
+            <div className="relative h-[210px] md:h-[260px]">
               {ticks.map((t) => (
                 <span
                   key={t}
                   aria-hidden
-                  className={`absolute inset-x-0 h-px ${t === 0 ? "bg-line-strong/70" : "bg-line"}`}
+                  className={`absolute inset-x-0 h-px ${t === 0 ? "bg-edge" : "bg-line"}`}
                   style={{ bottom: `${y(t)}%` }}
                 />
               ))}
               {/* The average, labelled in text so it never relies on its colour. */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute right-10 left-0 z-[1] border-t border-dashed border-ink/60"
+                className="pointer-events-none absolute right-11 left-0 z-[1] border-t border-dashed border-text/60"
                 style={{ bottom: `${y(average)}%` }}
               >
-                <span className="tabular absolute top-0 left-full -translate-y-1/2 pl-1.5 text-[11px] leading-[1.15] text-ink">
+                <span className="absolute top-0 left-full -translate-y-1/2 pl-1.5 text-[13px] leading-[1.15]">
                   avg
                   <br />
                   {formatPoints(average)}
@@ -216,7 +212,7 @@ export function PerformanceChart({
 
               <ol
                 aria-label={`Fantasy points by game, ${period === "last" ? `his last ${slots.length} regular-season games` : `${period} regular season`}, ${scoringLabel}. Use the arrow keys to move between games.`}
-                className="absolute inset-y-0 right-10 left-0 flex"
+                className="absolute inset-y-0 right-11 left-0 flex"
                 onMouseLeave={() => setActive(null)}
               >
                 {slots.map((s, i) => {
@@ -224,14 +220,14 @@ export function PerformanceChart({
                   const barBottom = w ? y(Math.min(0, w.points)) : 0;
                   const barHeight = w ? Math.abs(y(w.points) - y(0)) : 0;
                   return (
-                    <li key={`${s.season}-${s.week}`} className={`relative flex-1 ${breaks[i] ? "border-l border-dashed border-line-strong/60" : ""}`}>
+                    <li key={`${s.season}-${s.week}`} className={`relative flex-1 ${breaks[i] ? "border-l border-dashed border-dash" : ""}`}>
                       {breaks[i] && (
-                        <span aria-hidden className="tabular absolute -top-1 left-1 -translate-y-full text-[10px] whitespace-nowrap text-faint">
+                        <span aria-hidden className="absolute -top-1 left-1.5 -translate-y-full text-[13px] leading-4 whitespace-nowrap text-mute">
                           {s.season}
                         </span>
                       )}
                       {breaks[i] && (
-                        <span aria-hidden className="tabular absolute -top-1 right-full mr-1 -translate-y-full text-[10px] whitespace-nowrap text-faint">
+                        <span aria-hidden className="absolute -top-1 right-full mr-1.5 -translate-y-full text-[13px] leading-4 whitespace-nowrap text-mute">
                           {slots[i - 1].season}
                         </span>
                       )}
@@ -254,25 +250,25 @@ export function PerformanceChart({
                           else return;
                           e.preventDefault();
                         }}
-                        className={`group absolute inset-0 cursor-default rounded-[4px] transition-colors ${active === i ? "bg-highlight" : ""}`}
+                        className={`group absolute inset-0 cursor-default rounded-segment transition-colors ${active === i ? "bg-board" : ""}`}
                       >
                         {w && w.points === 0 ? (
                           <span
                             aria-hidden
-                            className={`absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 bg-surface ${paint(w, RING, "border-chart-rest")}`}
+                            className={`absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 bg-night ${paint(w, RING, "border-ring")}`}
                             style={{ bottom: `${y(0)}%` }}
                           />
                         ) : w ? (
                           <span
-                            className={`absolute left-1/2 w-[46%] max-w-5 -translate-x-1/2 transition-[filter] group-hover:brightness-125 group-focus-visible:brightness-125 ${
-                              w.points >= 0 ? "rounded-t-[3px]" : "rounded-b-[3px]"
-                            } ${paint(w, BAR, "bg-chart-rest")}`}
+                            className={`absolute left-1/2 w-[46%] max-w-6 -translate-x-1/2 ${
+                              w.points >= 0 ? "rounded-t-[4px]" : "rounded-b-[4px]"
+                            } ${paint(w, BAR, "border border-ring")}`}
                             style={{ bottom: `${barBottom}%`, height: `max(${barHeight}%, 2px)` }}
                           />
                         ) : (
                           <span
                             aria-hidden
-                            className="absolute left-1/2 h-5 w-[46%] max-w-5 -translate-x-1/2 rounded-t-[3px] border border-b-0 border-dashed border-line-strong"
+                            className="absolute left-1/2 h-5 w-[46%] max-w-6 -translate-x-1/2 rounded-t-[4px] border border-b-0 border-dashed border-dash"
                             style={{ bottom: `${y(0)}%` }}
                           />
                         )}
@@ -281,7 +277,7 @@ export function PerformanceChart({
                             aria-hidden
                             // Every bar's figure from sm; on a phone only the best game's, where
                             // seventeen labels would run into each other.
-                            className={`tabular absolute left-1/2 -translate-x-1/2 text-[10px] font-semibold whitespace-nowrap ${
+                            className={`absolute left-1/2 -translate-x-1/2 text-[13px] leading-4 font-semibold whitespace-nowrap ${
                               paint(w, LABEL, "text-mute")
                             } ${i === highAt ? "" : "max-sm:hidden"}`}
                             style={{ bottom: `calc(${y(Math.max(0, w.points))}% + 3px)` }}
@@ -300,30 +296,30 @@ export function PerformanceChart({
                 // this in its label.
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute top-0 z-10 w-max max-w-56 -translate-x-1/2 rounded-control border border-line bg-lift px-3 py-2 text-[13px] shadow-float"
+                  className="pointer-events-none absolute top-0 z-10 w-max max-w-60 -translate-x-1/2 rounded-control bg-raise px-3.5 py-2.5 text-[14px] leading-5 shadow-float"
                   style={{
-                    left: `clamp(4.5rem, calc((100% - 2.5rem) * ${(active! + 0.5) / slots.length}), calc(100% - 4.5rem))`,
+                    left: `clamp(5rem, calc((100% - 2.75rem) * ${(active! + 0.5) / slots.length}), calc(100% - 5rem))`,
                   }}
                 >
                   {shown.game ? (
                     <>
-                      <p className="tabular text-ink">
-                        <span className="font-semibold">{formatPoints(shown.game.points)}</span> pts
+                      <p>
+                        <span className="font-semibold">{formatPoints(shown.game.points)}</span> points
                         {shown.game.posRank !== null && (
-                          <span className="text-mute">
+                          <span className="text-soft">
                             , {position}
                             {shown.game.posRank} that week
                           </span>
                         )}
                       </p>
-                      <p className="mt-0.5 text-mute">
-                        {shown.season} week {shown.week}, {matchup(shown.game.opponent, shown.game.home)}
+                      <p className="text-soft">
+                        {shown.season} Week {shown.week}, {matchup(shown.game.opponent, shown.game.home)}
                       </p>
                     </>
                   ) : (
                     <>
-                      <p className="text-ink">Week {shown.week}</p>
-                      <p className="mt-0.5 text-mute">No game recorded</p>
+                      <p>Week {shown.week}</p>
+                      <p className="text-soft">No game recorded</p>
                     </>
                   )}
                 </div>
@@ -331,11 +327,11 @@ export function PerformanceChart({
             </div>
 
             {/* X axis: week numbers. */}
-            <ol aria-hidden className="mt-2 mr-10 flex">
+            <ol aria-hidden className="mt-2 mr-11 flex">
               {slots.map((s, i) => (
                 <li
                   key={`${s.season}-${s.week}`}
-                  className={`tabular flex-1 text-center text-[11px] text-faint ${i % 2 === 1 && slots.length > 10 ? "max-sm:invisible" : ""}`}
+                  className={`flex-1 text-center text-[13px] text-mute ${i % 2 === 1 && slots.length > 10 ? "max-sm:invisible" : ""}`}
                 >
                   {s.week}
                 </li>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /**
  * Which of the landing page's sections is under the middle of the screen, or
- * null when none is. The header underlines it and the phone shows it.
+ * null when none is. The header marks it.
  *
  * One thin band across the middle of the viewport, not a visibility ratio: a
  * tall section and a short one are then judged the same way, and exactly one
@@ -48,7 +48,7 @@ export function useActiveSection(ids: readonly string[]): string | null {
  * Whether any of these elements is on screen, under the sticky header. The
  * site header asks it of the page's own asks: while one of them is in view,
  * the header's join stays secondary. True until measured, so the server's
- * render and the first paint never show two orange buttons at once.
+ * render and the first paint never show two lit buttons at once.
  */
 export function useAnyOnScreen(ids: readonly string[]): boolean {
   const [onScreen, setOnScreen] = useState(true);
@@ -68,8 +68,8 @@ export function useAnyOnScreen(ids: readonly string[]): boolean {
         }
         setOnScreen(visible.size > 0);
       },
-      // The top 64px is the header itself: an ask scrolled under it is gone.
-      { rootMargin: "-64px 0px 0px 0px" },
+      // The top 76px is the header itself: an ask scrolled under it is gone.
+      { rootMargin: "-76px 0px 0px 0px" },
     );
     targets.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
