@@ -169,6 +169,26 @@ class ReadApiTests {
                         .map(RecordComponent::getName).toList());
     }
 
+    /** The fixture's Buffalo hosts Baltimore: no line, no stadium, and that is a 200 with nulls in it. */
+    @Test
+    void aWeekOfGamesIsReadBySeasonAndWeek() {
+        JsonNode week = rest.getForObject("/api/v1/games?season=2025&week=1", JsonNode.class);
+
+        assertThat(week.path("week").asInt(0)).isOne();
+        assertThat(week.path("games")).hasSize(1);
+        JsonNode game = week.path("games").get(0);
+        assertThat(game.path("home").path("team").asString("")).isEqualTo("BUF");
+        assertThat(game.path("away").path("team").asString("")).isEqualTo("BAL");
+        assertThat(game.path("home").path("expected").isNull()).isTrue();
+        assertThat(game.path("home").path("quarterback").isNull()).isTrue();
+        assertThat(game.path("forecast").isNull()).isTrue();
+
+        for (String bad : List.of("week=0", "week=23", "season=2025&week=one", "season=99999")) {
+            assertThat(rest.getForEntity("/api/v1/games?" + bad, String.class).getStatusCode()).as(bad)
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
     @Test
     void requiresAProfileToRankAgainst() {
         assertThat(rest.getForEntity("/api/v1/rankings?season=2025", String.class).getStatusCode())
@@ -211,6 +231,7 @@ class ReadApiTests {
                 "/api/v1/players/" + allen + "/gamelog?season=2025",
                 "/api/v1/players/" + allen + "/career?profileId=1",
                 "/api/v1/projections?profileId=1",
+                "/api/v1/games?season=2025&week=1",
                 "/api/v1/players/" + allen + "/projection?profileId=1",
                 "/api/v1/scoring-profiles")) {
             ResponseEntity<String> response = anonymous.getForEntity(path, String.class);

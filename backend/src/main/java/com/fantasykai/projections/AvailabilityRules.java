@@ -82,6 +82,22 @@ public final class AvailabilityRules {
         return AvailabilityStatus.UNKNOWN;
     }
 
+    /**
+     * Whether he is expected to play, where one player has to be picked over another: "healthy" on
+     * a depth chart ({@link StartingQuarterbacks}). Either feed can rule him out.
+     *
+     * <p>Questionable counts as healthy. It is what a starter who will play is listed as (on
+     * 2026-12-24 Sleeper had Joe Burrow and Trevor Lawrence there), and leaving him out would name
+     * the backup. Doubtful does not. Sleeper gives a status only to a player who is hurt or away
+     * (IR, Out, PUP, NA, Sus, COV), so every other word it has rules him out.
+     *
+     * @param sleeperInjury {@code player_day.injury_status}, or null for none
+     */
+    public static boolean expectedToPlay(AvailabilityStatus status, String sleeperInjury) {
+        return status.ranked() && status != AvailabilityStatus.DOUBTFUL
+                && (sleeperInjury == null || QUESTIONABLE.equals(sleeperInjury));
+    }
+
     /** A roster status this class gives a meaning to; anything else is logged by the ingest. */
     public static boolean knownRosterStatus(String status) {
         return ACTIVE.contains(status) || RESERVE.contains(status) || OFF_ROSTER.contains(status);
