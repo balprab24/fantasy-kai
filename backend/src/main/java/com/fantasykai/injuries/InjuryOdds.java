@@ -30,7 +30,7 @@ public final class InjuryOdds {
         CLEARED,
         /** No game status yet: his last practice. */
         PRACTICE,
-        /** Hurt, and his team has not practiced yet, or the report does not say what he did. */
+        /** Hurt, and no report says what he did: his team has not practiced yet, or he was hurt since it did. */
         NO_PRACTICE
     }
 

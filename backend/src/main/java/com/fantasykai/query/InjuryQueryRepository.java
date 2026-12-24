@@ -7,6 +7,7 @@ import com.fantasykai.query.InjuryCallRow.NextMan;
 import com.fantasykai.query.InjuryCallRow.Player;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** A week's injury calls ({@code player_week_call}) and what each player did in practice. */
+/** A week's injury calls ({@code player_week_call}), what each player did in practice and how widely he is rostered. */
 @Repository
 public class InjuryQueryRepository {
 
@@ -62,6 +63,29 @@ public class InjuryQueryRepository {
              ORDER BY d.player_id, d.seen_on
             """;
 
+    /**
+     * Percent of Sleeper's leagues each man in the week's calls was rostered in, hurt or next, on the newest
+     * day the list was read up to the day of his game. A day no row has a percent, the list was not read
+     * (V12): it is passed over, and a week back is as far as it goes. A hurt man here has seven usual points,
+     * so a list that was read has one of them on it.
+     */
+    private static final String ROSTERED = """
+            WITH men AS (
+                SELECT DISTINCT m.player_id,
+                       (COALESCE(g.kickoff_at, c.generated_at) AT TIME ZONE 'America/New_York')::date AS last_day
+                  FROM player_week_call c
+                  JOIN games g ON g.id = c.game_id
+                 CROSS JOIN LATERAL (VALUES (c.player_id), (c.next_player_id)) AS m (player_id)
+                 WHERE c.season = ? AND c.week = ? AND m.player_id IS NOT NULL),
+            days AS (
+                SELECT men.player_id, d.seen_on, d.rostered_pct,
+                       max(d.seen_on) FILTER (WHERE d.rostered_pct IS NOT NULL) OVER (PARTITION BY men.last_day) AS newest
+                  FROM men
+                  JOIN player_day d ON d.player_id = men.player_id
+                   AND d.seen_on BETWEEN men.last_day - 7 AND men.last_day)
+            SELECT player_id, rostered_pct FROM days WHERE seen_on = newest AND rostered_pct IS NOT NULL
+            """;
+
     private final JdbcTemplate jdbc;
 
     public InjuryQueryRepository(JdbcTemplate jdbc) {
@@ -93,6 +117,15 @@ public class InjuryQueryRepository {
                     Practice.of(rs.getString("practice_status")), rs.getString("report_status")));
         }, season, week);
         return days;
+    }
+
+    /** By player. One Sleeper does not list is absent, which is under 1 percent or unknown, never 0. */
+    public Map<Long, BigDecimal> rostered(int season, int week) {
+        Map<Long, BigDecimal> rostered = new HashMap<>();
+        jdbc.query(ROSTERED, rs -> {
+            rostered.put(rs.getLong("player_id"), rs.getBigDecimal("rostered_pct"));
+        }, season, week);
+        return rostered;
     }
 
     private static NextMan nextMan(ResultSet rs) throws SQLException {

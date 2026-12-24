@@ -50,8 +50,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * points, the group the rates were counted on, who is
  * <ul>
  *   <li>on this week's injury report, or on a reserve list; or</li>
- *   <li>hurt according to Sleeper, while his team has not filed a report yet. He is
- *       {@link Reason#NO_PRACTICE}. Once it files one without him, he is healthy.</li>
+ *   <li>hurt according to Sleeper, and not on that report. His team has not filed one yet, or he was hurt
+ *       since: on 2026-12-24 Sleeper had Jalen Coker in the afternoon and the noon file did not. He is
+ *       {@link Reason#NO_PRACTICE} until the report has him or Sleeper has him healthy.</li>
  * </ul>
  *
  * <p><strong>Two feeds.</strong> The official report comes first. Sleeper can rule a player out on the
@@ -72,6 +73,12 @@ public class InjuryCallJob {
 
     /** Usual points were counted from at least this many games. */
     private static final int MIN_GAMES = 3;
+
+    /**
+     * Where the next man gets a number as well as a name. Receivers and tight ends have a fit too, but their
+     * usual points were the closer guess in 2026 (owner decision 2026-12-24, docs/perf/injury-odds.md).
+     */
+    private static final Set<String> NEXT_MAN_NUMBERED = Set.of("QB", "RB");
 
     private static final int LAST_REGULAR_WEEK = 18;
 
@@ -176,7 +183,7 @@ public class InjuryCallJob {
         String injury = report != null && report.injury() != null ? report.injury()
                 : sleeper == null ? null : sleeper.bodyPart();
         if (report == null && status == AvailabilityStatus.AVAILABLE
-                && (data.reported.contains(player.teamId()) || sleeper == null || sleeper.injury() == null)) {
+                && (sleeper == null || sleeper.injury() == null)) {
             return null;
         }
         BodyPart part = BodyPart.of(injury);
@@ -219,7 +226,8 @@ public class InjuryCallJob {
                 .map(chart::get)
                 .map(next -> {
                     Usual usual = data.usual.get(next.playerId());
-                    OptionalDouble multiplier = usual == null || usual.games() < MIN_GAMES ? OptionalDouble.empty()
+                    OptionalDouble multiplier = usual == null || usual.games() < MIN_GAMES
+                            || !NEXT_MAN_NUMBERED.contains(position) ? OptionalDouble.empty()
                             : InjuryOdds.nextManMultiplier(rates, next.position(), usual.points(), starterUsual.points());
                     return new NextMan(next.playerId(), data.hurt(next),
                             multiplier.isPresent() ? multiplier.getAsDouble() : null);
@@ -236,8 +244,7 @@ public class InjuryCallJob {
         private final Map<Integer, Game> openGames = new HashMap<>();
         private final Map<Long, RosterEntry> roster = new HashMap<>();
         private final Map<Long, Report> reports = new HashMap<>();
-        /** Teams with anybody on this week's report, and teams that gave anybody a game status. */
-        private final Set<Integer> reported = new HashSet<>();
+        /** Teams that gave anybody a game status. */
         private final Set<Integer> posted = new HashSet<>();
         /** Each team's newest day only, so nobody is read off a chart he has since left. */
         private final Map<Long, SleeperDay> sleeper = new HashMap<>();
@@ -293,7 +300,7 @@ public class InjuryCallJob {
             Report report = reports.get(player.playerId());
             if (report == null) {
                 SleeperDay day = sleeper.get(player.playerId());
-                return !reported.contains(player.teamId()) && day != null && day.injury() != null;
+                return day != null && day.injury() != null;
             }
             boolean cleared = report.status() == AvailabilityStatus.AVAILABLE
                     && (posted.contains(player.teamId()) || report.last() == Practice.FULL);
@@ -328,7 +335,6 @@ public class InjuryCallJob {
                     String status = rs.getString("report_status");
                     data.reports.put(rs.getLong("player_id"), new Report(AvailabilityRules.classify("ACT", status),
                             Practice.of(rs.getString("practice_status")), rs.getString("injury")));
-                    data.reported.add(rs.getInt("team_id"));
                     if (status != null && AvailabilityRules.knownReportStatus(status)) {
                         data.posted.add(rs.getInt("team_id"));
                     }

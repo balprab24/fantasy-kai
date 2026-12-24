@@ -101,16 +101,26 @@ class InjuryCallJobTests {
         assertThat(call(barkley)).containsEntry("reason", "CLEARED").containsEntry("odds", rates.cleared().rate());
     }
 
-    /** Before the team's first report Sleeper is all there is. Once it files one without him, he is healthy. */
+    /**
+     * Sleeper is all there is before the team's first report, and when a man is hurt after it: Jalen Coker,
+     * 2026-12-24. The report without him does not make him healthy. Sleeper taking him off does.
+     */
     @Test
-    void aPlayerOnlySleeperListsIsTooEarlyToSayUntilHisTeamReports() {
+    void aPlayerOnlySleeperListsIsTooEarlyToSayAndDoesNotGoMissing() {
         db.jdbc.update("UPDATE player_day SET injury_status = 'Questionable', injury_body_part = 'Calf'"
                 + " WHERE player_id = ?", barkley);
         run(WEDNESDAY_EVENING);
         assertThat(call(barkley)).containsEntry("reason", "NO_PRACTICE").containsEntry("odds", null)
                 .containsEntry("injury", "Calf").containsEntry("body_part", "CALF");
 
-        db.practiced(2026, 16, db.player("Eagle", "LB", phi), phi, DNP, null, "Knee");
+        for (String othersStatus : new String[] {null, "Out"}) {
+            db.practiced(2026, 16, db.player("Eagle " + othersStatus, "LB", phi), phi, DNP, othersStatus, "Knee");
+            run(WEDNESDAY_EVENING);
+            assertThat(call(barkley)).as("his team reported without him, others " + othersStatus)
+                    .containsEntry("reason", "NO_PRACTICE").containsEntry("odds", null);
+        }
+
+        db.jdbc.update("UPDATE player_day SET injury_status = NULL WHERE player_id = ?", barkley);
         run(WEDNESDAY_EVENING);
         assertThat(calls()).isEmpty();
     }
@@ -278,6 +288,28 @@ class InjuryCallJobTests {
         db.jdbc.update("UPDATE player_day SET depth_chart_order = 6, injury_status = 'IR' WHERE player_id = ?", brown);
         run(WEDNESDAY_EVENING);
         assertThat(call(brown)).containsEntry("reason", "RESERVE").containsEntry("next_player_id", dotson);
+    }
+
+    /** Owner decision 2026-12-24: named, with no number, though both have a fit and a line to multiply. */
+    @Test
+    void theManBehindAReceiverOrATightEndIsNamedWithoutANumber() {
+        for (String position : List.of("WR", "TE", "QB")) {
+            long starter = player(position + " starter", position, 14);
+            long backup = player(position + " backup", position, 5);
+            int second = position.equals("WR") ? 4 : 2;
+            db.charted(starter, WEDNESDAY_EVENING, position, 1, null);
+            db.charted(backup, WEDNESDAY_EVENING, position, second, null);
+            for (int order = 2; order < second; order++) {
+                db.charted(player(position + order, position, 6), WEDNESDAY_EVENING, position, order, null);
+            }
+            db.practiced(2026, 16, starter, phi, DNP, "Out", "Knee");
+            run(WEDNESDAY_EVENING);
+            assertThat(call(starter)).as(position).containsEntry("next_player_id", backup).containsEntry("next_hurt", false);
+            assertThat(call(starter).get("next_multiplier") != null).as(position).isEqualTo(position.equals("QB"));
+        }
+        db.practiced(2026, 16, barkley, phi, DNP, "Out", "Knee");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley).get("next_multiplier")).isNotNull();
     }
 
     /** Two in one place on the chart: the one with more usual points. */

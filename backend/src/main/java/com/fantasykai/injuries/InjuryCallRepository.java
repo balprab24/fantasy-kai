@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class InjuryCallRepository {
 
-    /** The man who gets the work. {@code multiplier} is null when his own line is too thin to multiply. */
+    /** The man who gets the work. {@code multiplier} is null when there is no number worth giving. */
     record NextMan(long playerId, boolean hurt, Double multiplier) {}
 
     /** One row to write. {@code nextMan} is null when the chart does not say. */

@@ -81,6 +81,26 @@ Read beside it, and not part of the bar:
   Tight ends: 3.3 to 5.1, and it was 3.6 (15). For receivers and tight ends his usual points were the closer
   guess in 2026, as they were for receivers in 2025. Keep grading it, and refit it as `injury-odds-v2`.
 
+## Decided after seeing 2026: no number behind a receiver or a tight end
+
+Decided by the owner on December 24, 2026, **after** the result above was read, so it is not part of what was
+tested. The rates, the fit and both reports are unchanged. The site still names the next man at every position
+and gives his usual points. It gives a number for what he scores if the starter sits only at quarterback and
+running back.
+
+Why: at these two positions the fit did worse than leaving his usual points alone.
+
+| Average error (RMSE) | 2025: fit, his usual | 2026: fit, his usual |
+|---|---:|---:|
+| QB | **8.28**, 9.63 | **8.69**, 9.39 |
+| RB | **9.21**, 10.51 | **6.03**, 7.60 |
+| TE | **3.96**, 4.04 | 3.93, **3.76** |
+| WR | 4.53, **4.49** | 4.09, **3.94** |
+
+The gaps are small and so are the counts (15 tight ends a year, 82 and 48 receivers). This says the number was
+not worth showing, not that a receiver's absence helps nobody. Because the choice was made on 2026, 2026 cannot
+also prove it right: `injury-odds-v2` has to choose this on seasons it is not then graded on.
+
 ## What this does not say
 
 - **Wednesday's practice is read as if it were the last.** The files hold only each week's final report, so the

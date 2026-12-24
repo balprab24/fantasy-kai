@@ -9,9 +9,11 @@ import com.fantasykai.query.InjuryQueryRepository.PracticeDay;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.StatLine;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One week of hurt players.
@@ -26,6 +28,8 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
     /**
      * One hurt player, as the last pull saw him, or as he stood at kickoff once {@code lockedAt} is set.
      *
+     * @param rosteredPct   percent of Sleeper's leagues that roster him, on the newest day we have up to his
+     *                      game. Null is that Sleeper did not list him, never 0: the least it lists is 1
      * @param injury        the report's own words; null when no source says
      * @param odds          from 0 to 1. Null is too early to say, never 0
      * @param reason        what the odds rest on
@@ -38,8 +42,8 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
      * @param nextMan       null when his team's depth chart does not say
      * @param reportUrl     the league's own report for the week
      */
-    public record Hurt(Player player, String opponent, boolean home, Instant kickoff, String injury, Double odds,
-            InjuryOdds.Reason reason, int cases, AfterPractice afterPractice, List<PracticeDay> practice,
+    public record Hurt(Player player, BigDecimal rosteredPct, String opponent, boolean home, Instant kickoff,
+            String injury, Double odds, InjuryOdds.Reason reason, int cases, AfterPractice afterPractice, List<PracticeDay> practice,
             Plays ifHePlays, NextMan nextMan, String reportUrl, Instant updatedAt, Instant lockedAt) {}
 
     public record AfterPractice(Odds full, Odds limited, Odds none) {}
@@ -50,24 +54,27 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
     public record Plays(double usual, double points) {}
 
     /**
-     * @param usual    his own projection; null when he has none
-     * @param ifHeSits what it becomes without the starter; null when his own line is too thin to say
-     * @param hurt     he is on the report himself
+     * @param rosteredPct as the hurt player's
+     * @param usual       his own projection; null when he has none
+     * @param ifHeSits    what it becomes without the starter. Null when his own line is too thin to say, and
+     *                    always for a receiver or a tight end: there his usual points are the better guess
+     * @param hurt        he is on the report himself
      */
-    public record NextMan(Player player, Double usual, Double ifHeSits, boolean hurt) {}
+    public record NextMan(Player player, BigDecimal rosteredPct, Double usual, Double ifHeSits, boolean hurt) {}
 
-    static Hurt hurt(InjuryCallRow row, List<PracticeDay> practice, ResolvedRuleset rules, String reportUrl) {
+    static Hurt hurt(InjuryCallRow row, List<PracticeDay> practice, Map<Long, BigDecimal> rostered,
+            ResolvedRuleset rules, String reportUrl) {
         InjuryRates.Table table = InjuryOdds.afterPractice(InjuryRates.load(row.rates()), row.reason(), row.part());
         InjuryCallRow.NextMan next = row.nextMan();
-        return new Hurt(row.player(), row.opponent(), row.home(), row.kickoff(), row.injury(), row.odds(),
-                row.reason(), row.cases(),
+        return new Hurt(row.player(), rostered.get(row.player().id()), row.opponent(), row.home(), row.kickoff(),
+                row.injury(), row.odds(), row.reason(), row.cases(),
                 table == null ? null : new AfterPractice(odds(table, Practice.FULL), odds(table, Practice.LIMITED),
                         odds(table, Practice.NONE)),
                 practice,
                 row.line() == null ? null
                         : new Plays(points(row.line(), 1.0, rules), points(row.line(), row.playsMultiplier(), rules)),
-                next == null ? null : new NextMan(next.player(), points(next.line(), 1.0, rules),
-                        points(next.line(), next.multiplier(), rules), next.hurt()),
+                next == null ? null : new NextMan(next.player(), rostered.get(next.player().id()),
+                        points(next.line(), 1.0, rules), points(next.line(), next.multiplier(), rules), next.hurt()),
                 reportUrl, row.generatedAt(), row.lockedAt());
     }
 

@@ -55,11 +55,13 @@ class InjuryController {
             return new InjuryWeek(of, null, null, List.of());
         }
         var practice = injuries.practice(of, shown);
+        var rostered = injuries.rostered(of, shown);
         String report = reportUrl(of, shown);
         List<InjuryCallRow> calls = injuries.calls(of, shown, projections.provider());
         Instant updated = calls.stream().map(InjuryCallRow::generatedAt).max(Comparator.naturalOrder()).orElse(null);
         return new InjuryWeek(of, shown, updated, calls.stream()
-                .map(row -> InjuryWeek.hurt(row, practice.getOrDefault(row.player().id(), List.of()), rules, report))
+                .map(row -> InjuryWeek.hurt(row, practice.getOrDefault(row.player().id(), List.of()), rostered, rules,
+                        report))
                 .toList());
     }
 

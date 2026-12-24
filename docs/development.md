@@ -212,6 +212,9 @@ and Phase 11 re-captures before it compares anything.
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides.
+- **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
+  Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
+  that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.

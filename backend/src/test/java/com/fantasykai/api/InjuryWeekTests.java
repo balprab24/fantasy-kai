@@ -118,6 +118,30 @@ class InjuryWeekTests {
         assertThat(only().nextMan().hurt()).isTrue();
     }
 
+    /**
+     * The newest day the list was read, which is not always the newest day: Sleeper's other lists can come
+     * in without it. Then a man it leaves out is unknown, and nothing after the game or a week old counts.
+     */
+    @Test
+    void percentRosteredIsFromTheNewestDayTheListWasRead() {
+        call(barkley, 16, game, "PRACTICE", 0.4, 500, 1, bigsby, 3.5);
+        rostered(barkley, "2026-12-16", "50.0");
+        assertThat(only().rosteredPct()).as("eight days before the game").isNull();
+
+        rostered(barkley, "2026-12-22", "98.4");
+        rostered(bigsby, "2026-12-22", "9.0");
+        rostered(barkley, "2026-12-23", null);
+        rostered(bigsby, "2026-12-23", null);
+        assertThat(only().rosteredPct()).isEqualByComparingTo("98.4");
+        assertThat(only().nextMan().rosteredPct()).isEqualByComparingTo("9.0");
+
+        rostered(barkley, "2026-12-24", "97.1");
+        rostered(bigsby, "2026-12-24", null);
+        rostered(barkley, "2026-12-25", "11.0");
+        assertThat(only().rosteredPct()).as("Thursday night is still the 24th").isEqualByComparingTo("97.1");
+        assertThat(only().nextMan().rosteredPct()).as("read, and he is not on it").isNull();
+    }
+
     /** An empty week is one nobody has made calls for, and says so. */
     @Test
     void aWeekWithNoCallsHasNoTime() {
@@ -204,6 +228,11 @@ class InjuryWeekTests {
                                         practice_injury, seen_at)
                 VALUES (2026, 16, ?, ?::date, ?, ?, 'Knee', now())
                 """, barkley, seenOn, practice, status);
+    }
+
+    private void rostered(long player, String seenOn, String percent) {
+        db.jdbc.update("INSERT INTO player_day (player_id, seen_on, rostered_pct, seen_at) VALUES (?, ?::date, ?, now())",
+                player, seenOn, percent == null ? null : new java.math.BigDecimal(percent));
     }
 
     private void call(long player, int week, long game, String reason, Double odds, int cases, double plays,

@@ -38,7 +38,8 @@ CREATE TABLE player_week_call (
     next_player_id   BIGINT,
     next_hurt        BOOLEAN,                   -- he is on the report himself
     -- On the next man's own stat line if the starter sits. NULL when that line is too thin to
-    -- multiply. NaN sorts above infinity in Postgres, so the upper bound refuses both.
+    -- multiply, and for receivers and tight ends (docs/perf/injury-odds.md). NaN sorts above infinity
+    -- in Postgres, so the upper bound refuses both.
     next_multiplier  DOUBLE PRECISION
         CONSTRAINT ck_call_next_multiplier CHECK (next_multiplier >= 1 AND next_multiplier < 'infinity'),
     CONSTRAINT ck_call_next CHECK (next_player_id <> player_id

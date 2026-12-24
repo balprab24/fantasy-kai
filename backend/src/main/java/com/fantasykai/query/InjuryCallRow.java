@@ -18,6 +18,6 @@ public record InjuryCallRow(Player player, String opponent, boolean home, Instan
 
     public record Player(long id, String name, String position, String team) {}
 
-    /** @param multiplier null when his own line was too thin to multiply */
+    /** @param multiplier null when he is named without a number */
     public record NextMan(Player player, boolean hurt, Double multiplier, StatLine line) {}
 }
