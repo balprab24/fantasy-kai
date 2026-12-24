@@ -1,21 +1,23 @@
 package com.fantasykai.ingest;
 
+import com.fantasykai.injuries.InjuryCallJob;
 import com.fantasykai.projections.ProjectionJob;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionRun;
 import java.time.Clock;
-import java.util.List;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * The daily job: the current season's ingest, then next week's projections.
+ * The daily job: the current season's ingest, then next week's projections, then who is hurt.
  *
  * <p>The one entrypoint {@link IngestScheduler} in the deployed JVM and {@link IngestOnceRunner}
  * for a one-shot run share, so they cannot drift into doing different things. The other
  * pulls do not project: they read injuries, lines, Sleeper and forecasts, and a projection is
  * made from stats and rosters. An injury designation reaches the board when it is read.
+ * The injury calls are made from those, so they follow every pull that can change one.
  *
  * <p>The projection job runs <em>even when the ingest failed</em>. It reads only what is
  * stored, and the ingest is deliberately non-transactional ({@link IngestService}): a failed
@@ -25,7 +27,10 @@ import org.springframework.stereotype.Component;
  * exits non-zero and {@code ingest_runs} carries both.
  *
  * <p>The projection run gets its own {@code ingest_runs} row, {@value ProjectionJob#SOURCE}, so
- * {@code ingestFreshness} reports a failed or stopped job with no change of its own.
+ * {@code ingestFreshness} reports a failed run with no change of its own. The injury calls have
+ * theirs too, {@value InjuryCallJob#SOURCE}. A job that stops running is not noticed by itself: only
+ * the pulls it follows are. One switch turns both jobs off, because a call is made on a projected
+ * player.
  */
 @Component
 public class DailyPull {
@@ -34,30 +39,37 @@ public class DailyPull {
 
     private final IngestService ingest;
     private final ProjectionJob projections;
+    private final InjuryCallJob injuryCalls;
     private final ProjectionProperties projectionProperties;
     private final IngestRunRecorder recorder;
     private final IngestProperties ingestProperties;
     private final Clock clock;
 
-    public DailyPull(IngestService ingest, ProjectionJob projections,
+    public DailyPull(IngestService ingest, ProjectionJob projections, InjuryCallJob injuryCalls,
             ProjectionProperties projectionProperties, IngestRunRecorder recorder,
             IngestProperties ingestProperties, Clock clock) {
         this.ingest = ingest;
         this.projections = projections;
+        this.injuryCalls = injuryCalls;
         this.projectionProperties = projectionProperties;
         this.recorder = recorder;
         this.ingestProperties = ingestProperties;
         this.clock = clock;
     }
 
+    /** 6:00 AM every day: nflverse, then the projections. */
+    public void run() {
+        inTurn(ingest::ingestCurrentSeason, this::project, this::callInjuries);
+    }
+
     /** 8:00 PM Monday to Saturday. */
     public void evening() {
-        ingest.ingestEvening();
+        inTurn(ingest::ingestEvening, this::callInjuries);
     }
 
     /** 11:45 AM Sunday. */
     public void sunday() {
-        ingest.ingestSleeper();
+        inTurn(ingest::ingestSleeper, this::callInjuries);
     }
 
     /** 6:00 AM, noon and 6:00 PM every day, and 10:00 AM Sunday. */
@@ -65,13 +77,16 @@ public class DailyPull {
         ingest.ingestForecasts();
     }
 
-    /**
-     * Everything a day holds, by hand: {@link #run}, then Sleeper unless today's call is spent,
-     * then the forecasts. Each runs whatever happened to the one before it.
-     */
+    /** Everything a day holds, by hand. Sleeper is left alone if today's call is spent. */
     public void once() {
+        inTurn(ingest::ingestCurrentSeason, this::project, ingest::ingestSleeper, this::callInjuries,
+                ingest::ingestForecasts);
+    }
+
+    /** Each step runs whatever happened to the one before it; the first failure is the one thrown. */
+    private static void inTurn(Runnable... steps) {
         RuntimeException failure = null;
-        for (Runnable step : List.<Runnable>of(this::run, ingest::ingestSleeper, ingest::ingestForecasts)) {
+        for (Runnable step : steps) {
             try {
                 step.run();
             } catch (RuntimeException e) {
@@ -87,51 +102,46 @@ public class DailyPull {
         }
     }
 
-    /** 6:00 AM every day: nflverse, then the projections. */
-    public void run() {
-        RuntimeException failure = null;
-        try {
-            ingest.ingestCurrentSeason();
-        } catch (RuntimeException e) {
-            failure = e;
-        }
-
-        if (!projectionProperties.jobEnabled()) {
-            log.info("projection job off (fantasykai.projections.job-enabled=false); not run");
-        } else {
-            try {
-                project();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-
-        if (failure != null) {
-            throw failure;
-        }
+    private void project() {
+        int season = ingestProperties.currentSeason(clock);
+        recorded(ProjectionJob.SOURCE, "no regular-season week left to project in " + season, () -> {
+            ProjectionRun run = projections.run(season);
+            return run.week().isEmpty() ? null
+                    : IngestResult.of(ProjectionJob.SOURCE, run.candidates(), run.written());
+        });
     }
 
-    /** One projection run, bookended in {@code ingest_runs} like every ingest source. */
-    IngestResult project() {
+    private void callInjuries() {
         int season = ingestProperties.currentSeason(clock);
-        long runId = recorder.start(ProjectionJob.SOURCE);
+        recorded(InjuryCallJob.SOURCE, "no week left to call in " + season, () -> {
+            InjuryCallJob.Run run = injuryCalls.run(season);
+            return run.week() == null ? null
+                    : IngestResult.of(InjuryCallJob.SOURCE, run.rostered(), run.written());
+        });
+    }
+
+    /**
+     * One run of a job, bookended in {@code ingest_runs} like every ingest source. Off, it is neither
+     * run nor recorded.
+     *
+     * @param job null for nothing left to do, which is recorded as skipped and why
+     */
+    private void recorded(String source, String nothingLeft, Supplier<IngestResult> job) {
+        if (!projectionProperties.jobEnabled()) {
+            log.info("{} is off (fantasykai.projections.job-enabled=false); not run", source);
+            return;
+        }
+        long runId = recorder.start(source);
         try {
-            ProjectionRun run = projections.run(season);
-            if (run.week().isEmpty()) {
-                String reason = "no regular-season week left to project in " + season;
-                log.info("{}: {}", ProjectionJob.SOURCE, reason);
-                recorder.skip(runId, reason);
-                return new IngestResult(ProjectionJob.SOURCE, 0, 0, 0);
+            IngestResult result = job.get();
+            if (result == null) {
+                log.info("{}: {}", source, nothingLeft);
+                recorder.skip(runId, nothingLeft);
+            } else {
+                recorder.succeed(runId, result);
             }
-            IngestResult result = IngestResult.of(ProjectionJob.SOURCE, run.candidates(), run.written());
-            recorder.succeed(runId, result);
-            return result;
         } catch (RuntimeException e) {
-            log.error("projection run failed", e);
+            log.error("{} failed", source, e);
             recorder.fail(runId, e);
             throw e;
         }

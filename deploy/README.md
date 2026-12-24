@@ -353,7 +353,7 @@ default, because the checkout is the new code and a build from it would undo the
 Caddyfile moved too, `git checkout <running-sha> -- deploy/Caddyfile` and repeat step 6. The
 rollback's *image* half is proven by step 1; these two commands have not yet been run on the VM.
 
-## 8. Repairing a locked projection
+## 8. Repairing a locked projection or injury call
 
 A projection row **locks at its game's kickoff** and is from then on the record of what was
 projected before the game: the live-accuracy report compares it with what happened. A trigger on
@@ -390,6 +390,22 @@ inside a transaction that was rolled back (not on production):
 Do not `TRUNCATE` (it does not fire row triggers; it is for an empty test database), do not repair
 many rows under one vague reason, and do not set the reason for the session. A deleted locked row
 does not come back: the job writes only for games that have not kicked off, and this one has.
+
+**An injury call** (`player_week_call`, `V14`) locks and is repaired the same way, with its own setting
+and its own log. A projection's reason does not unlock a call:
+
+```bash
+$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
+BEGIN;
+SET LOCAL fantasykai.call_repair_reason = '<why, one sentence, at least 10 characters>';
+DELETE FROM player_week_call WHERE season = <season> AND week = <week> AND player_id = <id>;
+COMMIT;
+SQL
+$C exec -T postgres psql -U fantasykai fantasykai -c \
+  "SELECT id, repaired_at, operation, reason, db_user, old_row FROM player_week_call_repairs ORDER BY id DESC LIMIT 5;"
+```
+
+`InjuryCallSchemaTests` checks all of it on every build. It has not been needed on production.
 
 ## 9. Switching the projection job on (and off)
 
@@ -483,6 +499,14 @@ Expect a `SUCCESS` row each morning, rows for the target week, and `locked` at 0
 first kickoff, then growing as games start. The freshness check reads each source's latest run, so a
 `FAILED` projection run turns the aggregate `/actuator/health` DOWN (liveness is separate, so
 nothing restarts) and `scripts/session-check.sh` reports it as a FAIL.
+
+**The same switch runs the injury calls** (since `V14`), after the 6:00 AM, 8:00 PM and Sunday 11:45 AM
+pulls. Their row is `fantasykai.injury-calls`, and a `FAILED` one turns health DOWN the same way:
+
+```sql
+SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked
+  FROM player_week_call GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC, 3;
+```
 
 **Turn off:** `PROJECTIONS_JOB_ENABLED=false` (or remove it) and `$C up -d --wait backend`. Open rows
 stop regenerating, and the API reports `STALE` once every game of the stored week is at least 48

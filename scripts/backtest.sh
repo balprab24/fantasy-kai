@@ -45,6 +45,16 @@
 #
 #     ./scripts/backtest.sh calibration-v3
 #
+# Injury odds (docs/kai/prompts.md 5; docs/perf/injury-odds.md): how often a hurt player plays, by last
+# practice and body part, and what the man behind him scores. Counted on 2015-2024, every choice made
+# on 2025. validate writes the file production loads,
+# backend/src/main/resources/injuries/injury-odds-v1.json; test reads 2026 once:
+#
+#     ./scripts/backtest.sh injuries-validate | injuries-test
+#
+# These two need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
+# more for test), apart from the cache below, so nobody else's 2026 changes under them.
+#
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
 # reports print every file's sha256, and deleting the cache is how you choose new data.
@@ -63,19 +73,22 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
 if [[ "$stage" == v2-* ]]; then
     frozen="backend/src/test/resources/projection/frozen-config-v2.json"
 fi
+if [[ "$stage" == injuries-* ]]; then
+    frozen="backend/src/main/resources/injuries/injury-odds-v1.json"
+fi
 frozen_commit=""
-if [[ "$stage" != validate && "$stage" != v2-validate ]]; then
+if [[ "$stage" != validate && "$stage" != *-validate ]]; then
     if ! git -C "$repo" ls-files --error-unmatch "$frozen" >/dev/null 2>&1; then
         echo "refusing the $stage stage: $frozen is not committed." >&2
-        echo "run validate, commit its frozen-config.json, then run $stage." >&2
+        echo "run the matching validate, commit the file it writes, then run $stage." >&2
         exit 1
     fi
     if ! git -C "$repo" diff --quiet HEAD -- "$frozen"; then
@@ -116,6 +129,31 @@ if [[ -n "$dirty" ]]; then
 fi
 export BACKTEST_HEAD="$head"
 
+if [[ "$stage" == injuries-* ]]; then
+    cache="$repo/.cache/nflverse-injuries"
+    mkdir -p "$cache"
+    base="https://github.com/nflverse/nflverse-data/releases/download"
+    # validate never even downloads 2026.
+    last=2025
+    [[ "$stage" == injuries-test ]] && last=2026
+    assets="players/players.csv schedules/games.csv"
+    for season in $(seq 2014 "$last"); do
+        assets+=" stats_player/stats_player_week_$season.csv snap_counts/snap_counts_$season.csv"
+        if [[ "$season" != 2014 ]]; then
+            assets+=" injuries/injuries_$season.csv depth_charts/depth_charts_$season.csv"
+            assets+=" weekly_rosters/roster_weekly_$season.csv"
+        fi
+    done
+    for asset in $assets; do
+        file="$cache/$(basename "$asset")"
+        if [[ ! -s "$file" ]]; then
+            echo "downloading $(basename "$asset") into the cache" >&2
+            curl -fsSL --retry 3 -o "$file.part" "$base/$asset"
+            mv "$file.part" "$file"
+        fi
+    done
+    export NFLVERSE_CACHE="$cache"
+fi
 if [[ "$stage" == calibration-v2 || "$stage" == calibration-v3 ]]; then
     # Attempt 2 of the trade calibration gate (docs/perf/trade-calibration.md): 2021-2025 weekly
     # rosters and injury reports, through production's AvailabilityRules.

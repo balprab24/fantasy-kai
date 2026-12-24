@@ -147,7 +147,7 @@ fantasykai:
   # version -- see ProjectionSource. Only weighted-average-v1 exists.
   projections:
     provider: weighted-average-v1
-    # Whether the daily pull runs ProjectionJob after the ingest. OFF (owner decision 2026-10-12)
+    # Whether the daily pull runs ProjectionJob after the ingest, and InjuryCallJob after that. OFF (owner decision 2026-10-12)
     # until it is turned on deliberately: a row the job writes locks for good at kickoff. Slice 4
     # replaced the interim players.team_id candidates with weekly rosters. Before turning it on in
     # production, run one backfill so player_game_appearances covers every season, not only the

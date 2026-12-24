@@ -43,12 +43,13 @@ backend/src/main/java/com/fantasykai/
   scoring/     ruleset model, validator, compiled ResolvedRuleset, ScoringEngine
   query/       JdbcTemplate reads, StatKey-generated SQL, the sort/filter whitelists
   api/         REST controllers, DTOs, RFC 7807 errors, scoring-profile writes
+  injuries/    the odds a hurt player plays, from a frozen file, and the job that stores each week's calls
   auth/        security filter chain, JWT, rotating refresh tokens, Argon2id, Redis rate limiting
   leagues/     league import: the LeagueProvider seam, Sleeper, the scoring mapper, the one
                allowlisted outbound client, and every league table (one copy per member)
 backend/src/main/resources/db/migration/     Flyway migrations, V1 onward
 backend/src/test/java/com/fantasykai/projection/
-               the projection backtest: test-scoped research code, never in the jar
+               the projection and injury backtests: test-scoped research code, never in the jar
 frontend/src/  Next.js App Router: app/(site) public pages, app/(app) the signed-in workspace,
                components/, lib/ (api.ts holds the only access token, in memory)
 deploy/        production Compose stack, Caddyfile, runbook, acceptance checks

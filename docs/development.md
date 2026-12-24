@@ -74,6 +74,10 @@ tail -f logs/ingest.log
 # 2024 and writes frozen-config.json; test refuses to run until that file is committed.
 ./scripts/backtest.sh validate | test | prospective
 
+# Roadmap P5 injury odds, the same split. No database: it downloads nflverse's files into .cache/.
+# validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
+./scripts/backtest.sh injuries-validate | injuries-test
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
@@ -141,6 +145,9 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
+
+The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
+worked. They run only where the projection job does, because a call is made on a projected player.
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -218,6 +225,18 @@ and Phase 11 re-captures before it compares anything.
   "healthy" has to include Questionable: on 2026-12-24 that was Joe Burrow and Trevor Lawrence. The one
   it picks can have no projection (Will Howard, no games before that week), so show his name, not the
   backup's number.
+- **Sleeper moves a player down its depth chart once he is ruled out, or off it.** On 2026-12-24 Drake Maye
+  was New England's third quarterback, behind the one starting for him, and Puka Nacua was on no chart. So
+  "the healthy player behind him" named the fourth-string quarterback. `InjuryCallJob.nextMan` puts a
+  man who has been ruled out back in his place first. Found on the real chart; every made-up one had passed.
+- **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
+  2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
+  is never edited. So "the next one down" from a receiver is another starter: count in threes.
+- **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
+  from a reading on the day of the game; before that, the official report decides.
+- **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
+  Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
+  that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.

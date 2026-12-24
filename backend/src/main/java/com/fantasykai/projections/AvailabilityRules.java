@@ -98,6 +98,20 @@ public final class AvailabilityRules {
                 && (sleeperInjury == null || QUESTIONABLE.equals(sleeperInjury));
     }
 
+    /**
+     * Sleeper says he does not play. Every status it has but Questionable and Doubtful: a list he is
+     * on, or Out. When it was said matters, and is the caller's to check: on a Monday "Out" is still
+     * about last week's game.
+     */
+    public static boolean ruledOut(String sleeperInjury) {
+        return sleeperInjury != null && !QUESTIONABLE.equals(sleeperInjury) && !DOUBTFUL.equals(sleeperInjury);
+    }
+
+    /** Sleeper has him on injured reserve or the physically-unable list, which last for weeks. */
+    public static boolean onReserve(String sleeperInjury) {
+        return "IR".equals(sleeperInjury) || "PUP".equals(sleeperInjury);
+    }
+
     /** A roster status this class gives a meaning to; anything else is logged by the ingest. */
     public static boolean knownRosterStatus(String status) {
         return ACTIVE.contains(status) || RESERVE.contains(status) || OFF_ROSTER.contains(status);
