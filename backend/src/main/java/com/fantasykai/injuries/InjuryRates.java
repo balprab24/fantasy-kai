@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  *                     about anyone below it
  * @param shrinkage    how many cases at the all-injury rate each body part's own count is blended with
  * @param all          every case, by last practice
- * @param parts        by body part, then last practice
+ * @param parts        by body part, then last practice. A day off (REST, NOT_INJURY) is counted on its
+ *                     own, blended with nothing
  * @param questionable listed Questionable, by last practice
  * @param cleared      practiced, and has no game status once his team had posted its statuses
  * @param doubtful     listed Doubtful, whatever he practiced
@@ -36,6 +38,8 @@ public record InjuryRates(String id, List<Integer> seasons, double minUsual, int
 
     /** The rates production uses. */
     public static final String CURRENT = "injury-odds-v1";
+
+    private static final Map<String, InjuryRates> LOADED = new ConcurrentHashMap<>();
 
     private static final JsonMapper JSON =
             JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
@@ -109,7 +113,12 @@ public record InjuryRates(String id, List<Integer> seasons, double minUsual, int
         return parts.getOrDefault(part, all);
     }
 
+    /** Read once and kept: an old call is still explained by the file it came from. */
     public static InjuryRates load(String id) {
+        return LOADED.computeIfAbsent(id, InjuryRates::read);
+    }
+
+    private static InjuryRates read(String id) {
         String file = "/injuries/" + id + ".json";
         try (InputStream in = InjuryRates.class.getResourceAsStream(file)) {
             if (in == null) {

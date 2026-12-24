@@ -67,6 +67,15 @@ public final class InjuryOdds {
         return of(Reason.PRACTICE, rates.forPart(part).after(last));
     }
 
+    /** What each kind of practice makes of his odds; null once a status or a list has settled them. */
+    public static InjuryRates.Table afterPractice(InjuryRates rates, Reason reason, BodyPart part) {
+        return switch (reason) {
+            case PRACTICE, NO_PRACTICE -> rates.forPart(part);
+            case QUESTIONABLE -> rates.questionable();
+            case RESERVE, OUT, DOUBTFUL, CLEARED -> null;
+        };
+    }
+
     private static Call of(Reason reason, InjuryRates.Rate rate) {
         return new Call(reason, rate.rate(), rate.cases());
     }

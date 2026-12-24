@@ -29,7 +29,10 @@ to make it pass.
   `injury-odds-v1.json` is committed.
 - **Body parts** are pulled toward the all-injury rate: `(played + 40 x all-injury rate) / (cases + 40)`.
 - **The next man** is the lowest order below the hurt player at his position on the depth chart, healthy by
-  that week's report. When two share an order, it is the one with more usual points.
+  that week's report. When two share an order, it is the one with more usual points. The site reads
+  Sleeper's chart, which moves a man down once he is ruled out; for him it is the highest healthy player who
+  is not ahead of him on both the chart and usual points (at quarterback, just the highest). That rule was
+  written from the real week 16 chart and has not been backtested.
 - Data is nflverse's: reports, stats, snap counts, weekly rosters and depth charts. No database.
 
 ```bash

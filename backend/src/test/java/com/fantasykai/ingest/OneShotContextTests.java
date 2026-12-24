@@ -77,6 +77,7 @@ class OneShotContextTests {
         // in exactly this context, so its whole graph (transactions included) has to resolve here.
         assertThat(context.getBean(DailyPull.class)).isNotNull();
         assertThat(context.getBean(com.fantasykai.projections.ProjectionJob.class)).isNotNull();
+        assertThat(context.getBean(com.fantasykai.injuries.InjuryCallJob.class)).isNotNull();
     }
 
     @Test
