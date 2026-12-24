@@ -11,6 +11,7 @@ import com.fantasykai.query.GameQueryRepository;
 import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.ScoringProfiles;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -203,10 +204,34 @@ class InjuryCallJobTests {
                     .containsEntry("status", status == null ? null : status.toUpperCase());
         }
 
+        db.practiced(2026, 16, love, phi, FULL, null, "Ankle");
+        db.practiced(2026, 16, db.player("Eagle", "LB", phi), phi, DNP, "Out", "Knee");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(love)).as("his team has posted, without him").containsEntry("status", "CLEARED")
+                .containsEntry("odds", null);
+
+        db.practiced(2026, 16, love, phi, LIMITED, "Out", "Ankle");
         db.jdbc.update("UPDATE player_week_projection SET rec_yd = 70 WHERE player_id = ?", love);
         run(WEDNESDAY_EVENING);
         assertThat(call(love)).as("seven is enough for odds").containsEntry("reason", "OUT").containsEntry("odds", 0.0)
                 .containsEntry("status", null);
+    }
+
+    /** Too few games to count for odds is no reason to go missing, and nor is a report that came before the injury. */
+    @Test
+    void aPopularLowScorerOnlySleeperListsIsListedHoweverFewHisGames() {
+        long rookie = popular("Rookie", "WR", 6.9, "60.0");
+        db.jdbc.update("UPDATE player_week_projection SET games_used = 1 WHERE player_id = ?", rookie);
+        db.jdbc.update("UPDATE player_day SET injury_status = 'Questionable', injury_body_part = 'Ankle'"
+                + " WHERE player_id = ?", rookie);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(rookie)).containsEntry("reason", "LOW_USUAL").containsEntry("injury", "Ankle")
+                .containsEntry("status", null);
+
+        db.practiced(2026, 16, rookie, phi, DNP, null, "Not injury related - resting player");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(rookie)).as("rested, and hurt since").containsEntry("injury", "Ankle")
+                .containsEntry("body_part", "ANKLE");
     }
 
     /** Half of the teams or more, on the newest day the list was read, whatever day the rest is from. */
@@ -513,7 +538,7 @@ class InjuryCallJobTests {
     private long popular(String name, String position, double points, String percent) {
         long id = player(name, position, points);
         db.charted(id, WEDNESDAY_EVENING, position, 1, null);
-        db.jdbc.update("UPDATE player_day SET rostered_pct = ? WHERE player_id = ?", new java.math.BigDecimal(percent), id);
+        db.jdbc.update("UPDATE player_day SET rostered_pct = ? WHERE player_id = ?", new BigDecimal(percent), id);
         return id;
     }
 

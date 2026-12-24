@@ -3,7 +3,6 @@ package com.fantasykai.query;
 import com.fantasykai.injuries.BodyPart;
 import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.Practice;
-import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.query.InjuryCallRow.NextMan;
 import com.fantasykai.query.InjuryCallRow.Player;
 import com.fantasykai.scoring.StatKey;
@@ -131,12 +130,8 @@ public class InjuryQueryRepository {
     }
 
     /** Stored only where the reason is not already it (V15). */
-    private static AvailabilityStatus status(InjuryOdds.Reason reason, String stored) {
-        return switch (reason) {
-            case RESERVE, OUT, DOUBTFUL, QUESTIONABLE -> AvailabilityStatus.valueOf(reason.name());
-            case CLEARED, PRACTICE, NO_PRACTICE -> null;
-            case LOW_USUAL -> stored == null ? null : AvailabilityStatus.valueOf(stored);
-        };
+    private static InjuryOdds.Reason status(InjuryOdds.Reason reason, String stored) {
+        return stored == null ? reason.status() : InjuryOdds.Reason.valueOf(stored);
     }
 
     private static NextMan nextMan(ResultSet rs) throws SQLException {

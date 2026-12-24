@@ -3,7 +3,6 @@ package com.fantasykai.api;
 import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.InjuryRates;
 import com.fantasykai.injuries.Practice;
-import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.query.InjuryCallRow;
 import com.fantasykai.query.InjuryCallRow.Player;
 import com.fantasykai.query.InjuryQueryRepository.PracticeDay;
@@ -22,7 +21,7 @@ import java.util.Map;
  * @param week      null when the season has no week left to show, and then there are no players
  * @param updatedAt when the newest of these calls was made. Null is that none have been: the week is from
  *                  before there were any, or the job has not run. It is never that nobody is hurt, since a
- *                  real week has dozens (70 on 2026-12-24)
+ *                  real week has dozens
  */
 public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt> players) {
 
@@ -32,7 +31,7 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
      * @param rosteredPct   percent of Sleeper's leagues that roster him, on the newest day we have up to his
      *                      game. Null is that Sleeper did not list him, never 0: the least it lists is 1
      * @param injury        the report's own words; null when no source says
-     * @param status        RESERVE, OUT, DOUBTFUL or QUESTIONABLE; null when he has none yet
+     * @param status        RESERVE, OUT, DOUBTFUL, QUESTIONABLE or CLEARED; null when he has none yet
      * @param odds          from 0 to 1. Null is too early to say, or that we give him none; never 0
      * @param reason        what the odds rest on, or why there are none
      * @param note          the reason in words, where it is that he scores too little for odds. Null otherwise
@@ -47,7 +46,7 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
      * @param reportUrl     the league's own report for the week
      */
     public record Hurt(Player player, BigDecimal rosteredPct, String opponent, boolean home, Instant kickoff,
-            String injury, AvailabilityStatus status, Double odds, InjuryOdds.Reason reason, String note, int cases,
+            String injury, InjuryOdds.Reason status, Double odds, InjuryOdds.Reason reason, String note, int cases,
             AfterPractice afterPractice, List<PracticeDay> practice, Plays ifHePlays, NextMan nextMan,
             String reportUrl, Instant updatedAt, Instant lockedAt) {}
 

@@ -56,7 +56,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       {@link Reason#NO_PRACTICE} until the report has him or Sleeper has him healthy.</li>
  * </ul>
  * One with fewer usual points gets no odds. He is listed anyway, as {@link Reason#LOW_USUAL}, if
- * {@link #LISTED_FROM_PCT} percent of Sleeper's teams have him and it is more than a day off.
+ * {@link #LISTED_FROM_PCT} percent of Sleeper's teams have him and it is more than a day off. One with
+ * the points and fewer than {@link #MIN_GAMES} games is still not listed, and nor is one with no projection.
  *
  * <p><strong>Two feeds.</strong> The official report comes first. Sleeper can rule a player out on the
  * day of the game, when the report is final and Sleeper has the inactives. Before that day its "Out" can
@@ -195,13 +196,19 @@ public class InjuryCallJob {
             return null;
         }
         BodyPart part = BodyPart.of(injury);
-        if (lowUsual) {
-            boolean noStatus = status == AvailabilityStatus.AVAILABLE;
-            boolean dayOff = noStatus && (part == BodyPart.REST || part == BodyPart.NOT_INJURY);
-            return dayOff ? null : new PlayerCall(id, game.id(), player.teamId(), injury, part, last,
-                    new Call(Reason.LOW_USUAL, null, 0), noStatus ? null : status, 1, null);
-        }
         Call call = InjuryOdds.call(rates, status, last, part, data.posted.contains(player.teamId()));
+        if (lowUsual) {
+            if (status == AvailabilityStatus.AVAILABLE && (part == BodyPart.REST || part == BodyPart.NOT_INJURY)) {
+                if (sleeper == null || sleeper.injury() == null) {
+                    return null;
+                }
+                // A day off, and hurt since.
+                injury = sleeper.bodyPart();
+                part = BodyPart.of(injury);
+            }
+            return new PlayerCall(id, game.id(), player.teamId(), injury, part, last,
+                    new Call(Reason.LOW_USUAL, null, 0), call.reason().status(), 1, null);
+        }
         return new PlayerCall(id, game.id(), player.teamId(), injury, part, last, call, null,
                 InjuryOdds.playsMultiplier(rates, status), nextMan(data, player, usual));
     }

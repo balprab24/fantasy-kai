@@ -114,9 +114,10 @@ class InjuryCallSchemaTests {
         insert(null);
         for (InjuryOdds.Reason reason : InjuryOdds.Reason.values()) {
             db.jdbc.update("UPDATE player_week_call SET reason = ?, odds = ?", reason.name(),
-                    reason == InjuryOdds.Reason.NO_PRACTICE || reason == InjuryOdds.Reason.LOW_USUAL ? null : 0.5);
+                    reason == InjuryOdds.Reason.NO_PRACTICE || reason == InjuryOdds.Reason.LOW_USUAL
+                            ? null : 0.5);
         }
-        for (String status : new String[] {"RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE", null}) {
+        for (String status : new String[] {"RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE", "CLEARED", null}) {
             db.jdbc.update("UPDATE player_week_call SET reason = 'LOW_USUAL', odds = NULL, status = ?", status);
         }
         for (Practice practice : Practice.values()) {

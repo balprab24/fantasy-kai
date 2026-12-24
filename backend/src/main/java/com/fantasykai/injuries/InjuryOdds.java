@@ -36,7 +36,15 @@ public final class InjuryOdds {
          * Hurt, and under {@link InjuryRates#minUsual}, so the rates do not speak for him. He is listed
          * because he is widely rostered. {@code InjuryCallJob} says this one, never {@link #call}.
          */
-        LOW_USUAL
+        LOW_USUAL;
+
+        /** This, if his team or a reserve list has said it of him. A practice, or none, is null: no status yet. */
+        public Reason status() {
+            return switch (this) {
+                case RESERVE, OUT, DOUBTFUL, QUESTIONABLE, CLEARED -> this;
+                case PRACTICE, NO_PRACTICE, LOW_USUAL -> null;
+            };
+        }
     }
 
     /**

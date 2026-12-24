@@ -9,7 +9,6 @@ import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.InjuryRates;
 import com.fantasykai.injuries.Practice;
 import com.fantasykai.ingest.IngestProperties;
-import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.CurrentTargetWeek;
 import com.fantasykai.projections.ProjectionDatabase;
 import com.fantasykai.projections.ProjectionProperties;
@@ -25,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -162,7 +162,7 @@ class InjuryWeekTests {
         assertThat(hurt.afterPractice()).as("odds by another name").isNull();
         assertThat(hurt.nextMan()).isNull();
 
-        assertThat(hurt.status()).isEqualTo(AvailabilityStatus.RESERVE);
+        assertThat(hurt.status()).isEqualTo(InjuryOdds.Reason.RESERVE);
         assertThat(hurt.injury()).isEqualTo("Ankle");
         assertThat(hurt.rosteredPct()).isEqualByComparingTo("79.9");
         assertThat(hurt.ifHePlays()).isEqualTo(new InjuryWeek.Plays(6.9, null));
@@ -177,20 +177,20 @@ class InjuryWeekTests {
         call(barkley, 16, game, "PRACTICE", 0.4, 500, 1, null, null);
         assertThat(only().status()).isNull();
         assertThat(only().note()).isNull();
-        for (String reason : java.util.List.of("RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE")) {
+        for (String reason : List.of("RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE", "CLEARED")) {
             db.jdbc.update("UPDATE player_week_call SET reason = ?", reason);
             assertThat(only().status()).hasToString(reason);
             assertThat(only().note()).isNull();
         }
         db.jdbc.update("UPDATE player_week_call SET reason = 'LOW_USUAL', odds = NULL");
-        assertThat(only().status()).isNull();
+        assertThat(only().status()).as("none yet").isNull();
         assertThat(only().note()).isNotNull();
     }
 
     /** An empty week is one nobody has made calls for, and says so. */
     @Test
     void aWeekWithNoCallsHasNoTime() {
-        assertThat(controller(NOW).week(2026, 16, null, null)).isEqualTo(new InjuryWeek(2026, 16, null, java.util.List.of()));
+        assertThat(controller(NOW).week(2026, 16, null, null)).isEqualTo(new InjuryWeek(2026, 16, null, List.of()));
         call(barkley, 16, game, "PRACTICE", 0.4, 500, 1, null, null);
         InjuryWeek week = controller(NOW).week(2026, 16, null, null);
         assertThat(week.updatedAt()).isNotNull().isEqualTo(week.players().getFirst().updatedAt());
@@ -245,7 +245,7 @@ class InjuryWeekTests {
     @Test
     void withNoWeekLeftThereIsNobody() {
         InjuryWeek over = controller(Instant.parse("2027-02-20T18:00:00Z")).week(null, null, null, null);
-        assertThat(over).isEqualTo(new InjuryWeek(2026, null, null, java.util.List.of()));
+        assertThat(over).isEqualTo(new InjuryWeek(2026, null, null, List.of()));
     }
 
     private Hurt only() {

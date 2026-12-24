@@ -1,7 +1,7 @@
 package com.fantasykai.injuries;
 
 import com.fantasykai.injuries.InjuryOdds.Call;
-import com.fantasykai.projections.AvailabilityStatus;
+import com.fantasykai.injuries.InjuryOdds.Reason;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -21,12 +21,12 @@ class InjuryCallRepository {
     /**
      * One row to write.
      *
-     * @param status  only without odds for want of usual points, and null there when he has none. On any
-     *                other row the reason says it
+     * @param status  only without odds for want of usual points, and null there when he has none yet. On
+     *                any other row the reason says it
      * @param nextMan null when the chart does not say, or there are no odds for want of usual points
      */
     record PlayerCall(long playerId, long gameId, int teamId, String injury, BodyPart part, Practice last,
-            Call call, AvailabilityStatus status, double playsMultiplier, NextMan nextMan) {}
+            Call call, Reason status, double playsMultiplier, NextMan nextMan) {}
 
     /** At its kickoff, whatever week it is: a call is locked however late the job next runs. */
     private static final String LOCK_KICKED_OFF = """
