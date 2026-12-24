@@ -11,6 +11,7 @@ import com.fantasykai.query.GameQueryRepository;
 import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.ScoringProfiles;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -179,6 +180,98 @@ class InjuryCallJobTests {
 
         run(WEDNESDAY_EVENING);
         assertThat(calls()).isEmpty();
+    }
+
+    /**
+     * Jeremiyah Love, 2026 week 16: on injured reserve with an ankle, back at practice, 6.9 usual points and on
+     * 79.9 percent of teams. He was missing. No odds, not even the zero a reserve list gives anyone else.
+     */
+    @Test
+    void aPopularPlayerUnderSevenUsualPointsIsListedWithoutOdds() {
+        long love = popular("Jeremiyah Love", "RB", 6.9, "79.9");
+        db.roster(2026, 16, love, phi, "RES");
+        db.practiced(2026, 16, love, phi, LIMITED, null, "Ankle");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(love)).containsEntry("reason", "LOW_USUAL").containsEntry("odds", null).containsEntry("cases", 0)
+                .containsEntry("status", "RESERVE").containsEntry("injury", "Ankle").containsEntry("practice", "LIMITED")
+                .containsEntry("plays_multiplier", 1.0).containsEntry("next_player_id", null);
+
+        db.roster(2026, 16, love, phi, "ACT");
+        for (String status : new String[] {null, "Questionable", "Doubtful", "Out"}) {
+            db.practiced(2026, 16, love, phi, LIMITED, status, "Ankle");
+            run(WEDNESDAY_EVENING);
+            assertThat(call(love)).as("listed " + status).containsEntry("reason", "LOW_USUAL").containsEntry("odds", null)
+                    .containsEntry("status", status == null ? null : status.toUpperCase());
+        }
+
+        db.practiced(2026, 16, love, phi, FULL, null, "Ankle");
+        db.practiced(2026, 16, db.player("Eagle", "LB", phi), phi, DNP, "Out", "Knee");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(love)).as("his team has posted, without him").containsEntry("status", "CLEARED")
+                .containsEntry("odds", null);
+
+        db.practiced(2026, 16, love, phi, LIMITED, "Out", "Ankle");
+        db.jdbc.update("UPDATE player_week_projection SET rec_yd = 70 WHERE player_id = ?", love);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(love)).as("seven is enough for odds").containsEntry("reason", "OUT").containsEntry("odds", 0.0)
+                .containsEntry("status", null);
+    }
+
+    /** Too few games to count for odds is no reason to go missing, and nor is a report that came before the injury. */
+    @Test
+    void aPopularLowScorerOnlySleeperListsIsListedHoweverFewHisGames() {
+        long rookie = popular("Rookie", "WR", 6.9, "60.0");
+        db.jdbc.update("UPDATE player_week_projection SET games_used = 1 WHERE player_id = ?", rookie);
+        db.jdbc.update("UPDATE player_day SET injury_status = 'Questionable', injury_body_part = 'Ankle'"
+                + " WHERE player_id = ?", rookie);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(rookie)).containsEntry("reason", "LOW_USUAL").containsEntry("injury", "Ankle")
+                .containsEntry("status", null);
+
+        db.practiced(2026, 16, rookie, phi, DNP, null, "Not injury related - resting player");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(rookie)).as("rested, and hurt since").containsEntry("injury", "Ankle")
+                .containsEntry("body_part", "ANKLE");
+    }
+
+    /** Half of the teams or more, on the newest day the list was read, whatever day the rest is from. */
+    @Test
+    void halfOfTheTeamsIsWhatListsHim() {
+        long love = popular("Jeremiyah Love", "RB", 6.9, "50.0");
+        db.practiced(2026, 16, love, phi, LIMITED, null, "Ankle");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(love)).containsEntry("reason", "LOW_USUAL");
+
+        db.charted(love, THURSDAY_MORNING, "RB", 1, "Questionable");
+        run(THURSDAY_MORNING);
+        assertThat(call(love)).as("Sleeper came in without the list").containsEntry("reason", "LOW_USUAL");
+
+        db.charted(barkley, THURSDAY_MORNING, "RB", 2, null);
+        db.jdbc.update("UPDATE player_day SET rostered_pct = 98 WHERE player_id = ? AND seen_on = '2026-12-24'", barkley);
+        run(THURSDAY_MORNING);
+        assertThat(calls()).as("read again, and he is not on it").isEmpty();
+
+        db.jdbc.update("UPDATE player_day SET rostered_pct = 49.9 WHERE player_id = ?", love);
+        run(THURSDAY_MORNING);
+        assertThat(calls()).isEmpty();
+    }
+
+    /** Healthy, or a day off: Keenan Allen, 2026 week 16, missed a practice to rest. */
+    @Test
+    void aPopularLowScorerWithNothingWrongIsNotListed() {
+        long allen = popular("Keenan Allen", "WR", 6.9, "53.6");
+        run(WEDNESDAY_EVENING);
+        assertThat(calls()).isEmpty();
+
+        for (String dayOff : List.of("Not injury related - resting player", "Not injury related - personal matter")) {
+            db.practiced(2026, 16, allen, phi, DNP, null, dayOff);
+            run(WEDNESDAY_EVENING);
+            assertThat(calls()).as(dayOff).isEmpty();
+        }
+
+        db.practiced(2026, 16, allen, phi, DNP, "Out", "Not injury related - personal matter");
+        run(WEDNESDAY_EVENING);
+        assertThat(call(allen)).as("he is not playing").containsEntry("status", "OUT");
     }
 
     /** Hurt, ruled out or on a list is not healthy. Questionable is, and the row says he is hurt too. */
@@ -438,6 +531,14 @@ class InjuryCallJobTests {
         long id = db.player(name, position, team);
         db.roster(2026, 16, id, team, "ACT");
         db.projected(2026, 16, id, game, team, points, 6);
+        return id;
+    }
+
+    /** On Wednesday evening's list, at this percent of Sleeper's teams, with nothing wrong with him. */
+    private long popular(String name, String position, double points, String percent) {
+        long id = player(name, position, points);
+        db.charted(id, WEDNESDAY_EVENING, position, 1, null);
+        db.jdbc.update("UPDATE player_day SET rostered_pct = ? WHERE player_id = ?", new BigDecimal(percent), id);
         return id;
     }
 

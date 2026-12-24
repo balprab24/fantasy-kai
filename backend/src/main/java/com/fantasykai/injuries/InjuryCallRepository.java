@@ -1,6 +1,7 @@
 package com.fantasykai.injuries;
 
 import com.fantasykai.injuries.InjuryOdds.Call;
+import com.fantasykai.injuries.InjuryOdds.Reason;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -10,16 +11,22 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Writes {@code player_week_call} (V14). Only ever an open row; the table's trigger holds that too. */
+/** Writes {@code player_week_call} (V14, V15). Only ever an open row; the table's trigger holds that too. */
 @Repository
 class InjuryCallRepository {
 
     /** The man who gets the work. {@code multiplier} is null when there is no number worth giving. */
     record NextMan(long playerId, boolean hurt, Double multiplier) {}
 
-    /** One row to write. {@code nextMan} is null when the chart does not say. */
+    /**
+     * One row to write.
+     *
+     * @param status  only without odds for want of usual points, and null there when he has none yet. On
+     *                any other row the reason says it
+     * @param nextMan null when the chart does not say, or there are no odds for want of usual points
+     */
     record PlayerCall(long playerId, long gameId, int teamId, String injury, BodyPart part, Practice last,
-            Call call, double playsMultiplier, NextMan nextMan) {}
+            Call call, Reason status, double playsMultiplier, NextMan nextMan) {}
 
     /** At its kickoff, whatever week it is: a call is locked however late the job next runs. */
     private static final String LOCK_KICKED_OFF = """
@@ -38,8 +45,8 @@ class InjuryCallRepository {
     private static final String INSERT = """
             INSERT INTO player_week_call (season, week, player_id, game_id, team_id, rates, injury, body_part,
                                           practice, reason, odds, cases, plays_multiplier, next_player_id,
-                                          next_hurt, next_multiplier, generated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                          next_hurt, next_multiplier, generated_at, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private final JdbcTemplate jdbc;
@@ -70,7 +77,8 @@ class InjuryCallRepository {
                 c.call().reason().name(), c.call().odds(), c.call().cases(), c.playsMultiplier(),
                 c.nextMan() == null ? null : c.nextMan().playerId(),
                 c.nextMan() == null ? null : c.nextMan().hurt(),
-                c.nextMan() == null ? null : c.nextMan().multiplier(), utc(now)}).toList());
+                c.nextMan() == null ? null : c.nextMan().multiplier(), utc(now),
+                c.status() == null ? null : c.status().name()}).toList());
     }
 
     private static OffsetDateTime utc(Instant instant) {

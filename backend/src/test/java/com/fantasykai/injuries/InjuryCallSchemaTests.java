@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 
-/** V14, held to what it promises: each promise proved by trying to break it. */
+/** V14 and V15, held to what they promise: each promise proved by trying to break it. */
 class InjuryCallSchemaTests {
 
     private static final Instant KICKOFF = Instant.parse("2026-12-25T01:15:00Z");
@@ -101,7 +101,8 @@ class InjuryCallSchemaTests {
     @ValueSource(strings = {"week = 23", "odds = 1.01", "odds = 'NaN'", "odds = NULL", "reason = 'NO_PRACTICE'",
             "reason = 'Out'", "practice = 'Full'", "cases = -1", "plays_multiplier = 1.1", "plays_multiplier = 0",
             "next_multiplier = 0.99", "next_multiplier = 'NaN'", "next_multiplier = 'infinity'",
-            "next_player_id = player_id", "next_player_id = NULL", "next_hurt = NULL"})
+            "reason = 'LOW_USUAL'", "status = 'OUT'",
+            "reason = 'LOW_USUAL', odds = NULL, status = 'AVAILABLE'", "next_player_id = player_id", "next_player_id = NULL", "next_hurt = NULL"})
     void aRowThatMakesNoSenseIsRefused(String wrong) {
         insert(null);
         assertThatThrownBy(() -> db.jdbc.update("UPDATE player_week_call SET " + wrong))
@@ -113,7 +114,11 @@ class InjuryCallSchemaTests {
         insert(null);
         for (InjuryOdds.Reason reason : InjuryOdds.Reason.values()) {
             db.jdbc.update("UPDATE player_week_call SET reason = ?, odds = ?", reason.name(),
-                    reason == InjuryOdds.Reason.NO_PRACTICE ? null : 0.5);
+                    reason == InjuryOdds.Reason.NO_PRACTICE || reason == InjuryOdds.Reason.LOW_USUAL
+                            ? null : 0.5);
+        }
+        for (String status : new String[] {"RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE", "CLEARED", null}) {
+            db.jdbc.update("UPDATE player_week_call SET reason = 'LOW_USUAL', odds = NULL, status = ?", status);
         }
         for (Practice practice : Practice.values()) {
             db.jdbc.update("UPDATE player_week_call SET practice = ?", practice.name());

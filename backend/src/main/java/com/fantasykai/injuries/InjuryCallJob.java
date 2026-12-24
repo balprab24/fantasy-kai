@@ -19,6 +19,7 @@ import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatLine;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -54,6 +55,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       since: on 2026-12-24 Sleeper had Jalen Coker in the afternoon and the noon file did not. He is
  *       {@link Reason#NO_PRACTICE} until the report has him or Sleeper has him healthy.</li>
  * </ul>
+ * One with fewer usual points gets no odds. He is listed anyway, as {@link Reason#LOW_USUAL}, if
+ * {@link #LISTED_FROM_PCT} percent of Sleeper's teams have him and it is more than a day off. One with
+ * the points and fewer than {@link #MIN_GAMES} games is still not listed, and nor is one with no projection.
  *
  * <p><strong>Two feeds.</strong> The official report comes first. Sleeper can rule a player out on the
  * day of the game, when the report is final and Sleeper has the inactives. Before that day its "Out" can
@@ -80,6 +84,9 @@ public class InjuryCallJob {
      */
     private static final Set<String> NEXT_MAN_NUMBERED = Set.of("QB", "RB");
 
+    /** Under the usual points the rates need, he is still listed at this percent of Sleeper's teams. */
+    private static final BigDecimal LISTED_FROM_PCT = BigDecimal.valueOf(50);
+
     private static final int LAST_REGULAR_WEEK = 18;
 
     /** Two runs against one database take turns, as {@code ProjectionJob}'s do. */
@@ -97,7 +104,8 @@ public class InjuryCallJob {
 
     private record Report(AvailabilityStatus status, Practice last, String injury) {}
 
-    private record SleeperDay(LocalDate seenOn, Integer order, String chart, String injury, String bodyPart) {}
+    private record SleeperDay(LocalDate seenOn, Integer order, String chart, String injury, String bodyPart,
+            BigDecimal rosteredPct) {}
 
     /** A player's projected line as it scores in Half PPR, and the games behind it. */
     private record Usual(double points, int games) {}
@@ -160,12 +168,13 @@ public class InjuryCallJob {
 
     // ---- one player ------------------------------------------------------------------
 
-    /** Null when he is not hurt, or is nobody the rates speak for. */
+    /** Null when he is not hurt, or is nobody the rates speak for and few teams have him. */
     private PlayerCall call(Week data, RosterEntry player) {
         long id = player.playerId();
         Game game = data.openGames.get(player.teamId());
         Usual usual = data.usual.get(id);
-        if (game == null || usual == null || usual.games() < MIN_GAMES || usual.points() < rates.minUsual()
+        boolean lowUsual = usual != null && usual.points() < rates.minUsual();
+        if (game == null || usual == null || (lowUsual ? !data.widelyRostered.contains(id) : usual.games() < MIN_GAMES)
                 || !AvailabilityRules.PROJECTED_ROSTER_STATUSES.contains(player.status())) {
             return null;
         }
@@ -188,7 +197,19 @@ public class InjuryCallJob {
         }
         BodyPart part = BodyPart.of(injury);
         Call call = InjuryOdds.call(rates, status, last, part, data.posted.contains(player.teamId()));
-        return new PlayerCall(id, game.id(), player.teamId(), injury, part, last, call,
+        if (lowUsual) {
+            if (status == AvailabilityStatus.AVAILABLE && (part == BodyPart.REST || part == BodyPart.NOT_INJURY)) {
+                if (sleeper == null || sleeper.injury() == null) {
+                    return null;
+                }
+                // A day off, and hurt since.
+                injury = sleeper.bodyPart();
+                part = BodyPart.of(injury);
+            }
+            return new PlayerCall(id, game.id(), player.teamId(), injury, part, last,
+                    new Call(Reason.LOW_USUAL, null, 0), call.reason().status(), 1, null);
+        }
+        return new PlayerCall(id, game.id(), player.teamId(), injury, part, last, call, null,
                 InjuryOdds.playsMultiplier(rates, status), nextMan(data, player, usual));
     }
 
@@ -248,6 +269,8 @@ public class InjuryCallJob {
         private final Set<Integer> posted = new HashSet<>();
         /** Each team's newest day only, so nobody is read off a chart he has since left. */
         private final Map<Long, SleeperDay> sleeper = new HashMap<>();
+        /** On {@link #LISTED_FROM_PCT} percent of Sleeper's teams or more. */
+        private final Set<Long> widelyRostered = new HashSet<>();
         private final Map<Long, Usual> usual = new HashMap<>();
 
         private Week(int week) {
@@ -360,7 +383,7 @@ public class InjuryCallJob {
         jdbc.query(con -> {
             var ps = con.prepareStatement("""
                     SELECT d.player_id, d.seen_on, d.depth_chart_order, d.depth_chart_position,
-                           d.injury_status, d.injury_body_part
+                           d.injury_status, d.injury_body_part, d.rostered_pct
                       FROM unnest(?) AS r (player_id)
                       JOIN player_day d ON d.player_id = r.player_id AND d.seen_on >= ?
                     """);
@@ -371,12 +394,19 @@ public class InjuryCallJob {
             rows.add(new Row(data.roster.get(rs.getLong("player_id")),
                     new SleeperDay(rs.getObject("seen_on", LocalDate.class),
                             rs.getObject("depth_chart_order", Integer.class), rs.getString("depth_chart_position"),
-                            rs.getString("injury_status"), rs.getString("injury_body_part"))));
+                            rs.getString("injury_status"), rs.getString("injury_body_part"),
+                            rs.getBigDecimal("rostered_pct"))));
         });
         Map<Integer, LocalDate> newest = new HashMap<>();
         rows.forEach(row -> newest.merge(row.player().teamId(), row.day().seenOn(),
                 (a, b) -> a.isAfter(b) ? a : b));
         rows.stream().filter(row -> row.day().seenOn().equals(newest.get(row.player().teamId())))
                 .forEach(row -> data.sleeper.put(row.player().playerId(), row.day()));
+
+        // Sleeper's rostered list is read apart from the rest, so its newest day can be an older one (V12).
+        List<Row> listed = rows.stream().filter(row -> row.day().rosteredPct() != null).toList();
+        listed.stream().map(row -> row.day().seenOn()).max(Comparator.naturalOrder()).ifPresent(day -> listed.stream()
+                .filter(row -> row.day().seenOn().equals(day) && row.day().rosteredPct().compareTo(LISTED_FROM_PCT) >= 0)
+                .forEach(row -> data.widelyRostered.add(row.player().playerId())));
     }
 }

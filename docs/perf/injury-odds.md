@@ -106,6 +106,7 @@ also prove it right: `injury-odds-v2` has to choose this on seasons it is not th
 - **Wednesday's practice is read as if it were the last.** The files hold only each week's final report, so the
   rates are for the last practice of the week. How a Wednesday "limited" differs can be measured once
   `injury_day` has a season in it.
-- **Nobody under 7 usual points was counted**, so no call is made for them.
+- **Nobody under 7 usual points was counted**, so none of them has odds. One who is on half of Sleeper's teams or
+  more is still listed, with the reason there are none.
 - **2026 had been looked at before**, by the owner's own run on December 22 and 23, which is where the bar's
   .108 comes from. These rates were chosen without it.

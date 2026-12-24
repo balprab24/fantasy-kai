@@ -66,8 +66,8 @@ public class InjuryQueryRepository {
     /**
      * Percent of Sleeper's leagues each man in the week's calls was rostered in, hurt or next, on the newest
      * day the list was read up to the day of his game. A day no row has a percent, the list was not read
-     * (V12): it is passed over, and a week back is as far as it goes. A hurt man here has seven usual points,
-     * so a list that was read has one of them on it.
+     * (V12): it is passed over, and a week back is as far as it goes. A hurt man here has seven usual points or
+     * is on half the teams, so a list that was read has one of them on it.
      */
     private static final String ROSTERED = """
             WITH men AS (
@@ -95,13 +95,14 @@ public class InjuryQueryRepository {
     public List<InjuryCallRow> calls(int season, int week, String provider) {
         return jdbc.query(CALLS, (rs, n) -> {
             String last = rs.getString("practice");
+            InjuryOdds.Reason reason = InjuryOdds.Reason.valueOf(rs.getString("reason"));
             return new InjuryCallRow(
                     new Player(rs.getLong("player_id"), rs.getString("full_name"), rs.getString("position"),
                             rs.getString("team")),
                     rs.getString("opponent"), rs.getBoolean("at_home"), instant(rs, "kickoff_at"),
                     rs.getString("rates"), rs.getString("injury"), BodyPart.valueOf(rs.getString("body_part")),
                     last == null ? null : Practice.valueOf(last),
-                    InjuryOdds.Reason.valueOf(rs.getString("reason")), rs.getObject("odds", Double.class),
+                    status(reason, rs.getString("status")), reason, rs.getObject("odds", Double.class),
                     rs.getInt("cases"), rs.getDouble("plays_multiplier"),
                     line(rs, "projected", "position", "his_"), nextMan(rs), instant(rs, "generated_at"),
                     instant(rs, "locked_at"));
@@ -126,6 +127,11 @@ public class InjuryQueryRepository {
             rostered.put(rs.getLong("player_id"), rs.getBigDecimal("rostered_pct"));
         }, season, week);
         return rostered;
+    }
+
+    /** Stored only where the reason is not already it (V15). */
+    private static InjuryOdds.Reason status(InjuryOdds.Reason reason, String stored) {
+        return stored == null ? reason.status() : InjuryOdds.Reason.valueOf(stored);
     }
 
     private static NextMan nextMan(ResultSet rs) throws SQLException {
