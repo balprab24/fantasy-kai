@@ -61,11 +61,12 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 | V13 | `venues` | stadium_id | name, lat, lon, roof, weather.gov grid URL |
 | V13 | `game_forecast` | game, kickoff_at, issued_at | temp, wind, rain chance, short text |
 | V14 | `player_week_call` | season, week, player | odds to play, the reason, next man. Locks at kickoff |
-| V15 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
-| V16 | `kicker_game_stats`, `defense_game_stats` | player or team, game | raw kicks, sacks, picks, points allowed |
-| V16 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats. Locks at kickoff |
-| V17 | `player_draft` | player | season, round, pick, team |
-| V17 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
+| V15 | `player_week_call` | season, week, player | adds hurt players we list without odds: under 7 usual points, on half of Sleeper's teams or more |
+| V16 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
+| V17 | `kicker_game_stats`, `defense_game_stats` | player or team, game | raw kicks, sacks, picks, points allowed |
+| V17 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats. Locks at kickoff |
+| V18 | `player_draft` | player | season, round, pick, team |
+| V18 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
 
 `player_game_stats` doesn't change.
 

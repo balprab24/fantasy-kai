@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fantasykai.api.InjuryWeek.Hurt;
 import com.fantasykai.injuries.BodyPart;
+import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.InjuryRates;
 import com.fantasykai.injuries.Practice;
 import com.fantasykai.ingest.IngestProperties;
+import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.CurrentTargetWeek;
 import com.fantasykai.projections.ProjectionDatabase;
 import com.fantasykai.projections.ProjectionProperties;
@@ -66,7 +68,7 @@ class InjuryWeekTests {
         assertThat(hurt.home()).isTrue();
         assertThat(hurt.odds()).isEqualTo(0.4);
         assertThat(hurt.cases()).isEqualTo(500);
-        assertThat(hurt.ifHePlays()).isEqualTo(new InjuryWeek.Plays(13, 13));
+        assertThat(hurt.ifHePlays()).isEqualTo(new InjuryWeek.Plays(13, 13.0));
         assertThat(hurt.nextMan().player().name()).isEqualTo("Tank Bigsby");
         assertThat(hurt.nextMan().usual()).isEqualTo(1.9);
         assertThat(hurt.nextMan().ifHeSits()).as("1.9 x 3.5").isEqualTo(6.65);
@@ -140,6 +142,49 @@ class InjuryWeekTests {
         rostered(barkley, "2026-12-25", "11.0");
         assertThat(only().rosteredPct()).as("Thursday night is still the 24th").isEqualByComparingTo("97.1");
         assertThat(only().nextMan().rosteredPct()).as("read, and he is not on it").isNull();
+    }
+
+    /** Jeremiyah Love, 2026 week 16: injured reserve, practicing, 6.9 usual points, on 79.9 percent of teams. */
+    @Test
+    void aPopularPlayerUnderSevenUsualPointsHasEverythingButOdds() {
+        long love = db.player("Jeremiyah Love", "RB", phi);
+        db.projected(2026, 16, love, game, phi, 6.9, 6);
+        call(love, 16, game, "LOW_USUAL", null, 0, 1, null, null);
+        db.jdbc.update("UPDATE player_week_call SET status = 'RESERVE', injury = 'Ankle', body_part = 'ANKLE'");
+        rostered(love, "2026-12-24", "79.9");
+        day(love, "2026-12-24", "Limited Participation in Practice", null);
+
+        Hurt hurt = only();
+        assertThat(hurt.reason()).isEqualTo(InjuryOdds.Reason.LOW_USUAL);
+        assertThat(hurt.note())
+                .isEqualTo("We only give odds for players who usually score 7 or more points in Half PPR.");
+        assertThat(hurt.odds()).isNull();
+        assertThat(hurt.afterPractice()).as("odds by another name").isNull();
+        assertThat(hurt.nextMan()).isNull();
+
+        assertThat(hurt.status()).isEqualTo(AvailabilityStatus.RESERVE);
+        assertThat(hurt.injury()).isEqualTo("Ankle");
+        assertThat(hurt.rosteredPct()).isEqualByComparingTo("79.9");
+        assertThat(hurt.ifHePlays()).isEqualTo(new InjuryWeek.Plays(6.9, null));
+        assertThat(hurt.practice()).containsExactly(
+                new PracticeDay(LocalDate.parse("2026-12-24"), "Knee", Practice.LIMITED, null));
+        assertThat(hurt.reportUrl()).isEqualTo("https://www.nfl.com/injuries/league/2026/reg16");
+    }
+
+    /** A status is in one place in the response whatever the odds rest on, and a note only where there are none. */
+    @Test
+    void everyPlayerHasHisStatusAndOnlyALowScorerHasANote() {
+        call(barkley, 16, game, "PRACTICE", 0.4, 500, 1, null, null);
+        assertThat(only().status()).isNull();
+        assertThat(only().note()).isNull();
+        for (String reason : java.util.List.of("RESERVE", "OUT", "DOUBTFUL", "QUESTIONABLE")) {
+            db.jdbc.update("UPDATE player_week_call SET reason = ?", reason);
+            assertThat(only().status()).hasToString(reason);
+            assertThat(only().note()).isNull();
+        }
+        db.jdbc.update("UPDATE player_week_call SET reason = 'LOW_USUAL', odds = NULL");
+        assertThat(only().status()).isNull();
+        assertThat(only().note()).isNotNull();
     }
 
     /** An empty week is one nobody has made calls for, and says so. */
@@ -223,11 +268,15 @@ class InjuryWeekTests {
     }
 
     private void day(String seenOn, String practice, String status) {
+        day(barkley, seenOn, practice, status);
+    }
+
+    private void day(long player, String seenOn, String practice, String status) {
         db.jdbc.update("""
                 INSERT INTO injury_day (season, week, player_id, seen_on, practice_status, report_status,
                                         practice_injury, seen_at)
                 VALUES (2026, 16, ?, ?::date, ?, ?, 'Knee', now())
-                """, barkley, seenOn, practice, status);
+                """, player, seenOn, practice, status);
     }
 
     private void rostered(long player, String seenOn, String percent) {

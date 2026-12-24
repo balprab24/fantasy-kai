@@ -31,11 +31,16 @@ public final class InjuryOdds {
         /** No game status yet: his last practice. */
         PRACTICE,
         /** Hurt, and no report says what he did: his team has not practiced yet, or he was hurt since it did. */
-        NO_PRACTICE
+        NO_PRACTICE,
+        /**
+         * Hurt, and under {@link InjuryRates#minUsual}, so the rates do not speak for him. He is listed
+         * because he is widely rostered. {@code InjuryCallJob} says this one, never {@link #call}.
+         */
+        LOW_USUAL
     }
 
     /**
-     * @param odds  null for {@link Reason#NO_PRACTICE}: too early to say is not a number
+     * @param odds  null for {@link Reason#NO_PRACTICE}, too early to say, and {@link Reason#LOW_USUAL}
      * @param cases how many past players that rests on; 0 where it is a rule and not a count
      */
     public record Call(Reason reason, Double odds, int cases) {}
@@ -71,12 +76,12 @@ public final class InjuryOdds {
         return of(Reason.PRACTICE, rates.forPart(part).after(last));
     }
 
-    /** What each kind of practice makes of his odds; null once a status or a list has settled them. */
+    /** What each kind of practice makes of his odds; null once a status or a list has settled them, or without any. */
     public static InjuryRates.Table afterPractice(InjuryRates rates, Reason reason, BodyPart part) {
         return switch (reason) {
             case PRACTICE, NO_PRACTICE -> rates.forPart(part);
             case QUESTIONABLE -> rates.questionable();
-            case RESERVE, OUT, DOUBTFUL, CLEARED -> null;
+            case RESERVE, OUT, DOUBTFUL, CLEARED, LOW_USUAL -> null;
         };
     }
 

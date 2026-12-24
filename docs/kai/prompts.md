@@ -144,7 +144,7 @@ Show me 1440 and 390. Then stop and wait for my OK.
 Read docs/kai/findings.md: "Lines and weather". Read docs/kai/plan.md: "How a number is built".
 
 Backend only, one PR:
-1. Migration V15: player_week_signal. One row per player, week and signal: line, weather, back, teammate. Store one multiplier on his stat line and the inputs behind it. Never points.
+1. Migration V16: player_week_signal. One row per player, week and signal: line, weather, back, teammate. Store one multiplier on his stat line and the inputs behind it. Never points.
 2. Points for a signal are the score after it minus the score before it, always in that order. Test that the parts add up to the total under all three presets and one custom ruleset with bonuses.
 3. Refit the effects on 2015 to 2024, choose on 2025, test once on 2026. Commit this bar first: no position gets worse, and players a signal touches improve by at least 2%. My run got 2.8%.
 4. Drop any signal worth less than a tenth of a point.
@@ -175,7 +175,7 @@ Read docs/kai/findings.md: "Defenses" and "Kickers".
 Two PRs.
 
 Backend:
-1. Migration V16: the kicker and defense stats and projection tables in plan.md. Backfill 2015 to 2026 from nflverse. Leave player_game_stats alone.
+1. Migration V17: the kicker and defense stats and projection tables in plan.md. Backfill 2015 to 2026 from nflverse. Leave player_game_stats alone.
 2. Read each league's Sleeper settings for kickers and defenses. Use Sleeper's defaults otherwise.
 3. Project raw stats: sacks, picks, fumbles, touchdowns and points allowed for defenses, kicks by distance for kickers. Score them on read. Take points allowed as a spread around what the opponent should score, so any tier table works.
 4. Backtest season by season from 2018. Commit this bar first: the best undrafted defense each week averages at least 8.5 from 2018 to 2025, and at least 1 point more than drafted ones in 2026.
@@ -195,7 +195,7 @@ Read docs/kai/findings.md: "Rookies".
 Two PRs.
 
 Backend:
-1. Migration V17: player_draft from nflverse's draft picks, and report_link.
+1. Migration V18: player_draft from nflverse's draft picks, and report_link.
 2. Compute open work on read: the share of last season's carries and targets that belonged to players no longer on the team.
 3. Recompute the starter odds by draft slot and the week-by-week curve. Freeze them as versioned JSON.
 4. GET /api/v1/rookies?season= returns this year's class week by week, the odds table, open work by team, and next year's class.
