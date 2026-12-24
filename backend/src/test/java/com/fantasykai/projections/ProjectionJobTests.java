@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.fantasykai.injuries.InjuryCallJob;
 import com.fantasykai.ingest.DailyPull;
 import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.ingest.IngestRunRecorder;
@@ -281,7 +282,7 @@ class ProjectionJobTests {
                 String.class, secondGame);
         String first = db.jdbc.queryForObject("SELECT nflverse_game_id FROM games WHERE season = 2026"
                 + " AND week = 4 AND home_team_id = ? AND away_team_id = ?", String.class, cin, bal);
-        DailyPull pull = new DailyPull(mock(IngestService.class), jobAt(FRIDAY),
+        DailyPull pull = new DailyPull(mock(IngestService.class), jobAt(FRIDAY), mock(InjuryCallJob.class),
                 new ProjectionProperties("weighted-average-v1", true), new IngestRunRecorder(db.jdbc),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),

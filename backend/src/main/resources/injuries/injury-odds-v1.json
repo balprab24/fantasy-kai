@@ -1,0 +1,432 @@
+{
+  "id" : "injury-odds-v1",
+  "seasons" : [ 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025 ],
+  "minUsual" : 7.0,
+  "shrinkage" : 40,
+  "all" : {
+    "full" : {
+      "cases" : 3634,
+      "played" : 3478,
+      "rate" : 0.9570720968629609
+    },
+    "limited" : {
+      "cases" : 2304,
+      "played" : 1673,
+      "rate" : 0.7261284722222222
+    },
+    "none" : {
+      "cases" : 1865,
+      "played" : 211,
+      "rate" : 0.1131367292225201
+    }
+  },
+  "parts" : {
+    "CONCUSSION" : {
+      "full" : {
+        "cases" : 146,
+        "played" : 131,
+        "rate" : 0.9101230315834324
+      },
+      "limited" : {
+        "cases" : 57,
+        "played" : 23,
+        "rate" : 0.5365478235967927
+      },
+      "none" : {
+        "cases" : 124,
+        "played" : 1,
+        "rate" : 0.033691885176224415
+      }
+    },
+    "NECK" : {
+      "full" : {
+        "cases" : 53,
+        "played" : 49,
+        "rate" : 0.938525633059338
+      },
+      "limited" : {
+        "cases" : 26,
+        "played" : 10,
+        "rate" : 0.5915930134680134
+      },
+      "none" : {
+        "cases" : 17,
+        "played" : 1,
+        "rate" : 0.09693805559475094
+      }
+    },
+    "SHOULDER" : {
+      "full" : {
+        "cases" : 419,
+        "played" : 409,
+        "rate" : 0.9744725138878397
+      },
+      "limited" : {
+        "cases" : 219,
+        "played" : 150,
+        "rate" : 0.6912939725439725
+      },
+      "none" : {
+        "cases" : 142,
+        "played" : 9,
+        "rate" : 0.07431576466429013
+      }
+    },
+    "CHEST" : {
+      "full" : {
+        "cases" : 76,
+        "played" : 74,
+        "rate" : 0.9679558954699865
+      },
+      "limited" : {
+        "cases" : 31,
+        "played" : 26,
+        "rate" : 0.7752836463223787
+      },
+      "none" : {
+        "cases" : 21,
+        "played" : 0,
+        "rate" : 0.07418801916230826
+      }
+    },
+    "RIBS" : {
+      "full" : {
+        "cases" : 100,
+        "played" : 98,
+        "rate" : 0.9734491705322745
+      },
+      "limited" : {
+        "cases" : 74,
+        "played" : 47,
+        "rate" : 0.6670626218323586
+      },
+      "none" : {
+        "cases" : 58,
+        "played" : 3,
+        "rate" : 0.0767905017234776
+      }
+    },
+    "ABDOMEN" : {
+      "full" : {
+        "cases" : 38,
+        "played" : 37,
+        "rate" : 0.9651651778784415
+      },
+      "limited" : {
+        "cases" : 36,
+        "played" : 26,
+        "rate" : 0.7242781432748537
+      },
+      "none" : {
+        "cases" : 28,
+        "played" : 1,
+        "rate" : 0.08125689954265888
+      }
+    },
+    "BACK" : {
+      "full" : {
+        "cases" : 127,
+        "played" : 116,
+        "rate" : 0.9238496040390325
+      },
+      "limited" : {
+        "cases" : 53,
+        "played" : 46,
+        "rate" : 0.8069369772998805
+      },
+      "none" : {
+        "cases" : 53,
+        "played" : 11,
+        "rate" : 0.1669405286978581
+      }
+    },
+    "ELBOW" : {
+      "full" : {
+        "cases" : 67,
+        "played" : 60,
+        "rate" : 0.9185316249954993
+      },
+      "limited" : {
+        "cases" : 21,
+        "played" : 11,
+        "rate" : 0.6564776867030965
+      },
+      "none" : {
+        "cases" : 15,
+        "played" : 2,
+        "rate" : 0.11864489398001461
+      }
+    },
+    "HAND" : {
+      "full" : {
+        "cases" : 285,
+        "played" : 274,
+        "rate" : 0.9608704119215953
+      },
+      "limited" : {
+        "cases" : 87,
+        "played" : 60,
+        "rate" : 0.7011428258967629
+      },
+      "none" : {
+        "cases" : 70,
+        "played" : 3,
+        "rate" : 0.0684133560809164
+      }
+    },
+    "HIP" : {
+      "full" : {
+        "cases" : 181,
+        "played" : 176,
+        "rate" : 0.9696058093869613
+      },
+      "limited" : {
+        "cases" : 97,
+        "played" : 80,
+        "rate" : 0.7959499188969992
+      },
+      "none" : {
+        "cases" : 55,
+        "played" : 7,
+        "rate" : 0.12132072809369267
+      }
+    },
+    "GROIN" : {
+      "full" : {
+        "cases" : 107,
+        "played" : 105,
+        "rate" : 0.9747134957450233
+      },
+      "limited" : {
+        "cases" : 100,
+        "played" : 79,
+        "rate" : 0.7717509920634921
+      },
+      "none" : {
+        "cases" : 56,
+        "played" : 12,
+        "rate" : 0.17214030384271672
+      }
+    },
+    "HAMSTRING" : {
+      "full" : {
+        "cases" : 255,
+        "played" : 245,
+        "rate" : 0.9602809622865033
+      },
+      "limited" : {
+        "cases" : 314,
+        "played" : 214,
+        "rate" : 0.6865681889516635
+      },
+      "none" : {
+        "cases" : 261,
+        "played" : 15,
+        "rate" : 0.06486866833521862
+      }
+    },
+    "QUAD" : {
+      "full" : {
+        "cases" : 108,
+        "played" : 104,
+        "rate" : 0.9613708369899894
+      },
+      "limited" : {
+        "cases" : 80,
+        "played" : 59,
+        "rate" : 0.7337094907407408
+      },
+      "none" : {
+        "cases" : 48,
+        "played" : 5,
+        "rate" : 0.10824396782841822
+      }
+    },
+    "KNEE" : {
+      "full" : {
+        "cases" : 630,
+        "played" : 606,
+        "rate" : 0.9616162445888335
+      },
+      "limited" : {
+        "cases" : 371,
+        "played" : 264,
+        "rate" : 0.7130052041092187
+      },
+      "none" : {
+        "cases" : 316,
+        "played" : 36,
+        "rate" : 0.11383558755309214
+      }
+    },
+    "CALF" : {
+      "full" : {
+        "cases" : 102,
+        "played" : 97,
+        "rate" : 0.9526963653135101
+      },
+      "limited" : {
+        "cases" : 79,
+        "played" : 68,
+        "rate" : 0.8155053688141923
+      },
+      "none" : {
+        "cases" : 79,
+        "played" : 10,
+        "rate" : 0.12206276612521684
+      }
+    },
+    "ACHILLES" : {
+      "full" : {
+        "cases" : 10,
+        "played" : 8,
+        "rate" : 0.9256576774903686
+      },
+      "limited" : {
+        "cases" : 21,
+        "played" : 12,
+        "rate" : 0.6728711293260473
+      },
+      "none" : {
+        "cases" : 5,
+        "played" : 2,
+        "rate" : 0.14501042597557343
+      }
+    },
+    "ANKLE" : {
+      "full" : {
+        "cases" : 496,
+        "played" : 483,
+        "rate" : 0.9725426937957434
+      },
+      "limited" : {
+        "cases" : 379,
+        "played" : 291,
+        "rate" : 0.7638308804030761
+      },
+      "none" : {
+        "cases" : 275,
+        "played" : 32,
+        "rate" : 0.11595387037746288
+      }
+    },
+    "FOOT" : {
+      "full" : {
+        "cases" : 282,
+        "played" : 274,
+        "rate" : 0.9698226207283182
+      },
+      "limited" : {
+        "cases" : 223,
+        "played" : 178,
+        "rate" : 0.7872438741022391
+      },
+      "none" : {
+        "cases" : 178,
+        "played" : 24,
+        "rate" : 0.13085077600413214
+      }
+    },
+    "ILLNESS" : {
+      "full" : {
+        "cases" : 119,
+        "played" : 108,
+        "rate" : 0.9200181375755876
+      },
+      "limited" : {
+        "cases" : 29,
+        "played" : 25,
+        "rate" : 0.7832628824476651
+      },
+      "none" : {
+        "cases" : 58,
+        "played" : 37,
+        "rate" : 0.4237292772336817
+      }
+    },
+    "REST" : {
+      "full" : {
+        "cases" : 215,
+        "played" : 213,
+        "rate" : 0.9906976744186047
+      },
+      "limited" : {
+        "cases" : 88,
+        "played" : 83,
+        "rate" : 0.9431818181818182
+      },
+      "none" : {
+        "cases" : 174,
+        "played" : 171,
+        "rate" : 0.9827586206896551
+      }
+    },
+    "NOT_INJURY" : {
+      "full" : {
+        "cases" : 322,
+        "played" : 314,
+        "rate" : 0.9751552795031055
+      },
+      "limited" : {
+        "cases" : 19,
+        "played" : 16,
+        "rate" : 0.8421052631578947
+      },
+      "none" : {
+        "cases" : 141,
+        "played" : 96,
+        "rate" : 0.6808510638297872
+      }
+    }
+  },
+  "questionable" : {
+    "full" : {
+      "cases" : 349,
+      "played" : 312,
+      "rate" : 0.8939828080229226
+    },
+    "limited" : {
+      "cases" : 1499,
+      "played" : 1079,
+      "rate" : 0.7198132088058706
+    },
+    "none" : {
+      "cases" : 340,
+      "played" : 167,
+      "rate" : 0.49117647058823527
+    }
+  },
+  "cleared" : {
+    "cases" : 4411,
+    "played" : 4294,
+    "rate" : 0.9734754024030832
+  },
+  "doubtful" : {
+    "cases" : 277,
+    "played" : 3,
+    "rate" : 0.010830324909747292
+  },
+  "questionableMultiplier" : 0.8562104528433451,
+  "nextMan" : {
+    "QB" : {
+      "start" : 1.7990045030544823,
+      "his" : 0.445747170699494,
+      "starter" : 0.4651495623385609
+    },
+    "RB" : {
+      "start" : 1.6547878209850926,
+      "his" : 0.9580542724817342,
+      "starter" : 0.18237850078048062
+    },
+    "TE" : {
+      "start" : 1.8620287157328836,
+      "his" : 0.6817073239925573,
+      "starter" : 0.120130098918621
+    },
+    "WR" : {
+      "start" : 2.769985268701771,
+      "his" : 0.6731952709520754,
+      "starter" : -0.001805699415135147
+    }
+  }
+}
