@@ -33,7 +33,12 @@ const nextConfig: NextConfig = {
   // it for anything working in frontend/, which is the opposite of useful.
   agentRules: false,
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // The map's pictures: a file in public/ is otherwise asked about again on every visit. A
+      // picture drawn again needs a new name, or a returning visitor keeps the old one for 30 days.
+      { source: "/map/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
+    ];
   },
 };
 

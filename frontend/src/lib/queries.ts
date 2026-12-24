@@ -6,6 +6,7 @@ import { loadWeekBoard, type WeekBoard } from "./weekBoard";
 import type {
   CareerResponse,
   GamelogResponse,
+  GameWeek,
   Page,
   PlayerDetail,
   Position,
@@ -132,6 +133,11 @@ export function useWeekBoard(profileId: number | null, position: Position | null
     placeholderData: keepPreviousData,
     gcTime: 30 * 60_000,
   });
+}
+
+/** The week being played: every game, its line and its latest forecast, for `/games`. */
+export function useGameWeek() {
+  return useQuery({ queryKey: ["games"], queryFn: () => api<GameWeek>("/api/v1/games") });
 }
 
 export function usePlayer(id: number) {

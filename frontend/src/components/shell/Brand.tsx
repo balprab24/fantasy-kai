@@ -20,7 +20,7 @@ export function Brand({ href = "/", large = false }: { href?: string; large?: bo
     <Link
       href={href}
       aria-label="Fantasy Kai home"
-      className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 leading-none font-[620] tracking-[-0.02em] whitespace-nowrap transition-colors [font-stretch:118%] hover:text-lit text-[17px] ${large ? "md:text-[20px]" : "md:text-[18px]"}`}
+      className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 leading-none font-[620] tracking-[-0.02em] whitespace-nowrap hover:transition-colors [font-stretch:118%] hover:text-lit text-[17px] ${large ? "md:text-[20px]" : "md:text-[18px]"}`}
     >
       <svg aria-hidden viewBox="0 0 37.2 10" className="block h-[0.62em] w-[2.3em] flex-none">
         {LAMPS.map((lamp) => (

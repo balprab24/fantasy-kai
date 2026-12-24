@@ -25,7 +25,7 @@ export function TabBar() {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`flex h-[63px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12.5px] leading-none whitespace-nowrap ${active ? "font-[620]" : "text-mute"}`}
+            className={`flex h-[63px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12.5px] leading-none whitespace-nowrap focus-visible:-outline-offset-2 ${active ? "font-[620]" : "text-mute"}`}
           >
             <Icon name={item.icon} size={23} className={active ? "text-lit" : ""} />
             {item.label}

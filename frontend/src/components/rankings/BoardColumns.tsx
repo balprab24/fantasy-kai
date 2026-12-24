@@ -1,7 +1,7 @@
 /** Both header and body use this grid so horizontal scrolling keeps labels aligned. */
 export const COL = {
   // Pinned while the table scrolls sideways (below lg). Solid, so nothing shows through.
-  rank: "sticky left-0 z-[3] bg-night text-left",
+  rank: "max-lg:sticky max-lg:left-0 max-lg:z-[3] max-lg:bg-night text-left",
   // Pinned beside the rank below lg, where the table scrolls: scrolling to the weeks still shows
   // whose they are. Not from lg: a sticky cell becomes the containing block of the name link's
   // row-wide ::after, shrinking the click target from the row to this cell.

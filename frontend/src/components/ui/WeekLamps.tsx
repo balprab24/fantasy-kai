@@ -15,7 +15,7 @@ const WORDS = { out: "Out", bye: "Bye", none: "No game" } as const;
 export function WeekLamps({ weeks, hue, label }: { weeks: readonly LampWeek[]; hue: string; label: string }) {
   const full = fullLight(weeks.flatMap((w) => (w.state === "played" ? [w.points] : [])));
   return (
-    <div role="region" aria-label={`${label}, scroll sideways for more weeks`} tabIndex={0} className="relative -mx-5 overflow-x-auto px-3.5 md:mx-0 md:px-0">
+    <div role="region" aria-label={`${label}, scroll sideways for more weeks`} tabIndex={0} className="relative -mx-5 overflow-x-auto focus-visible:-outline-offset-2 px-3.5 md:mx-0 md:px-0">
       <ol aria-label={label} className="flex min-w-full" style={{ "--hue": hue } as CSSProperties}>
         {weeks.map((w) => (
           <li

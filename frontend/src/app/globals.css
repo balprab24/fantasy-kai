@@ -49,6 +49,7 @@
   --color-bar: #283630; /* the line under the header and over the phone's tabs */
   --color-seam: #2b3a33; /* a line inside a panel */
   --color-track: #17211d; /* the empty part of a beam */
+  --color-beam: #e9cda0; /* a team's beam: points that are no one player's */
   --color-dash: #61736a; /* a beam's lost end */
   --color-dim: #6d7d74; /* a beam that is there to compare with */
   --color-ring: #5f7268; /* a lamp that is out */
@@ -149,6 +150,14 @@
   padding-inline: clamp(20px, 4.45vw, 64px);
 }
 
+/* The landing page's own, a little wider on a large screen. */
+@utility landing-width {
+  box-sizing: border-box;
+  max-width: calc(clamp(1312px, 80vw, 1700px) + 128px);
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4.45vw, 64px);
+}
+
 /* ---- Lamps ------------------------------------------------------------------
    Rings are drawn with a radial gradient: Firefox drops an inset shadow this thin. */
 @utility lamp {
@@ -224,9 +233,13 @@ a {
   text-decoration-thickness: 1px;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-lit);
-  outline-offset: 3px;
+/* In a layer so a `focus-visible:` utility can move the ring inside a box that would clip it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-lit);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
 }
 
 /* A name whose link is the whole row it sits in: the row is what a click opens, so the row is what
@@ -237,6 +250,13 @@ a {
   inset: 0;
 }
 
+/* A table's figures reach its edges, so there the row is 8px wider than its text on both sides. */
+@media (width >= 64rem) {
+  tr .covers-row::after {
+    inset-inline: -8px;
+  }
+}
+
 .covers-row:focus-visible {
   outline: none;
 }
@@ -244,6 +264,7 @@ a {
 .covers-row:focus-visible::after {
   outline: 2px solid var(--color-lit);
   outline-offset: -2px;
+  border-radius: 6px;
 }
 
 /* ---- Motion ------------------------------------------------------------------

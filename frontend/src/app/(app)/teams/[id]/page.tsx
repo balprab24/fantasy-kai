@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
 import {
@@ -47,8 +47,9 @@ const TYPE: Record<League["leagueType"], string> = {
  * own points are not stored; the ones here are ours, computed on read from the
  * league's ruleset (plan S2).
  */
-export default function LeaguePage() {
-  const { id } = useParams<{ id: string }>();
+export default function LeaguePage({ params }: { params: Promise<{ id: string }> }) {
+  // Not useParams(): with a player open over this page the URL is his, and it would answer with his id.
+  const { id } = use(params);
   const router = useRouter();
   const queryClient = useQueryClient();
   const profiles = useProfiles();
@@ -97,7 +98,7 @@ export default function LeaguePage() {
 
   return (
     <div className="page-width md:pt-4">
-      <Link href="/teams" className="-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft transition-colors hover:text-lit">
+      <Link href="/teams" className="-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft hover:transition-colors hover:text-lit">
         <Icon name="chevronLeft" size={18} />
         My Teams
       </Link>
@@ -497,7 +498,7 @@ function SpotName({ spot, season, profileId }: { spot: RosterSpot; season: numbe
     return (
       <Link
         href={`/players/${spot.playerId}?season=${season}&profileId=${profileId ?? ""}`}
-        className="type-name -my-[11px] max-w-full truncate py-[11px] transition-colors hover:text-lit"
+        className="type-name -my-[11px] max-w-full truncate py-[11px] hover:transition-colors hover:text-lit"
       >
         {spotName(spot)}
       </Link>

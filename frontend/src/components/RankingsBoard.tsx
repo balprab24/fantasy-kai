@@ -253,7 +253,8 @@ export function RankingsBoard({
             role="region"
             aria-label="Player rankings, scroll horizontally for more columns"
             tabIndex={0}
-            className="relative overflow-x-auto"
+            // The 8px either side is for the ring of a focused row, clear of its first and last figures.
+            className="relative -mx-2 overflow-x-auto px-2 focus-visible:-outline-offset-2"
             onScroll={(event) => {
               if (labels.current) labels.current.scrollLeft = event.currentTarget.scrollLeft;
             }}
@@ -326,7 +327,7 @@ function MoversStrip({
         href={hrefFor(m.playerId)}
         scroll={false}
         onClick={() => onOpen(m.playerId)}
-        className="flex min-h-11 min-w-0 items-center gap-3 transition-colors hover:text-lit"
+        className="flex min-h-11 min-w-0 items-center gap-3 hover:transition-colors hover:text-lit"
       >
         <span className="w-12 shrink-0">
           <Movement delta={m.delta} baseline={0} />
@@ -343,7 +344,7 @@ function MoversStrip({
   );
   return (
     <details aria-label="Biggest moves" className="group/moves mb-6 border-y border-line">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-[15.5px] text-soft transition-colors hover:text-lit [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-[15.5px] text-soft hover:transition-colors hover:text-lit [&::-webkit-details-marker]:hidden">
         <Icon name="chevronDown" size={14} className="transition-transform group-open/moves:rotate-180" />
         The scoring changed. See who moved most
       </summary>

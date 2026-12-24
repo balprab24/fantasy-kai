@@ -16,7 +16,7 @@ import { PRIMARY_NAV, isActive } from "./nav";
 export function TopNav() {
   const pathname = usePathname();
   return (
-    <header className="border-bar md:border-b">
+    <header className="relative z-[5] border-bar md:border-b">
       <div className="page-width flex h-14 items-center gap-[clamp(18px,2.4vw,40px)] md:h-16">
         <Brand href="/rankings" />
         <nav aria-label="Main" className="hidden gap-[clamp(13px,1.65vw,26px)] md:flex">
@@ -27,7 +27,7 @@ export function TopNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative py-5 text-[15.5px] leading-6 whitespace-nowrap transition-colors hover:text-lit ${active ? "font-semibold" : "text-soft"}`}
+                className={`relative py-5 text-[15.5px] leading-6 whitespace-nowrap hover:transition-colors hover:text-lit ${active ? "font-semibold" : "text-soft"}`}
               >
                 {item.label}
                 {active && <span aria-hidden className="absolute bottom-[9px] left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}

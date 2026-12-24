@@ -80,7 +80,7 @@ export function ScoringCompare({
                   type="button"
                   onClick={() => onSelect(profile.id)}
                   aria-pressed={chosen}
-                  className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 py-3.5 text-left transition-colors focus-visible:-outline-offset-2 max-md:-mx-5 max-md:w-[calc(100%+2.5rem)] max-md:px-5 md:min-h-[68px] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_4.25rem_4.5rem_3.5rem] md:rounded-row md:px-4 md:py-2 ${
+                  className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 py-3.5 text-left hover:transition-colors focus-visible:-outline-offset-2 max-md:-mx-5 max-md:w-[calc(100%+2.5rem)] max-md:px-5 md:min-h-[68px] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_4.25rem_4.5rem_3.5rem] md:rounded-row md:px-4 md:py-2 ${
                     chosen ? "bg-board" : "hover:bg-hover"
                   }`}
                 >
@@ -89,7 +89,9 @@ export function ScoringCompare({
                     <span className="block truncate type-small text-mute">{profileCaption(profile)}</span>
                   </span>
                   <Beam
-                    value={s?.points ?? 0}
+                    // Dark until every ruleset has answered: the longest beam sets the scale, and beams
+                    // that arrive one by one would keep resizing the others.
+                    value={anyLoading ? 0 : (s?.points ?? 0)}
                     max={max}
                     hue={chosen ? positionHue(position) : "var(--color-dim)"}
                     className="col-span-2 row-start-2 h-2.5 md:col-span-1 md:col-start-2 md:row-start-1"
@@ -161,7 +163,7 @@ export function ScoringCompare({
               </thead>
               <tbody>
                 {weeks.map((w) => (
-                  <tr key={w.week} className="group [&>td]:h-11 [&>td]:border-b [&>td]:border-line [&>td]:px-3 [&>td]:transition-colors hover:[&>td]:bg-hover">
+                  <tr key={w.week} className="group [&>td]:h-11 [&>td]:border-b [&>td]:border-line [&>td]:px-3 hover:[&>td]:transition-colors hover:[&>td]:bg-hover">
                     <td className="sticky left-0 z-[1] bg-night text-mute group-hover:bg-hover md:pl-0">{w.week}</td>
                     <td className="whitespace-nowrap text-soft">{matchup(w.opponent, w.home)}</td>
                     {ready.map((r) => {

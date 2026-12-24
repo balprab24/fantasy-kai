@@ -1,35 +1,7 @@
 /**
- * The landing page's sections, and where signing in sends you afterwards.
- * Pure: no React and no browser, so `tests/lib.test.ts` can load it.
+ * Where signing in sends you afterwards. Pure: no React and no browser, so `tests/lib.test.ts` can
+ * load it.
  */
-
-export interface LandingSection {
-  /** The element id, and so the `#fragment` the header links to. */
-  id: string;
-  /** What the header calls it. */
-  label: string;
-}
-
-/**
- * One list, read by the header's links and by the page's sections alike, so a
- * link cannot point at a section that is not there. The order is the page's.
- * Only what is built: what is coming has a section, not a place in the header.
- */
-export const LANDING_SECTIONS: readonly LandingSection[] = [
-  { id: "rankings", label: "Rankings" },
-  { id: "scoring", label: "Scoring" },
-  { id: "players", label: "Players" },
-];
-
-/**
- * The page's own asks: the hero's "Join the Kai" and the closing section.
- * While either is on screen the header's join stays an outline, so one lit
- * action is in view at a time. Here and not in the header: a constant
- * exported from a "use client" module reaches a server component as a client
- * reference, not as the string.
- */
-export const HERO_JOIN_ID = "hero-join";
-export const CLOSING_ID = "join";
 
 /** Where a member lands when there is nowhere better to send them. */
 export const HOME_FOR_MEMBERS = "/rankings";

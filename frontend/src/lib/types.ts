@@ -434,3 +434,53 @@ export interface ProjectionBoard {
   excluded: ProjectionExcluded;
   page: Page<ProjectionRow>;
 }
+
+// ---- Games: `GET /api/v1/games` (GameController) ------------------------------------------------
+
+export interface GameSide {
+  /** nflverse's abbreviation. */
+  team: string;
+  /** The points the betting line expects of them, unrounded; null until there is a line. */
+  expected: number | null;
+  /** The final score; null until it is played. */
+  score: number | null;
+  /**
+   * The healthy one highest on Sleeper's depth chart before the game; null when the chart does not
+   * say. He may have no projection: a first start has no games to project from.
+   */
+  quarterback: { playerId: number; name: string } | null;
+}
+
+export interface GameForecast {
+  /** Fahrenheit, mph and percent, each null when weather.gov did not give it. */
+  temp: number | null;
+  wind: number | null;
+  rainChance: number | null;
+  shortText: string | null;
+  issuedAt: string;
+}
+
+export interface Game {
+  id: number;
+  /** ISO-8601 instant in UTC; null when the schedule has no time yet. */
+  kickoff: string | null;
+  away: GameSide;
+  home: GameSide;
+  /** Points the home team is favoured by; negative when the visitors are. */
+  spreadLine: number | null;
+  totalLine: number | null;
+  /** Null for a game abroad, whatever stadium it is filed under. */
+  stadium: { id: string; name: string } | null;
+  abroad: boolean;
+  /** RETRACTABLE is a roof that moves and is not known open or closed yet. */
+  roof: "OUTDOORS" | "INDOORS" | "RETRACTABLE" | null;
+  /** Only for a game that is outdoors: no other game's weather counts. */
+  forecast: GameForecast | null;
+}
+
+export interface GameWeek {
+  season: number;
+  /** Null when the season has no week left to play. */
+  week: number | null;
+  games: Game[];
+}

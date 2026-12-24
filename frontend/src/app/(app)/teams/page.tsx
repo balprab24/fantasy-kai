@@ -106,7 +106,7 @@ export default function TeamsPage() {
                 <li key={league.id} className="border-b border-line">
                   <Link
                     href={`/teams/${league.id}`}
-                    className="-mx-3 flex min-h-[72px] items-center justify-between gap-6 rounded-row px-3 py-2.5 transition-colors hover:bg-hover active:bg-board"
+                    className="-mx-3 flex min-h-[72px] items-center justify-between gap-6 rounded-row px-3 py-2.5 hover:transition-colors hover:bg-hover active:bg-board"
                   >
                     <span className="min-w-0">
                       <span className="type-name block truncate">{league.name}</span>

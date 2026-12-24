@@ -73,7 +73,7 @@ export function Tabs<K extends string>({
               else return;
               e.preventDefault();
             }}
-            className={`relative flex h-12 shrink-0 items-center gap-2 px-3 text-[15.5px] whitespace-nowrap transition-colors first:pl-0 ${
+            className={`relative flex h-12 shrink-0 items-center gap-2 px-3 text-[15.5px] whitespace-nowrap hover:transition-colors first:pl-0 ${
               selected ? "font-semibold" : "text-soft hover:text-lit"
             }`}
           >

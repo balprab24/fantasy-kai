@@ -7,25 +7,13 @@
 import { strict as assert } from "node:assert";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import {
-  FOLLOWED,
-  FOLLOWED_SEASON,
-  HERO_SEASON,
-  HERO_THROUGH_WEEK,
-  MIXER_BOARDS,
-  RECEIPT_GAME,
-  type CatchRate,
-  type MixKey,
-} from "../src/components/landing/heroData.ts";
+import { HERO_BOARD, HERO_GAMES, HERO_SEASON, HERO_THROUGH_WEEK } from "../src/components/landing/heroData.ts";
 import { STARTERS, assignTiers, band, bandFor, formatPoints, starterWeeks, toBoardRows } from "../src/lib/board.ts";
 import { boardSearch, parseBoardParams } from "../src/lib/boardParams.ts";
 import { neighbours } from "../src/lib/boardSequence.ts";
 import { biggestMovers } from "../src/lib/movers.ts";
 import { apiOriginOf, contentSecurityPolicy } from "../src/lib/csp.ts";
-import { LANDING_SECTIONS, safeNext } from "../src/lib/landing.ts";
-import { CATCH_RATES, PASS_TDS, castOf, describeMix, formatRate, mixKey, slotOn } from "../src/lib/mixer.ts";
-import { presetRates, priceLine } from "../src/lib/receipt.ts";
-import { SHEET, sheetRows, sheetValue } from "../src/lib/rulesSheet.ts";
+import { safeNext } from "../src/lib/landing.ts";
 import {
   MEMBER_HINT_MAX_AGE,
   clearedMemberHintCookie,
@@ -443,14 +431,6 @@ describe("safeNext", () => {
   });
 });
 
-describe("landing sections", () => {
-  it("have unique ids that are safe as a #fragment", () => {
-    const ids = LANDING_SECTIONS.map((s) => s.id);
-    assert.equal(new Set(ids).size, ids.length);
-    for (const id of ids) assert.match(id, /^[a-z][a-z0-9-]*$/);
-  });
-});
-
 describe("contentSecurityPolicy", () => {
   // One directive's sources, or null when the directive is absent.
   const directive = (policy: string, name: string) =>
@@ -594,210 +574,50 @@ describe("text colours are used at full strength", () => {
   });
 });
 
-describe("the landing's captures (heroData.ts)", () => {
-  const keys = Object.keys(MIXER_BOARDS) as MixKey[];
-  const byId = (k: MixKey) => new Map(MIXER_BOARDS[k].map((r) => [r.playerId, r]));
-
-  it("holds all six boards, each ranks 1 to 60 with no gaps, and no likeness anywhere", () => {
-    assert.deepEqual(
-      keys.sort(),
-      CATCH_RATES.flatMap((c) => PASS_TDS.map((t) => mixKey(c, t))).sort(),
-    );
-    for (const k of keys) {
-      assert.deepEqual(MIXER_BOARDS[k].map((r) => r.rank), Array.from({ length: 60 }, (_, i) => i + 1), k);
-      assert.ok(MIXER_BOARDS[k].every((r) => r.espnId === null), `${k} carries an espnId`);
-    }
+describe("the public pages' captures (heroData.ts)", () => {
+  it("rank 1 to 60 with no gaps, and carry nobody's likeness", () => {
+    assert.deepEqual(HERO_BOARD.map((r) => r.rank), Array.from({ length: 60 }, (_, i) => i + 1));
+    assert.ok(HERO_BOARD.every((r) => r.espnId === null));
   });
 
-  it("is one set of stat lines scored six ways: a catch's worth is linear, a passing TD's is 2 a touchdown", () => {
-    // For anyone on all three boards of a touchdown rate, each half point a
-    // catch adds the same amount: his receptions over two. A capture mixed up
-    // with another season, or one board from a different day, breaks this.
-    for (const td of PASS_TDS) {
-      const [zero, half, full] = CATCH_RATES.map((c) => byId(mixKey(c, td)));
-      let checked = 0;
-      for (const [id, h] of half) {
-        const z = zero.get(id);
-        const f = full.get(id);
-        if (!z || !f) continue;
-        assert.ok(Math.abs(f.points - h.points - (h.points - z.points)) < 0.011, `${h.name} under ${td}-pt TDs`);
-        assert.ok(f.points >= h.points && h.points >= z.points, h.name);
-        checked++;
-      }
-      assert.ok(checked >= 30, `only ${checked} players on all three ${td}-pt boards`);
-    }
-    // A 6-point passing TD adds 2 per touchdown and changes nothing for a player who threw none.
-    for (const c of CATCH_RATES) {
-      const four = byId(mixKey(c, 4));
-      for (const [id, six] of byId(mixKey(c, 6))) {
-        const f = four.get(id);
-        if (!f) continue;
-        const gained = six.points - f.points;
-        assert.ok(gained >= -0.001 && Math.abs(gained / 2 - Math.round(gained / 2)) < 0.006, `${six.name}: +${gained}`);
-        if (six.position !== "QB") assert.ok(gained < 4.01, `${six.name} gained ${gained} without being a quarterback`);
-      }
-    }
+  // One short after a bye, and one more from Friday to Monday, when only some have played the last week.
+  it("name a week the board can reach: nobody has played more games than it has weeks", () => {
+    const most = Math.max(...HERO_BOARD.map((r) => r.gamesPlayed));
+    assert.ok(most <= HERO_THROUGH_WEEK && HERO_THROUGH_WEEK - most <= 2, `${most} games through Week ${HERO_THROUGH_WEEK}`);
   });
 
-  it("says the week it runs through, read off the rows", () => {
-    const most = Math.max(...keys.flatMap((k) => MIXER_BOARDS[k].map((r) => r.gamesPlayed)));
-    assert.equal(HERO_THROUGH_WEEK, most);
-    assert.ok(HERO_SEASON >= 2026);
-  });
-
-  it("follows a player who is on the Half PPR board, with the same season the board gives him", () => {
-    const row = byId("0.5|4").get(FOLLOWED.id);
-    assert.ok(row, `${FOLLOWED.name} is not on the Half PPR board`);
-    assert.equal(FOLLOWED_SEASON.season, HERO_SEASON);
-    assert.equal(FOLLOWED_SEASON.points, row.points);
-    assert.equal(FOLLOWED_SEASON.gamesPlayed, row.gamesPlayed);
-    assert.equal(FOLLOWED.position, row.position);
-  });
-
-  it("charts weeks that add up to the season the board ranks him by", () => {
-    // The showcase's chart and its season figures are one capture: a week
-    // missing or doubled would show a total the bars do not add up to.
-    const weeks = FOLLOWED_SEASON.weeks;
-    assert.equal(weeks.length, FOLLOWED_SEASON.gamesPlayed);
-    assert.equal(new Set(weeks.map((w) => w.week)).size, weeks.length, "a week is repeated");
-    const sum = weeks.reduce((t, w) => t + w.points, 0);
-    // Each week is rounded to 0.1 at the API boundary; the season is rounded once.
-    assert.ok(Math.abs(sum - FOLLOWED_SEASON.points) <= 0.05 * weeks.length, `${sum} vs ${FOLLOWED_SEASON.points}`);
-  });
-
-  it("prices the receipt's game into the API's own points under every preset", () => {
-    for (const c of CATCH_RATES as readonly CatchRate[]) {
-      const { total, lines } = priceLine(RECEIPT_GAME.stats, presetRates(c));
-      assert.ok(Math.abs(total - RECEIPT_GAME.points[c]) < 0.05, `${c} a catch: ${total} vs ${RECEIPT_GAME.points[c]}`);
-      assert.ok(lines.some((l) => l.stat === "rec"), "the receipt's game has no catch");
-    }
-    const week = FOLLOWED_SEASON.weeks.find((w) => w.week === RECEIPT_GAME.week);
-    assert.equal(week?.points, RECEIPT_GAME.points[0.5], "the receipt's game is not the career's week");
-  });
-
-  it("copies V3's three presets exactly, and they differ in one rate: a catch", () => {
-    const sql = readFileSync(
-      new URL("../../backend/src/main/resources/db/migration/V3__seed_scoring_presets.sql", import.meta.url),
-      "utf8",
-    );
-    const seeded = new Map(
-      [...sql.matchAll(/\(NULL, '([^']+)', TRUE, '(\{[\s\S]*?\})'::jsonb\)/g)].map((m) => [m[1], JSON.parse(m[2])]),
-    );
-    const source = { 0: "Standard", 0.5: "Half PPR", 1: "Full PPR" } as const;
-    for (const c of CATCH_RATES) {
-      const rules = seeded.get(source[c]);
-      assert.ok(rules, `${source[c]} is not in V3`);
-      assert.equal(rules.position_overrides, undefined, `${source[c]} has overrides`);
-      assert.deepEqual(presetRates(c), rules.base, source[c]);
+  it("show the week being played, every game with a line and a stadium lit or a reason not to be", () => {
+    assert.equal(HERO_GAMES.season, HERO_SEASON);
+    // The week after the board's until Thursday's game is counted, then the same one. The board stops at 18.
+    const through: number = HERO_THROUGH_WEEK;
+    const ahead = HERO_GAMES.week! - through;
+    assert.ok(ahead === 0 || ahead === 1 || (ahead > 1 && through === 18), `Week ${HERO_GAMES.week} over a board through ${through}`);
+    assert.ok(HERO_GAMES.games.length > 0);
+    for (const g of HERO_GAMES.games) {
+      assert.ok(g.totalLine !== null && g.spreadLine !== null, `game ${g.id} has no line`);
+      // The API's own arithmetic: the two teams' points are the total, and their difference is the line.
+      assert.equal(g.home.expected! + g.away.expected!, g.totalLine);
+      assert.equal(g.home.expected! - g.away.expected!, g.spreadLine);
+      assert.ok(g.abroad || g.stadium !== null, `game ${g.id} is nowhere`);
     }
   });
 });
 
-describe("the board's derivations, on real boards", () => {
-  for (const k of ["0|4", "0.5|4", "1|6"] as MixKey[]) {
-    it(`tiers the ${k} board by natural breaks: contiguous, at most five, never through a tie`, () => {
-      const rows = toBoardRows(MIXER_BOARDS[k]);
-      const { tiers, rest } = assignTiers(rows);
-      assert.ok(tiers.length >= 2 && tiers.length <= 5, `${tiers.length} tiers`);
-      assert.deepEqual(tiers.flatMap((t) => t.rows.map((r) => r.rank)), Array.from({ length: 60 }, (_, i) => i + 1));
-      assert.equal(rest.length, 0);
-      for (let i = 1; i < tiers.length; i++) {
-        assert.notEqual(tiers[i - 1].low, tiers[i].high, `a break through a tie between ${tiers[i - 1].letter} and ${tiers[i].letter}`);
-        assert.ok(tiers[i - 1].low > tiers[i].high);
-      }
-    });
-  }
+describe("the board's derivations, on a real board", () => {
+  it("tiers by natural breaks: contiguous, at most five, never through a tie", () => {
+    const { tiers, rest } = assignTiers(toBoardRows(HERO_BOARD));
+    assert.ok(tiers.length >= 2 && tiers.length <= 5, `${tiers.length} tiers`);
+    assert.deepEqual(tiers.flatMap((t) => t.rows.map((r) => r.rank)), Array.from({ length: 60 }, (_, i) => i + 1));
+    assert.equal(rest.length, 0);
+    for (let i = 1; i < tiers.length; i++) assert.ok(tiers[i - 1].low > tiers[i].high);
+  });
 
   it("counts positional ranks from rank 1, and refuses to on a board that does not start there", () => {
-    const rows = toBoardRows(MIXER_BOARDS["0.5|4"]);
-    const firstWr = rows.find((r) => r.position === "WR")!;
-    assert.equal(firstWr.posRank, 1);
+    const rows = toBoardRows(HERO_BOARD);
+    assert.equal(rows.find((r) => r.position === "WR")!.posRank, 1);
     const qbs = rows.filter((r) => r.position === "QB").map((r) => r.posRank);
     assert.deepEqual(qbs, qbs.map((_, i) => i + 1));
-    assert.ok(toBoardRows(MIXER_BOARDS["0.5|4"].slice(5)).every((r) => r.posRank === null));
-  });
-});
-
-describe("the rule mixer", () => {
-  const board = [1, 2, 3, 4].map((rank) => ({ playerId: rank * 10, rank }));
-
-  it("stands a player in his slot inside the top, and parks him just under it outside", () => {
-    assert.equal(slotOn(board, 10, 3), 0);
-    assert.equal(slotOn(board, 30, 3), 2);
-    assert.equal(slotOn(board, 40, 3), 3);
-    assert.equal(slotOn(board, 99, 3), 3);
-  });
-
-  it("casts everyone in any board's top, once", () => {
-    const other = [{ playerId: 40, rank: 1 }, { playerId: 10, rank: 2 }];
-    assert.deepEqual(castOf([board, other], 2).sort((a, b) => a - b), [10, 20, 40]);
-  });
-
-  it("names a ruleset by its preset and the one rate changed", () => {
-    assert.equal(describeMix(0.5, 4), "Half PPR");
-    assert.equal(describeMix(0, 6), "0 PPR with 6-point passing touchdowns");
-    assert.equal(formatRate(0.5), "½");
-    assert.equal(formatRate(6), "6");
-  });
-
-  it("has a story worth showing: the followed player moves at least five places across the six boards", () => {
-    // The page's copy does not name a rank, so this is a guard on the demo
-    // being worth showing rather than on any sentence.
-    const ranks = (Object.keys(MIXER_BOARDS) as MixKey[]).map(
-      (k) => MIXER_BOARDS[k].find((r) => r.playerId === FOLLOWED.id)?.rank ?? 61,
-    );
-    assert.ok(Math.max(...ranks) - Math.min(...ranks) >= 5, `ranks ${ranks.join(", ")}`);
-  });
-});
-
-describe("the landing page's sections", () => {
-  it("are all on the page the header links into", () => {
-    const page = readFileSync(new URL("../src/app/(site)/page.tsx", import.meta.url), "utf8");
-    for (const { id } of LANDING_SECTIONS) assert.match(page, new RegExp(`id="${id}"`), id);
-  });
-});
-
-describe("the landing's ruleset sheet", () => {
-  // "Your league. Everywhere." shows a saved ruleset and says it is Half PPR
-  // with 6-point passing touchdowns. Its values are worked out from rates, so
-  // they are held here to V3's Half PPR row, with the passing TD changed.
-  const sql = readFileSync(
-    new URL("../../backend/src/main/resources/db/migration/V3__seed_scoring_presets.sql", import.meta.url),
-    "utf8",
-  );
-  const half = new Map(
-    [...sql.matchAll(/\(NULL, '([^']+)', TRUE, '(\{[\s\S]*?\})'::jsonb\)/g)].map((m) => [m[1], JSON.parse(m[2])]),
-  ).get("Half PPR");
-
-  it("names every scorable stat exactly once", () => {
-    const named = SHEET.flatMap((g) => g.rows.flatMap((r) => r.stats));
-    assert.equal(new Set(named).size, named.length, "a stat is on the sheet twice");
-    assert.deepEqual([...named].sort(), Object.keys(half.base).sort());
-  });
-
-  it("says V3's Half PPR rates, with a passing touchdown at 6", () => {
-    const rows = Object.fromEntries(sheetRows({ ...half.base, pass_td: 6 }).flatMap((g) => g.rows.map(([l, v]) => [`${g.heading} ${l}`, v])));
-    assert.deepEqual(rows, {
-      "Passing Yards": "1 per 25",
-      "Passing Touchdown": "6",
-      "Passing Interception": "−2",
-      "Rushing Yards": "1 per 10",
-      "Rushing Touchdown": "6",
-      "Receiving Catch": "½",
-      "Receiving Yards": "1 per 10",
-      "Receiving Touchdown": "6",
-      "Other Fumble lost": "−2",
-      "Other Return touchdown": "6",
-      "Other 2-pt conversion": "2",
-    });
-    // The page renders from presetRates, which must be the same rates.
-    assert.deepEqual(sheetRows({ ...presetRates(0.5), pass_td: 6 }), sheetRows({ ...half.base, pass_td: 6 }));
-  });
-
-  it("refuses to merge stats into one row once their rates differ", () => {
-    assert.throws(() => sheetRows({ ...half.base, rush_2pt: 1 }), /2-pt conversion/);
-    assert.equal(sheetValue("rec", 1), "1");
-    assert.equal(sheetValue("rec_yd", 0.04), "1 per 25");
+    assert.ok(toBoardRows(HERO_BOARD.slice(5)).every((r) => r.posRank === null));
   });
 });
 

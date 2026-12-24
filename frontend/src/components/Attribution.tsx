@@ -14,7 +14,7 @@ export function Attribution() {
     <footer className="pt-9 pb-7 text-[13.5px] leading-5 text-mute md:pt-14 md:pb-10 md:text-[14.5px] md:leading-[22px]">
       <div className="page-width">
         <p className="max-w-[66em]">
-        Play-by-play, rosters and schedules from{" "}
+        Stats, injuries and lines from{" "}
         <a href="https://github.com/nflverse/nflverse-data" className={LINK_QUIET}>
           nflverse
         </a>
@@ -22,7 +22,15 @@ export function Attribution() {
         <a href="https://creativecommons.org/licenses/by/4.0/" className={LINK_QUIET}>
           CC BY 4.0
         </a>
-        . Player identifiers from{" "}
+        . Forecasts from the{" "}
+        <a href="https://www.weather.gov/" className={LINK_QUIET}>
+          National Weather Service
+        </a>
+        . Map from{" "}
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" className={LINK_QUIET}>
+          Mapzen terrain tiles
+        </a>{" "}
+        and the Census Bureau. Player identifiers from{" "}
         <a href="https://docs.sleeper.com/" className={LINK_QUIET}>
           Sleeper
         </a>

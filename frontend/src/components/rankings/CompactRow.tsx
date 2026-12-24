@@ -30,8 +30,7 @@ import { PosLabel } from "../ui/PosLabel";
  * from assistive technology so nothing is read twice.
  *
  * The focus ring is the app's own `:focus-visible` rule in globals.css, around the whole row.
- * That rule sits outside every cascade layer, so it beats any `focus-visible:` utility a
- * component adds; the one thing a row must not do is switch it off.
+ * The one thing a row must not do is switch it off.
  */
 /** The row's columns, shared with the label band over a list of them. */
 export const ROW_GRID = "grid-cols-[26px_minmax(0,1fr)_auto] md:grid-cols-[26px_340px_minmax(0,1fr)_auto]";
@@ -88,7 +87,7 @@ export function CompactRow({
         scroll={false}
         aria-label={compactRowName({ rank, name, position, posRank, team, primary, secondary, move, extra: extraName })}
         aria-current={open || undefined}
-        className={`-mx-3 grid gap-x-2.5 rounded-row px-3 pt-[11px] pb-[13px] transition-colors duration-150 hover:bg-hover active:bg-board md:items-center md:gap-x-6 md:py-2.5 ${ROW_GRID} ${open ? "bg-board" : ""}`}
+        className={`-mx-3 grid gap-x-2.5 rounded-row px-3 pt-[11px] pb-[13px] hover:transition-colors duration-150 hover:bg-hover active:bg-board md:items-center md:gap-x-6 md:py-2.5 ${ROW_GRID} ${open ? "bg-board" : ""}`}
       >
         <span aria-hidden className="text-[14.5px] leading-[22px] text-mute">
           {rank}

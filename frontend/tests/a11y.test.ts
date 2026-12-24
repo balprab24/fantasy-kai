@@ -249,8 +249,17 @@ describe("the board on a phone", () => {
     // The ring is globals.css's own, and nothing in the row may switch it off.
     assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
     const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-    assert.match(css, /\n:focus-visible \{\n {2}outline: 2px solid var\(--color-lit\);/);
-    // Outside every cascade layer, which is why it outranks any focus-visible: utility.
-    assert.doesNotMatch(css, /@layer\b/);
+    // In the base layer, so `focus-visible:-outline-offset-2` can pull the ring inside a box that
+    // clips it. Outside every layer it beat the utility, and those rings were cut off at the edge.
+    assert.match(css, /\n@layer base \{\n {2}:focus-visible \{\n {4}outline: 2px solid var\(--color-lit\);/);
+  });
+
+  it("draws its ring inside any box that scrolls sideways, where one outside would be cut off", () => {
+    const src = new URL("../src/", import.meta.url);
+    const inset = /focus-visible:-outline-offset-2/;
+    const stops = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
+      .flatMap((file) => tagsContaining(read(file), /overflow-x-auto/).filter(({ tag }) => /tabIndex=\{0\}/.test(tag)).map(({ tag }) => ({ file, tag })));
+    assert.ok(stops.length >= 3, `found ${stops.length}`);
+    assert.deepEqual(stops.filter(({ tag }) => !inset.test(tag)).map(({ file }) => file), []);
   });
 });

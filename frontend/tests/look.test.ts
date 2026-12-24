@@ -63,7 +63,12 @@ describe("the rulebook's colours", () => {
 describe("the rulebook's don'ts", () => {
   it("shows no player photo, no team logo, and no image from another site", () => {
     // Owner decision 2026-12-24 (docs/north-star.md). The policy has no image host either: lib.test.ts.
-    assert.deepEqual(hits(/<img\b|next\/image"|espncdn|\.teamLogo|\.espnId|url\(["']?https?:/g), []);
+    assert.deepEqual(hits(/next\/image"|espncdn|\.teamLogo|\.espnId|url\(["']?https?:/g), []);
+    // The one picture is the map, from our own files: every image there is comes out of /map/.
+    const images = hits(/<img\b[^>]*?\bsrc=(?:"[^"]*"|\{[^}]*\}[^"\s]*)/g);
+    assert.equal(images.length, hits(/<img\b/g).length, "an image without a source this can read");
+    assert.ok(images.length >= 3);
+    assert.deepEqual(images.filter((hit) => !/src=(?:"|\{`)\/map\//.test(hit)), []);
   });
 
   it("uses our own fonts, from files that are here", () => {
@@ -93,6 +98,12 @@ describe("the rulebook's motion", () => {
 
   it("never runs by itself: nothing loops, and no scroll glides", () => {
     assert.deepEqual(hits(/\banimate-[\w-]+|\binfinite\b|scroll-smooth|scroll-behavior|behavior: "smooth"/g), []);
+  });
+
+  it("cannot start with the page: a colour fades only under the pointer", () => {
+    const all = hits(/[\w:\-[\]&>]*transition-colors/g);
+    assert.ok(all.length >= 20, `found only ${all.length}`);
+    assert.deepEqual(all.filter((hit) => !/hover:(?:\[&>td\]:)?transition-colors$/.test(hit)), []);
   });
 
   it("stops altogether for someone who asked for less", () => {

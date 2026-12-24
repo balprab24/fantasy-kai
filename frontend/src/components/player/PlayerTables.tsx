@@ -301,7 +301,7 @@ export function CareerTable({
           onClick={() => onSelect(s.season)}
           aria-pressed={s.season === selected}
           title={`Show ${s.season} above`}
-          className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center rounded-[5px] px-2 transition-colors hover:text-lit md:h-9 ${
+          className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center rounded-[5px] px-2 hover:transition-colors hover:text-lit focus-visible:-outline-offset-2 md:h-9 ${
             s.season === selected ? "font-semibold text-lit" : "underline decoration-edge"
           }`}
         >

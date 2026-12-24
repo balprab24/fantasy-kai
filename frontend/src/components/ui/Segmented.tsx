@@ -49,7 +49,7 @@ export function Segmented({
               onChange={() => onChange(option.value)}
               className="peer sr-only"
             />
-            <span className="flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-segment px-1.5 text-[15px] font-[480] whitespace-nowrap text-soft transition-colors select-none peer-checked:bg-chosen peer-checked:font-[620] peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lit hover:text-text md:h-[38px] md:px-3.5">
+            <span className="flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-segment px-1.5 text-[15px] font-[480] whitespace-nowrap text-soft hover:transition-colors select-none peer-checked:bg-chosen peer-checked:font-[620] peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-lit hover:text-text md:h-[38px] md:px-3.5">
               {option.label}
             </span>
           </label>

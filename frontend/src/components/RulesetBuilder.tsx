@@ -11,7 +11,7 @@ import {
   type OverridePosition,
   type RulesetDoc,
 } from "@/lib/ruleset";
-import { STAT_NAMES } from "@/lib/receipt";
+import { STAT_NAMES } from "@/lib/statNames";
 import type { StatKey } from "@/lib/types";
 import { RateInput } from "./RateInput";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "./ui/buttons";

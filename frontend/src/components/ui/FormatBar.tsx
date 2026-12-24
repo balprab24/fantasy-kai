@@ -45,7 +45,7 @@ export function FormatBar({
               onChange={() => onSelect(p.id)}
               className="peer sr-only"
             />
-            <span className="group flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-control px-3 py-1.5 text-soft transition-colors select-none peer-checked:bg-raise peer-checked:font-[620] peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-lit hover:text-text">
+            <span className="group flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-control px-3 py-1.5 text-soft hover:transition-colors select-none peer-checked:bg-raise peer-checked:font-[620] peer-checked:text-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-lit hover:text-text">
               <span className="min-w-0 truncate">{profileLabel(p)}</span>
               <span className="shrink-0 type-small font-[420] text-mute">{profileCaption(p)}</span>
             </span>

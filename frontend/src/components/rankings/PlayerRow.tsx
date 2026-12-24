@@ -7,7 +7,7 @@ import { Beam } from "../ui/Beam";
 import { PosLabel } from "../ui/PosLabel";
 import { COL } from "./BoardColumns";
 
-const cell = "h-14 border-t border-line transition-colors duration-150 group-hover:bg-hover";
+const cell = "h-14 border-t border-line group-hover:transition-colors duration-150 group-hover:bg-hover";
 const figure = "text-[16.5px] text-soft";
 
 /**
@@ -65,7 +65,7 @@ export function PlayerRow({
             // The player opens over the board (an intercepted route), so
             // the board must stay exactly where it is underneath.
             scroll={false}
-            className="covers-row type-name min-w-0 truncate transition-colors group-hover:text-lit"
+            className="covers-row type-name min-w-0 truncate group-hover:transition-colors group-hover:text-lit"
           >
             {row.name}
           </Link>

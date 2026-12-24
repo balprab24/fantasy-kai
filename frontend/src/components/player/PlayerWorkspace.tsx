@@ -159,12 +159,16 @@ export function PlayerWorkspace({
     if (latest.current === committed) latest.current = null;
   }, [committed]);
   const write = (change: Record<string, string | null>) => {
-    const nextParams = new URLSearchParams(latest.current ?? committed);
+    const now = latest.current ?? committed;
+    const nextParams = new URLSearchParams(now);
     for (const [key, value] of Object.entries(change)) {
       if (value === null) nextParams.delete(key);
       else nextParams.set(key, value);
     }
     const next = nextParams.toString();
+    // Next takes a replace with the same URL for a refresh and builds the board under the overlay
+    // again, so the row that opened him is gone and focus has nowhere to return to (measured).
+    if (next === now) return;
     latest.current = next;
     const url = `${pathname}${next ? `?${next}` : ""}`;
     startTransition(() => {
@@ -533,6 +537,7 @@ function SectionNav({
         {sections.map((sec) => {
           const current = sec.key === active;
           return (
+            // No colour transition: the current one changes as the page scrolls, and nothing animates on a scroll.
             <a
               key={sec.key}
               href={sec.key === "overview" ? "#player-name" : `#${id}-${sec.key}`}
@@ -541,7 +546,7 @@ function SectionNav({
                 e.preventDefault();
                 onPick(sec.key);
               }}
-              className={`relative flex shrink-0 items-center text-[15.5px] whitespace-nowrap transition-colors hover:text-lit focus-visible:-outline-offset-2 ${
+              className={`relative flex shrink-0 items-center text-[15.5px] whitespace-nowrap hover:text-lit focus-visible:-outline-offset-2 ${
                 current ? "font-semibold" : "text-soft"
               }`}
             >
@@ -587,7 +592,7 @@ function Choices({
 }
 
 /** A quiet way back, tall enough for a thumb, its mark in line with the page's edge. */
-const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft transition-colors hover:text-lit";
+const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft hover:transition-colors hover:text-lit";
 
 /** The page's own width, in both shapes: the overlay is a page over the page. */
 function Frame({ variant, children }: { variant: "page" | "overlay"; children: React.ReactNode }) {
@@ -664,7 +669,7 @@ function StepButton({
       onClick={() => to && onStep(to)}
       aria-label={label}
       title={label}
-      className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-[15px] text-soft transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-[15px] text-soft hover:transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40"
     >
       {dir === "previous" && <Icon name="chevronLeft" size={18} />}
       {to && (

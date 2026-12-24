@@ -240,11 +240,12 @@ describe("the nav", () => {
     });
   };
 
-  it("has the four pages that exist, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
+  it("has the five pages that exist, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
     visit("/");
     assert.deepEqual(
       links(top()).map(({ label, href }) => [label, href]),
-      [["This week", "/week"], ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"]],
+      [["This week", "/week"],
+      ["Games", "/games"], ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"]],
     );
   });
 

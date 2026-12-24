@@ -250,7 +250,7 @@ export function PerformanceChart({
                           else return;
                           e.preventDefault();
                         }}
-                        className={`group absolute inset-0 cursor-default rounded-segment transition-colors ${active === i ? "bg-board" : ""}`}
+                        className={`group absolute inset-0 cursor-default rounded-segment hover:transition-colors ${active === i ? "bg-board" : ""}`}
                       >
                         {w && w.points === 0 ? (
                           <span

@@ -33,10 +33,14 @@ export function Beam({
       className={`relative block overflow-hidden rounded-full bg-track ${className}`}
       style={{ "--hue": hue } as CSSProperties}
     >
-      <span
-        className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,color-mix(in_srgb,var(--hue)_33%,transparent),var(--hue))] transition-[width] duration-300"
-        style={{ width: `${solid}%` }}
-      />
+      {/* Absent at zero, so points that arrive on a dark track are there at once: only a beam that
+          was already lit moves, when the person changes what it is scored by. */}
+      {solid > 0 && (
+        <span
+          className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,color-mix(in_srgb,var(--hue)_33%,transparent),var(--hue))] transition-[width] duration-300"
+          style={{ width: `${solid}%` }}
+        />
+      )}
       {kind !== "even" && (
         <span
           className={`absolute inset-y-0 rounded-r-full ${

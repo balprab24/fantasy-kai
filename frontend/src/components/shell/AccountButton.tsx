@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 
-const LOOK = "inline-flex h-11 items-center text-[15px] whitespace-nowrap text-soft transition-colors hover:text-lit";
+const LOOK = "inline-flex h-11 items-center text-[15px] whitespace-nowrap text-soft hover:transition-colors hover:text-lit";
 
 /** Sign out, or sign in: the quiet word at the end of the header, on a phone and a desktop alike. */
 export function AccountButton() {
