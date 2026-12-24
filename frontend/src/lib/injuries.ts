@@ -164,6 +164,9 @@ export function gainOf(p: InjuredPlayer): number | null {
 /** More than half a point is worth a mention. Less is "either way". */
 export const REAL_GAIN = 0.5;
 
+/** Under one point a game the API puts no number on a quarterback or a back, and it is not worth showing. */
+const LEAST_USUAL = 1;
+
 export type NextMan =
   /** The depth chart does not say. */
   | { kind: "nobody" }
@@ -183,14 +186,18 @@ export function nextManOf(p: InjuredPlayer): NextMan {
   const gain = gainOf(p);
   if (gain === null || next.usual === null || next.ifHeSits === null) {
     const catcher = position === "WR" ? "receiver" : position === "TE" ? "tight end" : null;
-    // For a receiver or a tight end his usual points came closer than our guess in 2026
-    // (docs/perf/injury-odds.md), so they are all we say. Anyone else has barely played.
-    return catcher && next.usual !== null
-      ? {
-          kind: "named", name, line: `usually ${formatPoints(next.usual)}${hurt}`,
-          why: `Usually ${formatPoints(next.usual)}. For a backup ${catcher} we can’t do better than that.`,
-        }
-      : { kind: "named", name, line: `no number yet${hurt}`, why: "He has played too little for us to put a number on it." };
+    // Two cases where his usual points are all we say (docs/perf/injury-odds.md): behind a receiver or a
+    // tight end they came closer than our guess in 2026, and behind a man who is on reserve and has no
+    // practice on the report our guess was never tested. Anyone else has barely played.
+    const why = catcher ? `For a backup ${catcher} we can’t do better than that.`
+      : p.reason === "RESERVE" && lastPractice(p) === null
+        ? "We haven’t tested a guess for a starter who is on injured reserve and not on the injury report."
+        : null;
+    if (why === null || next.usual === null || (!catcher && next.usual < LEAST_USUAL)) {
+      return { kind: "named", name, line: `no number yet${hurt}`, why: "He has played too little for us to put a number on it." };
+    }
+    const usually = `usually ${formatPoints(next.usual)}`;
+    return { kind: "named", name, line: `${usually}${hurt}`, why: `U${usually.slice(1)}. ${why}` };
   }
   const usual = formatPoints(next.usual);
   const real = gain > REAL_GAIN;

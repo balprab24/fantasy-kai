@@ -206,7 +206,7 @@ function Week({ data, state, write, scoring }: {
       {out.length > 0 && <AlreadyOut players={out} />}
       {(listed.length > 0 || out.length > 0) && (
         <p className="mt-8 max-w-[66em] type-small text-mute">
-          {WHO} Points use {scoring}. Times are Eastern. Practice is by the day we read the report, which can run a day behind.
+          {WHO} Odds come from {ALL_CASES.toLocaleString("en-US")} cases, rest days not counted. Points use {scoring}. Times are Eastern. Practice is by the day we read the report, which can run a day behind.
         </p>
       )}
     </>

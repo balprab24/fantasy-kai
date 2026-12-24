@@ -135,6 +135,28 @@ describe("the next man", () => {
     assert.equal(thin.kind === "named" && thin.line, "no number yet");
   });
 
+  it("has only his usual points behind a starter who is on reserve and on no report", () => {
+    const behind = (position: string, usual: number, over: Partial<InjuredPlayer> = {}) =>
+      hurt({
+        ...settled, status: "RESERVE", reason: "RESERVE", odds: 0, cases: 0, practice: [], ...over,
+        nextMan: { player: person(5, "Shedeur Sanders", position), rosteredPct: 3, usual, ifHeSits: null, hurt: false },
+      });
+    for (const position of ["QB", "RB"]) {
+      const p = behind(position, 10.14);
+      const next = nextManOf(p);
+      assert.ok(next.kind === "named");
+      assert.equal(next.line, "usually 10.1");
+      assert.match(next.why, /^Usually 10\.1\. We haven’t tested/);
+      assert.deepEqual(backupsToAdd([p], null), [], "no gain, so he is not one to add");
+      assert.match(rowWords(p), /In his place: Shedeur Sanders, usually 10\.1\.$/);
+    }
+    // On the report, a missing number means what it did before: he has barely played. So does -0.3.
+    for (const p of [behind("QB", 10.14, { practice: [day("2026-12-24", "NONE")] }), behind("QB", -0.3)]) {
+      const next = nextManOf(p);
+      assert.equal(next.kind === "named" && next.line, "no number yet");
+    }
+  });
+
   it("can be nobody", () => {
     assert.deepEqual(nextManOf(hurt({ nextMan: null })), { kind: "nobody" });
   });

@@ -536,7 +536,10 @@ export interface InjuredPlayer {
     player: { id: number; name: string; position: string; team: string };
     rosteredPct: number | null;
     usual: number | null;
-    /** Null for every receiver and tight end, and for anyone who has played too little. */
+    /**
+     * Null for every receiver and tight end, for anyone who has played too little, and behind a starter who is
+     * on reserve with no practice on the report.
+     */
     ifHeSits: number | null;
     /** He is on the report himself. */
     hurt: boolean;
