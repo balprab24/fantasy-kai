@@ -5,17 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import com.fantasykai.ingest.IntegrityChecks;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Phase 0 acceptance test: the app boots against a real PostgreSQL 16, Flyway
@@ -25,12 +26,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * and local runs are identical and neither touches developer data.
  */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SchemaMigrationTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -112,6 +114,8 @@ class SchemaMigrationTests {
 
         assertThat(liveness.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(liveness.getBody()).contains("\"status\":\"UP\"");
+        assertThat(rest.getForEntity("/actuator/health/readiness", String.class).getStatusCode())
+                .as("Boot 4 opens this one by itself; application.yml keeps it shut").isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test

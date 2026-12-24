@@ -10,7 +10,7 @@ scored on demand under the ruleset you choose: 0 PPR, half PPR, PPR, or your own
 
 [![CI](https://github.com/balprab24/fantasy-kai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/balprab24/fantasy-kai/actions/workflows/ci.yml)
 
-Java 25 · Spring Boot 3.5 · PostgreSQL 16 · Redis 7 · Next.js 16 · React 19 · TypeScript ·
+Java 25 · Spring Boot 4.2 · PostgreSQL 16 · Redis 7 · Next.js 16 · React 19 · TypeScript ·
 Docker Compose on Oracle Cloud · Vercel
 
 ---

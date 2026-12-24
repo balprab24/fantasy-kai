@@ -1,8 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,6 +12,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Attaches independently matched Sleeper and Yahoo identities, from the player file
@@ -51,10 +51,10 @@ public class SleeperCrosswalk {
                 (rs, n) -> {
                     Map<String, String> ids = new HashMap<>();
                     try {
-                        json.readTree(rs.getString("external_ids")).fields().forEachRemaining(entry -> {
-                            if (!entry.getValue().isNull()) ids.put(entry.getKey(), entry.getValue().asText());
+                        json.readTree(rs.getString("external_ids")).properties().forEach(entry -> {
+                            if (!entry.getValue().isNull()) ids.put(entry.getKey(), entry.getValue().asString(""));
                         });
-                    } catch (IOException e) {
+                    } catch (JacksonException e) {
                         throw new IngestException("Invalid stored player identities", e);
                     }
                     return new PlayerMatcher.Player(rs.getLong("id"), rs.getString("gsis_id"),
@@ -72,11 +72,11 @@ public class SleeperCrosswalk {
         });
         PlayerMatcher matcher = new PlayerMatcher(players, overrides);
         Map<Long, List<Map.Entry<String, JsonNode>>> matches = new HashMap<>();
-        snapshot.fields().forEachRemaining(entry -> {
+        snapshot.properties().forEach(entry -> {
             JsonNode data = entry.getValue();
             String name = value(data, "full_name");
-            if (name == null) name = (data.path("first_name").asText("") + " "
-                    + data.path("last_name").asText("")).trim();
+            if (name == null) name = (data.path("first_name").asString("") + " "
+                    + data.path("last_name").asString("")).trim();
             var hit = matcher.match(new PlayerMatcher.Identity("sleeper", entry.getKey(),
                     value(data, "gsis_id"), value(data, "espn_id"), name,
                     value(data, "position"), date(value(data, "birth_date"))));
@@ -122,7 +122,7 @@ public class SleeperCrosswalk {
 
     private static String value(JsonNode data, String key) {
         JsonNode value = data.get(key);
-        return value == null || value.isNull() || value.asText().isBlank() ? null : value.asText().trim();
+        return value == null || value.asString("").isBlank() ? null : value.asString("").trim();
     }
 
     private static LocalDate date(String value) {

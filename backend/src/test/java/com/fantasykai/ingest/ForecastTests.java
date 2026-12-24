@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fantasykai.projections.ProjectionDatabase;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * V13's forecasts: the real client against a local server holding recorded weather.gov responses
@@ -339,6 +339,17 @@ class ForecastTests {
         failOnce = PHI_HOURLY;
 
         assertThat(pull(NOW).rowsUpserted()).isOne();
+    }
+
+    /** Only an IngestException is asked again, and only that names the address. */
+    @Test
+    void anAnswerThatIsNotJsonIsAskedAgainAndNamed() {
+        game(16, phi, hou, THURSDAY_NIGHT, "PHI00", "Home");
+        bodies.put(PHI_HOURLY, "<html>busy</html>");
+
+        assertThatThrownBy(() -> pull(NOW)).isInstanceOf(IngestException.class)
+                .hasMessageContaining("failed parsing " + root + PHI_HOURLY);
+        assertThat(asked).filteredOn(PHI_HOURLY::equals).hasSize(2);
     }
 
     @Test

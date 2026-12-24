@@ -4,14 +4,17 @@ import org.junit.jupiter.api.BeforeEach;
 import com.fantasykai.auth.JwtService;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
@@ -19,18 +22,20 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
 
 /** The §7 contract: shapes, pagination, and what happens when a request is wrong. */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ReadApiTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     private static final ParameterizedTypeReference<PageResponse<PlayerSummary>> PLAYERS =
             new ParameterizedTypeReference<>() {};
@@ -148,6 +153,20 @@ class ReadApiTests {
         assertThat(response.getHeaders().getContentType())
                 .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(response.getBody()).contains("no scoring profile with id 999999");
+    }
+
+    /** The two writers of an error, MVC and the filter chain, and one order for every row's fields. */
+    @Test
+    void errorsHaveOneShapeAndFieldsKeepTheirDeclaredOrder() {
+        List<String> problem = List.of("title", "status", "detail");
+        assertThat(rest.getForObject("/api/v1/players/99999999", JsonNode.class).propertyNames())
+                .as("a controller's 404").containsExactlyElementsOf(problem);
+        assertThat(anonymous.getForObject("/api/v1/players/99999999", JsonNode.class).propertyNames())
+                .as("the chain's 401").containsExactlyElementsOf(problem);
+
+        assertThat(rest.getForObject("/api/v1/players?size=1", JsonNode.class).path("content").get(0).propertyNames())
+                .containsExactlyElementsOf(Stream.of(PlayerSummary.class.getRecordComponents())
+                        .map(RecordComponent::getName).toList());
     }
 
     @Test

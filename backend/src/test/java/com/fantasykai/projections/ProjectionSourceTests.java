@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.ProjectionSource.ErrorFigure;
 import com.fantasykai.projections.ProjectionSource.FigureKind;
 import com.fantasykai.projections.ProjectionSource.Measurement;
@@ -16,6 +14,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A source id the database cannot hold is refused where the source is defined -- at startup,
@@ -251,15 +252,16 @@ class ProjectionSourceTests {
 
     @Test
     void theSourceSerializesItsSummaryAndItsMeasurementsAndOmitsWhatIsNotKnown() {
-        ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+        // Fields in the order they are declared, as application.yml has the API write them.
+        JsonMapper json = JsonMapper.builder().disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
 
         JsonNode shipped = json.valueToTree(WeightedAverageProjectionProvider.SOURCE);
         assertThat(names(shipped)).containsExactly("id", "label", "summary", "typicalError");
         JsonNode typical = shipped.get("typicalError");
         assertThat(names(typical)).containsExactly("metric", "figures");
         assertThat(typical.get("figures")).hasSize(2);
-        assertThat(typical.get("figures").get(0).get("kind").asText()).isEqualTo("IF_HE_PLAYS");
-        assertThat(typical.get("figures").get(1).get("kind").asText()).isEqualTo("BEFORE_KICKOFF");
+        assertThat(typical.get("figures").get(0).get("kind").asString()).isEqualTo("IF_HE_PLAYS");
+        assertThat(typical.get("figures").get(1).get("kind").asString()).isEqualTo("BEFORE_KICKOFF");
         for (JsonNode figure : typical.get("figures")) {
             assertThat(names(figure)).containsExactly("kind", "value", "population", "measured");
             assertThat(figure.get("measured")).as("the three measurements each").hasSize(3);
@@ -290,7 +292,7 @@ class ProjectionSourceTests {
 
     private static List<String> names(JsonNode node) {
         List<String> names = new java.util.ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        names.addAll(node.propertyNames());
         return names;
     }
 }

@@ -19,9 +19,6 @@ import com.fantasykai.leagues.LeagueSnapshot.Team;
 import com.fantasykai.query.ScoringProfileWriteRepository;
 import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.ScoringProfiles;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,6 +34,9 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Import, sync, read and delete a member's leagues (plan S1).
@@ -294,7 +294,7 @@ public class LeagueService {
             return new Stored(stored.scoring() == null ? Map.of() : stored.scoring(),
                     stored.slots() == null ? Map.of() : stored.slots(),
                     stored.approximations() == null ? List.of() : stored.approximations());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("unreadable leagues.unmodeled_scoring", e);
         }
     }
@@ -307,7 +307,7 @@ public class LeagueService {
                     .sorted((a, b) -> Integer.compare(slotOrder(a.getKey()), slotOrder(b.getKey())))
                     .forEach(e -> ordered.put(e.getKey(), e.getValue()));
             return ordered;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("unreadable leagues.roster_slots", e);
         }
     }
@@ -315,7 +315,7 @@ public class LeagueService {
     private String write(Object value) {
         try {
             return json.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("could not serialise league data", e);
         }
     }

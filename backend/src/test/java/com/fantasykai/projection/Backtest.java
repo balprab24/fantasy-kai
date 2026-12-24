@@ -3,8 +3,6 @@ package com.fantasykai.projection;
 import com.fantasykai.scoring.Bonus;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +18,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Phase 6 Slice 1: can fantasy-kai project next week's raw stat lines better than simple
@@ -61,7 +62,9 @@ public final class Backtest {
     static final Path OUT = Path.of("target", "backtest");
     static final Path FROZEN = Path.of("src", "test", "resources", "projection", "frozen-config.json");
 
-    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    /** Fields in the order they are declared: the frozen configs are committed files. */
+    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
+            .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
     private static final Predicate<Case> P = c -> c.inP;
 
     private Backtest() {}

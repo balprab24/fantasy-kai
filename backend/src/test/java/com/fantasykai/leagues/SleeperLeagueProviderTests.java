@@ -8,13 +8,14 @@ import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.StatKey;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.NullNode;
 
 class SleeperLeagueProviderTests {
 
@@ -101,6 +102,19 @@ class SleeperLeagueProviderTests {
                 "1007", "FLEX_RWT", "1008", "FLEX_WT", "1009", "K", "CLE", "DST", "1010", "UNMODELED"));
         assertThat(slots).containsEntry("1012", "IR").containsEntry("1011", "BENCH")
                 .containsEntry("9999", "BENCH").containsEntry("1013", "QB").doesNotContainKey("0");
+    }
+
+    /** Jackson 2 read a null in the list as a player called "null"; Jackson 3 throws on an object. */
+    @Test
+    void whatIsNotAnIdInARosterIsNobody() {
+        JsonNode rosters = http.fixture("rosters.json");
+        for (String list : List.of("starters", "players")) {
+            ((ArrayNode) rosters.get(0).path(list)).addNull().addObject();
+        }
+        http.answer("/v1/league/" + FixtureLeagueHttp.LEAGUE + "/rosters", rosters);
+
+        assertThat(sleeper.fetch(FixtureLeagueHttp.LEAGUE).roster()).extracting(RosterEntry::externalPlayerId)
+                .contains("1001").doesNotContain("null", "");
     }
 
     @Test

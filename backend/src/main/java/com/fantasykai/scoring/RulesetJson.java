@@ -1,18 +1,17 @@
 package com.fantasykai.scoring;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Reads and writes the {@code scoring_profiles.rules} JSONB document.
@@ -43,7 +42,7 @@ public class RulesetJson {
         JsonNode root;
         try {
             root = mapper.readTree(json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new InvalidRulesetException("ruleset is not valid JSON: " + e.getOriginalMessage());
         }
         if (root == null || !root.isObject()) {
@@ -64,8 +63,7 @@ public class RulesetJson {
             if (!overrideNode.isObject()) {
                 throw new InvalidRulesetException("\"position_overrides\" must be an object");
             }
-            for (Iterator<String> it = overrideNode.fieldNames(); it.hasNext();) {
-                String position = it.next();
+            for (String position : overrideNode.propertyNames()) {
                 if (!POSITIONS.contains(position)) {
                     throw new InvalidRulesetException("unknown position \"" + position
                             + "\" in position_overrides; expected one of " + POSITIONS);
@@ -112,8 +110,7 @@ public class RulesetJson {
             throw new InvalidRulesetException("\"" + where + "\" must be an object");
         }
         Map<StatKey, Double> rates = new EnumMap<>(StatKey.class);
-        for (Iterator<Map.Entry<String, JsonNode>> it = node.fields(); it.hasNext();) {
-            Map.Entry<String, JsonNode> field = it.next();
+        for (Map.Entry<String, JsonNode> field : node.properties()) {
             StatKey stat = StatKey.fromJson(field.getKey())
                     .orElseThrow(() -> new InvalidRulesetException(
                             "unknown stat \"" + field.getKey() + "\" in " + where));
@@ -121,7 +118,7 @@ public class RulesetJson {
                 throw new InvalidRulesetException(
                         where + "." + field.getKey() + " must be a number");
             }
-            rates.put(stat, field.getValue().asDouble());
+            rates.put(stat, decimal(field.getValue()));
         }
         return rates;
     }
@@ -139,20 +136,27 @@ public class RulesetJson {
                 throw new InvalidRulesetException("each bonus must be an object");
             }
             rejectUnknown(entry, BONUS_FIELDS, "bonus");
-            StatKey stat = StatKey.fromJson(entry.path("stat").asText(""))
+            StatKey stat = StatKey.fromJson(entry.path("stat").asString(""))
                     .orElseThrow(() -> new InvalidRulesetException(
-                            "unknown stat \"" + entry.path("stat").asText("") + "\" in a bonus"));
+                            "unknown stat \"" + entry.path("stat").asString("") + "\" in a bonus"));
             if (!entry.path("gte").isNumber() || !entry.path("points").isNumber()) {
                 throw new InvalidRulesetException("a bonus needs numeric \"gte\" and \"points\"");
             }
-            bonuses.add(new Bonus(stat, entry.get("gte").asInt(), entry.get("points").asDouble()));
+            bonuses.add(new Bonus(stat, entry.get("gte").asInt(Integer.MAX_VALUE), decimal(entry.get("points"))));
         }
         return bonuses;
     }
 
+    /**
+     * A number too big for its type is read as one past every bound, here and for {@code gte}, so
+     * {@link RulesetValidator} refuses it. Without a default Jackson throws, which would be a 500.
+     */
+    private static double decimal(JsonNode number) {
+        return number.asDouble(Double.POSITIVE_INFINITY);
+    }
+
     private static void rejectUnknown(JsonNode node, Set<String> allowed, String where) {
-        for (Iterator<String> it = node.fieldNames(); it.hasNext();) {
-            String field = it.next();
+        for (String field : node.propertyNames()) {
             if (!allowed.contains(field)) {
                 throw new InvalidRulesetException(
                         "unknown field \"" + field + "\" in " + where + "; expected one of " + allowed);

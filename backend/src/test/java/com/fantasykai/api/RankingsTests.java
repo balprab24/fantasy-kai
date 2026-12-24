@@ -12,15 +12,16 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Scoring, all the way through HTTP.
@@ -31,12 +32,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * and that rounding happens once at this boundary and nowhere earlier.
  */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RankingsTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     private static final ParameterizedTypeReference<PageResponse<RankingRow>> RANKING =
             new ParameterizedTypeReference<>() {};
@@ -432,10 +434,10 @@ class RankingsTests {
 
     @Test
     void enrichedBoardAndPlayerContextAgree() {
-        var board=rest.getForObject("/api/v1/rankings/board?season=2025&profileId=2&scope=last4",com.fasterxml.jackson.databind.JsonNode.class);
+        var board=rest.getForObject("/api/v1/rankings/board?season=2025&profileId=2&scope=last4",tools.jackson.databind.JsonNode.class);
         assertThat(board.get("content").isArray()).isTrue();
         var first=board.get("content").get(0);
-        var detail=rest.getForObject("/api/v1/players/"+first.get("playerId").asLong()+"/performance?season=2025&profileId=2&scope=last4",com.fasterxml.jackson.databind.JsonNode.class);
+        var detail=rest.getForObject("/api/v1/players/"+first.get("playerId").asLong()+"/performance?season=2025&profileId=2&scope=last4",tools.jackson.databind.JsonNode.class);
         assertThat(detail.get("points")).isEqualTo(first.get("points"));
         assertThat(detail.get("recentWeeks")).isEqualTo(first.get("recentWeeks"));
     }

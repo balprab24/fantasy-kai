@@ -45,7 +45,7 @@ cd "$repo" || exit 70
 EXPECT_STAT_ROWS=114479     # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_PLAYERS=25066        # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_GAMES=1965           # baseline
-EXPECT_TESTS=603            # baseline
+EXPECT_TESTS=610            # baseline
 EXPECT_ENDPOINTS=26         # baseline (includes board/performance, projection, league, needs and version routes)
 EXPECT_MIGRATIONS=13         # baseline ("V1 … V13")
 EXPECT_BACKEND_FILES=151     # baseline
@@ -559,17 +559,16 @@ check_deploy() {
     # ingestFreshness goes DOWN as soon as any source's latest run FAILED. The
     # other candidates are Redis (sign-in goes with it) and diskSpace -- a FAIL
     # whichever it is.
-    # Non-greedy by construction: take the FIRST status, which is the aggregate.
-    # `.*status:` would be greedy and, the day show-details is ever widened or a
-    # component list appears in the body, would silently report the LAST
-    # component's status as though it were the overall one.
+    # Parsed, not matched as text: Spring Boot 4 writes `groups` before `status`, which the
+    # match this replaced read as no status at all, UP or DOWN. A parse also cannot mistake a
+    # component's status for the overall one if details are ever shown.
     local agg
     agg="$(curl -sS --max-time "$timeout" "$base/actuator/health" 2>/dev/null \
-           | tr -d ' "' | sed -n 's/^[^s]*status:\([A-Z_]*\).*/\1/p' | head -1)"
+           | python3 -c 'import json, sys; print(json.load(sys.stdin)["status"])' 2>/dev/null)"
     case "$agg" in
         UP)   ok   "health" "aggregate UP" ;;
         DOWN) fail "health" "aggregate DOWN with liveness up -- most likely the production ingest failed or stopped (the only scheduled one), else Redis or disk space. Components are when-authorized, so ssh in and read them" ;;
-        "")   unknown "health" "no status in the response body" ;;
+        "")   unknown "health" "could not read a status from the response (needs python3)" ;;
         *)    warn "health" "aggregate $agg" ;;
     esac
 }

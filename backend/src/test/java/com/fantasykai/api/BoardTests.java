@@ -10,12 +10,12 @@ import com.fantasykai.query.ScorableRow;
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.query.Usage;
 import com.fantasykai.scoring.ScoringProfiles;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** {@link BoardController}: ranks over the whole population, recent form, the flat JSON contract. */
 class BoardTests {

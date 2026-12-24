@@ -662,8 +662,8 @@ Slices 3 and 4 can run in parallel; 5 needs both.
    explanation.
 5. **A future provider may need more inputs.** Handled by `ProjectionInputs` growing additively;
    the row contract (raw stats) never changes.
-6. **Spring Boot 3.5 is past OSS end-of-life.** V1 adds endpoints and ingests before Phase 11.5,
-   which is still owed.
+6. ~~**Spring Boot 3.5 is past OSS end-of-life.**~~ Phase 11.5 moved to Boot 4.2.1, built
+   2026-12-24.
 7. **nflverse schema or availability changes.** Covered by header verification, optional sources
    and UNKNOWN states.
 8. **Visible gaps.** 26 rostered players have no projection, and players are not projected until

@@ -139,58 +139,45 @@ docker compose --env-file deploy/.env -f deploy/compose.prod.yml logs backend \
 Recreating the backend container throws its logs away, so run this **before** any redeploy that
 week and keep the output. One reading so far: Wednesday, December 23, 17:01 UTC (12:01 PM Eastern).
 
-## Spring Boot 3.5 is past open-source end of life
+## Spring Boot 4.2, and when its free support ends
 
-**Spring Boot 3.5's OSS support ended 2026-06-30, and 3.5.16 — released 2026-06-25 — was the last
-OSS release of the line.** Commercial support runs to 2032; free patches do not exist. The docs
-and north-star §10 row 11.5 both called 3.5.16 "current" until 2026-09-21. It is the head of its
-line **because the line ended**, which is the opposite of the thing that word implies.
+**The code has been on 4.2.1 since 2026-12-24. Free support for 4.2 ends 2027-12-31**
+([Spring's dates](https://spring.io/projects/spring-boot#support); 4.1 ends 2027-07-31). Move before
+that date, not after it. 3.5's free support ended 2026-06-30, and this file called 3.5.16 "current"
+until 2026-09-21: it was the head of its line **because the line had ended**.
 
-**How it was missed is the lesson.** On 2026-09-18 a Dependabot PR took the backend to Boot 4.1.1
-with its own CI red, and `main` could not parse its own POM for three days. Reverting it on
-2026-09-21 was correct — an unbuildable tree cannot be deployed, and north-star §10 row 11.5 had
-already scoped Boot 4 to its own phase. But the revert was argued entirely from *"does it build"*
-and never from *"is the thing we are reverting to still supported"*. Both questions were live; only
-one got asked.
+**A revert has two questions, and only one got asked.** On 2026-09-18 a Dependabot PR took the
+backend to Boot 4.1.1 with its own CI red, and `main` could not parse its POM for three days. The
+revert was right, because an unbuildable tree cannot be deployed. But it was argued only from *"does
+it build"*, never from *"is what we are going back to still supported"*.
 
-**What the pin buys, and what it does not.** `pom.xml` now carries
-`<tomcat.version>10.1.63</tomcat.version>` (10.1.59 until 2026-12-23), ahead of the parent,
-because Boot 3.5.16 manages Tomcat **10.1.55** and — reading Apache's own affected ranges — 10.1.55
-sits inside **every advisory fixed in 10.1.56, 10.1.57 and 10.1.59**: 19 CVEs, four rated
-Important. Most are very likely unreachable here (Spring Security rather than a Tomcat realm; no
-RewriteValve, DIGEST, FORM auth, WebSocket or clustering), but "very likely unreachable" is a
-judgement about today's code and the pin costs one line. **Verify a pin took rather than trusting that it was declared:**
+**What an API client sees differently since 4.2.** An error body has `title`, `status` and `detail`,
+and no longer `type` (always `about:blank`) or `instance` (the request's own path); nothing in
+`frontend/` read either. A request body with anything after its JSON is now a 400.
+
+**No version is pinned ahead of the parent any more.** 3.5 needed five pins (Tomcat, Jackson, Netty,
+the PostgreSQL driver, Log4j) because its parent had stopped moving. When an advisory needs one
+again, check that it took rather than trusting that it was declared:
 
 ```bash
-unzip -l backend/target/backend-0.0.1-SNAPSHOT.jar | grep tomcat-embed-core   # must say 10.1.63
+unzip -l backend/target/backend-0.0.1-SNAPSHOT.jar \
+  | grep -E 'tomcat-embed-core|jackson-(core|databind)|netty-(handler|codec)|postgresql|log4j-api'
 ```
 
-**10.1.59 → 10.1.63, 2026-12-23, and a green gate is not a current pin.** The Vulnerability scan
-went red on 2026-12-22 on CVE-2026-118028, a RewriteValve advisory fixed in 10.1.62. Apache's page,
-read the next day, lists **46 advisories fixed in 10.1.60–10.1.63, and 44 of them affect 10.1.59**.
-18 are fixed only in 10.1.63, and a Trivy scan of a 10.1.62 jar flagged none of them, so the gate
-alone would have moved the pin to a version Apache already knew was affected. When a pin moves,
-read [Apache's own list](https://tomcat.apache.org/security-10.html), not just the scan.
+On 4.2.1 that is Tomcat 11.0.30, Jackson 3.1.9, Netty 4.2.22.Final, PostgreSQL driver 42.7.15 and
+Log4j 2.26.1. Jackson 2.21.9 is there too, for `jjwt-jackson` alone.
 
-**Four more pins, 2026-12-02**, through the parent's own properties: `jackson-bom` 2.21.7,
-`netty` 4.1.137.Final, `postgresql` 42.7.12 and `log4j2` 2.25.5. Each is the first release that
-fixes what Trivy reported against the version Boot 3.5.16 manages; `pom.xml` lists the advisories.
-`./scripts/cve-scan.sh` is how the next one is found, and CI runs it as "Vulnerability scan".
-Verify these took the same way, with
-`grep -E 'jackson-(core|databind)|netty-(handler|codec)-4|postgresql|log4j-api'`.
-
-**The pin is a stopgap and the clock keeps running.** Every month on 3.5.x is a month where the
-next Spring or Tomcat CVE has no free upgrade path — and pinning only works for dependencies whose
-version the parent exposes as a property. Phase 11.5 is now a **security obligation with a date
-attached**, not a nicety after the perf pass.
+**A green scan is not a current version.** `./scripts/cve-scan.sh` finds the next advisory, and CI
+runs it as "Vulnerability scan". But on 2026-12-23 Apache listed 18 advisories fixed only in Tomcat
+10.1.63, and a Trivy scan of a 10.1.62 jar flagged none of them. When Tomcat moves, read
+[Apache's own list](https://tomcat.apache.org/security-11.html) too.
 
 **Java 25 since 2026-09-10.** One property in `pom.xml` plus CI; no source file changed and the
-suite passed on 25 unmodified. Spring Boot 3.5.16 documents Java **17 up to and including 25**, so
-this is the top of the supported range rather than past it. The reason is dates, not features —
-25 is the current LTS; handoff §4 carries the argument. The `pom.xml` enforcer rule names the JDK
-when the wrong one is on the path. **`docs/perf/baseline.md` stays on Temurin 21.0.11**: it records
-what a measurement ran on, not what the stack is today, and Phase 11 re-captures on 25 before it
-compares anything.
+suite passed on 25 unmodified. Spring Boot 4.2 documents Java **17 up to and including 27**. The
+reason is dates, not features — 25 is the current LTS; handoff §4 carries the argument. The `pom.xml`
+enforcer rule names the JDK when the wrong one is on the path. **`docs/perf/baseline.md` stays on
+Temurin 21.0.11 and Boot 3.5**: it records what a measurement ran on, not what the stack is today,
+and Phase 11 re-captures before it compares anything.
 
 ## Traps — each of these cost real time
 
@@ -264,6 +251,17 @@ compares anything.
   base rate; an empty override block), so enumerating them is the wrong fix. The hash now runs over
   the compiled arrays in `ResolvedRuleset`, where two rulesets hash the same exactly when they
   score the same. An override *to* zero stays correctly distinct — zero is not the base rate.
+- **Jackson 3 throws where Jackson 2 guessed.** `asInt()`, `asDouble()` and `asString()` throw on a
+  value that does not convert, such as an object, `"soon"` or a number too big for the type. Jackson 2
+  answered 0 or `""`, and wrapped 4294967396 to 100. On JSON we did not write (Sleeper, weather.gov, a
+  member's ruleset) an unguarded call is a 500, or a pull that loses the day, so pass the default:
+  `asInt(0)`, `asString("")`.
+- **Jackson 3 sorts JSON fields by name, and a script can depend on the order.** `application.yml`
+  turns that off for our own responses. The health endpoint has its own mapper, so it still sorts: its body
+  now starts with `groups`. `session-check.sh` matched the body as text and would have read
+  production's health as unknown, UP or DOWN, and acceptance check 2 would have failed a good deploy.
+  Found by sending the same 712 requests to both versions, a one-off its PR describes. The suite was
+  green.
 - **`Math.round(x * 100) / 100.0` is not decimal rounding.** `0.145 * 100` is
   `14.499999999999998`, and `Math.round` breaks ties toward positive infinity, so `-0.125` and
   `+0.125` rounded different distances — and `pass_int`/`fum_lost` carry negative rates.
@@ -297,7 +295,7 @@ compares anything.
   twice, so here is the arithmetic rather than a story.
 
   The structure everyone agreed on is real: the suite leaves **ten cached Spring contexts, seven
-  with an embedded Tomcat**, closing *serially* at JVM exit under Spring Boot 3.5's `graceful`
+  with an embedded Tomcat**, closing *serially* at JVM exit under Spring Boot's `graceful`
   default. What was never measured is how long that actually takes. Measured directly on
   2026-09-14 by varying `surefire.exitTimeout` — Surefire's cap on how long it waits for the
   forked JVM to die after `System.exit(0)` before killing it:
@@ -374,7 +372,8 @@ compares anything.
   `httpStrictTransportSecurity()` block has been in `SecurityConfig` since Phase 5a and emitted
   **nothing** in production, because its writer only fires when `request.isSecure()` — and behind a
   proxy that terminates TLS, Tomcat sees plain HTTP and says false unless
-  `server.forward-headers-strategy` is set. It was not. handoff §8's "HTTPS only, HSTS on" row would
+  the forwarded-header strategy is set (`server.request.header.forwarded.strategy`;
+  `server.forward-headers-strategy` before Boot 4.2). It was not. handoff §8's "HTTPS only, HSTS on" row would
   have shipped unsatisfied with config that reads correctly. **What made it invisible is what was
   next to it:** `x-frame-options` and `x-content-type-options` were both present on the same
   response, because those two do not check `isSecure()`. Two out of three headers arriving is a far
@@ -405,7 +404,7 @@ compares anything.
   forged** header still yield `429`, and that it had been "run locally on 2026-09-14" and passed.
   **It does not pass. A test that asserts it returns 401, not 429** — six forged addresses, six
   fresh buckets. The claim was false and had survived in the doc because nothing executed it.
-  The mechanism is also not the one the code appears to use: `server.forward-headers-strategy:
+  The mechanism is also not the one the code appears to use: `server.request.header.forwarded.strategy:
   framework` installs Spring's `ForwardedHeaderFilter` ahead of the security chain, and its wrapper
   extends `ForwardedHeaderRemovingRequest` — so by the time the filter runs, `getHeader(...)` is
   already `null` and `getRemoteAddr()` has been **rewritten from the forged value**. The filter's

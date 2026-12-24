@@ -34,7 +34,7 @@ it runs at 06:00 ET every day, and its first unattended run succeeded.
  │  Caddy :80/:443  ── TLS (Let's Encrypt), HSTS, replaces X-Forwarded-For          │
  │     │                                                                            │
  │     ▼  (compose network only, no published port)                                 │
- │  Spring Boot 3.5 / Java 25   ── scoring, auth, @Scheduled 06:00 ET ingest        │
+ │  Spring Boot / Java 25       ── scoring, auth, @Scheduled 06:00 ET ingest        │
  │     │                  │                                                         │
  │  PostgreSQL 16       Redis 7        both bound to localhost on the VM,           │
  │                      (rate limits)  reachable only through an SSH tunnel         │

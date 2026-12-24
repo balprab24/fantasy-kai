@@ -2,25 +2,4 @@
 # Each needs a statement saying why it is accepted, and an expiry: from expired_at on, Trivy
 # stops honouring the entry and the gate fails again, so the exception is decided again
 # rather than forgotten.
-vulnerabilities:
-  - id: CVE-2026-47884
-    statement: "unreachable: no XSLT views, SSE emitters or view fragments in backend/src/main; fix needs Spring Boot 4"
-    expired_at: 2027-03-01
-  - id: CVE-2026-47890
-    statement: "unreachable: no XSLT views, SSE emitters or view fragments in backend/src/main; fix needs Spring Boot 4"
-    expired_at: 2027-03-01
-  - id: CVE-2026-47889
-    # Trivy files this one under spring-web only, so it cannot notice WebFlux or Jetty arriving:
-    # whoever adds either removes this entry.
-    statement: "unreachable: WebFlux cookies on Jetty lose SameSite, and the jar has neither; Spring MVC on Tomcat sends it (AuthTests pins SameSite=Strict); fix needs Spring Boot 4"
-    expired_at: 2027-03-01
-  # The next two were checked against Spring's advisories and every endpoint on 2026-12-24.
-  # Prompt 3 (Spring Boot 4, docs/kai/prompts.md) removes both. Until then, whoever adds a
-  # functional route that streams events, or binds request parameters onto an object, removes the
-  # matching entry first.
-  - id: CVE-2026-59282
-    statement: "unreachable: needs request-supplied property paths bound onto an object holding a self-populating List; no endpoint binds one, and there is no such List; fix needs Spring Boot 4 (prompt 3 removes this)"
-    expired_at: 2027-01-31
-  - id: CVE-2026-59313
-    statement: "unreachable: needs ServerResponse.sse() in a functional route; there are no functional routes and no event streams; fix needs Spring Boot 4 (prompt 3 removes this)"
-    expired_at: 2027-01-31
+vulnerabilities: []

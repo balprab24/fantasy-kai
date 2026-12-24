@@ -11,9 +11,6 @@ import com.fantasykai.scoring.ExplainedScore;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -23,6 +20,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * "Weak at QB, RB or WR", answered from the league itself (plan S2): every team's best lineup
@@ -255,7 +255,7 @@ public class TeamNeeds {
                             new TypeReference<TreeMap<String, Integer>>() {})
                     : Map.of();
             return slots == null ? Map.of() : slots;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("unreadable leagues.unmodeled_scoring", e);
         }
     }
@@ -266,7 +266,7 @@ public class TeamNeeds {
             Map<RosterSlot, Integer> slots = new EnumMap<>(RosterSlot.class);
             raw.forEach((name, count) -> slots.put(RosterSlot.valueOf(name), count));
             return slots;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("unreadable leagues.roster_slots", e);
         }
     }

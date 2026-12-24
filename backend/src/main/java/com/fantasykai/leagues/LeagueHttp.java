@@ -1,8 +1,5 @@
 package com.fantasykai.leagues;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -14,6 +11,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.NullNode;
 
 /**
  * The one way league code reaches another server.
@@ -104,7 +105,7 @@ public class LeagueHttp {
                 JsonNode node = json.readTree(bytes);
                 return node == null || node.isMissingNode() ? NullNode.getInstance() : node;
             }
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new LeagueDataException("The league platform's response was not JSON.", e);
         } catch (IOException e) {
             // Includes HttpTimeoutException and a refused connection.

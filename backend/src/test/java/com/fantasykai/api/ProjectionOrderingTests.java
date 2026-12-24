@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.Availability;
 import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.AvailabilityStatus;
@@ -41,6 +40,9 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 class ProjectionOrderingTests {
     @Test void sortsRawPointsBeforePagingAndKeepsRawValueOutOfJson() {
@@ -78,7 +80,9 @@ class ProjectionOrderingTests {
         assertThat(first.playerId()).isEqualTo(high);
         assertThat(second.playerId()).isEqualTo(low);
         assertThat(first.points()).isEqualTo(second.points()).isEqualTo(10.0);
-        var json = new ObjectMapper().findAndRegisterModules().<com.fasterxml.jackson.databind.JsonNode>valueToTree(first);
+        // Fields in the order they are declared, as application.yml has the API write them.
+        var json = JsonMapper.builder().disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build()
+                .<JsonNode>valueToTree(first);
         assertThat(json.has("rawPoints")).isFalse();
         // The explanation's wire shape: the parts, and one line per bonus (none in this ruleset).
         assertThat(json.get("parts")).hasSize(1);
