@@ -165,7 +165,7 @@ survived because nothing ever executed it.
 
 **So the application does not defend this; Caddy does.** `AuthRateLimitFilter` keys
 its bucket on `X-Forwarded-For`, falling back to `getRemoteAddr()` — and
-`server.forward-headers-strategy: framework` means Spring has *already rewritten*
+`server.request.header.forwarded.strategy: framework` means Spring has *already rewritten*
 `getRemoteAddr()` from the forged header before the filter runs, so both paths trust
 it. What makes the deployment safe is external, and **both halves are load-bearing**:
 
@@ -208,7 +208,7 @@ the one 4a tests for. Every request in 4a comes from one machine, so it cannot t
 them apart. 4b can.
 
 Do not add `trusted_proxies` to the Caddyfile, or change
-`server.forward-headers-strategy`, without re-running **both** — and without
+`server.request.header.forwarded.strategy`, without re-running **both** — and without
 re-reading `AuthRateLimitTests`, which will still be green while the deployment is
 broken, because it pins the application's behaviour and the application is not the
 control.
@@ -316,9 +316,9 @@ curl -s https://api.<domain>/api/v1/version    # "commit" must be the SHA you ju
 119 s to build and 18 s from swap to healthy on 2026-09-29, of which the new JVM took ~12 s from
 container creation to *Started*. Caddy answers `502` while nothing listens — how long that window
 lasts from outside has not been measured.
-The pin check must still say **10.1.63** for Tomcat (10.1.59 until 2026-12-23), and **2.21.7**,
-**4.1.137.Final**, **42.7.12** and **2.25.5** for the 2026-12-02 pins — docs/development.md, "Spring
-Boot 3.5 is past open-source end of life".
+The version check must say **11.0.30** for Tomcat, **3.1.9** and **2.21.9** for Jackson (both are
+there), **4.2.22.Final**, **42.7.15** and **2.26.1**, or newer — docs/development.md, "Spring Boot 4.2,
+and when its free support ends".
 
 **6. If the Caddyfile changed, recreate Caddy — never just reload it:**
 

@@ -3,7 +3,7 @@
 **Owner:** Prabhnoor Bal
 **Date:** September 3, 2026 · **Last reviewed:** November 16, 2026
 **Status:** Phases 0–5d shipped and live; Phase 6 projections merged but switched off; leagues S0–S2 live, S3 (Trades) held — see **Current state** below
-**Stack:** Spring Boot 3.5 (Java 25) · PostgreSQL 16 · Redis · Next.js 16 / React 19 / TypeScript 6
+**Stack:** Spring Boot 4.2 (Java 25) · PostgreSQL 16 · Redis · Next.js 16 / React 19 / TypeScript 6
 
 > **Scope moved on September 7, 2026.** This document remains the source of truth for the
 > **engineering rationale** — §5 data model, §6 scoring engine, §8 security, §9 performance — and
@@ -107,13 +107,14 @@ non-numeric `profileId` are all 400, and `players` still held 25,069 rows afterw
   plan is on `docs/leagues-handoffs-and-s4-plan`); Yahoo S5; league-aware rankings S6; editing a custom
   ruleset in the UI (`PUT` exists, no caller); Phase 8 roster tools, 9 consensus board, 10 iOS, **11
   performance pass** (§9's cache / matview / index work has not started — the baseline invariant is intact),
-  11.5 Spring Boot 4.
+  11.5 Spring Boot 4 (built 2026-12-24, not deployed).
 
 ### Blockers, most severe first
 
 1. ~~The frontend cannot be built or started~~ — **resolved** by #89 (Next 16.4.6), verified by CI, Vercel
    and a local build.
-2. **Spring Boot 3.5 is past OSS support** — only the one-line Tomcat pin covers the known advisories.
+2. **Production still runs Spring Boot 3.5**, whose free support ended 2026-06-30. The move to 4.2.1 was
+   built 2026-12-24 (north-star row 11.5) and clears this once it is deployed.
 3. **The OWASP scan still scans nothing** until `NVD_API_KEY` exists (the step skips with a warning). And the
    job is `continue-on-error: true` by design, so even once it runs, a CVSS ≥ 7 finding reports on the job
    without turning CI red — read the `dependency-check-report` artifact. The rest of this blocker is fixed:
@@ -142,7 +143,7 @@ non-numeric `profileId` are all 400, and `players` still held 25,069 rows afterw
 | 6 | Refresh the mirror and re-capture the hero | **done**; PR #96 awaits the owner (week 10 is 13 of 14 games) |
 | 7 | **Finish Phase 6.** Done: the three `v2-*` reports rescued. Written, awaiting approval: the Slice 5 plan (`docs/projections-slice-5-plan.md` on branch `docs/projections-slice-5-plan`). Then Slice 5, Slice 6 (UI on the redesigned workspace), Slice 7 (QA, monitoring), then switch the job on; the plan's §7 lists what that needs. This is also what unparks Trades | **in progress** — L |
 | 8 | Backend redeploy for the two dependency bumps | **done 2026-11-17** |
-| 9 | Phase 11.5 Spring Boot 3.5 → 4, then the Phase 11 performance pass | L |
+| 9 | Phase 11.5 Spring Boot 3.5 → 4 (**built 2026-12-24, not deployed**), then the Phase 11 performance pass | L |
 
 **Not run:** browser QA of any page; the OWASP dependency-check; the heat-band generator; the k6 script; any
 probe of production as a signed-in member (the production state above is anonymous probes plus the deploy
@@ -260,7 +261,7 @@ Flock's rankings come from paid analysts. Yours will come from data. Three hones
 └───────────────────────┬──────────────────────────────────┘
                         │  HTTPS / JSON  (JWT bearer)
 ┌───────────────────────▼──────────────────────────────────┐
-│  Spring Boot 3.5.16 (Java 25)                            │
+│  Spring Boot 4.2 (Java 25)                               │
 │  ┌────────────┬─────────────┬──────────┬──────────────┐  │
 │  │ Web layer  │  Scoring    │  Auth    │  Ingestion   │  │
 │  │ (REST)     │  Engine     │ Security │  @Scheduled  │  │
@@ -284,7 +285,7 @@ Flock's rankings come from paid analysts. Yours will come from data. Three hones
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| Backend language | Java 25 / **Spring Boot 3.5.16** | Matches your resume claim; you have to be able to defend it. Records, pattern matching, and virtual threads make this pleasant. **Moved 21 → 25 on 2026-09-10, and the reason is dates rather than features.** 25 is the current LTS (GA 2025-09-16, premier support to 2030); September 2026 closes the one-year overlap in which Oracle shipped JDK 21 updates under a permissive licence. Temurin's 21 builds stay GPL+CE, so this was a choice and not a forcing function — but a runtime bump is cheapest taken on a green suite rather than under pressure. Spring Boot 3.5.16 documents Java **17 up to and including 25**, so this sits at the top of the supported range rather than past it, and the upgrade cost exactly one property: no source file changed and all 130 tests passed on 25 unmodified. **3.3 is EOL — the line ended at 3.3.13 and Initializr no longer offers it.** 3.5.x is the last 3.x line and still patched; 4.x was available but its renamed starters, Hibernate 7 and Testcontainers 2 put you off the beaten path for the Phase 5 auth work. |
+| Backend language | Java 25 / **Spring Boot 4.2** | Matches your resume claim; you have to be able to defend it. Records, pattern matching, and virtual threads make this pleasant. **Moved 21 → 25 on 2026-09-10, and the reason is dates rather than features.** 25 is the current LTS (GA 2025-09-16, premier support to 2030); September 2026 closes the one-year overlap in which Oracle shipped JDK 21 updates under a permissive licence. Temurin's 21 builds stay GPL+CE, so this was a choice and not a forcing function — but a runtime bump is cheapest taken on a green suite rather than under pressure. Spring Boot 3.5.16 documents Java **17 up to and including 25**, so this sits at the top of the supported range rather than past it, and the upgrade cost exactly one property: no source file changed and all 130 tests passed on 25 unmodified. **3.3 is EOL — the line ended at 3.3.13 and Initializr no longer offers it.** Phase 5 was built on 3.5.x, the last 3.x line, because 4.x's renamed starters, Hibernate 7 and Testcontainers 2 were off the beaten path for the auth work. **Moved to 4.2 on 2026-12-24**, after 3.5's free support ended on 2026-06-30. |
 | Ingestion service | **Same Spring Boot app**, not a separate Python service | Python + pandas is genuinely better for this data, but two runtimes = two deploy targets = a whole extra failure surface for a solo project. nflverse ships plain CSV; parse it with Apache Commons CSV. Revisit if the model work in v2 demands pandas. |
 | ORM | ~~Spring Data JPA for CRUD, native queries for the hot rankings path~~ → **`JdbcTemplate` throughout, zero `@Entity` classes.** Decided again in Phase 5 and kept: two persistence idioms for two small tables is worse than one | JPA is a bad fit for wide aggregate reads — and once every read is a hand-written query, the CRUD half never earns its second idiom. Cost, named rather than hidden: `ddl-auto: validate` has nothing to validate, so it guards only against becoming `update`. Don't fight it — drop to SQL where it matters. |
 | Cache | Redis | The 40% story lives here. |
