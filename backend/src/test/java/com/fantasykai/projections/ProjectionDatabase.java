@@ -1,5 +1,6 @@
 package com.fantasykai.projections;
 
+import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.scoring.StatKey;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Instant;
@@ -94,6 +95,14 @@ public final class ProjectionDatabase {
     public void injury(int season, int week, long playerId, int teamId, String reportStatus) {
         jdbc.update("INSERT INTO injury_report (season, week, player_id, team_id, report_status, ingested_at)"
                 + " VALUES (?, ?, ?, ?, ?, now())", season, week, playerId, teamId, reportStatus);
+    }
+
+    /** One Sleeper day for a quarterback, read at {@code at}: his place on the chart and his injury status. */
+    public void charted(long playerId, Instant at, Integer order, String injury) {
+        jdbc.update("INSERT INTO player_day (player_id, seen_on, depth_chart_order, depth_chart_position,"
+                + " injury_status, seen_at) VALUES (?, ?, ?, ?, ?, ?)", playerId,
+                at.atZone(IngestProperties.EASTERN).toLocalDate(), order, order == null ? null : "QB", injury,
+                at.atOffset(ZoneOffset.UTC));
     }
 
     /** The schedule no longer lists it: what {@code GameIngestor} records when nflverse drops a game. */
