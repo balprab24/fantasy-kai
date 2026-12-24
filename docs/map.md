@@ -72,11 +72,13 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ExplainedScore` | A scored line with its parts: each stat as value × rate = points, and a `BonusLine` for each bonus that bears on the line (it has some of the stat, or the bonus was paid) with whether it was reached. Parts, then reached bonuses, summed in order, are the engine's total to the bit |
 | `InvalidRulesetException` · `NoSuchProfileException` | Drive the 422-vs-404 split |
 
-#### `query/` — Phase 3 · 14 files
+#### `query/` — Phase 3 · 17 files
 
 | Class | Does |
 |---|---|
 | `PlayerQueryRepository` | Every read the API makes, as parameterized JDBC |
+| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at` |
+| `VenueSql` | The rule for a game played abroad but filed under the home team's stadium. Shared with `ForecastIngestor` |
 | `StatColumns` | Generates the `SELECT` list from `StatKey`; reads a `ResultSet` into `double[]` by name |
 | `PlayerSort` · `RankingScope` · `ScoringPosition` | **The three whitelists.** Each resolves a request string to an enum constant or throws |
 | `ScoringProfileQueryRepository` | Preset metadata only — never the `rules` column. **Phase 5 grew it `OR user_id = ?`, bound in the query** — a member sees the presets and their own; since 2026-09-29 a logged-out caller never reaches it |
@@ -86,13 +88,14 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 26 files
+#### `api/` — Phase 3 onward · 28 files
 
 | Class | Does |
 |---|---|
 | `RankingsController` · `PlayerController` · `ScoringProfileController` | **Nine endpoints** — 6 public `GET` plus, since Phase 5, three profile mutations behind `@PreAuthorize` |
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
+| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most arrive with P7 |
 | `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
 | `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
 | `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
