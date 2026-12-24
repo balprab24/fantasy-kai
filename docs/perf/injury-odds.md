@@ -60,6 +60,31 @@ year, against 75% over the ten before. They were mostly stars practicing for wee
 Daniels, Godwin, Purdy), 36 of them ruled Out after a limited practice where 10 a year is normal. Nothing was
 changed for it.
 
-## Result on 2026
+## Result on 2026: passed
 
-Not read yet.
+Read once on December 24, 2026, with the rates frozen in `8b6c2e5`: weeks 1 to 15, 700 cases. The full report
+is [`injury-odds/test-2026.md`](injury-odds/test-2026.md).
+
+| Last practice | Cases | Played | Before a status, said | With the status, said |
+|---|---:|---:|---:|---:|
+| Full | 376 | 94.7% | 96.5% | 95.9% |
+| Limited | 166 | 73.5% | 73.5% | 75.3% |
+| None | 158 | 17.1% | 20.2% | 16.6% |
+| **Brier score** (.2010 for the average) | | | **.0943, 53% lower** | **.0675, 66% lower** |
+
+Read beside it, and not part of the bar:
+
+- 97 players listed Questionable played. Their usual was 11.1, we said 9.5, and they scored 9.8.
+- **The next man is a rougher number than the odds.** We said backs would go from 5.0 to 8.3 and they went to
+  9.3 (44 cases). Quarterbacks: 7.8 to 12.4, and it was 10.9 (24). Receivers: 3.5 to 4.9, and it was 3.8 (48).
+  Tight ends: 3.3 to 5.1, and it was 3.6 (15). For receivers and tight ends his usual points were the closer
+  guess in 2026, as they were for receivers in 2025. Keep grading it, and refit it as `injury-odds-v2`.
+
+## What this does not say
+
+- **Wednesday's practice is read as if it were the last.** The files hold only each week's final report, so the
+  rates are for the last practice of the week. How a Wednesday "limited" differs can be measured once
+  `injury_day` has a season in it.
+- **Nobody under 7 usual points was counted**, so no call is made for them.
+- **2026 had been looked at before**, by the owner's own run on December 22 and 23, which is where the bar's
+  .108 comes from. These rates were chosen without it.
