@@ -67,8 +67,9 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
      * @param rosteredPct as the hurt player's
      * @param usual       his own projection; null when he has none
      * @param ifHeSits    what it becomes without the starter, the same on every row that names him. Null when
-     *                    his own line is too thin to say, and always for a receiver or a tight end: there his
-     *                    usual points are the better guess
+     *                    his own line is too thin to say, when the starter is on reserve and on no report, which
+     *                    was never tested, and always for a receiver or a tight end: there his usual points are
+     *                    the better guess
      * @param hurt        he is on the report himself
      */
     public record NextMan(Player player, BigDecimal rosteredPct, Double usual, Double ifHeSits, boolean hurt) {}

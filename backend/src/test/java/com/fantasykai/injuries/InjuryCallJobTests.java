@@ -436,11 +436,35 @@ class InjuryCallJobTests {
         run(WEDNESDAY_EVENING);
         assertNumber(mckee, "QB", 6, 16, hurts, milton);
 
-        // Neither is, so neither was: the lesser player's, the more careful number.
+        // Neither is, so neither was: no number.
         db.jdbc.update("DELETE FROM injury_report");
         db.roster(2026, 16, milton, phi, "RES");
         run(WEDNESDAY_EVENING);
-        assertNumber(mckee, "QB", 6, 12, hurts, milton);
+        assertNoNumber(mckee, hurts, milton);
+    }
+
+    /**
+     * Cleveland on 2026-12-24: Watson was on injured reserve and on no report. That was never tested, so his
+     * backup is named without a number. A running back's is too.
+     */
+    @Test
+    void aBackupBehindAManWhoIsOnlyOnReserveHasNoNumber() {
+        long watson = player("Deshaun Watson", "QB", 15);
+        long sanders = player("Shedeur Sanders", "QB", 10);
+        db.charted(sanders, WEDNESDAY_EVENING, 1, null);
+        db.charted(watson, WEDNESDAY_EVENING, 2, "IR");
+        db.roster(2026, 16, watson, phi, "RES");
+        db.roster(2026, 16, barkley, phi, "RES");
+        run(WEDNESDAY_EVENING);
+        assertNoNumber(sanders, watson);
+        assertNoNumber(bigsby, barkley);
+
+        // On reserve, and in practice on this week's report: that was tested.
+        db.practiced(2026, 16, watson, phi, DNP, "Out", "Knee");
+        db.practiced(2026, 16, barkley, phi, DNP, "Out", "Neck");
+        run(WEDNESDAY_EVENING);
+        assertNumber(sanders, "QB", 10, 15, watson);
+        assertNumber(bigsby, "RB", 5, 15, barkley);
     }
 
     /**
@@ -579,6 +603,14 @@ class InjuryCallJobTests {
         for (long player : hurt) {
             assertThat(call(player)).containsEntry("next_player_id", next);
             assertThat((Double) call(player).get("next_multiplier")).isEqualTo(multiplier, within(1e-9));
+        }
+    }
+
+    /** Every one of these hurt men names him, and nothing is said of what he would score. */
+    private void assertNoNumber(long next, long... hurt) {
+        for (long player : hurt) {
+            assertThat(call(player)).containsEntry("reason", "RESERVE").containsEntry("next_player_id", next)
+                    .containsEntry("next_multiplier", null);
         }
     }
 
