@@ -5,7 +5,7 @@ import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import io.lettuce.core.RedisClient;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -41,7 +41,7 @@ class RateLimitConfig {
      */
     @Bean(destroyMethod = "shutdown")
     @Lazy
-    RedisClient redisClient(RedisProperties redis) {
+    RedisClient redisClient(DataRedisProperties redis) {
         return RedisClient.create("redis://%s:%d".formatted(redis.getHost(), redis.getPort()));
     }
 

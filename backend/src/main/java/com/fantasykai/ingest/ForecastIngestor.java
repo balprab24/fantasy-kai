@@ -1,6 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -16,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Saves weather.gov's forecast for the coming week's games into {@code game_forecast} (V13): one
@@ -166,7 +166,7 @@ public class ForecastIngestor implements Ingestor {
         String point = "%s/points/%s,%s".formatted(props.baseUrl(), venue.lat().toPlainString(),
                 venue.lon().toPlainString());
         String url = client.get(point)
-                .map(found -> found.path("properties").path("forecastHourly").asText(""))
+                .map(found -> found.path("properties").path("forecastHourly").asString(""))
                 .filter(found -> !found.isBlank())
                 .orElseThrow(() -> new IngestException("weather.gov has no hourly forecast for " + venue.id()));
         JsonNode hourly = client.get(url).orElseThrow(() -> new IngestException("GET " + url + " returned 404"));

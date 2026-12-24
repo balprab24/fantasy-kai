@@ -6,10 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fantasykai.scoring.Bonus;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.StatKey;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigInteger;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class SleeperScoringMapperTests {
 
@@ -111,6 +112,10 @@ class SleeperScoringMapperTests {
         ObjectNode settings = captured().put("pass_td", "six");
 
         assertThatThrownBy(() -> mapper.map(settings))
+                .isInstanceOf(LeagueDataException.class).hasMessageContaining("pass_td");
+
+        settings.put("pass_td", BigInteger.TEN.pow(400));
+        assertThatThrownBy(() -> mapper.map(settings)).as("a number no double can hold")
                 .isInstanceOf(LeagueDataException.class).hasMessageContaining("pass_td");
     }
 

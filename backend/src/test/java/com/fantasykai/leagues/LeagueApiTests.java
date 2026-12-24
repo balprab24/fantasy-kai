@@ -5,10 +5,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.fantasykai.auth.JwtService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,9 +12,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -30,9 +27,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * League import end to end: the real Sleeper provider, mapper, service,
@@ -41,12 +42,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * perform the attack, then check what survived.
  */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LeagueApiTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     @TestConfiguration
     static class FixtureSleeper {
@@ -117,24 +119,24 @@ class LeagueApiTests {
 
         assertThat(imported.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         JsonNode league = imported.getBody();
-        assertThat(league.path("name").asText()).isEqualTo("Fixture Redraft League");
-        assertThat(league.path("myTeamExternalId").asText()).as("found by owner id").isEqualTo("1");
-        assertThat(league.path("leagueType").asText()).isEqualTo("REDRAFT");
+        assertThat(league.path("name").asString()).isEqualTo("Fixture Redraft League");
+        assertThat(league.path("myTeamExternalId").asString()).as("found by owner id").isEqualTo("1");
+        assertThat(league.path("leagueType").asString()).isEqualTo("REDRAFT");
         assertThat(league.path("rosterSlots").toString()).isEqualTo(
                 "{\"QB\":1,\"RB\":2,\"WR\":2,\"TE\":1,\"FLEX_RWT\":1,\"FLEX_WT\":1,\"K\":1,\"DST\":1,\"BENCH\":3,\"IR\":1}");
-        assertThat(league.path("schedule").findValuesAsText("week")).containsExactly("8", "9");
-        assertThat(league.path("schedule").get(0).path("opponentName").asText()).isEqualTo("second_manager");
+        assertThat(league.path("schedule").findValuesAsString("week")).containsExactly("8", "9");
+        assertThat(league.path("schedule").get(0).path("opponentName").asString()).isEqualTo("second_manager");
 
         JsonNode mine = team(league, "1");
         assertThat(spot(mine, "1001").path("playerId").asLong()).isEqualTo(quarterback);
-        assertThat(spot(mine, "1001").path("slot").asText()).isEqualTo("QB");
+        assertThat(spot(mine, "1001").path("slot").asString()).isEqualTo("QB");
         assertThat(spot(mine, "1012").path("playerId").asLong()).as("through the override").isEqualTo(overridden);
-        assertThat(spot(mine, "1012").path("slot").asText()).isEqualTo("IR");
-        assertThat(spot(mine, "CLE").path("kind").asText()).isEqualTo("TEAM_DEFENSE");
-        assertThat(spot(mine, "9999").path("kind").asText()).isEqualTo("UNMATCHED");
+        assertThat(spot(mine, "1012").path("slot").asString()).isEqualTo("IR");
+        assertThat(spot(mine, "CLE").path("kind").asString()).isEqualTo("TEAM_DEFENSE");
+        assertThat(spot(mine, "9999").path("kind").asString()).isEqualTo("UNMATCHED");
         assertThat(spot(team(league, "2"), "1014").path("playerId").asLong())
                 .as("a reviewed override beats a stored id").isEqualTo(corrected);
-        assertThat(spot(team(league, "2"), "1013").path("kind").asText())
+        assertThat(spot(team(league, "2"), "1013").path("kind").asString())
                 .as("an id two players share is refused, not guessed").isEqualTo("UNMATCHED");
         assertThat(league.path("unmatched").asInt()).as("1010, 9999 and 1013").isEqualTo(3);
 
@@ -147,11 +149,11 @@ class LeagueApiTests {
     void unmodelledScoringAndSlotsAreReported() {
         JsonNode league = importFixture(member()).getBody();
 
-        List<String> keys = league.path("unmodeled").findValuesAsText("key");
+        List<String> keys = league.path("unmodeled").findValuesAsString("key");
         assertThat(keys).contains("fgm_0_19", "xpm", "pts_allow_0", "def_td", "DL");
         assertThat(league.path("unmodeled").toString()).contains("\"group\":\"KICKING\"",
                 "\"group\":\"TEAM_DEFENSE\"", "\"group\":\"ROSTER\"");
-        assertThat(league.path("approximations").get(0).asText()).contains("return touchdowns");
+        assertThat(league.path("approximations").get(0).asString()).contains("return touchdowns");
     }
 
     @Test
@@ -190,7 +192,7 @@ class LeagueApiTests {
         JsonNode imported = importFixture(member()).getBody();
 
         assertThat(imported.path("scoringProfileId").isNull()).isTrue();
-        assertThat(imported.path("scoringNote").asText()).contains("pass_td");
+        assertThat(imported.path("scoringNote").asString()).contains("pass_td");
     }
 
     /** Plan acceptance: discovery reads Sleeper and writes nothing. */
@@ -269,7 +271,7 @@ class LeagueApiTests {
         verify(limits, never()).sync(id);
 
         JsonNode still = get(path, alice).getBody();
-        assertThat(still.path("myTeamExternalId").asText()).isEqualTo("1");
+        assertThat(still.path("myTeamExternalId").asString()).isEqualTo("1");
         assertThat(still.path("scoringProfileId").asLong()).isEqualTo(league.path("scoringProfileId").asLong());
         assertThat(get("/api/v1/scoring-profiles", bob).getBody().toString())
                 .as("nor can bob see the league's profile").doesNotContain("Fixture Redraft League (Sleeper)");
@@ -301,7 +303,7 @@ class LeagueApiTests {
 
         JsonNode synced = exchange("/api/v1/leagues/" + id + "/sync", HttpMethod.POST, member, null).getBody();
 
-        assertThat(team(synced, "1").path("roster").findValuesAsText("externalPlayerId"))
+        assertThat(team(synced, "1").path("roster").findValuesAsString("externalPlayerId"))
                 .containsExactlyInAnyOrder("1001", "1015");
         assertThat(team(synced, "1").path("wins").asInt()).isEqualTo(6);
         assertThat(synced.path("scoringProfileId").asLong()).as("updated in place")
@@ -334,7 +336,7 @@ class LeagueApiTests {
         String path = "/api/v1/leagues/" + id + "/my-team";
 
         assertThat(exchange(path, HttpMethod.PUT, member, Map.of("externalTeamId", "3")).getBody()
-                .path("myTeamExternalId").asText()).isEqualTo("3");
+                .path("myTeamExternalId").asString()).isEqualTo("3");
         assertThat(exchange(path, HttpMethod.PUT, member, Map.of("externalTeamId", "77")).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
@@ -467,7 +469,7 @@ class LeagueApiTests {
 
     private static JsonNode slot(JsonNode needs, String label) {
         for (JsonNode slot : needs.path("slots")) {
-            if (slot.path("label").asText().equals(label)) {
+            if (slot.path("label").asString().equals(label)) {
                 return slot;
             }
         }
@@ -486,14 +488,14 @@ class LeagueApiTests {
         JsonNode needs = get("/api/v1/leagues/" + id + "/needs", member).getBody();
 
         assertThat(needs.path("weeks")).hasSize(14);
-        assertThat(needs.path("slots").findValuesAsText("label")).containsExactly(
+        assertThat(needs.path("slots").findValuesAsString("label")).containsExactly(
                 "QB", "RB1", "RB2", "WR1", "WR2", "TE", "Flex", "W/T flex", "K", "D/ST", "DL");
         JsonNode qb = slot(needs, "QB");
         assertThat(qb.path("mine").asDouble()).isEqualTo(20.43);
         assertThat(qb.path("median").asDouble()).isEqualTo(0.0);
         assertThat(qb.path("diff").asDouble()).isEqualTo(20.43);
-        assertThat(qb.path("starterName").asText()).isEqualTo("Fixture Quarterback");
-        assertThat(slot(needs, "WR1").path("starterName").asText()).as("the stronger receiver")
+        assertThat(qb.path("starterName").asString()).isEqualTo("Fixture Quarterback");
+        assertThat(slot(needs, "WR1").path("starterName").asString()).as("the stronger receiver")
                 .isEqualTo("Fixture Wideout One");
         for (String unmodelled : List.of("K", "D/ST", "DL")) {
             assertThat(slot(needs, unmodelled).path("modeled").asBoolean()).as(unmodelled).isFalse();
@@ -502,7 +504,7 @@ class LeagueApiTests {
 
         JsonNode quarterback = null;
         for (JsonNode player : needs.path("players")) {
-            if (player.path("externalPlayerId").asText().equals("1001")) {
+            if (player.path("externalPlayerId").asString().equals("1001")) {
                 quarterback = player;
             }
         }
@@ -510,7 +512,7 @@ class LeagueApiTests {
         assertThat(quarterback.path("perGame").asDouble()).isEqualTo(22.0);
         assertThat(quarterback.path("perWeek").asDouble()).isEqualTo(20.43);
         assertThat(quarterback.path("weeks").get(5).path("points").asDouble()).as("week 6, the bye").isZero();
-        assertThat(quarterback.path("parts").findValuesAsText("stat")).contains("pass_yd", "pass_td");
+        assertThat(quarterback.path("parts").findValuesAsString("stat")).contains("pass_yd", "pass_td");
         assertThat(needs.path("noProjection").asInt()).as("rostered skill players with no history").isPositive();
     }
 
@@ -520,7 +522,7 @@ class LeagueApiTests {
         JsonNode league = importFuture(member).getBody();
         long id = league.path("id").asLong();
         jdbc.update("DELETE FROM league_rosters WHERE league_id = ? AND external_team_id <> ?",
-                id, league.path("myTeamExternalId").asText());
+                id, league.path("myTeamExternalId").asString());
 
         JsonNode needs = get("/api/v1/leagues/" + id + "/needs", member).getBody();
 
@@ -550,7 +552,7 @@ class LeagueApiTests {
         ResponseEntity<JsonNode> refused = get("/api/v1/leagues/" + league.path("id").asLong() + "/needs", member);
 
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(refused.getBody().path("detail").asText()).contains("ruleset");
+        assertThat(refused.getBody().path("detail").asString()).contains("ruleset");
     }
 
     private ResponseEntity<JsonNode> importFixture(String member) {
@@ -560,7 +562,7 @@ class LeagueApiTests {
 
     private static JsonNode team(JsonNode league, String id) {
         for (JsonNode team : league.path("teams")) {
-            if (team.path("externalTeamId").asText().equals(id)) {
+            if (team.path("externalTeamId").asString().equals(id)) {
                 return team;
             }
         }
@@ -569,7 +571,7 @@ class LeagueApiTests {
 
     private static JsonNode spot(JsonNode team, String playerId) {
         for (JsonNode spot : team.path("roster")) {
-            if (spot.path("externalPlayerId").asText().equals(playerId)) {
+            if (spot.path("externalPlayerId").asString().equals(playerId)) {
                 return spot;
             }
         }

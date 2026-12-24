@@ -1,7 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,6 +12,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Loads the player master.
@@ -138,7 +138,7 @@ public class PlayerIngestor implements Ingestor {
         });
         try {
             return json.writeValueAsString(ids);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IngestException("could not serialise external_ids", e);
         }
     }

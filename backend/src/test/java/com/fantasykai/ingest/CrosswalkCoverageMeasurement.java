@@ -2,12 +2,12 @@ package com.fantasykai.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.ProjectionDatabase;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 /** Explicitly run with -Dtest=CrosswalkCoverageMeasurement and snapshot paths. No live DB writes. */
 class CrosswalkCoverageMeasurement {
@@ -20,9 +20,9 @@ class CrosswalkCoverageMeasurement {
         List<Object[]> rows = new ArrayList<>();
         List<Long> current = new ArrayList<>();
         players.forEach(p -> {
-            rows.add(new Object[] {p.path("id").asLong(), p.path("gsis_id").asText(null),
-                    p.path("full_name").asText(), p.path("position").asText(),
-                    p.path("birth_date").asText(null), p.path("external_ids").toString()});
+            rows.add(new Object[] {p.path("id").asLong(), p.path("gsis_id").asString(null),
+                    p.path("full_name").asString(), p.path("position").asString(),
+                    p.path("birth_date").asString(null), p.path("external_ids").toString()});
             if (p.path("current").asBoolean()) current.add(p.path("id").asLong());
         });
         db.jdbc.batchUpdate("""

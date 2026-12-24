@@ -17,7 +17,6 @@ import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -35,11 +34,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -47,9 +47,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.web.util.UriComponentsBuilder;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The projection endpoints, through HTTP, exactly as they behave today.
@@ -66,6 +67,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * test sees another's rows or schedule.
  */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "fantasykai.projections.target-cache-seconds=0")
 class ProjectionApiTests {
@@ -89,7 +91,7 @@ class ProjectionApiTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     private static final int SEASON = 2030;
     private static final int WEEK = 3;
@@ -296,7 +298,7 @@ class ProjectionApiTests {
 
     private static void assertBonus(JsonNode bonus, String stat, int gte, double value, double points,
             boolean triggered) {
-        assertThat(bonus.get("stat").asText()).isEqualTo(stat);
+        assertThat(bonus.get("stat").asString()).isEqualTo(stat);
         assertThat(bonus.get("gte").asInt()).as("%s gte", stat).isEqualTo(gte);
         assertThat(bonus.get("value").asDouble()).as("%s value", stat).isEqualTo(value);
         assertThat(bonus.get("points").asDouble()).as("%s points", stat).isEqualTo(points);
@@ -361,21 +363,21 @@ class ProjectionApiTests {
         JsonNode board = getJson(rest, BOARD + "?profileId=" + ApiFixture.Seeded.STANDARD + "&position=WR");
         assertThat(rowOf(board, out)).as("Out is not ranked").isNull();
         assertThat(rowOf(board, reserve)).as("a reserve-list player is not ranked").isNull();
-        assertThat(rowOf(board, questionable).get("availability").get("status").asText()).isEqualTo("QUESTIONABLE");
-        assertThat(rowOf(board, healthy).get("availability").get("status").asText()).isEqualTo("AVAILABLE");
-        assertThat(rowOf(board, unknown).get("availability").get("status").asText()).isEqualTo("UNKNOWN");
+        assertThat(rowOf(board, questionable).get("availability").get("status").asString()).isEqualTo("QUESTIONABLE");
+        assertThat(rowOf(board, healthy).get("availability").get("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(rowOf(board, unknown).get("availability").get("status").asString()).isEqualTo("UNKNOWN");
         assertThat(board.get("page").get("total").asInt()).isEqualTo(3);
 
         for (long id : List.of(out, reserve)) {
             JsonNode detail = getJson(rest, detailPath(id, ApiFixture.Seeded.STANDARD));
-            assertThat(detail.get("state").asText()).as("player %d", id).isEqualTo("PROJECTED");
+            assertThat(detail.get("state").asString()).as("player %d", id).isEqualTo("PROJECTED");
             assertThat(detail.get("projection").get("points").asDouble()).as("his line is kept")
                     .isEqualTo(expectedPoints(id, ApiFixture.Seeded.STANDARD));
         }
         assertThat(getJson(rest, detailPath(out, ApiFixture.Seeded.STANDARD))
-                .get("projection").get("availability").get("status").asText()).isEqualTo("OUT");
+                .get("projection").get("availability").get("status").asString()).isEqualTo("OUT");
         assertThat(getJson(rest, detailPath(reserve, ApiFixture.Seeded.STANDARD))
-                .get("projection").get("availability").get("status").asText()).isEqualTo("RESERVE");
+                .get("projection").get("availability").get("status").asString()).isEqualTo("RESERVE");
     }
 
     // ------------------------------------------------------------------ states
@@ -385,9 +387,9 @@ class ProjectionApiTests {
     void withAWeekToProjectAndNothingStoredTheBoardIsUnavailableAndAnUnknownPlayerIsA404() {
         game(WEEK, buf, bal, inDays(2));
         JsonNode board = getJson(rest, BOARD + "?profileId=" + ApiFixture.Seeded.HALF_PPR);
-        assertThat(board.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(board.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertThat(board.get("page").get("content")).isEmpty();
-        assertThat(getJson(rest, detailPath(seeded.allen(), ApiFixture.Seeded.HALF_PPR)).get("state").asText())
+        assertThat(getJson(rest, detailPath(seeded.allen(), ApiFixture.Seeded.HALF_PPR)).get("state").asString())
                 .isEqualTo("UNAVAILABLE");
         assertThat(status(rest, detailPath(999_999_999L, ApiFixture.Seeded.HALF_PPR))).isEqualTo(404);
     }
@@ -407,9 +409,9 @@ class ProjectionApiTests {
                 store(WEEK, new Proj(wr, last, buf, Map.of(StatKey.REC_YD, 60.0)));
             }
             JsonNode board = getJson(rest, BOARD + "?profileId=1");
-            assertThat(board.get("state").asText()).as("scheduled=%b", scheduled).isEqualTo("NO_UPCOMING_WEEK");
+            assertThat(board.get("state").asString()).as("scheduled=%b", scheduled).isEqualTo("NO_UPCOMING_WEEK");
             assertThat(board.get("page").get("content")).as("scheduled=%b", scheduled).isEmpty();
-            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asText()).as("scheduled=%b", scheduled)
+            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asString()).as("scheduled=%b", scheduled)
                     .isEqualTo("NO_UPCOMING_WEEK");
             assertThat(getJson(rest, detailPath(wr, 1)).get("projection").isNull()).isTrue();
             assertThat(status(rest, detailPath(999_999_999L, 1))).isEqualTo(404);
@@ -434,10 +436,10 @@ class ProjectionApiTests {
         store(SEASON - 1, WEEK, new Proj(other, lastSeasonSameWeek, buf, Map.of(StatKey.REC_YD, 70.0)));
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(board.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertThat(board.get("page").get("content")).isEmpty();
         JsonNode detail = getJson(rest, detailPath(wr, 1));
-        assertThat(detail.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(detail.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertThat(detail.get("projection").isNull()).isTrue();
     }
 
@@ -458,9 +460,9 @@ class ProjectionApiTests {
             long played = game(WEEK, buf, bal, NOW.minus((Duration) c[0]));
             game(WEEK, mia, bal, NOW.minus(Duration.ofHours(40))); // unreported, holds the week, no rows
             store(WEEK, new Proj(wr, played, buf, Map.of(StatKey.REC_YD, 60.0)));
-            assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asText())
+            assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asString())
                     .as("the stored game kicked off %s ago", c[0]).isEqualTo(c[1]);
-            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asText())
+            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asString())
                     .as("player route, stored game kicked off %s ago", c[0]).isEqualTo(c[2]);
         }
     }
@@ -479,7 +481,7 @@ class ProjectionApiTests {
         long reporter = player("Reporting Receiver", "WR", bal);
         store(WEEK, new Proj(wr, played, buf, Map.of(StatKey.REC_YD, 60.0)));
 
-        assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asText())
+        assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asString())
                 .as("the game has been played but its stats are not in: it still holds the week").isEqualTo("READY");
 
         jdbc.update("""
@@ -488,9 +490,9 @@ class ProjectionApiTests {
                 """, reporter, played, bal, played);
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).as("stats are in; the target is next week").isEqualTo("STALE");
+        assertThat(board.get("state").asString()).as("stats are in; the target is next week").isEqualTo("STALE");
         assertThat(ids(board)).as("the old rows are still served").containsExactly(wr);
-        assertThat(getJson(rest, detailPath(wr, 1)).get("state").asText()).isEqualTo("STALE");
+        assertThat(getJson(rest, detailPath(wr, 1)).get("state").asString()).isEqualTo("STALE");
     }
 
     /** The week lookup is per provider: another method's newer week must not hide our older rows. */
@@ -504,7 +506,7 @@ class ProjectionApiTests {
         storeAnotherProvidersRow(WEEK, theirs, game);
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("STALE");
+        assertThat(board.get("state").asString()).isEqualTo("STALE");
         assertThat(ids(board)).containsExactly(ours);
     }
 
@@ -518,7 +520,7 @@ class ProjectionApiTests {
         jdbc.update("UPDATE games SET delisted_at = now() WHERE id = ?", dropped);
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(board.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertThat(board.get("page").get("content")).isEmpty();
         assertThat(board.get("rowsWeek").isNull())
                 .as("a week is stored and none of it is readable: there are no served rows to name a week for")
@@ -533,7 +535,7 @@ class ProjectionApiTests {
         store(WEEK, new Proj(wr, undated, buf, Map.of(StatKey.REC_YD, 60.0)));
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("READY");
+        assertThat(board.get("state").asString()).isEqualTo("READY");
         assertThat(rowOf(board, wr).get("kickoff").isNull()).isTrue();
         assertThat(rowOf(board, wr).get("locked").asBoolean()).isFalse();
     }
@@ -547,7 +549,7 @@ class ProjectionApiTests {
         store(WEEK + 2, new Proj(wr, later, buf, Map.of(StatKey.REC_YD, 60.0)));
         assertThat(early).isNotEqualTo(later);
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(board.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertThat(board.get("page").get("content")).isEmpty();
     }
 
@@ -572,12 +574,12 @@ class ProjectionApiTests {
             roster(wr, buf, "ACT");
             // A player with no row: in the live week the roster says why; in a stale one it is not
             // known to be the week being played, so no reason is given.
-            assertThat(getJson(rest, detailPath(unlisted, 1)).get("state").asText())
+            assertThat(getJson(rest, detailPath(unlisted, 1)).get("state").asString())
                     .as("a player with no row, kicked off %s ago", c[0]).isEqualTo(c[3]);
             JsonNode board = getJson(rest, BOARD + "?profileId=1");
-            assertThat(board.get("state").asText()).as("board, kicked off %s ago", c[0]).isEqualTo(c[1]);
+            assertThat(board.get("state").asString()).as("board, kicked off %s ago", c[0]).isEqualTo(c[1]);
             assertThat(rowOf(board, wr)).as("the week's rows are served either way").isNotNull();
-            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asText())
+            assertThat(getJson(rest, detailPath(wr, 1)).get("state").asString())
                     .as("player, kicked off %s ago", c[0]).isEqualTo(c[2]);
         }
     }
@@ -591,7 +593,7 @@ class ProjectionApiTests {
         long open = game(WEEK, mia, bal, NOW.plus(Duration.ofHours(30)));
         store(WEEK, new Proj(wr, old, buf, Map.of(StatKey.REC_YD, 60.0)),
                 new Proj(other, open, mia, Map.of(StatKey.REC_YD, 60.0)));
-        assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asText()).isEqualTo("READY");
+        assertThat(getJson(rest, BOARD + "?profileId=1").get("state").asString()).isEqualTo("READY");
     }
 
     /**
@@ -610,7 +612,7 @@ class ProjectionApiTests {
 
         // No roster rows at all: nothing backs a reason.
         for (long id : List.of(onBye, newcomer, unlisted, allen)) {
-            assertThat(getJson(rest, detailPath(id, 1)).get("state").asText()).as("no roster, %d", id)
+            assertThat(getJson(rest, detailPath(id, 1)).get("state").asString()).as("no roster, %d", id)
                     .isEqualTo("UNAVAILABLE");
         }
 
@@ -618,10 +620,10 @@ class ProjectionApiTests {
         roster(onBye, mia, "ACT");       // MIA has no game this week
         roster(newcomer, buf, "ACT");    // BUF plays, he has never played
         roster(allen, buf, "ACT");       // BUF plays, he has history, yet no row
-        assertThat(getJson(rest, detailPath(onBye, 1)).get("state").asText()).isEqualTo("BYE");
-        assertThat(getJson(rest, detailPath(newcomer, 1)).get("state").asText()).isEqualTo("NO_HISTORY");
-        assertThat(getJson(rest, detailPath(allen, 1)).get("state").asText()).isEqualTo("UNAVAILABLE");
-        assertThat(getJson(rest, detailPath(unlisted, 1)).get("state").asText()).isEqualTo("NOT_ROSTERED");
+        assertThat(getJson(rest, detailPath(onBye, 1)).get("state").asString()).isEqualTo("BYE");
+        assertThat(getJson(rest, detailPath(newcomer, 1)).get("state").asString()).isEqualTo("NO_HISTORY");
+        assertThat(getJson(rest, detailPath(allen, 1)).get("state").asString()).isEqualTo("UNAVAILABLE");
+        assertThat(getJson(rest, detailPath(unlisted, 1)).get("state").asString()).isEqualTo("NOT_ROSTERED");
         assertThat(getJson(rest, detailPath(onBye, 1)).get("projection").isNull()).isTrue();
     }
 
@@ -705,8 +707,8 @@ class ProjectionApiTests {
             }
         }
         JsonNode anyStrip = getJson(rest, detailPath(wr, ApiFixture.Seeded.STANDARD)).get("presets");
-        assertThat(List.of(anyStrip.get(0).get("name").asText(), anyStrip.get(1).get("name").asText(),
-                anyStrip.get(2).get("name").asText())).isEqualTo(List.of("Standard", "Half PPR", "Full PPR"));
+        assertThat(List.of(anyStrip.get(0).get("name").asString(), anyStrip.get(1).get("name").asString(),
+                anyStrip.get(2).get("name").asString())).isEqualTo(List.of("Standard", "Half PPR", "Full PPR"));
         assertThat(ids(anyStrip, "profileId")).as("TE Premium is not one of the three")
                 .doesNotContain(ApiFixture.Seeded.TE_PREMIUM);
 
@@ -750,14 +752,14 @@ class ProjectionApiTests {
         roster(rookie, buf, "ACT");
 
         JsonNode outPage = getJson(rest, detailPath(out, ApiFixture.Seeded.STANDARD));
-        assertThat(outPage.get("state").asText()).isEqualTo("PROJECTED");
+        assertThat(outPage.get("state").asString()).isEqualTo("PROJECTED");
         assertThat(ids(outPage.get("presets"), "profileId")).as("the three presets, and nobody's own ruleset")
                 .containsExactly(ApiFixture.Seeded.STANDARD, ApiFixture.Seeded.HALF_PPR,
                         ApiFixture.Seeded.FULL_PPR);
         for (long noLine : List.of(bye, rookie)) {
             JsonNode page = getJson(rest, detailPath(noLine, ApiFixture.Seeded.STANDARD));
             assertThat(page.get("projection").isNull()).isTrue();
-            assertThat(page.get("presets").isNull()).as("%s: no line, no strip", page.get("state").asText()).isTrue();
+            assertThat(page.get("presets").isNull()).as("%s: no line, no strip", page.get("state").asString()).isTrue();
         }
 
         // A stale line still has the strip: every game of the week is over 48 hours old.
@@ -766,7 +768,7 @@ class ProjectionApiTests {
         game(WEEK, mia, bal, NOW.minus(Duration.ofHours(40)));
         store(WEEK, new Proj(out, old, buf, Map.of(StatKey.REC_YD, 60.0)));
         JsonNode stale = getJson(rest, detailPath(out, ApiFixture.Seeded.STANDARD));
-        assertThat(stale.get("state").asText()).isEqualTo("STALE");
+        assertThat(stale.get("state").asString()).isEqualTo("STALE");
         assertThat(stale.get("presets")).hasSize(3);
 
         // No week left: no line, no strip.
@@ -808,8 +810,8 @@ class ProjectionApiTests {
         JsonNode everyone = getJson(rest, BOARD + "?profileId=1");
         assertThat(rowOf(everyone, out)).as("the Out player is not on the board").isNull();
         assertThat(rowOf(everyone, ranked)).isNotNull();
-        assertThat(everyone.get("state").asText()).isEqualTo("READY");
-        assertThat(getJson(rest, BOARD + "?profileId=1&position=QB").get("state").asText())
+        assertThat(everyone.get("state").asString()).isEqualTo("READY");
+        assertThat(getJson(rest, BOARD + "?profileId=1&position=QB").get("state").asString())
                 .as("a position filter that leaves out the open game").isEqualTo("READY");
     }
 
@@ -902,7 +904,7 @@ class ProjectionApiTests {
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
         assertThat(ids(board)).containsExactly(thisWeek);
-        assertThat(board.get("source").get("id").asText()).isEqualTo(provider.source().id());
+        assertThat(board.get("source").get("id").asString()).isEqualTo(provider.source().id());
     }
 
     /** A team whose only game of the week was dropped from the schedule is on a bye. */
@@ -916,7 +918,7 @@ class ProjectionApiTests {
         store(WEEK, new Proj(projected, game, buf, Map.of(StatKey.REC_YD, 60.0)));
         roster(projected, buf, "ACT");
         roster(stranded, mia, "ACT");
-        assertThat(getJson(rest, detailPath(stranded, 1)).get("state").asText()).isEqualTo("BYE");
+        assertThat(getJson(rest, detailPath(stranded, 1)).get("state").asString()).isEqualTo("BYE");
     }
 
     /** Under four games of history a line is LIMITED; at four it is ESTABLISHED. */
@@ -928,8 +930,8 @@ class ProjectionApiTests {
         store(WEEK, new Proj(thin, game, buf, Map.of(StatKey.REC_YD, 60.0), 3),
                 new Proj(deep, game, buf, Map.of(StatKey.REC_YD, 60.0), 4));
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(rowOf(board, thin).get("history").asText()).isEqualTo("LIMITED");
-        assertThat(rowOf(board, deep).get("history").asText()).isEqualTo("ESTABLISHED");
+        assertThat(rowOf(board, thin).get("history").asString()).isEqualTo("LIMITED");
+        assertThat(rowOf(board, deep).get("history").asString()).isEqualTo("ESTABLISHED");
     }
 
     // ------------------------------------------------------------------ the envelope
@@ -964,15 +966,15 @@ class ProjectionApiTests {
 
         for (String filter : List.of("", "&position=QB", "&q=nobody")) {
             JsonNode board = getJson(rest, BOARD + "?profileId=1" + filter);
-            assertThat(board.get("state").asText()).as(filter).isEqualTo("READY");
+            assertThat(board.get("state").asString()).as(filter).isEqualTo("READY");
             assertThat(board.get("season").asInt()).as("season, %s", filter).isEqualTo(SEASON);
             assertThat(board.get("week").asInt()).as("week, %s", filter).isEqualTo(WEEK);
             assertThat(board.get("dataThrough").get("season").asInt()).as("dataThrough, %s", filter)
                     .isEqualTo(SEASON);
             assertThat(board.get("dataThrough").get("week").asInt()).as("dataThrough, %s", filter).isEqualTo(2);
-            assertThat(Instant.parse(board.get("generatedAt").asText())).as("generatedAt, %s", filter)
+            assertThat(Instant.parse(board.get("generatedAt").asString())).as("generatedAt, %s", filter)
                     .isEqualTo(NOW.minus(Duration.ofHours(1)));
-            assertThat(Instant.parse(board.get("availabilityAsOf").asText())).as("availabilityAsOf, %s", filter)
+            assertThat(Instant.parse(board.get("availabilityAsOf").asString())).as("availabilityAsOf, %s", filter)
                     .isEqualTo(NOW.minus(Duration.ofHours(5)));
         }
     }
@@ -997,7 +999,7 @@ class ProjectionApiTests {
                 .isTrue();
 
         pull(InjuryReportIngestor.SOURCE, "SUCCESS", NOW.minus(Duration.ofMinutes(30)));
-        assertThat(Instant.parse(getJson(rest, path).get("availabilityAsOf").asText()))
+        assertThat(Instant.parse(getJson(rest, path).get("availabilityAsOf").asString()))
                 .as("both have succeeded: the older of the two").isEqualTo(NOW.minus(Duration.ofHours(2)));
     }
 
@@ -1086,7 +1088,7 @@ class ProjectionApiTests {
                 Map.entry(byeRb, "BYE"), Map.entry(byeQb, "BYE"), Map.entry(allen, "UNAVAILABLE"),
                 Map.entry(squadWr, "NOT_ROSTERED"), Map.entry(byeSquad, "NOT_ROSTERED"),
                 Map.entry(byeKicker, "UNAVAILABLE"));
-        pages.forEach((id, state) -> assertThat(getJson(rest, detailPath(id, 1)).get("state").asText())
+        pages.forEach((id, state) -> assertThat(getJson(rest, detailPath(id, 1)).get("state").asString())
                 .as("player %d", id).isEqualTo(state));
         JsonNode all = getJson(rest, BOARD + "?profileId=1").get("excluded");
         assertThat(all.get("bye").asInt()).isEqualTo((int) pages.values().stream().filter("BYE"::equals).count());
@@ -1098,7 +1100,7 @@ class ProjectionApiTests {
                 .filter(page -> "UNAVAILABLE".equals(page.getValue()) && page.getKey() != byeKicker).count());
         // The stored-but-unranked keep their line on their own page.
         for (long id : List.of(outWr, reserveWr, cutWr, outQb)) {
-            assertThat(getJson(rest, detailPath(id, 1)).get("state").asText()).as("player %d", id)
+            assertThat(getJson(rest, detailPath(id, 1)).get("state").asString()).as("player %d", id)
                     .isEqualTo("PROJECTED");
         }
     }
@@ -1134,7 +1136,7 @@ class ProjectionApiTests {
         appearance(zeroGame, lastSeason, buf);
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("READY");
+        assertThat(board.get("state").asString()).isEqualTo("READY");
         assertThat(board.get("week").asInt()).as("Thursday's stats are in, Sunday's are not").isEqualTo(WEEK);
         assertThat(board.get("excluded").get("noHistory").asInt())
                 .as("the debut already played, and the playoff-only player").isEqualTo(2);
@@ -1145,7 +1147,7 @@ class ProjectionApiTests {
                 .isEqualTo(2);
         Map<Long, String> pages = Map.of(debut, "NO_HISTORY", playoffOnly, "NO_HISTORY",
                 veteran, "UNAVAILABLE", zeroGame, "UNAVAILABLE", kicker, "UNAVAILABLE");
-        pages.forEach((id, state) -> assertThat(getJson(rest, detailPath(id, 1)).get("state").asText())
+        pages.forEach((id, state) -> assertThat(getJson(rest, detailPath(id, 1)).get("state").asString())
                 .as("player %d", id).isEqualTo(state));
     }
 
@@ -1174,15 +1176,15 @@ class ProjectionApiTests {
         statLine(corrupt, two, mia);
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
-        assertThat(board.get("state").asText()).isEqualTo("READY");
+        assertThat(board.get("state").asString()).isEqualTo("READY");
         assertThat(ids(board)).as("the board is still served").containsExactly(projected);
         assertThat(board.get("excluded").get("noHistory").isNull()).as("not known, not zero").isTrue();
         assertThat(board.get("excluded").get("notProjected").isNull())
                 .as("a difference with noHistory: unknown when it is, not a number built on a guess").isTrue();
         assertThat(board.get("excluded").get("bye").asInt()).as("needs no history").isEqualTo(1);
-        assertThat(getJson(rest, detailPath(corrupt, 1)).get("state").asText())
+        assertThat(getJson(rest, detailPath(corrupt, 1)).get("state").asString())
                 .as("his history cannot be read, so no reason is claimed").isEqualTo("UNAVAILABLE");
-        assertThat(getJson(rest, detailPath(rookie, 1)).get("state").asText())
+        assertThat(getJson(rest, detailPath(rookie, 1)).get("state").asString())
                 .as("a page that asks only about him is unaffected").isEqualTo("NO_HISTORY");
         String gsis = jdbc.queryForObject("SELECT gsis_id FROM players WHERE id = ?", String.class, corrupt);
         assertThat(output.getAll()).as("the fault is logged by name").contains("history is corrupt")
@@ -1209,13 +1211,13 @@ class ProjectionApiTests {
         // No week left: no season, no week, no data, and nobody left out of nothing.
         pullBoth(Duration.ofHours(4), Duration.ofHours(4));
         JsonNode none = getJson(rest, BOARD + "?profileId=1");
-        assertThat(none.get("state").asText()).isEqualTo("NO_UPCOMING_WEEK");
+        assertThat(none.get("state").asString()).isEqualTo("NO_UPCOMING_WEEK");
         assertNothingServed(none);
         assertThat(none.get("season").isNull()).isTrue();
         assertThat(none.get("week").isNull()).isTrue();
         assertThat(none.get("rowsWeek").isNull()).as("no rows, so no rows' week").isTrue();
         assertThat(none.get("excluded").get("unavailable").asInt()).isZero();
-        assertThat(Instant.parse(none.get("availabilityAsOf").asText()))
+        assertThat(Instant.parse(none.get("availabilityAsOf").asString()))
                 .as("the feeds' freshness does not depend on there being a week").isEqualTo(NOW.minus(Duration.ofHours(4)));
 
         // A week to project, nothing stored.
@@ -1223,7 +1225,7 @@ class ProjectionApiTests {
         pullBoth(Duration.ofHours(4), Duration.ofHours(4));
         game(WEEK, buf, bal, inDays(2));
         JsonNode unavailable = getJson(rest, BOARD + "?profileId=1");
-        assertThat(unavailable.get("state").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(unavailable.get("state").asString()).isEqualTo("UNAVAILABLE");
         assertNothingServed(unavailable);
         assertThat(unavailable.get("season").asInt()).isEqualTo(SEASON);
         assertThat(unavailable.get("week").asInt()).isEqualTo(WEEK);
@@ -1245,7 +1247,7 @@ class ProjectionApiTests {
                 SELECT ?, ?, g.season, g.week, ?, 85.50, 4, 40 FROM games g WHERE g.id = ?
                 """, reporter, played, bal, played);
         JsonNode stale = getJson(rest, BOARD + "?profileId=1");
-        assertThat(stale.get("state").asText()).isEqualTo("STALE");
+        assertThat(stale.get("state").asString()).isEqualTo("STALE");
         assertThat(stale.get("season").asInt()).isEqualTo(SEASON);
         assertThat(stale.get("week").asInt()).as("the week being projected").isEqualTo(WEEK + 1);
         assertThat(stale.get("rowsWeek").asInt()).as("the week the rows are for, at the envelope").isEqualTo(WEEK);
@@ -1255,11 +1257,11 @@ class ProjectionApiTests {
         assertThat(List.of(rowOf(stale, kept).get("rank").asInt(), rowOf(stale, kept).get("positionRank").asInt()))
                 .as("a stale board places its rows too: the Out receiver beside him has no place").containsExactly(1, 1);
         JsonNode keptPage = getJson(rest, detailPath(kept, 1));
-        assertThat(keptPage.get("state").asText()).isEqualTo("STALE");
+        assertThat(keptPage.get("state").asString()).isEqualTo("STALE");
         assertThat(keptPage.get("projection").get("rank").asInt()).as("and so does his own page").isEqualTo(1);
         assertThat(getJson(rest, detailPath(out, 1)).get("projection").get("rank").isNull()).isTrue();
         assertThat(stale.get("dataThrough").get("week").asInt()).isEqualTo(2);
-        assertThat(Instant.parse(stale.get("generatedAt").asText())).isEqualTo(NOW);
+        assertThat(Instant.parse(stale.get("generatedAt").asString())).isEqualTo(NOW);
         assertThat(stale.get("excluded").get("unavailable").asInt()).isEqualTo(1);
         assertThat(stale.get("excluded").get("noHistory").isNull()).isTrue();
         assertThat(stale.get("excluded").get("bye").isNull()).isTrue();
@@ -1274,7 +1276,7 @@ class ProjectionApiTests {
         roster(oldOut, buf, "ACT");
         injury(oldOut, buf, "Out");
         JsonNode old48 = getJson(rest, BOARD + "?profileId=1");
-        assertThat(old48.get("state").asText()).isEqualTo("STALE");
+        assertThat(old48.get("state").asString()).isEqualTo("STALE");
         assertThat(old48.get("week").asInt()).isEqualTo(WEEK);
         assertThat(old48.get("rowsWeek").asInt()).as("the target week's own rows").isEqualTo(WEEK);
         assertThat(old48.get("excluded").get("unavailable").asInt()).isEqualTo(1);
@@ -1339,7 +1341,7 @@ class ProjectionApiTests {
         JsonNode full = getJson(rest, detailPath(seeded.allen(), ApiFixture.Seeded.FULL_PPR));
         assertThat(full.get("projection").get("points").asDouble()
                 - half.get("projection").get("points").asDouble()).isEqualTo(2);
-        assertThat(half.get("projection").get("history").asText()).isEqualTo("LIMITED");
+        assertThat(half.get("projection").get("history").asString()).isEqualTo("LIMITED");
         assertThat(jdbc.queryForObject("SELECT rec FROM player_week_projection WHERE player_id=?",
                 Double.class, seeded.allen())).isEqualTo(4);
     }
@@ -1392,7 +1394,7 @@ class ProjectionApiTests {
                     .isEqualTo(place.getValue());
         }
         JsonNode outPage = getJson(rest, detailPath(out, 1));
-        assertThat(outPage.get("state").asText()).as("his line is kept").isEqualTo("PROJECTED");
+        assertThat(outPage.get("state").asString()).as("his line is kept").isEqualTo("PROJECTED");
         assertThat(outPage.get("projection").get("rank").isNull()).as("he has no place").isTrue();
         assertThat(outPage.get("projection").get("positionRank").isNull()).isTrue();
     }
@@ -1462,14 +1464,14 @@ class ProjectionApiTests {
         assertThat(names(board.get("dataThrough"))).containsExactly("season", "week");
         assertThat(names(board.get("excluded"))).containsExactly("unavailable", "noHistory", "bye", "notProjected");
         assertThat(names(board.get("source"))).containsExactly("id", "label", "summary", "typicalError");
-        assertThat(board.get("source").get("summary").asText()).isEqualTo(provider.source().summary());
+        assertThat(board.get("source").get("summary").asString()).isEqualTo(provider.source().summary());
         JsonNode typical = board.get("source").get("typicalError");
         assertThat(names(typical)).containsExactly("metric", "figures");
-        assertThat(typical.get("metric").asText()).isEqualTo("PPR MAE");
+        assertThat(typical.get("metric").asString()).isEqualTo("PPR MAE");
         assertThat(typical.get("figures")).as("both figures the popover shows").hasSize(2);
-        assertThat(typical.get("figures").get(0).get("kind").asText()).isEqualTo("IF_HE_PLAYS");
+        assertThat(typical.get("figures").get(0).get("kind").asString()).isEqualTo("IF_HE_PLAYS");
         assertThat(typical.get("figures").get(0).get("value").asDouble()).isEqualTo(5.5);
-        assertThat(typical.get("figures").get(1).get("kind").asText()).isEqualTo("BEFORE_KICKOFF");
+        assertThat(typical.get("figures").get(1).get("kind").asString()).isEqualTo("BEFORE_KICKOFF");
         assertThat(typical.get("figures").get(1).get("value").asDouble()).isEqualTo(5.9);
         assertThat(typical.get("figures").get(1).get("measured")).as("the three measurements").hasSize(3);
         assertThat(names(board.get("page"))).containsExactly("content", "page", "size", "total", "totalPages");
@@ -1696,7 +1698,7 @@ class ProjectionApiTests {
 
     private static List<String> names(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        names.addAll(node.propertyNames());
         return names;
     }
 }

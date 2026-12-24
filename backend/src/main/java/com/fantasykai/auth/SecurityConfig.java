@@ -118,8 +118,8 @@ public class SecurityConfig {
     /**
      * Argon2id, not BCrypt. Handoff §8.
      *
-     * <p>These are Spring Security 6's own defaults spelled out rather than
-     * inherited, because they are the parameters an interviewer asks about and
+     * <p>Spring Security 7's own defaults with one more pass (3, not 2), spelled out
+     * rather than inherited, because they are the parameters an interviewer asks about and
      * "whatever the framework picked" is not an answer: 16-byte salt, 32-byte
      * hash, 1 lane, 16 MiB of memory, 3 passes. The memory cost is the point —
      * it is what makes a GPU array bad at this, and it is the parameter BCrypt

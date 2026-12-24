@@ -138,7 +138,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
      * Behind Caddy the socket address is the proxy, so the client comes from the
      * forwarded headers.
      *
-     * <p>While {@code forward-headers-strategy: framework} is set, the header
+     * <p>While {@code server.request.header.forwarded.strategy} is {@code framework}, the header
      * branch below is dead: Spring's filter has already removed the header and
      * rewritten {@code getRemoteAddr()} from it. Either way the value is
      * client-controlled and trusted only because Caddy overwrites

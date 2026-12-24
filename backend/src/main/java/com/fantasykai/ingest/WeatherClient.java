@@ -1,8 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,6 +10,9 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * GETs one JSON document from weather.gov. Free, no key, United States only.
@@ -66,7 +66,7 @@ public class WeatherClient {
             throw new IngestException("GET %s timed out after %s".formatted(url, props.timeout()), e);
         } catch (ExecutionException e) {
             throw new IngestException("failed reading " + url, e.getCause());
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IngestException("failed parsing " + url, e);
         } catch (InterruptedException e) {
             pending.cancel(true);

@@ -43,7 +43,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** The rules exist but do not validate -- the request was understood and refused. */
     @ExceptionHandler(InvalidRulesetException.class)
     ProblemDetail invalidRuleset(InvalidRulesetException e) {
-        return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Invalid ruleset", e.getMessage());
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Invalid ruleset", e.getMessage());
     }
 
     /**

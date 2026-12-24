@@ -42,9 +42,10 @@ body=$(curl -sS -m 10 "$API/actuator/health/liveness")
 [[ $body == '{"status":"UP"}' ]] && pass 1 "liveness $body" || fail 1 "liveness said: $body"
 
 # 2 -- anonymous aggregate health: a status, and no component internals.
-# "groups" (probe group names) is expected; "components"/"details" would be a leak.
+# "groups" (probe group names) is expected, before or after the status; "components"/"details"
+# would be a leak.
 body=$(curl -sS -m 10 "$API/actuator/health")
-[[ $body == '{"status":"'* && $body != *components* && $body != *details* ]] \
+[[ $body == '{'*'"status":"'* && $body != *components* && $body != *details* ]] \
   && pass 2 "health $body" || fail 2 "health leaked or failed: $body"
 
 # 4a -- six logins, each with a different forged X-Forwarded-For; the 6th must be 429

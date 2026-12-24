@@ -1,7 +1,5 @@
 package com.fantasykai.projection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fantasykai.scoring.StatKey;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +11,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Experiment v2: can opportunity data nflverse already publishes (air yards), and a league
@@ -43,7 +44,9 @@ final class ExperimentV2 {
     static final List<Integer> TRAIN_FOR_PROSPECTIVE = List.of(2021, 2022, 2023, 2024, 2025);
     static final int PROSPECTIVE = 2026;
 
-    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    /** Fields in the order they are declared: the frozen configs are committed files. */
+    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
+            .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
     private static final Predicate<Case> P = c -> c.inP;
 
     enum Variant {

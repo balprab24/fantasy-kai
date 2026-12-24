@@ -4,14 +4,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.redis.testcontainers.RedisContainer;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpEntity;
@@ -20,12 +23,15 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.filter.ForwardedHeaderFilter;
-import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Acceptance 4: the 6th login in a minute is 429, and the 6th read is not --
@@ -41,12 +47,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * double would test the opposite of the thing that matters.
  */
 @Testcontainers
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthRateLimitTests {
 
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     @Container
     static final RedisContainer REDIS = new RedisContainer("redis:7-alpine");
@@ -166,7 +173,7 @@ class AuthRateLimitTests {
      * closed in the application.
      *
      * <p><strong>The mechanism is not the one the code appears to use.</strong>
-     * {@code application.yml} sets {@code server.forward-headers-strategy: framework},
+     * {@code application.yml} sets {@code server.request.header.forwarded.strategy: framework},
      * which installs Spring's {@code ForwardedHeaderFilter} ahead of the security
      * chain. Its wrapper extends {@code ForwardedHeaderRemovingRequest}, so by
      * the time {@link AuthRateLimitFilter} runs {@code getHeader("X-Forwarded-For")}
@@ -216,7 +223,7 @@ class AuthRateLimitTests {
 
     /**
      * RFC 7239 {@code Forwarded} is a second spelling of the client address, and
-     * Spring's {@code ForwardedHeaderUtils} reads it <em>before</em>
+     * Spring 6's {@code ForwardedHeaderUtils} read it <em>before</em>
      * {@code X-Forwarded-For}. Caddy overwrites only the {@code X-Forwarded-*}
      * trio and passes this one through untouched, so it bought a fresh bucket per
      * forged address <em>through Caddy as configured for production</em> --
@@ -260,22 +267,27 @@ class AuthRateLimitTests {
     }
 
     /**
-     * The allowlist itself, observed where the request URI is visible: a problem
-     * response's {@code instance}. If {@code X-Forwarded-Prefix} were believed it
-     * would read {@code /x/api/v1/players/...}.
+     * The allowlist itself, read off the request the application's own filter hands on. If
+     * {@code X-Forwarded-Prefix} were believed, the URI would read {@code /x/api/v1/players/1}.
+     * The port is what pins the allowlist alone: Spring 7.1 ignores a prefix by default and still
+     * believes a port. {@code X-Forwarded-For} is there to be believed, so a filter that did
+     * nothing fails too.
      */
     @Test
-    void aForgedForwardedPrefixIsNotBelieved() {
-        // A member's request: the probe is the 404's problem body, and only a
-        // request past the chain reaches the handler that writes `instance`.
-        HttpHeaders headers = memberHeaders();
-        headers.set("X-Forwarded-Prefix", "/x");
+    void aForgedForwardedPrefixOrPortIsNotBelieved(@Autowired List<FilterRegistrationBean<?>> registrations)
+            throws Exception {
+        MockHttpServletRequest forged = new MockHttpServletRequest("GET", "/api/v1/players/1");
+        forged.addHeader("X-Forwarded-For", "203.0.113.7");
+        forged.addHeader("X-Forwarded-Prefix", "/x");
+        forged.addHeader("X-Forwarded-Port", "8443");
+        MockFilterChain chain = new MockFilterChain();
 
-        ResponseEntity<Map> response = rest.exchange("/api/v1/players/999999999", HttpMethod.GET,
-                new HttpEntity<>(headers), Map.class);
+        forwardedHeaderFilters(registrations).getFirst().doFilter(forged, new MockHttpServletResponse(), chain);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody()).containsEntry("instance", "/api/v1/players/999999999");
+        HttpServletRequest seen = (HttpServletRequest) chain.getRequest();
+        assertThat(seen.getRemoteAddr()).isEqualTo("203.0.113.7");
+        assertThat(seen.getRequestURI()).isEqualTo("/api/v1/players/1");
+        assertThat(seen.getServerPort()).isEqualTo(80);
     }
 
     /**
@@ -337,12 +349,15 @@ class AuthRateLimitTests {
     @Test
     void exactlyOneForwardedHeaderFilterIsRegistered_andItIsTheAllowlist(
             @Autowired List<FilterRegistrationBean<?>> registrations) {
-        List<Object> forwarded = registrations.stream()
-                .<Object>map(FilterRegistrationBean::getFilter)
+        assertThat(forwardedHeaderFilters(registrations)).singleElement()
+                .isInstanceOf(ForwardedHeaderConfig.ProxyWrittenOnly.class);
+    }
+
+    private static List<Filter> forwardedHeaderFilters(List<FilterRegistrationBean<?>> registrations) {
+        return registrations.stream()
+                .<Filter>map(FilterRegistrationBean::getFilter)
                 .filter(ForwardedHeaderFilter.class::isInstance)
                 .toList();
-
-        assertThat(forwarded).singleElement().isInstanceOf(ForwardedHeaderConfig.ProxyWrittenOnly.class);
     }
 
     /** Registration is on the same surface and the same bucket as login. */

@@ -11,9 +11,11 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.Set;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
+import org.springframework.boot.web.server.autoconfigure.ConditionalOnForwardedHeaderStrategy;
+import org.springframework.boot.web.server.autoconfigure.ForwardedHeaderStrategy;
+import org.springframework.boot.web.server.autoconfigure.servlet.ForwardedHeaderFilterCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,9 +25,9 @@ import org.springframework.web.filter.ForwardedHeaderFilter;
 /**
  * Spring's {@link ForwardedHeaderFilter}, shown only the headers Caddy writes.
  *
- * <p>{@code server.forward-headers-strategy: framework} is what makes HSTS work
- * behind a TLS-terminating proxy (see the HSTS trap in docs/development.md), but the filter it
- * installs honours <em>seven</em> headers and Caddy overwrites only three:
+ * <p>{@code server.request.header.forwarded.strategy: framework} is what makes HSTS work
+ * behind a TLS-terminating proxy (see the HSTS trap in docs/development.md), but the filter
+ * Boot 3.5 installed honoured <em>seven</em> headers and Caddy overwrites only three:
  * {@code X-Forwarded-For}, {@code -Proto} and {@code -Host}. The other four --
  * RFC 7239 {@code Forwarded}, {@code X-Forwarded-Prefix}, {@code -Port} and
  * {@code -Ssl} -- arrived from the client untouched and were believed. Two of
@@ -41,16 +43,21 @@ import org.springframework.web.filter.ForwardedHeaderFilter;
  * header bypasses, which is the point -- a future CDN, a second proxy, or a
  * published port turns one of them off without an error.
  *
+ * <p>Boot 4.2's own filter ignores {@code Forwarded} and {@code -Prefix} unless told otherwise.
+ * It still believes {@code -Port} and {@code -Ssl}, so the allowlist stays, and it does not rest
+ * on a default that changed once already.
+ *
  * <p>{@code X-Forwarded-For} stays trusted, and stays forgeable at this layer:
  * Caddy replacing it is still load-bearing. {@code AuthRateLimitTests} pins that.
  *
  * <p>Boot's own registration backs off ({@code @ConditionalOnMissingFilterBean})
  * when this bean exists; {@code AuthRateLimitTests} asserts there is exactly one.
- * Same conditions as Boot's, so switching the strategy off removes this too.
+ * Boot's own condition, so switching the strategy off removes this too, under either of the
+ * property's names.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@ConditionalOnProperty(name = "server.forward-headers-strategy", havingValue = "framework")
+@ConditionalOnForwardedHeaderStrategy(ForwardedHeaderStrategy.FRAMEWORK)
 class ForwardedHeaderConfig {
 
     /** Lower-cased. What Caddy sets or replaces when {@code trusted_proxies} is unset. */
@@ -58,16 +65,17 @@ class ForwardedHeaderConfig {
             Set.of("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host");
 
     /**
-     * Everything Boot 3.5.16's registration does, which this one replaces --
-     * including its Tomcat customizer, which reads
-     * {@code server.tomcat.use-relative-redirects}. Dropping that would make the
-     * property a silent no-op. Re-check this against Boot's own registration when
-     * Phase 11.5 moves to Boot 4.
+     * Everything Boot 4.2.1's registration does ({@code ServletWebServerConfiguration}), which
+     * this one replaces -- including the customizer through which Tomcat applies
+     * {@code server.tomcat.servlet.use-relative-redirects}. Dropping that would make the property
+     * a silent no-op. Two properties are ignored on purpose: {@code naming} and {@code use-prefix},
+     * beside {@code strategy}, would each believe a header Caddy does not write.
      */
     @Bean
-    FilterRegistrationBean<ForwardedHeaderFilter> proxyForwardedHeaderFilter(ServerProperties server) {
+    FilterRegistrationBean<ForwardedHeaderFilter> proxyForwardedHeaderFilter(
+            ObjectProvider<ForwardedHeaderFilterCustomizer> customizers) {
         ProxyWrittenOnly filter = new ProxyWrittenOnly();
-        filter.setRelativeRedirects(server.getTomcat().isUseRelativeRedirects());
+        customizers.ifAvailable(customizer -> customizer.customize(filter));
         FilterRegistrationBean<ForwardedHeaderFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
@@ -80,6 +88,11 @@ class ForwardedHeaderConfig {
      * {@code doFilterNestedErrorDispatch} calls it), so one override covers both.
      */
     static final class ProxyWrittenOnly extends ForwardedHeaderFilter {
+
+        ProxyWrittenOnly() {
+            super(false); // X-Forwarded-*, never RFC 7239's Forwarded
+        }
+
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                 FilterChain chain) throws ServletException, IOException {

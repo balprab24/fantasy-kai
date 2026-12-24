@@ -7,7 +7,6 @@ import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatKey;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -15,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * A ruleset the backtest scores under. Evaluation only: one model is trained once, and these

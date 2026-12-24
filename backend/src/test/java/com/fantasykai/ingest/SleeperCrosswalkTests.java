@@ -2,10 +2,10 @@ package com.fantasykai.ingest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fantasykai.projections.ProjectionDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class SleeperCrosswalkTests {
     private final ObjectMapper json = new ObjectMapper();
@@ -27,9 +27,9 @@ class SleeperCrosswalkTests {
         for (int i = 0; i < 2; i++) {
             assertThat(crosswalk.attach(snapshot).rowsUpserted()).isEqualTo(1);
             var ids = json.readTree(db.jdbc.queryForObject("SELECT external_ids::text FROM players WHERE id = ?", String.class, id));
-            assertThat(ids.path("sleeper").asText()).isEqualTo("77");
-            assertThat(ids.path("yahoo").asText()).isEqualTo("1234");
-            assertThat(ids.path("espn").asText()).isEqualTo("123");
+            assertThat(ids.path("sleeper").asString()).isEqualTo("77");
+            assertThat(ids.path("yahoo").asString()).isEqualTo("1234");
+            assertThat(ids.path("espn").asString()).isEqualTo("123");
         }
     }
 

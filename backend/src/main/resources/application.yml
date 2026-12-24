@@ -35,6 +35,11 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+  # Fields in the order the records declare them, as before Boot 4: Jackson 3 sorts by name.
+  jackson:
+    mapper:
+      sort-properties-alphabetically: false
+
 management:
   endpoints:
     web:
@@ -54,6 +59,10 @@ management:
       group:
         liveness:
           include: ping, db
+      # Boot 4 turns these on: a public /actuator/health/readiness that nothing reads, and two
+      # more parts in the aggregate. The liveness group above is ours either way.
+      probes:
+        enabled: false
 
 fantasykai:
   auth:
@@ -167,8 +176,8 @@ fantasykai:
 # present, and it is their presence that made the missing third one look like it
 # was there.
 #
-# `framework` (Spring's ForwardedHeaderFilter) rather than `native` (Tomcat's
-# RemoteIpValve): native needs an internal-proxies regex matching whatever
+# `framework` (Spring's ForwardedHeaderFilter) rather than `web-server` (Tomcat's
+# RemoteIpValve): web-server needs an internal-proxies regex matching whatever
 # address the proxy has on the container network, which is configuration that
 # breaks quietly when the network changes. framework trusts the headers
 # unconditionally -- safe here only because nothing can reach this application
@@ -177,5 +186,11 @@ fantasykai:
 # client's through. Both halves of that are load-bearing: publishing the
 # backend's port would make a forged X-Forwarded-Proto enough to fake a secure
 # request.
+#
+# `server.forward-headers-strategy` before Boot 4.2. Setting both stops startup.
+# ForwardedHeaderConfig narrows which headers are believed.
 server:
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework

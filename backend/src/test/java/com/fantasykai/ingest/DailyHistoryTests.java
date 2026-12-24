@@ -7,7 +7,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fantasykai.projections.ProjectionDatabase;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * V12's daily history, end to end: the real clients against a local server holding real rows
@@ -337,6 +337,37 @@ class DailyHistoryTests {
         at(WED_EVENING).ingestEvening();
 
         assertThat(playerDay(barkley)).containsEntry("rostered_pct", null);
+        assertThat(runs()).containsEntry(SleeperIngestor.SOURCE, "SUCCESS");
+    }
+
+    @Test
+    void anAnswerThatIsNotJsonIsNamed() {
+        serve(PLAYERS, "<html>busy</html>");
+
+        assertThatThrownBy(() -> at(WED_EVENING).ingestSleeper())
+                .isInstanceOf(IngestException.class).hasMessageContaining("failed parsing");
+    }
+
+    /** Sleeper's file cannot be pulled again tomorrow, so one odd value must not cost the day. */
+    @Test
+    void aFieldThatIsNotTextCostsThatFieldNotTheDay() {
+        serve(PLAYERS, fixture("players.json").replace("\"IR\"", "{}").replace("\"Saquon Barkley\"", "{}"));
+
+        at(WED_EVENING).ingestSleeper();
+
+        assertThat(playerDay(barkley)).containsEntry("injury_status", null);
+        assertThat(runs()).containsEntry(SleeperIngestor.SOURCE, "SUCCESS");
+    }
+
+    /** A state that names no week is no week being played, as it is out of season: not a failure. */
+    @Test
+    void aStateThatNamesNoWeekCostsOnlyTheRosteredPercent() {
+        serve(STATE, """
+                {"season_type": "regular", "season": "soon", "week": {}}""");
+
+        at(WED_EVENING).ingestSleeper();
+
+        assertThat(playerDay(barkley)).containsEntry("rostered_pct", null).containsEntry("injury_status", "IR");
         assertThat(runs()).containsEntry(SleeperIngestor.SOURCE, "SUCCESS");
     }
 

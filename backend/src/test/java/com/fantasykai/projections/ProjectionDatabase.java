@@ -10,7 +10,7 @@ import org.flywaydb.core.Flyway;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * A real PostgreSQL 16 with every migration applied, for the projection tests -- without a
@@ -34,7 +34,7 @@ public final class ProjectionDatabase {
     public final JdbcTemplate jdbc;
     public final TransactionTemplate transaction;
 
-    private ProjectionDatabase(PostgreSQLContainer<?> postgres) {
+    private ProjectionDatabase(PostgreSQLContainer postgres) {
         dataSource = new HikariDataSource();
         dataSource.setJdbcUrl(postgres.getJdbcUrl());
         dataSource.setUsername(postgres.getUsername());
@@ -48,7 +48,7 @@ public final class ProjectionDatabase {
     @SuppressWarnings("resource") // reaped by Testcontainers at JVM exit, shared by every class
     public static synchronized ProjectionDatabase get() {
         if (instance == null) {
-            PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+            PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
             postgres.start();
             instance = new ProjectionDatabase(postgres);
         }

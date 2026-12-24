@@ -1,6 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -11,6 +10,7 @@ import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
 
 /**
  * What one weather.gov hourly forecast says about the three hours from a kickoff.
@@ -117,12 +117,12 @@ record GameWindowForecast(Instant issuedAt, Integer temp, Integer wind, Integer 
     }
 
     private static String text(JsonNode parent, String field) {
-        String value = present(parent, field).asText("");
+        String value = present(parent, field).asString("");
         return value.isBlank() || "null".equals(value) ? null : value.trim();
     }
 
     private static Instant instant(JsonNode parent, String field) {
-        return OffsetDateTime.parse(present(parent, field).asText()).toInstant();
+        return OffsetDateTime.parse(present(parent, field).asString("")).toInstant();
     }
 
     private static JsonNode present(JsonNode parent, String field) {

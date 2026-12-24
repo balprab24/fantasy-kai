@@ -5,7 +5,6 @@ import com.fantasykai.scoring.InvalidRulesetException;
 import com.fantasykai.scoring.Ruleset;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.StatKey;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -17,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 /**
  * A Sleeper league's {@code scoring_settings} as a version-1 {@link Ruleset}.
@@ -64,13 +64,14 @@ public class SleeperScoringMapper {
             throw new LeagueDataException("Sleeper scoring_settings is not an object");
         }
         Map<String, Double> values = new HashMap<>();
-        settings.fields().forEachRemaining(entry -> {
-            if (!entry.getValue().isNumber()) {
+        settings.properties().forEach(entry -> {
+            double value = entry.getValue().isNumber() ? entry.getValue().asDouble(Double.NaN) : Double.NaN;
+            if (!Double.isFinite(value)) {
                 throw new LeagueDataException(
                         "Sleeper scoring setting " + entry.getKey() + " is not a number");
             }
             // Sleeper stores float32 noise: pass_yd arrives as 0.03999999910593033.
-            values.put(entry.getKey(), round(entry.getValue().asDouble()));
+            values.put(entry.getKey(), round(value));
         });
 
         Set<String> used = new LinkedHashSet<>();

@@ -3,7 +3,6 @@ package com.fantasykai.leagues;
 import com.fantasykai.leagues.LeagueSnapshot.LeagueType;
 import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Sleeper, read through its public, read-only API (plan A1). No secret exists
@@ -103,7 +103,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
         Map<String, Integer> unmodeledSlots = new TreeMap<>();
         List<String> starting = new ArrayList<>();
         for (JsonNode position : array(league.path("roster_positions"), "roster_positions")) {
-            String name = position.asText();
+            String name = position.asString("");
             RosterSlot slot = RosterSlot.fromSleeper(name).orElse(null);
             if (slot == null) {
                 unmodeledSlots.merge(name, 1, Integer::sum);
@@ -141,7 +141,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
                 owners.add(owner);
             }
             for (JsonNode coOwner : team.path("co_owners")) {
-                owners.add(coOwner.asText());
+                owners.add(coOwner.asString(""));
             }
             JsonNode user = owner == null ? null : usersById.get(owner);
             String manager = user == null ? null : text(user, "display_name");
@@ -155,7 +155,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
             // Precedence: a starter is a starter even though players[] lists him too.
             JsonNode starters = team.path("starters");
             for (int i = 0; i < starters.size(); i++) {
-                String player = starters.get(i).asText();
+                String player = starters.get(i).asString("");
                 if (!"0".equals(player) && !player.isBlank()) {
                     String slot = i < starting.size() ? starting.get(i) : "UNMODELED";
                     roster.putIfAbsent(player, new RosterEntry(teamId, player, slot));
@@ -213,7 +213,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
         int playoffs = settings.path("playoff_week_start").asInt(0);
         int last = playoffs > 1 ? Math.min(playoffs - 1, LAST_REGULAR_WEEK) : LAST_REGULAR_WEEK;
         int stateSeason = state.path("season").asInt(0);
-        String phase = state.path("season_type").asText("");
+        String phase = state.path("season_type").asString("");
 
         int from;
         if (season < stateSeason || season == stateSeason && "post".equals(phase)) {
@@ -247,7 +247,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
 
     private static void addAll(Map<String, RosterEntry> roster, String teamId, JsonNode players, String slot) {
         for (JsonNode player : players) {
-            String id = player.asText();
+            String id = player.asString("");
             if (!id.isBlank() && !"0".equals(id)) {
                 roster.putIfAbsent(id, new RosterEntry(teamId, id, slot));
             }
@@ -276,7 +276,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
 
     private static String text(JsonNode node, String key) {
         JsonNode value = node == null ? null : node.get(key);
-        return value == null || value.isNull() || value.asText().isBlank() ? null : value.asText().trim();
+        return value == null || value.asString("").isBlank() ? null : value.asString("").trim();
     }
 
     private static int integer(String value, String what) {

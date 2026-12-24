@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * §8: an unvalidated JSONB column is an injection surface and a data-quality
@@ -86,6 +86,23 @@ class RulesetValidationTests {
         assertThatCode(() -> parse("""
                 { "version": 1, "base": { "rec": -10, "rec_td": 10 } }
                 """)).doesNotThrowAnyException();
+    }
+
+    /**
+     * Jackson 3 throws when a number does not fit its type, which would be a 500. The third gte is
+     * 2^32 + 100, which Jackson 2 wrapped to 100 and stored.
+     */
+    @Test
+    void aNumberTooBigForItsTypeIsOutOfBoundsNotAnError() {
+        String huge = "1" + "0".repeat(400);
+        assertThatThrownBy(() -> parse("{ \"version\": 1, \"base\": { \"rec\": " + huge + " } }"))
+                .isInstanceOf(InvalidRulesetException.class).hasMessageContaining("base.rec must be between");
+        for (String bonus : List.of("\"gte\": 3000000000, \"points\": 3", "\"gte\": 1e400, \"points\": 3",
+                "\"gte\": 4294967396, \"points\": 3", "\"gte\": 100, \"points\": " + huge)) {
+            assertThatThrownBy(() -> parse("{ \"version\": 1, \"base\": { \"rec\": 1 },"
+                    + " \"bonuses\": [ { \"stat\": \"rec_yd\", " + bonus + " } ] }")).as(bonus)
+                    .isInstanceOf(InvalidRulesetException.class).hasMessageContaining("must be between");
+        }
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
@@ -17,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Sleeper, once a day: the player file, used twice -- {@link SleeperCrosswalk} attaches ids from
@@ -159,9 +159,9 @@ public class SleeperIngestor implements Ingestor {
     /** Percent of Sleeper leagues he is rostered in, by Sleeper id, for the week being played. */
     private Map<String, BigDecimal> rostered() {
         JsonNode state = client.get("/v1/state/nfl");
-        String type = state.path("season_type").asText();
-        int season = state.path("season").asInt();
-        int week = state.path("week").asInt();
+        String type = state.path("season_type").asString("");
+        int season = state.path("season").asInt(0);
+        int week = state.path("week").asInt(0);
         if (!List.of("regular", "post").contains(type) || season == 0 || week < 1) {
             log.warn("{}: no week is being played ({} {} week {}), so no rostered percent today",
                     SOURCE, season, type, week);
@@ -177,7 +177,7 @@ public class SleeperIngestor implements Ingestor {
             throw new IngestException("Sleeper's rostered percent is not an object");
         }
         Map<String, BigDecimal> rostered = new HashMap<>();
-        listed.fields().forEachRemaining(entry -> {
+        listed.properties().forEach(entry -> {
             JsonNode owned = entry.getValue().path("owned");
             if (owned.isNumber()) {
                 rostered.put(entry.getKey(), owned.decimalValue().setScale(1, RoundingMode.HALF_UP));
@@ -198,7 +198,7 @@ public class SleeperIngestor implements Ingestor {
         Map<String, Integer> adds = new HashMap<>();
         trending.forEach(player -> {
             if (player.path("count").canConvertToInt() && player.hasNonNull("player_id")) {
-                adds.put(player.path("player_id").asText(), player.path("count").asInt());
+                adds.put(player.path("player_id").asString(""), player.path("count").asInt());
             }
         });
         if (adds.isEmpty()) {
@@ -223,7 +223,7 @@ public class SleeperIngestor implements Ingestor {
     }
 
     private static String text(JsonNode player, String field) {
-        String value = player.path(field).asText("");
+        String value = player.path(field).asString("");
         return value.isBlank() || "null".equals(value) ? null : value.trim();
     }
 }
