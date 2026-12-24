@@ -1,0 +1,97 @@
+package com.fantasykai.injuries;
+
+import com.fantasykai.projections.AvailabilityStatus;
+import java.util.OptionalDouble;
+
+/**
+ * The odds a hurt player plays, and what his absence does for the man behind him. Pure: the job, the
+ * endpoint and the backtest all ask this class, so what was tested is what is served.
+ *
+ * <p>First match wins: a reserve list, then the team's game status, then his last practice.
+ */
+public final class InjuryOdds {
+
+    /** What a call rests on. Stored by name in {@code player_week_call.reason}. */
+    public enum Reason {
+        /** On a reserve or exempt list, or off the roster: nobody there plays. */
+        RESERVE,
+        OUT,
+        DOUBTFUL,
+        QUESTIONABLE,
+        /**
+         * He practiced, and his team has posted its game statuses and gave him none. A player who did
+         * not practice and has none is not here: he was resting, or is on his way to injured reserve,
+         * and the body part tells those apart.
+         */
+        CLEARED,
+        /** No game status yet: his last practice. */
+        PRACTICE,
+        /** Hurt, and his team has not practiced yet, or the report does not say what he did. */
+        NO_PRACTICE
+    }
+
+    /**
+     * @param odds  null for {@link Reason#NO_PRACTICE}: too early to say is not a number
+     * @param cases how many past players that rests on; 0 where it is a rule and not a count
+     */
+    public record Call(Reason reason, Double odds, int cases) {}
+
+    /**
+     * Under a point a game there is no stat line to multiply: it would turn one carry into twenty.
+     */
+    static final double SMALLEST_USUAL = 1.0;
+
+    private InjuryOdds() {}
+
+    /**
+     * @param status     from {@code AvailabilityRules}
+     * @param last       his last practice this week; null when there is none
+     * @param teamPosted his team has given at least one player a game status this week
+     */
+    public static Call call(InjuryRates rates, AvailabilityStatus status, Practice last, BodyPart part,
+            boolean teamPosted) {
+        return switch (status) {
+            case RESERVE, NOT_ON_ROSTER -> new Call(Reason.RESERVE, 0.0, 0);
+            case OUT -> new Call(Reason.OUT, 0.0, 0);
+            case DOUBTFUL -> of(Reason.DOUBTFUL, rates.doubtful());
+            case QUESTIONABLE -> of(Reason.QUESTIONABLE,
+                    last == null ? rates.questionable().any() : rates.questionable().after(last));
+            case AVAILABLE, UNKNOWN -> last == null ? new Call(Reason.NO_PRACTICE, null, 0)
+                    : teamPosted && last != Practice.NONE ? of(Reason.CLEARED, rates.cleared())
+                    : practiced(rates, last, part);
+        };
+    }
+
+    /** The odds after a practice, before any game status. */
+    public static Call practiced(InjuryRates rates, Practice last, BodyPart part) {
+        return of(Reason.PRACTICE, rates.forPart(part).after(last));
+    }
+
+    private static Call of(Reason reason, InjuryRates.Rate rate) {
+        return new Call(reason, rate.rate(), rate.cases());
+    }
+
+    /** What playing hurt does to his usual stat line. */
+    public static double playsMultiplier(InjuryRates rates, AvailabilityStatus status) {
+        return status == AvailabilityStatus.QUESTIONABLE ? rates.questionableMultiplier() : 1;
+    }
+
+    /**
+     * What the next man's own stat line is multiplied by if the starter sits. Never below 1: nobody
+     * loses work because the man ahead of him is out.
+     *
+     * @param hisUsual     his usual points, Half PPR, the scoring the fit was made in. The multiplier
+     *                     is on his raw stats, so it then scores under any league's rules
+     * @param starterUsual the starter's
+     * @return empty when his own line is too small to multiply, or his position was never fitted
+     */
+    public static OptionalDouble nextManMultiplier(InjuryRates rates, String position, double hisUsual,
+            double starterUsual) {
+        InjuryRates.NextMan fit = rates.nextMan().get(position);
+        if (fit == null || !(hisUsual >= SMALLEST_USUAL)) {
+            return OptionalDouble.empty();
+        }
+        double points = fit.start() + fit.his() * hisUsual + fit.starter() * starterUsual;
+        return OptionalDouble.of(Math.max(1, points / hisUsual));
+    }
+}
