@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import org.slf4j.Logger;
@@ -162,6 +163,7 @@ public class InjuryCallJob {
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparingLong(PlayerCall::playerId))
                 .toList();
+        calls = oneNumberEach(data, calls);
         repository.replaceOpen(season, week, rates.id(), calls, now);
         return new Run(season, week, data.roster.size(), calls.size(), locked);
     }
@@ -254,6 +256,31 @@ public class InjuryCallJob {
                             multiplier.isPresent() ? multiplier.getAsDouble() : null);
                 })
                 .orElse(null);
+    }
+
+    /**
+     * A backup behind two hurt men gets one number, not one for each: on 2026-12-24 Tanner McKee was worth
+     * 11.8 behind Jalen Hurts and 10.0 behind Joe Milton. Every row that names him carries the multiplier of
+     * the man it was tested for (docs/perf/injury-odds.md, "One number behind two hurt men").
+     */
+    private static List<PlayerCall> oneNumberEach(Week data, List<PlayerCall> calls) {
+        Map<Long, PlayerCall> counted = new HashMap<>();
+        calls.stream().filter(call -> call.nextMan() != null).forEach(call ->
+                counted.merge(call.nextMan().playerId(), call, BinaryOperator.minBy(testedFirst(data))));
+        return calls.stream().map(call -> call.nextMan() == null ? call
+                : call.withNextMan(counted.get(call.nextMan().playerId()).nextMan())).toList();
+    }
+
+    /**
+     * First the man whose practice is on this week's report: the fit was made and tested on nobody else. A man
+     * drops off the report once he has been on injured reserve a while. Between two who are on it, the one
+     * with more usual points. Between two who are not, which was never tested, the one with fewer: there the
+     * fit says too much.
+     */
+    private static Comparator<PlayerCall> testedFirst(Week data) {
+        return Comparator.comparing((PlayerCall call) -> call.last() == null)
+                .thenComparingDouble(call -> data.usualPoints(call.playerId()) * (call.last() == null ? 1 : -1))
+                .thenComparingLong(PlayerCall::playerId);
     }
 
     // ---- everything one week needs ---------------------------------------------------

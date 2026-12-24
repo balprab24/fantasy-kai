@@ -414,6 +414,45 @@ class InjuryCallJobTests {
         assertThat(call(barkley)).containsEntry("next_player_id", bigsby);
     }
 
+    /**
+     * Philadelphia on 2026-12-24. Hurts was on injured reserve and on no report, Milton on the report, and
+     * McKee behind both with a number for each. The fit was tested behind men on the report: Milton's.
+     */
+    @Test
+    void aBackupBehindTwoHurtMenHasOneNumberAndItIsTheOneThatWasTested() {
+        long hurts = player("Jalen Hurts", "QB", 16);
+        long milton = player("Joe Milton III", "QB", 12);
+        long mckee = player("Tanner McKee", "QB", 6);
+        db.charted(mckee, WEDNESDAY_EVENING, 1, null);
+        db.charted(milton, WEDNESDAY_EVENING, 2, "Out");
+        db.charted(hurts, WEDNESDAY_EVENING, 3, "IR");
+        db.roster(2026, 16, hurts, phi, "RES");
+        db.practiced(2026, 16, milton, phi, DNP, "Out", "Ankle");
+        run(WEDNESDAY_EVENING);
+        assertNumber(mckee, "QB", 6, 12, hurts, milton);
+
+        // Both on the report, so both were tested: the better player's.
+        db.practiced(2026, 16, hurts, phi, DNP, "Out", "Calf");
+        run(WEDNESDAY_EVENING);
+        assertNumber(mckee, "QB", 6, 16, hurts, milton);
+
+        // Neither is, so neither was: the lesser player's, the more careful number.
+        db.jdbc.update("DELETE FROM injury_report");
+        db.roster(2026, 16, milton, phi, "RES");
+        run(WEDNESDAY_EVENING);
+        assertNumber(mckee, "QB", 6, 12, hurts, milton);
+    }
+
+    /** A report that does not say what he did in practice is not one the fit was tested on. */
+    @Test
+    void aReportWithoutAPracticeDoesNotSettleWhoseNumberItIs() {
+        db.practiced(2026, 16, barkley, phi, null, "Out", "Neck");
+        db.practiced(2026, 16, bigsby, phi, DNP, "Out", "Ankle");
+        db.jdbc.update("UPDATE player_week_projection SET rec_yd = 80 WHERE player_id = ?", bigsby);
+        run(WEDNESDAY_EVENING);
+        assertNumber(shipley, "RB", 3, 8, barkley, bigsby);
+    }
+
     /** One carry a game, or two games: he is named, and nothing is claimed about his points. */
     @Test
     void aNextManWithTooLittleBehindHimHasNoNumber() {
@@ -514,6 +553,16 @@ class InjuryCallJobTests {
     }
 
     // ---- the small print ---------------------------------------------------------------
+
+    /** Every one of these hurt men names him, with the multiplier the fit gives behind this many usual points. */
+    private void assertNumber(long next, String position, double usual, double starterUsual, long... hurt) {
+        double multiplier = InjuryOdds.nextManMultiplier(rates, position, usual, starterUsual).orElseThrow();
+        assertThat(multiplier).isGreaterThan(1);
+        for (long player : hurt) {
+            assertThat(call(player)).containsEntry("next_player_id", next);
+            assertThat((Double) call(player).get("next_multiplier")).isEqualTo(multiplier, within(1e-9));
+        }
+    }
 
     private InjuryCallJob.Run run(Instant now) {
         return new InjuryCallJob(db.jdbc, db.transaction, new TargetWeekResolver(db.jdbc),
