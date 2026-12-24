@@ -7,6 +7,9 @@ import type {
   CareerResponse,
   GamelogResponse,
   GameWeek,
+  InjuryWeek,
+  League,
+  LeagueSummary,
   Page,
   PlayerDetail,
   Position,
@@ -138,6 +141,29 @@ export function useWeekBoard(profileId: number | null, position: Position | null
 /** The week being played: every game, its line and its latest forecast, for `/games`. */
 export function useGameWeek() {
   return useQuery({ queryKey: ["games"], queryFn: () => api<GameWeek>("/api/v1/games") });
+}
+
+/**
+ * The week's hurt players, their odds and who is next, for `/injuries`. The points are scored by
+ * `profileId`; without one the API uses Half PPR, so a list of rulesets that failed does not take
+ * the odds with it. `ready` holds the request until that is known either way.
+ */
+export function useInjuryWeek(profileId: number | null, ready: boolean) {
+  return useQuery({
+    queryKey: ["injuries", profileId],
+    enabled: ready,
+    queryFn: () => api<InjuryWeek>(`/api/v1/injuries${profileId === null ? "" : `?profileId=${profileId}`}`),
+  });
+}
+
+/** The member's imported leagues. The key is My Teams' own, so the two pages share one answer. */
+export function useLeagues(enabled: boolean) {
+  return useQuery({ queryKey: ["leagues"], enabled, queryFn: () => api<LeagueSummary[]>("/api/v1/leagues") });
+}
+
+/** One league with its rosters and schedule, under the league page's own key. */
+export function useLeague(id: number | null) {
+  return useQuery({ queryKey: ["league", id], enabled: id !== null, queryFn: () => api<League>(`/api/v1/leagues/${id}`) });
 }
 
 export function usePlayer(id: number) {

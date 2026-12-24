@@ -64,11 +64,12 @@ describe("the rulebook's don'ts", () => {
   it("shows no player photo, no team logo, and no image from another site", () => {
     // Owner decision 2026-12-24 (docs/north-star.md). The policy has no image host either: lib.test.ts.
     assert.deepEqual(hits(/next\/image"|espncdn|\.teamLogo|\.espnId|url\(["']?https?:/g), []);
-    // The one picture is the map, from our own files: every image there is comes out of /map/.
+    // The two pictures are the map and the bulb, from our own files: every image is one of theirs.
     const images = hits(/<img\b[^>]*?\bsrc=(?:"[^"]*"|\{[^}]*\}[^"\s]*)/g);
     assert.equal(images.length, hits(/<img\b/g).length, "an image without a source this can read");
-    assert.ok(images.length >= 3);
-    assert.deepEqual(images.filter((hit) => !/src=(?:"|\{`)\/map\//.test(hit)), []);
+    assert.ok(images.length >= 5);
+    assert.deepEqual(images.filter((hit) => !/src=(?:"|\{`)\/(?:map|bulb)\//.test(hit)), []);
+    for (const file of ["off", "lit"]) assert.ok(existsSync(new URL(`frontend/public/bulb/${file}.webp`, repo)), file);
   });
 
   it("uses our own fonts, from files that are here", () => {

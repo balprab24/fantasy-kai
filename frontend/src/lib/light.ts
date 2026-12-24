@@ -58,6 +58,27 @@ export function lampLight(points: number, full: number): LampLight {
   };
 }
 
+export interface OddsLight {
+  /** Percent of `hot` in the lamp's middle and of `lit` at its rim, over the ember a dark one is. */
+  warm: number;
+  /** The glow around it, in px. */
+  glow: number;
+  /** How strong that glow is, in percent. */
+  haze: number;
+}
+
+/** A chance to play as a lamp: the likelier he plays, the brighter. `chance` is 0 to 1. */
+export function oddsLight(chance: number): OddsLight {
+  const c = Math.min(1, Math.max(0, chance));
+  return { warm: Math.round(1000 * c ** 1.3) / 10, glow: Math.round(26 * c), haze: Math.round(60 * c) };
+}
+
+/** How much of the bulb's lit picture shows, 0 to 1. Never quite none, so the glass keeps its shape. */
+export function bulbLight(chance: number | null): number {
+  const c = Math.min(1, Math.max(0, chance ?? 0));
+  return Math.max(0.02, Math.round(1000 * c ** 1.7) / 1000);
+}
+
 /**
  * One week on the row of lamps (`components/ui/WeekLamps.tsx`). `out` and `bye` are for data that
  * knows which it was; `none` is for data that only knows there was no game -- the career

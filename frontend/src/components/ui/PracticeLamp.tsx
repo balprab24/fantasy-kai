@@ -9,11 +9,11 @@ const LAMP: Record<Practice, string> = {
   later: "lamp-later",
 };
 
-/** The word beside the lamp. "Out", never "DNP". A day still to come has nothing to say yet. */
+/** The word beside the lamp. A missed practice is "None": "Out" is a player ruled out of the game. */
 export const PRACTICE_WORDS: Record<Practice, string> = {
   full: "Full",
   limited: "Limited",
-  none: "Out",
+  none: "None",
   today: "Today",
   later: "",
 };

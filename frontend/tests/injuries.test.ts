@@ -1,0 +1,376 @@
+/** Who the Injuries page lists and what it says of each (lib/injuries.ts), and the row and detail drawn from it. */
+import { strict as assert } from "node:assert";
+import { describe, it } from "node:test";
+import { attribute, render, tags, text } from "./support/components.ts";
+import type { InjuredPlayer, League, LeagueSummary } from "../src/lib/types.ts";
+
+const {
+  backupsToAdd, forkLine, gainOf, groupByDay, injuriesSearch, injuryTitle, injuryWord, isOut, leaguesOf, matchupOf, nextManOf,
+  oddsLabel, oddsOf, openPlayer, outWords, parseInjuriesParams, practiceDays, reportDay, reportNote, rosteredLine, rowWords,
+  splitOut, statusLine, updatedWords,
+} = await import("../src/lib/injuries.ts");
+const { bulbLight, oddsLight } = await import("../src/lib/light.ts");
+const { InjuryRow } = await import("../src/components/injuries/InjuryRow.tsx");
+const { InjuryDetail } = await import("../src/components/injuries/InjuryDetail.tsx");
+
+const person = (id: number, name: string, position = "RB", team = "CIN") => ({ id, name, position, team });
+const day = (seenOn: string, practice: "FULL" | "LIMITED" | "NONE" | null) => ({ seenOn, practice, injury: "Ankle", status: null });
+
+/** Chase Brown as the API sent him on 2026-12-24, the ordinary midweek case. */
+const hurt = (over: Partial<InjuredPlayer> = {}): InjuredPlayer => ({
+  player: person(1, "Chase Brown"),
+  rosteredPct: 93.9,
+  opponent: "IND",
+  home: false,
+  kickoff: "2026-12-26T21:30:00Z",
+  injury: "Ankle",
+  status: null,
+  odds: 0.7638308804030761,
+  reason: "PRACTICE",
+  note: null,
+  cases: 379,
+  afterPractice: { full: { odds: 0.973, cases: 496 }, limited: { odds: 0.764, cases: 379 }, none: { odds: 0.116, cases: 275 } },
+  practice: [day("2026-12-24", "LIMITED")],
+  ifHePlays: { usual: 11.74, points: 11.74 },
+  nextMan: { player: person(2, "Samaje Perine"), rosteredPct: 53.3, usual: 5.64, ifHeSits: 9.2, hurt: true },
+  reportUrl: "https://www.nfl.com/injuries/league/2026/reg16",
+  updatedAt: "2026-12-24T22:41:50Z",
+  lockedAt: null,
+  ...over,
+});
+const settled = { afterPractice: null } as const;
+const OUT = hurt({ ...settled, status: "RESERVE", reason: "RESERVE", odds: 0, cases: 0, practice: [] });
+const EARLY = hurt({ odds: null, reason: "NO_PRACTICE", cases: 0, practice: [] });
+const UNDER = hurt({
+  ...settled, odds: null, reason: "LOW_USUAL", cases: 0, nextMan: null, ifHePlays: { usual: 5.64, points: null },
+  note: "We only give odds for players who usually score 7 or more points in Half PPR.",
+});
+const NAMED = hurt({ nextMan: { player: person(3, "Bo Melton", "WR"), rosteredPct: null, usual: 2.06, ifHeSits: null, hurt: false } });
+const THIN = hurt({ nextMan: { player: person(4, "Will Howard", "QB"), rosteredPct: 2.4, usual: null, ifHeSits: null, hurt: false } });
+
+describe("the address", () => {
+  const parse = (search: string) => parseInjuriesParams(new URLSearchParams(search));
+
+  it("keeps the filter, the player and the league, and leaves the defaults out", () => {
+    for (const search of ["", "?show=matchup", "?player=20474", "?show=backups&player=none&league=3"]) {
+      assert.equal(injuriesSearch(parse(search)), search);
+    }
+  });
+
+  it("falls back on anything it does not know", () => {
+    assert.deepEqual(parse("?show=<b>&player=1e9&league=-4"), { show: "everyone", player: null, league: null });
+  });
+});
+
+describe("his odds", () => {
+  it("say 'as it stands' while they rest on a practice, and not once his team has spoken", () => {
+    assert.deepEqual(oddsOf(hurt()), { kind: "chance", percent: 76, words: "chance he plays, as it stands" });
+    for (const reason of ["QUESTIONABLE", "DOUBTFUL", "CLEARED"] as const) {
+      const odds = oddsOf(hurt({ reason, status: reason, odds: 0.5 }));
+      assert.equal(odds.kind, "chance");
+      assert.doesNotMatch(odds.words, /as it stands/, reason);
+    }
+  });
+
+  it("say it over the day's column too, unless every status is in", () => {
+    const cleared = hurt({ reason: "CLEARED", status: "CLEARED", odds: 0.97 });
+    assert.equal(oddsLabel([cleared, hurt()]), "Chance he plays, as it stands");
+    assert.equal(oddsLabel([cleared, EARLY]), "Chance he plays");
+    assert.equal(oddsLabel([hurt({ lockedAt: "2026-12-26T21:30:00Z" })]), "Chance he had at kickoff");
+  });
+
+  it("are three different things when there is no number: too early, none given, and out", () => {
+    assert.deepEqual([EARLY, UNDER, OUT].map((p) => oddsOf(p).kind), ["early", "none", "out"]);
+    // True of a player whose team has practiced without him on the report, as well as one whose has not.
+    assert.equal(oddsOf(EARLY).words, "Too early to say. No practice has been reported for him yet this week.");
+    assert.equal(oddsOf(UNDER).words, UNDER.note);
+  });
+
+  it("stop being about the future at kickoff", () => {
+    assert.equal(oddsOf(hurt({ lockedAt: "2026-12-26T21:30:00Z" })).words, "chance he had at kickoff");
+  });
+
+  it("name what they are counted from", () => {
+    assert.equal(forkLine(hurt()), "Chance he plays after each kind of last practice, from 1,150 cases like his:");
+    assert.match(forkLine(hurt({ reason: "QUESTIONABLE" }))!, /from 1,150 other questionable players:$/);
+    assert.equal(statusLine(hurt()), null, "the three chances already say it");
+    assert.match(statusLine(hurt({ ...settled, reason: "CLEARED", cases: 4411 }))!, /4,411 cases since 2015/);
+    assert.equal(statusLine(OUT), null, "a rule is not counted from anything");
+  });
+});
+
+describe("the next man", () => {
+  it("has both numbers and the gain between the two as they are printed", () => {
+    const next = nextManOf(hurt());
+    assert.deepEqual(next, {
+      kind: "number", name: "Samaje Perine", line: "5.6 to 9.2", whenHeSits: true, hurt: true, points: "9.2", from: "from 5.6", gain: "+3.6",
+    });
+    // 5.64 prints as 5.6 and 9.16 as 9.2. The gain is 3.6, the difference between those, not its own 3.52.
+    const shown = nextManOf(hurt({ nextMan: { ...hurt().nextMan!, usual: 5.64, ifHeSits: 9.16 } }));
+    assert.ok(shown.kind === "number");
+    assert.deepEqual([shown.from, shown.points, shown.gain], ["from 5.6", "9.2", "+3.6"]);
+  });
+
+  it("is 'either way' for half a point or less, with no gain drawn", () => {
+    const by = (gain: number) => nextManOf(hurt({ nextMan: { ...hurt().nextMan!, hurt: false, usual: 9, ifHeSits: 9 + gain } }));
+    for (const gain of [0, 0.5]) {
+      const next = by(gain);
+      assert.ok(next.kind === "number");
+      assert.deepEqual([next.line, next.gain], ["9.0 either way", null]);
+    }
+    const more = by(0.6);
+    assert.ok(more.kind === "number" && more.gain === "+0.6");
+  });
+
+  it("can be a name without a number, and says why: a receiver's we do not guess, a newcomer's we cannot", () => {
+    const [receiver, newcomer] = [nextManOf(NAMED), nextManOf(THIN)];
+    assert.ok(receiver.kind === "named" && newcomer.kind === "named");
+    assert.equal(receiver.line, "usually 2.1");
+    assert.equal(receiver.why, "Usually 2.1. For a backup receiver we can’t do better than that.");
+    assert.equal(newcomer.line, "no number yet");
+    assert.match(newcomer.why, /played too little/);
+    assert.equal(gainOf(NAMED), null);
+    // A quarterback with a line too thin to use: his -0.3 is not a number worth showing.
+    const thin = nextManOf(hurt({ nextMan: { player: person(5, "Behren Morton", "QB"), rosteredPct: null, usual: -0.3, ifHeSits: null, hurt: false } }));
+    assert.equal(thin.kind === "named" && thin.line, "no number yet");
+  });
+
+  it("can be nobody", () => {
+    assert.deepEqual(nextManOf(hurt({ nextMan: null })), { kind: "nobody" });
+  });
+
+  it("is on a share of leagues, and an unlisted one is not on none", () => {
+    assert.equal(rosteredLine(53.3), "rostered in 53% of leagues");
+    assert.equal(rosteredLine(null), null);
+  });
+});
+
+describe("the injury and the report", () => {
+  it("is one plain word", () => {
+    const words = ["Quadricep", "Quadriceps", "Knee - MCL", "Not injury related - resting player", "Not injury related - personal matter", "Neck", " ", null];
+    assert.deepEqual(words.map(injuryWord), ["Quad", "Quad", "Knee", "Day off", "Personal", "Neck", null, null]);
+    assert.deepEqual(["Neck", "Illness", "Concussion", null].map(injuryTitle), ["Neck injury", "Illness", "Concussion", "Injury not given"]);
+  });
+
+  it("is our own line about the newest report", () => {
+    const note = (over: Partial<InjuredPlayer>, injury = "Ankle") =>
+      reportNote(hurt({ injury, ...over, practice: (over.practice ?? hurt().practice).map((d) => ({ ...d, injury })) }));
+    assert.equal(note({}), "Limited in practice with an ankle injury.");
+    assert.equal(note({ practice: [day("2026-12-23", "LIMITED"), day("2026-12-24", "NONE")] }, "Knee"), "Didn’t practice with a knee injury.");
+    assert.equal(note({ practice: [day("2026-12-24", "FULL")], status: "CLEARED" }, "Glute"), "Practiced in full with a glute injury. No game status.");
+    assert.equal(note({ practice: [day("2026-12-24", "NONE")] }, "Not injury related - resting player"), "Rested instead of practicing. He isn’t hurt.");
+    assert.equal(note({ practice: [] }, "Ribs"), "Listed with a rib injury. No practice reported yet.");
+    assert.equal(note({ status: "RESERVE", practice: [] }, "Achilles"), "On injured reserve with an Achilles injury.");
+    assert.equal(note({ status: "QUESTIONABLE" }, "Illness"), "Listed as questionable with an illness.");
+  });
+
+  it("is dated the day we read it, Eastern", () => {
+    assert.equal(reportDay(hurt()), "Thu, Dec 24");
+    // 01:30 UTC on Friday is Thursday evening in New York.
+    assert.equal(reportDay(hurt({ practice: [], updatedAt: "2026-12-25T01:30:00Z" })), "Thu, Dec 24");
+    assert.deepEqual(
+      ["2026-12-23T11:30:00Z", "2026-12-23T17:30:00Z", "2026-12-24T01:30:00Z"].map(updatedWords),
+      ["Wednesday morning, December 23", "Wednesday afternoon, December 23", "Wednesday evening, December 23"],
+    );
+  });
+
+  it("has a lamp for each day a practice was named, and none for a day without one", () => {
+    const days = practiceDays({ practice: [day("2026-12-22", null), day("2026-12-23", "NONE"), day("2026-12-24", "FULL")] });
+    assert.deepEqual(days, [{ day: "Wed", practice: "none" }, { day: "Thu", practice: "full" }]);
+  });
+});
+
+describe("the lists", () => {
+  it("go by day, and a game that has kicked off goes last", () => {
+    const thursday = hurt({ kickoff: "2026-12-25T01:15:00Z", lockedAt: "2026-12-25T01:15:00Z" });
+    const groups = groupByDay([thursday, hurt(), hurt({ kickoff: null })]);
+    assert.deepEqual(groups.map((g) => g.title), ["Saturday", "Day to be decided", "Already kicked off"]);
+  });
+
+  it("put those ruled out apart, a low scorer among them, and keep a doubtful one in the list", () => {
+    const low = { ...UNDER, status: "RESERVE" as const };
+    const doubtful = hurt({ status: "DOUBTFUL", reason: "DOUBTFUL", odds: 0.011 });
+    assert.deepEqual([OUT, low, doubtful, hurt(), EARLY, UNDER].map(isOut), [true, true, false, false, false, false]);
+    assert.deepEqual(oddsOf(doubtful), { kind: "chance", percent: 1, words: "chance he plays, listed as doubtful" });
+    assert.equal(splitOut([OUT, hurt()]).listed.length, 1);
+    assert.deepEqual([outWords(OUT), outWords(OUT, true), outWords({ ...OUT, status: "OUT" }), outWords({ ...OUT, injury: null })],
+      ["Ankle, injured reserve", "Ankle, IR", "Ankle, out", "Injured reserve"]);
+  });
+
+  const spot = (playerId: number | null) => ({ playerId }) as League["teams"][number]["roster"][number];
+  const league = {
+    name: "Sunday Table", myTeamExternalId: "3",
+    teams: [
+      { externalTeamId: "3", name: "Night Shift", roster: [spot(1), spot(null)] },
+      { externalTeamId: "7", name: "Flea Flicker", roster: [spot(2)] },
+      { externalTeamId: "9", name: "Bye Week", roster: [spot(9)] },
+    ],
+    schedule: [{ week: 16, opponentExternalTeamId: "7", opponentName: "Flea Flicker" }],
+  } as unknown as League;
+
+  it("know my matchup: my roster, theirs, and nobody else's", () => {
+    const { team, opponent, sideOf } = matchupOf(league, 16);
+    assert.deepEqual([team, opponent], ["Night Shift", "Flea Flicker"]);
+    assert.deepEqual([1, 2, 9].map(sideOf), ["mine", "theirs", null]);
+    const alone = matchupOf(league, 17);
+    assert.deepEqual([alone.opponent, alone.sideOf(1), alone.sideOf(2)], [null, "mine", null]);
+    assert.equal(matchupOf({ ...league, myTeamExternalId: null }, 16).team, null);
+  });
+
+  it("use this season's leagues, the chosen one first", () => {
+    const all = [{ id: 1, season: 2025 }, { id: 2, season: 2026 }, { id: 3, season: 2026 }] as LeagueSummary[];
+    const pick = (chosen: number | null) => leaguesOf(all, 2026, chosen).current?.id;
+    assert.deepEqual([pick(null), pick(3), pick(1)], [2, 3, 2]);
+    assert.equal(leaguesOf([], 2026, null).current, null);
+  });
+
+  it("offer a backup who is free and gains, and those behind a man already out", () => {
+    const names = (players: InjuredPlayer[], of: League | null) => backupsToAdd(players, of).map((p) => p.nextMan!.player.name);
+    const behind = (id: number, name: string, rosteredPct: number | null, over: Partial<InjuredPlayer> = {}) =>
+      hurt({ ...over, nextMan: { player: person(id, name), rosteredPct, usual: 4, ifHeSits: 8, hurt: false } });
+    // With a league, only its rosters count: 2 is taken there, 80% of Sleeper is not.
+    assert.deepEqual(names([behind(2, "taken", 1), behind(40, "free", 80)], league), ["free"]);
+    // Without one, fewer than half of Sleeper's teams. Not listed at all is as free as it gets.
+    assert.deepEqual(names([behind(5, "half", 50), behind(6, "some", 49.9), behind(7, "unlisted", null)], null), ["some", "unlisted"]);
+    assert.deepEqual(names([behind(8, "sure", 3, { status: "OUT", reason: "OUT" })], null), ["sure"]);
+    assert.deepEqual(names([NAMED, THIN, hurt({ nextMan: null }), behind(9, "too late", 1, { lockedAt: "2026-12-25T01:15:00Z" })], null), []);
+  });
+
+  it("list a backup once, under whoever may still play, and then whoever is on the report", () => {
+    const behind = (id: number, over: Partial<InjuredPlayer>) =>
+      hurt({ ...over, player: person(id, `starter ${id}`), nextMan: { player: person(40, "Tanner McKee", "QB"), rosteredPct: 2, usual: 5.8, ifHeSits: 10, hurt: false } });
+    const under = (...players: InjuredPlayer[]) => backupsToAdd(players, null).map((p) => p.player.id);
+    const reserve: Partial<InjuredPlayer> = { status: "RESERVE", reason: "RESERVE", odds: 0, practice: [] };
+    // Hurts, on reserve and no report, then Milton, on reserve and on it.
+    const [hurts, milton] = [behind(1, reserve), behind(2, { ...reserve, practice: [day("2026-12-24", "NONE")] })];
+    assert.deepEqual(under(hurts, milton), [2]);
+    assert.deepEqual(under(milton, hurts), [2]);
+    const [limited, none, early] = [behind(3, { odds: 0.71 }), behind(4, { odds: 0.12 }), behind(5, { odds: null })];
+    assert.deepEqual(under(milton, none), [4]);
+    assert.deepEqual(under(limited, none, milton), [3]);
+    assert.deepEqual(under(limited, early), [5]);
+    // Another backup of the same day is not in it, and the order stays the API's.
+    const other = hurt({ player: person(6, "starter 6"), nextMan: { ...hurts.nextMan!, player: person(41, "Someone else") } });
+    assert.deepEqual(under(hurts, other, milton), [6, 2]);
+  });
+
+  it("open the one in the address, else the first still to play", () => {
+    const over = hurt({ player: person(7, "Done"), lockedAt: "2026-12-25T01:15:00Z" });
+    const all = [over, hurt(), hurt({ player: person(8, "Third") })];
+    assert.equal(openPlayer(all, 8)?.player.name, "Third");
+    assert.equal(openPlayer(all, null)?.player.name, "Chase Brown");
+    assert.equal(openPlayer(all, 999)?.player.name, "Chase Brown", "someone the filter leaves out");
+    assert.equal(openPlayer(all, "none"), null);
+    assert.equal(openPlayer([], null), null);
+  });
+});
+
+describe("the light", () => {
+  it("is the design's own: Barkley at 17 percent, Watson at 71", () => {
+    // docs/kai/design/source/Injuries.html draws #6f5f46 and 4px at 17%, #c6baa5 and 18px at 71%.
+    const mix = (from: number, to: number, percent: number) => Math.round(from + ((to - from) * percent) / 100);
+    assert.deepEqual([0.17, 0.71].map((c) => mix(0x5f, 0xff, oddsLight(c).warm)), [0x6f, 0xc6]);
+    assert.deepEqual([0.17, 0.71].map((c) => oddsLight(c).glow), [4, 18]);
+    assert.deepEqual([0.17, 0.71].map(bulbLight), [0.049, 0.559]);
+  });
+
+  it("never quite leaves the bulb, and never goes past full", () => {
+    assert.deepEqual([bulbLight(null), bulbLight(0), bulbLight(1), bulbLight(2)], [0.02, 0.02, 1, 1]);
+    assert.deepEqual([oddsLight(-1).warm, oddsLight(2).warm], [0, 100]);
+  });
+});
+
+describe("a row", () => {
+  const row = (player: InjuredPlayer, over = {}) => render(InjuryRow, { player, open: false, beside: true, onOpen: () => {}, ...over });
+  const lamp = (player: InjuredPlayer) => attribute(tags(row(player), "span").find((t) => t.includes("data-odds"))!, "data-odds");
+
+  it("is one button, read as a sentence with every column in it", () => {
+    const [button] = tags(row(hurt()), "button");
+    assert.equal(
+      attribute(button, "aria-label"),
+      "Chase Brown, RB, Bengals. Ankle injury. Thursday’s report: limited practice. 76% chance he plays, as it stands. If he sits: Samaje Perine, 5.6 to 9.2, also hurt.",
+    );
+    assert.equal(rowWords(EARLY).includes("Too early to say"), true);
+    assert.doesNotMatch(rowWords(UNDER), /\.\./);
+  });
+
+  it("says 'if he sits' of a man who may play, and not of one who is out", () => {
+    assert.match(text(row(hurt())), /5\.6 to 9\.2 if he sits , also hurt/);
+    assert.doesNotMatch(text(row(OUT)), /if he sits/);
+    assert.match(rowWords(OUT), /In his place: Samaje Perine, 5\.6 to 9\.2, also hurt\.$/);
+    assert.doesNotMatch(rowWords(OUT), /If he sits/i);
+  });
+
+  it("names the backup on a phone too in the backups to add, and nowhere else", () => {
+    const named = (over: object) => tags(row(hurt(), over), "span").filter((t) => t.includes("data-backup")).length;
+    assert.equal(named({ backup: true }), 1);
+    assert.equal(named({}), 0);
+    // Once in the wide column and once in the narrow line: a hurt backup says so at every width.
+    assert.equal(text(row(hurt(), { backup: true })).match(/also hurt/g)?.length, 2);
+  });
+
+  it("draws each kind of nothing its own way, with its words beside it", () => {
+    assert.deepEqual([hurt(), EARLY, OUT, UNDER].map(lamp), ["lit", "early", "out", "none"]);
+    assert.match(text(row(EARLY)), /Too early/);
+    assert.match(text(row(OUT)), /\bOut\b/);
+    assert.match(text(row(UNDER)), /No odds Usually under 7/);
+    assert.match(text(row(hurt({ nextMan: null }))), /No clear backup/);
+  });
+
+  it("shows no gain for a next man without a number", () => {
+    assert.match(text(row(hurt())), /\+3\.6/);
+    for (const player of [NAMED, THIN]) assert.doesNotMatch(text(row(player)), /\+/);
+  });
+
+  it("is pressed beside a panel, and expanded over a detail of its own", () => {
+    const beside = tags(row(hurt(), { open: true }), "button")[0];
+    assert.equal(attribute(beside, "aria-pressed"), "true");
+    assert.equal(attribute(beside, "aria-expanded"), null);
+    const html = row(hurt(), { open: true, beside: false, children: "detail" });
+    const under = tags(html, "button")[0];
+    assert.equal(attribute(under, "aria-expanded"), "true");
+    assert.match(html, new RegExp(`id="${attribute(under, "aria-controls")}"`));
+  });
+});
+
+describe("the open player", () => {
+  const detail = (player: InjuredPlayer, named = true) => render(InjuryDetail, { player, named });
+  const here = (player: InjuredPlayer) => /<span data-arm="(\w+)"[^>]*\bbg-raise\b/.exec(detail(player))?.[1] ?? null;
+
+  it("calls a missed practice None, and keeps Out for a player ruled out of the game", () => {
+    const missed = { practice: [day("2026-12-24", "NONE")] };
+    assert.match(text(detail(hurt(missed))), /Thu None/);
+    assert.doesNotMatch(text(detail(hurt(missed))), /\bOut\b/);
+    assert.match(text(detail({ ...OUT, ...missed })), /Out on injured reserve .*Thu None/);
+  });
+
+  it("marks where he is now on the fork, and nowhere before his first practice", () => {
+    assert.equal(here(hurt()), "limited");
+    assert.equal(here(hurt({ reason: "QUESTIONABLE", status: "QUESTIONABLE" })), "limited");
+    assert.equal(here(EARLY), null);
+    assert.match(text(detail(EARLY)), /Full 97% Limited 76% None 12%/);
+  });
+
+  it("lights a bulb by his chance, leaves it off when it is too early, and has none without odds", () => {
+    const lit = (player: InjuredPlayer) => /opacity:([\d.]+)/.exec(detail(player))?.[1] ?? null;
+    assert.equal(lit(hurt()), String(bulbLight(0.76)));
+    assert.equal(lit(EARLY), "0.02");
+    assert.equal(lit(UNDER), null);
+  });
+
+  it("says what he usually scores, and no 'if', when he is out or has no odds", () => {
+    for (const player of [OUT, UNDER]) {
+      assert.match(text(detail(player)), /Usually scores/);
+      assert.doesNotMatch(text(detail(player)), /If he/);
+    }
+    assert.match(text(detail(OUT)), /In his place 9\.2 from 5\.6 Samaje Perine/);
+    assert.match(text(detail(hurt({ ifHePlays: null }))), /No projections in the playoffs/);
+  });
+
+  it("links the report it is about, in a new tab that cannot reach back", () => {
+    const link = tags(detail(hurt()), "a")[0];
+    assert.equal(attribute(link, "href"), hurt().reportUrl);
+    assert.equal(attribute(link, "rel"), "noopener");
+    assert.match(text(detail(hurt())), /Limited in practice with an ankle injury\. NFL\.com injury report , Thu, Dec 24/);
+  });
+});
