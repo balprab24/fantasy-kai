@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * train everyone to ignore it.
  *
  * <p><strong>In season every {@link Ingestor} is held to the limit, not just the newest run.</strong>
- * Since V12 there are three schedules, and a dead evening pull would otherwise hide behind a
+ * There are several schedules, and a dead evening pull would otherwise hide behind a
  * healthy morning one while each day of Sleeper went unsaved. A source with no run at all counts
  * as stopped, so a new one is DOWN from the deploy until its first pull.
  *

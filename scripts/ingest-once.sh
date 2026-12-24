@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One current-season nflverse + Sleeper pull, then exit. This is what the daily
+# One current-season nflverse + Sleeper + weather.gov pull, then exit. This is what the daily
 # launchd job runs; it is also fine to run by hand. Sleeper's player file is
 # fetched at most once a day, so a second run that day skips Sleeper.
 #

@@ -15,8 +15,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param baseUrl           nflverse release download root
  * @param sleeperBaseUrl    Sleeper API root
  * @param firstSeason       earliest season a backfill reaches
- * @param cron              schedule for the 6:00 AM pull; {@link IngestScheduler} reads the other two
- *                          ({@code evening-cron}, {@code sunday-cron}) straight from the environment
+ * @param cron              schedule for the 6:00 AM pull; {@link IngestScheduler} reads the others
+ *                          ({@code evening-cron}, {@code sunday-cron}, {@code forecast-cron},
+ *                          {@code forecast-sunday-cron}) straight from the environment
  * @param scheduledEnabled  master switch for the scheduled job (off in tests)
  * @param backfillOnStartup runs a full backfill once at boot, for the initial load
  * @param once              pulls the current season once, then exits; the daily launchd job

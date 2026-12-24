@@ -435,6 +435,7 @@ class DailyHistoryTests {
         return new IngestService(teams, players, new GameIngestor(nflverse, db.jdbc), stats, snaps, rosters,
                 new InjuryReportIngestor(nflverse, db.jdbc, db.transaction, clock(now)),
                 new InjuryDayIngestor(db.jdbc, clock(now)), lineDay(now), sleeper(now),
+                mock(ForecastIngestor.class),
                 new IntegrityChecks(db.jdbc), new IngestRunRecorder(db.jdbc), props(), clock(now));
     }
 

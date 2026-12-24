@@ -23,9 +23,9 @@ import org.springframework.stereotype.Component;
  * Loads the schedule. One file covers every season, so it is filtered to the
  * backfill window rather than fetched per year.
  *
- * <p>Phase 4 took this from 8 of the source's 46 columns to 18. The scores, the
- * betting lines and the weather were already being downloaded and discarded, so
- * nothing about the fetch changed -- only what is kept.
+ * <p>Phase 4 took this from 8 of the source's 46 columns to 18, and V13 added
+ * where a game is played. The scores, the betting lines and the weather were already
+ * being downloaded and discarded, so nothing about the fetch changed -- only what is kept.
  *
  * <p><strong>The file is the schedule as it is now, and a game can leave it.</strong>
  * nflverse has no status column: a game moved to another week is deleted and added
@@ -62,7 +62,7 @@ public class GameIngestor implements Ingestor {
     /**
      * A destination column, the source column it reads, and how to pull it out.
      *
-     * <p>The two names happen to match for all ten of these; they are still
+     * <p>The two names happen to match for all of these; they are still
      * written out separately, because the required-header set is generated from
      * this list and a coincidence is not a contract.
      */
@@ -85,10 +85,10 @@ public class GameIngestor implements Ingestor {
             "?");
 
     /**
-     * What Phase 4 added, in order. The INSERT list, the DO UPDATE SET list and
+     * What Phase 4 and V13 added, in order. The INSERT list, the DO UPDATE SET list and
      * the tail of the argument array are all generated from this one list, so a
      * spread can never silently line up against a total -- the same device as
-     * {@code StatIngestor.FIELDS}, and at seventeen bind positions the same reason: a
+     * {@code StatIngestor.FIELDS}, and at nineteen bind positions the same reason: a
      * positional mistake still type-checks.
      *
      * <p>None of these may use {@link CsvValues#shortValue}, which defaults a
@@ -105,10 +105,12 @@ public class GameIngestor implements Ingestor {
             new Field("roof", "roof", record -> CsvValues.text(record, "roof", 12)),
             new Field("surface", "surface", record -> CsvValues.text(record, "surface", 16)),
             new Field("temp", "temp", record -> CsvValues.shortOrNull(record, "temp")),
-            new Field("wind", "wind", record -> CsvValues.shortOrNull(record, "wind")));
+            new Field("wind", "wind", record -> CsvValues.shortOrNull(record, "wind")),
+            new Field("stadium_id", "stadium_id", record -> CsvValues.text(record, "stadium_id", 8)),
+            new Field("location", "location", record -> CsvValues.text(record, "location", 8)));
 
     /**
-     * Every source column this ingestor reads: the ten above, plus the ones the
+     * Every source column this ingestor reads: the ones above, plus the ones the
      * row mapper resolves a game against. Generated from {@link #EXTRAS}.
      */
     static final Set<String> REQUIRED_COLUMNS = requiredColumns();

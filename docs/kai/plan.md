@@ -59,7 +59,7 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 | V12 | `line_day` | game, seen_on | spread, total |
 | V12 | `player_day` | player, seen_on | depth chart order, Sleeper's injury status, rostered %, adds |
 | V13 | `venues` | stadium_id | name, lat, lon, roof, weather.gov grid URL |
-| V13 | `game_forecast` | game, issued_at | temp, wind, rain chance, short text |
+| V13 | `game_forecast` | game, kickoff_at, issued_at | temp, wind, rain chance, short text |
 | V14 | `player_week_call` | season, week, player | odds to play, the reason, next man. Locks at kickoff |
 | V15 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
 | V16 | `kicker_game_stats`, `defense_game_stats` | player or team, game | raw kicks, sacks, picks, points allowed |
