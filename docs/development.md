@@ -187,10 +187,15 @@ and Phase 11 re-captures before it compares anything.
   UTC clock for this reason.
 - **nflverse can put a game in the wrong country.** All seven 2025 games abroad, and 2026's PHI at
   JAX in London, carry the home team's own `stadium_id`, and in 2025 its name too. Only `location`
-  = `Neutral` gives them away. `ForecastIngestor` holds the rule that tells them from a Super Bowl
-  or a game moved within the country; anything else that reads `games.stadium_id` needs it too.
+  = `Neutral` gives them away. `VenueSql` holds the rule that tells them from a Super Bowl or a
+  game moved within the country; anything that reads `games.stadium_id` needs it.
 - **A retractable roof is blank until the game is played.** `games.roof` was empty for all nine
   unplayed games at those five stadiums on 2026-12-24. Blank means not known yet, not open.
+- **Two quarterbacks on one team both have a projection, and only one plays.** A projection comes from a
+  player's own past games. `StartingQuarterbacks` picks the healthy one highest on Sleeper's chart, and
+  "healthy" has to include Questionable: on 2026-12-24 that was Joe Burrow and Trevor Lawrence. The one
+  it picks can have no projection (Will Howard, no games before that week), so show his name, not the
+  backup's number.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.

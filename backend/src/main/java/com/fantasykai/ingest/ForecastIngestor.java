@@ -1,5 +1,6 @@
 package com.fantasykai.ingest;
 
+import com.fantasykai.query.VenueSql;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -36,24 +37,16 @@ public class ForecastIngestor implements Ingestor {
 
     private static final Duration AHEAD = Duration.ofDays(7);
 
-    /**
-     * nflverse files some games abroad under the home team's own stadium, marked Neutral. A team
-     * is only at a neutral site in its own stadium in a Super Bowl, so anything else is abroad.
-     * Checked on every Neutral game at one of these stadiums since 2010: 8 abroad, 8 moved
-     * within the country, and the Super Bowls, all told apart.
-     */
+    /** A game abroad has no forecast, even when nflverse files it under a stadium that would. */
     private static final String UPCOMING = """
             SELECT g.id, g.nflverse_game_id, g.kickoff_at, v.stadium_id, v.lat, v.lon, v.forecast_url
               FROM games g
               JOIN venues v ON v.stadium_id = g.stadium_id
              WHERE g.delisted_at IS NULL AND g.kickoff_at > ? AND g.kickoff_at <= ?
                AND v.roof <> 'dome'
-               AND NOT (g.location = 'Neutral' AND g.season_type IS DISTINCT FROM 'SB'
-                        AND EXISTS (SELECT 1 FROM games h
-                                     WHERE h.season = g.season AND h.home_team_id = g.home_team_id
-                                       AND h.stadium_id = g.stadium_id AND h.location = 'Home'))
+               AND NOT %s
              ORDER BY g.kickoff_at, g.id
-            """;
+            """.formatted(VenueSql.FILED_AT_HOME_BUT_ABROAD);
 
     /** A home game somewhere we have never heard of is a new stadium, not a game abroad. */
     private static final String UNPLACED = """
