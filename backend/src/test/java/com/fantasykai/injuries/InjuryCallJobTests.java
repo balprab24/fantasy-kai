@@ -443,6 +443,24 @@ class InjuryCallJobTests {
         assertNumber(mckee, "QB", 6, 12, hurts, milton);
     }
 
+    /**
+     * Tampa Bay on a Tuesday: Irving was just hurt, so only Sleeper has him, and Gainwell has been on reserve.
+     * Irving will be on the report. The number behind him is the one it will be then, not Gainwell's for a day.
+     */
+    @Test
+    void aManHurtTooLatelyForTheReportComesBeforeOneOnReserve() {
+        db.jdbc.update("UPDATE player_day SET injury_status = 'Questionable' WHERE player_id = ?", barkley);
+        db.roster(2026, 16, bigsby, phi, "RES");
+        db.jdbc.update("UPDATE player_week_projection SET rec_yd = 80 WHERE player_id = ?", bigsby);
+        run(WEDNESDAY_EVENING);
+        assertThat(call(barkley)).containsEntry("reason", "NO_PRACTICE");
+        assertNumber(shipley, "RB", 3, 15, barkley, bigsby);
+
+        db.practiced(2026, 16, barkley, phi, DNP, null, "Ankle");
+        run(WEDNESDAY_EVENING);
+        assertNumber(shipley, "RB", 3, 15, barkley, bigsby);
+    }
+
     /** A report that does not say what he did in practice is not one the fit was tested on. */
     @Test
     void aReportWithoutAPracticeDoesNotSettleWhoseNumberItIs() {

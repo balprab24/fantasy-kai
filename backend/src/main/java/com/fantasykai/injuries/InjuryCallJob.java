@@ -36,6 +36,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.BinaryOperator;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,14 +273,16 @@ public class InjuryCallJob {
     }
 
     /**
-     * First the man whose practice is on this week's report: the fit was made and tested on nobody else. A man
-     * drops off the report once he has been on injured reserve a while. Between two who are on it, the one
-     * with more usual points. Between two who are not, which was never tested, the one with fewer: there the
-     * fit says too much.
+     * First the man whose practice is on this week's report: the fit was made and tested on nobody else. Then
+     * one hurt too lately to be on it, who will be. A man on a reserve list and on no report comes last. Between
+     * two of a kind it is the one with more usual points, but between two on reserve, which was never tested,
+     * the one with fewer: there the fit says too much.
      */
     private static Comparator<PlayerCall> testedFirst(Week data) {
-        return Comparator.comparing((PlayerCall call) -> call.last() == null)
-                .thenComparingDouble(call -> data.usualPoints(call.playerId()) * (call.last() == null ? 1 : -1))
+        ToIntFunction<PlayerCall> kind = call -> call.last() != null ? 0
+                : call.call().reason() != Reason.RESERVE ? 1 : 2;
+        return Comparator.comparingInt(kind)
+                .thenComparingDouble(call -> data.usualPoints(call.playerId()) * (kind.applyAsInt(call) == 2 ? 1 : -1))
                 .thenComparingLong(PlayerCall::playerId);
     }
 

@@ -109,28 +109,30 @@ Milton. He now has one, on every row that names him. `InjuryCallJob` picks whose
 
 1. **A man whose practice is on this week's injury report comes first.** The fit was made and tested on nobody
    else (see "A case" above). Milton was on the report. Hurts was on injured reserve and on no report, so 11.8
-   was never tested.
+   was never tested. Next comes a man hurt too lately to be on it, because he will be. A man on reserve is last.
 2. **Two on the report:** the one with more usual points.
-3. **Neither on the report,** which was never tested: the one with fewer.
+3. **Two on reserve and on no report,** which was never tested: the one with fewer.
 
 Compared on 2015 to 2025, the seasons the fit was made on, so this shows which man to use and not how good the
-number is. 2026 was not read for it. The error is RMSE, in Half PPR points:
+number is. 2026 was not read for it. It was a one-off through the backtest's own loader; the code is in PR #134.
+The error is RMSE, in Half PPR points:
 
-| Backups who played behind | Weeks | The one used | The other |
-|---|---:|---:|---:|
-| QB: one on the report, one on reserve | 25 | **6.79** | 7.19 |
-| RB: one on the report, one on reserve | 85 | 7.36 | **7.34** |
-| RB: two on the report (QB: none) | 8 | **3.85** | 4.05 |
-| QB: two on reserve | 11 | **4.40** | 5.32 |
-| RB: two on reserve | 30 | **6.61** | 6.85 |
+| Backups who played behind | Weeks | The one used | The other | His usual points |
+|---|---:|---:|---:|---:|
+| QB: one on the report, one on reserve | 25 | **6.79** | 7.19 | 7.66 |
+| RB: one on the report, one on reserve | 85 | 7.36 | **7.34** | 7.90 |
+| RB: two on the report (QB: none) | 8 | **3.85** | 4.05 | 4.89 |
+| QB: two on reserve | 11 | 4.40 | 5.32 | **4.30** |
+| RB: two on reserve | 30 | **6.61** | 6.85 | 6.94 |
 
 Rule 1 rests on how the test was built, and the quarterbacks agree with it. Rules 2 and 3 rest on few weeks.
 
 **Seen and not changed: behind a back who is only on reserve, the number is too high.** Over 503 such weeks the
 fit said 9.6, the backup scored 7.2, and his usual points were the closer guess (6.19 against 6.58). In a
 starter's first week out the fit was the closer one (7.69 against 9.19, 46 weeks), so the likely reason is that
-after that his usual already has the job in it. The site still shows that number. Settle it in
-`injury-odds-v2`.
+after that his usual already has the job in it. Behind a quarterback on reserve the fit was closer overall (7.32
+against 7.60, 325 weeks), but not once he had been out five weeks (7.50 against 7.45). The site still shows
+these numbers. Settle it in `injury-odds-v2`.
 
 ## What this does not say
 
