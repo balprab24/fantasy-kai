@@ -1,10 +1,12 @@
-package com.fantasykai.projection;
+package com.fantasykai.scoring;
 
 /**
- * Every kicking and team-defense stat a league can score, for {@link StreamerBacktest}. Research only: the
- * application scores neither, and {@code StatKey} is still the only place a stat it can score is named.
+ * Every kicking and team-defense stat a league can score. For kickers and defenses this is what {@link StatKey} is
+ * for everybody else: the only place one is named, the index into a line, and the column its projection is stored in.
+ * It is apart from {@code StatKey} because they score apart: points allowed pay by a table, not a rate, and no
+ * ruleset holds these rates. They come from a league's own settings ({@link StreamerRules}).
  */
-enum StreamerStat {
+public enum StreamerStat {
     FG_MADE_0_19, FG_MADE_20_29, FG_MADE_30_39, FG_MADE_40_49, FG_MADE_50_59, FG_MADE_60_PLUS,
     // A blocked kick is a miss, as Sleeper counts it.
     FG_MISSED_0_19, FG_MISSED_20_29, FG_MISSED_30_39, FG_MISSED_40_49, FG_MISSED_50_59, FG_MISSED_60_PLUS,
@@ -31,5 +33,19 @@ enum StreamerStat {
 
     public static StreamerStat missedFrom(int distance) {
         return values()[FG_MISSED_0_19.ordinal() + distance];
+    }
+
+    /** Which of the six a kick of so many yards falls in. */
+    public static int distance(double yards) {
+        return yards < 20 ? 0 : Math.min(DISTANCES - 1, (int) yards / 10 - 1);
+    }
+
+    public boolean kicking() {
+        return ordinal() <= PAT_MISSED.ordinal();
+    }
+
+    /** Its column, and its name in the API. */
+    public String json() {
+        return name().toLowerCase(java.util.Locale.ROOT);
     }
 }

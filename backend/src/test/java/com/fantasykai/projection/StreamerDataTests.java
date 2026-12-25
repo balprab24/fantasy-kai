@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fantasykai.projection.StreamerBacktest.Week;
 import com.fantasykai.projection.StreamerData.Row;
 import com.fantasykai.projection.StreamerData.Slot;
+import com.fantasykai.scoring.StreamerStat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +26,7 @@ class StreamerDataTests {
 
     @Test
     void aKickFallsInItsDistance() {
-        assertThat(List.of(18.0, 20.0, 39.0, 40.0, 59.0, 66.0)).extracting(StreamerData::distance)
+        assertThat(List.of(18.0, 20.0, 39.0, 40.0, 59.0, 66.0)).extracting(StreamerStat::distance)
                 .containsExactly(0, 1, 2, 3, 4, 5);
     }
 
@@ -45,7 +46,7 @@ class StreamerDataTests {
     void aGameIsReadFromBothSides_andNothingLaterReachesItsInputs(@TempDir Path cache) throws IOException {
         season(cache, 2014, 2);
         season(cache, 2015, 7);
-        List<Row> rows = StreamerData.load(cache, 2015).defenses(16);
+        List<Row> rows = StreamerData.load(cache, 2015, false).defenses(16);
         assertThat(rows).extracting(r -> r.slot().season() + r.name()).containsExactly("2015A", "2015B");
         Row a = rows.getFirst();
         // Total 44, A by 3: B should score 20.5 and A 23.5. Form is 2014's: 2 sacks and interceptions, not 7.
@@ -77,11 +78,46 @@ class StreamerDataTests {
         Files.writeString(cache.resolve("stats_player_week_" + season + ".csv"), "season_type,fg_att,pat_att\n");
     }
 
+    /**
+     * The four mistakes v1 was graded with, and the fix for each: B's own fumble returned for a touchdown, no wind
+     * recorded, a punter who kicked for A, and a name with an accent.
+     */
+    @Test
+    void theFixedReadingPutsTheMistakesRight(@TempDir Path cache) throws IOException {
+        season(cache, 2014, 2);
+        season(cache, 2015, 2);
+        Path games = cache.resolve("games.csv");
+        Files.writeString(games, Files.readString(games).replace("outdoors,5,", "outdoors,NA,"));
+        String kicks = "fg_made_0_19,fg_made_20_29,fg_made_30_39,fg_made_40_49,fg_made_50_59,fg_made_60_,fg_missed_0_19,"
+                + "fg_missed_20_29,fg_missed_30_39,fg_missed_40_49,fg_missed_50_59,fg_missed_60_";
+        for (int season : new int[] {2014, 2015}) {
+            Path teams = cache.resolve("stats_team_week_" + season + ".csv");
+            // fumble_recovery_tds is the twelfth stat: B's row, and nobody recovered A's fumble.
+            Files.writeString(teams, Files.readString(teams).replace("200,-10,90,30,0,0,0,", "200,-10,90,30,0,0,1,"));
+            Files.writeString(cache.resolve("stats_player_week_" + season + ".csv"), "season,week,season_type,team,"
+                    + "player_display_name,position,position_group,fumble_recovery_tds,fumble_recovery_opp,fg_att,pat_att,"
+                    + "pat_made,fg_made_list,fg_blocked_list," + kicks + "\n"
+                    + season + ",1,REG,B,A Tackle,T,OL,1,0,0,0,0,,," + ",".repeat(11) + "\n"
+                    + season + ",1,REG,A,A Punter,P,SPEC,0,0,0,2,2,,," + ",".repeat(11) + "\n"
+                    + season + ",1,REG,B,Eddy Piñeiro,K,SPEC,0,0,1,1,1,45,," + "0,0,0,1,0,0,0,0,0,0,0,0\n");
+        }
+        StreamerData graded = StreamerData.load(cache, 2015, false);
+        StreamerData fixed = StreamerData.load(cache, 2015, true);
+
+        // B scored 17: 6 by its defense and, until the fix, 6 more by its own tackle.
+        assertThat(graded.defenses(16).getFirst().line()[StreamerStat.POINTS_ALLOWED.ordinal()]).isEqualTo(5);
+        assertThat(fixed.defenses(16).getFirst().line()[StreamerStat.POINTS_ALLOWED.ordinal()]).isEqualTo(11);
+        assertThat(graded.kickers(16)).extracting(Row::name).containsExactly("apunter", "eddypieiro");
+        assertThat(fixed.kickers(16)).extracting(Row::name).containsExactly("eddypineiro");
+        assertThat(graded.kickers(16).getLast().inputs()[3]).isZero();
+        assertThat(fixed.kickers(16).getLast().inputs()[3]).isNaN();
+    }
+
     @Test
     void aFitWrittenAsRawWeightsSaysTheSame() {
         Ridge ridge = Ridge.fit(new double[][] {{1, 40}, {2, 10}, {4, 30}, {7, 20}}, new double[] {3, 5, 4, 9}, .1);
         double[] x = {3, 25};
-        assertThat(new StreamerModel.Fit(ridge.rawStart(), ridge.rawWeights()).at(x))
+        assertThat(new com.fantasykai.streamers.StreamerModel.Fit(ridge.rawStart(), ridge.rawWeights()).at(x))
                 .isEqualTo(ridge.predict(x), org.assertj.core.data.Offset.offset(1e-9));
     }
 

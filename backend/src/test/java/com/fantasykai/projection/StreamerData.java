@@ -1,13 +1,19 @@
 package com.fantasykai.projection;
 
-import static com.fantasykai.projection.StreamerStat.*;
+import static com.fantasykai.scoring.StreamerStat.*;
 
+import com.fantasykai.scoring.StreamerStat;
+import com.fantasykai.streamers.StreamerForm;
+import com.fantasykai.streamers.StreamerForm.Kicks;
+import com.fantasykai.streamers.StreamerForm.Matchup;
+import com.fantasykai.streamers.StreamerForm.TeamGame;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -30,6 +36,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Every regular-season game since 2014 as a defense and a kicker played it, from nflverse files alone, and who
  * was drafted, from Fantasy Football Calculator. {@code scripts/backtest.sh streamers-*} fills the cache.
+ *
+ * <p>It reads them two ways. {@code streamers-v1} was graded with four mistakes in it (docs/perf/streamers.md, "What the
+ * method section got wrong"), so that way is kept, and its published reports can still be made again. With {@code
+ * fixed}, a wind nobody recorded is not known and not calm, an offense that returns its own fumble earns its defense
+ * nothing, a punter filling in is not a kicker, and names match across accents and nicknames.
  */
 final class StreamerData {
 
@@ -40,26 +51,12 @@ final class StreamerData {
     /** The stats files carry a team's name today; the schedule and the drafts carry the one it had. */
     private static final Map<String, String> TODAY =
             Map.of("SD", "LAC", "OAK", "LV", "STL", "LA", "LAR", "LA", "JAC", "JAX", "WSH", "WAS");
-    private static final StreamerRules DEFAULT = StreamerRules.SLEEPER_DEFAULT;
+    private static final Set<String> OFFENSE = Set.of("QB", "RB", "WR", "TE", "OL");
 
     record Slot(int season, int week, String team) {}
 
     /** One team's side of a game's schedule row. */
-    record Side(String opponent, boolean home, double points, double opponentPoints, double spread, double total,
-            boolean indoors, double wind) {
-
-        /** What the line says this team should score. */
-        double expected() {
-            return total / 2 + spread / 2;
-        }
-
-        double opponentExpected() {
-            return total / 2 - spread / 2;
-        }
-    }
-
-    /** What one team did in one game. {@code defense} and the offense's own giveaways. */
-    record TeamGame(double[] defense, double sacksTaken, double interceptionsThrown, double passNet, double passPlays) {}
+    record Side(String opponent, double opponentPoints, Matchup matchup) {}
 
     /** @param inputs in the model's order @param line what happened */
     record Row(Slot slot, String name, double[] inputs, double[] line) {}
@@ -73,14 +70,25 @@ final class StreamerData {
     /** The other reading of "drafted": the twelve taken in the most drafts. */
     final Map<Integer, List<String>> mostDrafted = new TreeMap<>();
     private final Map<Slot, TeamGame> games = new HashMap<>();
-    private final Map<Slot, Map<String, double[]>> kicks = new HashMap<>();
+    private final Map<Slot, Map<String, Kicks<String>>> kicks = new HashMap<>();
+    /** With {@code fixed}: touchdowns a team scored on the other one's fumbles. */
+    private final Map<Slot, Double> fumbleTouchdowns = new HashMap<>();
+    private final boolean fixed;
+    /** What {@code fixed} changed, for the report. */
+    int windUnknown;
+    int ownFumbles;
+    int fillIns;
 
-    static StreamerData load(Path cache, int to) throws IOException {
-        StreamerData data = new StreamerData();
+    private StreamerData(boolean fixed) {
+        this.fixed = fixed;
+    }
+
+    static StreamerData load(Path cache, int to, boolean fixed) throws IOException {
+        StreamerData data = new StreamerData(fixed);
         data.schedule(cache.resolve("games.csv"), to);
         for (int season = HISTORY; season <= to; season++) {
+            data.players(cache.resolve("stats_player_week_" + season + ".csv"));
             data.teams(cache.resolve("stats_team_week_" + season + ".csv"));
-            data.kickers(cache.resolve("stats_player_week_" + season + ".csv"));
         }
         for (int season = 2018; season <= to; season++) {
             data.draftedDefenses.put(season, data.drafted(cache, "DEF", season, "team", false));
@@ -97,6 +105,14 @@ final class StreamerData {
     /** A name as both sources can agree on it. */
     static String plain(String name) {
         return name.toLowerCase(Locale.ROOT).replaceAll("\\b(jr|sr|ii|iii|iv)\\b", "").replaceAll("[^a-z]", "");
+    }
+
+    private String name(String name) {
+        if (!fixed) {
+            return plain(name);
+        }
+        String same = plain(Normalizer.normalize(name, Normalizer.Form.NFD));
+        return "mikebadgley".equals(same) ? "michaelbadgley" : same;
     }
 
     private static double n(CSVRecord r, String column) {
@@ -125,10 +141,15 @@ final class StreamerData {
             boolean neutral = "Neutral".equals(r.get("location"));
             String home = today(r.get("home_team"));
             String away = today(r.get("away_team"));
-            sides.put(new Slot(season, week, home), new Side(away, !neutral, n(r, "home_score"), n(r, "away_score"),
-                    spread, total, indoors, n(r, "wind")));
-            sides.put(new Slot(season, week, away), new Side(home, false, n(r, "away_score"), n(r, "home_score"),
-                    -spread, total, indoors, n(r, "wind")));
+            double wind = n(r, "wind");
+            if (fixed && !indoors && Double.isNaN(NflverseExtras.number(r.get("wind")))) {
+                wind = Double.NaN;
+                windUnknown++;
+            }
+            sides.put(new Slot(season, week, home), new Side(away, n(r, "away_score"),
+                    new Matchup(!neutral, spread, total, indoors, wind)));
+            sides.put(new Slot(season, week, away), new Side(home, n(r, "home_score"),
+                    new Matchup(false, -spread, total, indoors, wind)));
         });
         finished.forEach((season, weeks) -> {
             int last = 0;
@@ -151,7 +172,8 @@ final class StreamerData {
             if (side == null) {
                 return; // a week that is not over
             }
-            CSVRecord them = rows.get(new Slot(slot.season(), slot.week(), side.opponent()));
+            Slot opponent = new Slot(slot.season(), slot.week(), side.opponent());
+            CSVRecord them = rows.get(opponent);
             if (them == null) {
                 throw new IllegalStateException("no opponent row for " + slot);
             }
@@ -160,33 +182,46 @@ final class StreamerData {
             line[INTERCEPTIONS.ordinal()] = n(r, "def_interceptions");
             line[FUMBLES_RECOVERED.ordinal()] = n(r, "fumble_recovery_opp");
             line[FUMBLES_FORCED.ordinal()] = n(r, "def_fumbles_forced");
-            line[DEFENSE_TD.ordinal()] = defenseTouchdowns(r);
+            line[DEFENSE_TD.ordinal()] = defenseTouchdowns(slot, r);
             line[RETURN_TD.ordinal()] = n(r, "special_teams_tds");
             line[SAFETIES.ordinal()] = n(r, "def_safeties");
             line[BLOCKED_KICKS.ordinal()] = n(r, "def_punt_blocks") + n(r, "def_pat_blocks") + n(r, "def_fg_blocks");
             line[POINTS_ALLOWED.ordinal()] =
-                    side.opponentPoints() - 6 * defenseTouchdowns(them) - 2 * n(them, "def_safeties");
+                    side.opponentPoints() - 6 * defenseTouchdowns(opponent, them) - 2 * n(them, "def_safeties");
             line[YARDS_ALLOWED.ordinal()] =
                     n(them, "passing_yards") - Math.abs(n(them, "sack_yards_lost")) + n(them, "rushing_yards");
-            games.put(slot, new TeamGame(line, n(r, "sacks_suffered"), n(r, "passing_interceptions"),
-                    n(r, "passing_yards") - Math.abs(n(r, "sack_yards_lost")) + 20 * n(r, "passing_tds")
-                            - 45 * n(r, "passing_interceptions"),
-                    n(r, "attempts") + n(r, "sacks_suffered")));
+            games.put(slot, TeamGame.of(line, n(r, "sacks_suffered"), n(r, "passing_interceptions"),
+                    n(r, "passing_yards") - Math.abs(n(r, "sack_yards_lost")), n(r, "passing_tds"), n(r, "attempts")));
         });
     }
 
-    private static double defenseTouchdowns(CSVRecord r) {
-        return n(r, "def_tds") + n(r, "fumble_recovery_tds");
+    private double defenseTouchdowns(Slot slot, CSVRecord r) {
+        return n(r, "def_tds") + (fixed ? fumbleTouchdowns.getOrDefault(slot, 0.0) : n(r, "fumble_recovery_tds"));
     }
 
     private static Slot slot(CSVRecord r) {
         return new Slot(Integer.parseInt(r.get("season")), Integer.parseInt(r.get("week")), today(r.get("team")));
     }
 
-    private void kickers(Path file) throws IOException {
+    /** Kicks, and with {@code fixed} who returned whose fumble, by {@code KickingDefenseIngestor}'s rule. */
+    private void players(Path file) throws IOException {
         each(file, r -> {
-            if (!"REG".equals(r.get("season_type")) || n(r, "fg_att") + n(r, "pat_att") == 0) {
+            if (!"REG".equals(r.get("season_type"))) {
                 return;
+            }
+            if (fixed && n(r, "fumble_recovery_tds") > 0) {
+                if (n(r, "fumble_recovery_opp") > 0 || !OFFENSE.contains(r.get("position_group"))) {
+                    fumbleTouchdowns.merge(slot(r), n(r, "fumble_recovery_tds"), Double::sum);
+                } else {
+                    ownFumbles++;
+                }
+            }
+            if (n(r, "fg_att") + n(r, "pat_att") == 0) {
+                return;
+            }
+            boolean kicker = !fixed || "K".equals(r.get("position"));
+            if (!kicker) {
+                fillIns++;
             }
             double[] line = new double[StreamerStat.COUNT];
             for (int d = 0; d < DISTANCES.length; d++) {
@@ -195,7 +230,7 @@ final class StreamerData {
             }
             for (String yards : r.get("fg_blocked_list").split(";")) {
                 if (!yards.isBlank() && !"NA".equals(yards)) {
-                    line[missedFrom(distance(Double.parseDouble(yards))).ordinal()]++;
+                    line[missedFrom(StreamerStat.distance(Double.parseDouble(yards))).ordinal()]++;
                 }
             }
             for (String yards : r.get("fg_made_list").split(";")) {
@@ -206,12 +241,9 @@ final class StreamerData {
             }
             line[PAT_MADE.ordinal()] = n(r, "pat_made");
             line[PAT_MISSED.ordinal()] = n(r, "pat_att") - n(r, "pat_made");
-            kicks.computeIfAbsent(slot(r), s -> new TreeMap<>()).put(plain(r.get("player_display_name")), line);
+            kicks.computeIfAbsent(slot(r), s -> new TreeMap<>()).put(name(r.get("player_display_name")),
+                    new Kicks<>(name(r.get("player_display_name")), kicker, line));
         });
-    }
-
-    static int distance(double yards) {
-        return yards < 20 ? 0 : Math.min(5, (int) yards / 10 - 1);
     }
 
     private List<String> drafted(Path cache, String position, int season, String key, boolean byCount)
@@ -226,7 +258,7 @@ final class StreamerData {
             }
             for (JsonNode player : root.path("players")) {
                 String who = "team".equals(key) ? today(player.path("team").asString(""))
-                        : plain(player.path("name").asString(""));
+                        : name(player.path("name").asString(""));
                 double times = player.path("times_drafted").asDouble(0);
                 double[] sum = picks.computeIfAbsent(who, w -> new double[2]);
                 sum[0] += times * player.path("adp").asDouble(0);
@@ -248,79 +280,40 @@ final class StreamerData {
 
     /** Every defense's game, with form from the games before it and nothing later. */
     List<Row> defenses(double halfLife) {
-        Map<String, List<TeamGame>> past = new HashMap<>();
+        StreamerForm<String> form = new StreamerForm<>(halfLife);
         List<Row> rows = new ArrayList<>();
         inOrder(week -> {
             for (Slot slot : week) {
                 Side side = sides.get(slot);
-                List<TeamGame> own = past.get(slot.team());
-                List<TeamGame> them = past.get(side.opponent());
-                if (own != null && them != null) {
-                    rows.add(new Row(slot, slot.team(), new double[] {side.opponentExpected(), side.spread(),
-                            side.home() ? 1 : 0, form(them, halfLife, TeamGame::sacksTaken),
-                            form(them, halfLife, TeamGame::interceptionsThrown),
-                            form(them, halfLife, TeamGame::passNet) / form(them, halfLife, TeamGame::passPlays),
-                            form(own, halfLife, g -> g.defense()[SACKS.ordinal()]),
-                            form(own, halfLife, g -> g.defense()[INTERCEPTIONS.ordinal()]),
-                            form(own, halfLife, g -> DEFAULT.defense(g.defense()))}, games.get(slot).defense()));
+                double[] inputs = form.defense(slot.team(), side.opponent(), side.matchup());
+                if (inputs != null) {
+                    rows.add(new Row(slot, slot.team(), inputs, games.get(slot).defense()));
                 }
             }
-            for (Slot slot : week) {
-                past.computeIfAbsent(slot.team(), t -> new ArrayList<>()).addFirst(games.get(slot));
-            }
+            week.forEach(slot -> form.played(slot.team(), games.get(slot)));
         });
         return rows;
     }
 
-    /**
-     * Every team's kicker: the one who kicked that week, or, when nobody did, the one from the game before, who
-     * scored nothing. His form is his own from three games on, and his team's until then.
-     */
+    /** Every team's kicker, by {@link StreamerForm#kickerOf}, with his form before the game. */
     List<Row> kickers(double halfLife) {
-        Map<String, List<double[]>> byTeam = new HashMap<>();
-        Map<String, List<double[]>> byKicker = new HashMap<>();
-        Map<String, String> lastKicker = new HashMap<>();
+        StreamerForm<String> form = new StreamerForm<>(halfLife);
         List<Row> rows = new ArrayList<>();
         inOrder(week -> {
             for (Slot slot : week) {
-                Side side = sides.get(slot);
-                String name = kicks.getOrDefault(slot, Map.of()).entrySet().stream()
-                        .max(java.util.Comparator.comparingDouble(e -> tries(e.getValue()) + extra(e.getValue())))
-                        .map(Map.Entry::getKey).orElse(lastKicker.get(slot.team()));
-                if (name == null) {
+                Kicks<String> kicked = form.kickerOf(slot.team(),
+                        List.copyOf(kicks.getOrDefault(slot, Map.of()).values()));
+                if (kicked == null) {
                     continue;
                 }
-                double[] line = kicks.getOrDefault(slot, Map.of()).getOrDefault(name, new double[StreamerStat.COUNT]);
-                List<double[]> his = byKicker.getOrDefault(name, List.of());
-                List<double[]> form = his.size() >= 3 ? his : byTeam.getOrDefault(slot.team(), List.of());
-                if (!form.isEmpty()) {
-                    rows.add(new Row(slot, name, new double[] {side.expected(), side.total(), side.indoors() ? 1 : 0,
-                            side.indoors() ? 0 : side.wind(), side.home() ? 1 : 0,
-                            form(form, halfLife, StreamerData::tries), form(form, halfLife, DEFAULT::kicker)}, line));
+                double[] inputs = form.kicker(slot.team(), kicked.who(), sides.get(slot).matchup());
+                if (inputs != null) {
+                    rows.add(new Row(slot, kicked.who(), inputs, kicked.line()));
                 }
-                lastKicker.put(slot.team(), name);
-                byTeam.computeIfAbsent(slot.team(), t -> new ArrayList<>()).addFirst(line);
-                byKicker.computeIfAbsent(name, t -> new ArrayList<>()).addFirst(line);
+                form.kicked(slot.team(), kicked);
             }
         });
         return rows;
-    }
-
-    static double tries(double[] line) {
-        double tries = 0;
-        for (int d = 0; d < DISTANCES.length; d++) {
-            tries += line[madeFrom(d).ordinal()] + line[missedFrom(d).ordinal()];
-        }
-        return tries;
-    }
-
-    static double extra(double[] line) {
-        return line[PAT_MADE.ordinal()] + line[PAT_MISSED.ordinal()];
-    }
-
-    private static <T> double form(List<T> games, double halfLife, ToDoubleFunction<T> stat) {
-        return StreamerModel.form(games.stream().limit(StreamerModel.FORM_GAMES).map(stat::applyAsDouble).toList(),
-                halfLife);
     }
 
     private void inOrder(Consumer<List<Slot>> week) {

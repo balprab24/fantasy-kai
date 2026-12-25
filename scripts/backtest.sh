@@ -61,6 +61,11 @@
 #
 #     ./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test
 #
+# refit is the model the application uses: the same method on 2015-2025 with the data mistakes those three were
+# graded with put right. It writes backend/src/main/resources/streamers/streamers-v2.json and grades nothing:
+#
+#     ./scripts/backtest.sh streamers-refit
+#
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
 # reports print every file's sha256, and deleting the cache is how you choose new data.
@@ -79,8 +84,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test|streamers-refit) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test|streamers-refit]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -92,7 +97,7 @@ if [[ "$stage" == injuries-* ]]; then
 fi
 if [[ "$stage" == streamers-validate ]]; then
     frozen="backend/src/test/resources/projection/streamers-choices.json"
-elif [[ "$stage" == streamers-test ]]; then
+elif [[ "$stage" == streamers-test || "$stage" == streamers-refit ]]; then
     frozen="backend/src/test/resources/projection/streamers-v1.json"
 fi
 frozen_commit=""
@@ -173,7 +178,7 @@ if [[ "$stage" == streamers-* ]]; then
     # A stage never downloads stats or drafts for a season it may not read. games.csv is one file for every
     # season, and StreamerData leaves out the later ones.
     last=2017
-    [[ "$stage" == streamers-validate ]] && last=2025
+    [[ "$stage" == streamers-validate || "$stage" == streamers-refit ]] && last=2025
     [[ "$stage" == streamers-test ]] && last=2026
     wanted="games.csv $base/schedules/games.csv"$'\n'
     for season in $(seq 2014 "$last"); do
