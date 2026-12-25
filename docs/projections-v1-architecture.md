@@ -254,7 +254,8 @@ timestamp.
 6. otherwise &rarr; `UNKNOWN`, ranked.
 
 Any other value is no information, never unavailability. Two reports for one player-week keep
-the more restrictive, because 2025–26 carry no timestamp to order them.
+the more restrictive, because 2025–26 carry no timestamp to order them. Since roadmap P7 the depth
+chart can also keep a quarterback off the board, whatever his status (§9, `starter`).
 
 **Which week answers (`AvailabilityService`).**
 
@@ -585,11 +586,11 @@ sketch above and the code differ, this is the code:
   - The envelope and the player route carry `signalsAsOf`. Null means nobody has worked them out for that week,
     so every line is the usual one. Empty `reasons` under a date means nothing is moving him by a tenth of a point,
     or he has fewer than three games.
-  - `starter` is who Sleeper's depth chart has starting instead of him, on a healthy quarterback it doesn't. He
-    has no place, `excluded.backups` counts him, and his own page still shows his line. A hurt quarterback is
-    decided by his injury status alone, because Sleeper moves a starter down its chart once he is ruled out. The
-    team's regular quarterback, healthy again before Sleeper has moved him back, is ranked beside the one it has
-    first, and his `starter` is null ([`perf/week-signals.md`](perf/week-signals.md)).
+  - `starter` is who Sleeper's depth chart has starting instead of him, on a quarterback it lists below that man or
+    not at all, Questionable and Doubtful ones included. He has no place, `excluded.backups` counts him, and his own
+    page still shows his line. Two kinds have none. One is Out or on a reserve list, which is why he isn't ranked.
+    The other is the team's regular quarterback once he is healthy with no game status: he is ranked beside the one
+    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)).
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)

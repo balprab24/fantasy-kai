@@ -138,40 +138,48 @@ Read beside it, and not part of the bar:
 ## A regular quarterback who is healthy again
 
 Added on December 25, 2026, after the test, at the owner's request. Sleeper moves a starter down its chart once he
-is ruled out. Until it moved him back up, the board ranked only the man who had filled in. Now it ranks both. A healthy
-quarterback counts beside the one listed first (`RegularQuarterbacks`) if:
+is ruled out. Until it moved him back up, the board ranked only the man who had filled in. Now it ranks both, as long
+as the regular one has no game status. He counts beside the one listed first (`RegularQuarterbacks`) if:
 
 1. **he is the regular one:** he threw the most in most of the team's last eight games, by the count the teammate
    signal uses, leaving out the games either of the two missed hurt;
-2. **an injury took his place:** he missed at least one of those games hurt, this season; and
-3. **he has not sat out since:** he missed the last game hurt too, or he threw the most in it.
+2. **an injury took his place:** he missed at least one of those games hurt, this season;
+3. **he has not sat out since:** he missed the last game hurt too, or he threw the most in it; and
+4. **he has no game status,** in the official report or from Sleeper. If he is Questionable, Doubtful or Out, only the
+   one listed first is ranked.
 
-The teammate signal's count on its own finds 302 men and is right 102 times, because it also finds starters who were
-benched. That is what 2 and 3 are for. How often the whole rule was right, on nflverse's charts from 2015 to 2025:
+With no game status, the teammate signal's count on its own finds 276 men and is right 94 times, because it also finds
+starters who were benched. That is what 2 and 3 are for. How often the rule was right from 2015 to 2025, on nflverse's
+charts and the week's last injury report:
 
 | | Times | He threw the most | The man listed first did |
 |---|---:|---:|---:|
-| **All** | 102 | **60** | 37 |
-| With no injury status | 69 | 50 | 16 |
-| Questionable | 33 | 10 | 21 |
-| On a chart for the week (2015 to 2024) | 98 | 60 | 33 |
-| On a chart for the day (2025) | 4 | 0 | 4 |
+| **No game status, so both are ranked** | 69 | **50** | 16 |
+| On a chart for the week (2015 to 2024) | 66 | 50 | 13 |
+| On a chart for the day (2025) | 3 | 0 | 3 |
+| Questionable, so only the one listed first is | 33 | 10 | 21 |
 
-- **That is about nine men a season.** In the other five games somebody else threw the most, or the file doesn't say.
-- **He is worth his usual points when he plays.** 42 of them had missed the last game, had 5 or more usual points and
-  played: they scored 15.1 against a usual 14.9. The site still takes off the 12% it takes off any quarterback's first
+- **That is about six men a season.** In the other three games somebody else threw the most, or the file doesn't say.
+- **He is worth his usual points when he plays.** 30 of them had missed the last game, had 5 or more usual points and
+  played: they scored 15.9 against a usual 15.0. The site still takes off the 12% it takes off any quarterback's first
   game back. With so few, the average miss doesn't say whether it should.
-- **Questionable counts as healthy**, as it does for the man listed first, and the board shows it beside his name.
-- **The charts for a day are the ones to watch.** nflverse has had those since 2025. The rule has found six men on
-  them, two of them in 2026, and the man listed first threw the most all six times. If Sleeper's chart is that prompt,
+- **Nobody else below the one listed first is ranked, hurt or not.** By status alone, a Doubtful quarterback would be
+  ranked beside his stand-in, and so would one only Sleeper has Out. From 2015 to 2025, 19 Doubtful ones were listed
+  below a healthy one, and none played. One the chart still has on top is ranked by his status, like anybody else,
+  though none of the 35 like that played either.
+- **Early in the week, no status can mean not yet.** The official report gives them on the last day of practice, Friday
+  for a Sunday game, so a man ranked on Wednesday can come off before the game. It goes the other way with Sleeper: its
+  status carries no week, so last week's Out keeps him off until Sleeper clears it.
+- **The charts for a day are the ones to watch.** nflverse has had those since 2025. The rule has found five men on
+  them, two of them in 2026, and the man listed first threw the most all five times. If Sleeper's chart is that prompt,
   the rule adds men who won't start. `player_day` can say once it holds a few weeks.
 
 **The 2026 result does not change, to the last digit.** The rule finds two men in weeks 1 to 15, Tanner McKee in week 11
 and Kyler Murray in week 12. Neither played, and the test only counts men who did. So it is no evidence for the rule,
 or against it. The fit still leaves these men out, and `week-signals-v1.json` comes out byte for byte the same.
 
-(The table and the 42 are one-off counts too. Every choice in the rule was made on 2015 to 2025, before it was run on
-2026.)
+(The table, the 30, the 19 and the 35 are one-off counts too. The first three conditions were chosen on 2015 to 2025,
+before the rule was run on 2026. The owner added the fourth after that, and it leaves out nobody there.)
 
 ## The job against the test
 
