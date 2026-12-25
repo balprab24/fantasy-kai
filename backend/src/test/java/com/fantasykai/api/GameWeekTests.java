@@ -173,9 +173,10 @@ class GameWeekTests {
 
     private GameController controller(Instant now) {
         IngestProperties ingest = new IngestProperties(null, null, 2020, null, false, false, false, null);
-        return new GameController(new GameQueryRepository(db.jdbc),
-                new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc)),
-                new CurrentTargetWeek(new TargetWeekResolver(db.jdbc), 0), ingest, Clock.fixed(now, ZoneOffset.UTC));
+        GameQueryRepository games = new GameQueryRepository(db.jdbc);
+        return new GameController(games, new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc)),
+                new CurrentWeek(new CurrentTargetWeek(new TargetWeekResolver(db.jdbc), 0), games, ingest,
+                        Clock.fixed(now, ZoneOffset.UTC)));
     }
 
     private long game(int week, int home, int away, Instant kickoff, String stadium, String location) {

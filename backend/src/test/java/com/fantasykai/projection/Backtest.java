@@ -73,6 +73,15 @@ public final class Backtest {
         String stage = args.length > 0 ? args[0] : "validate";
         String frozenCommit = args.length > 1 ? args[1] : "";
         Files.createDirectories(OUT);
+        // From nflverse files alone: no database.
+        if ("injuries-validate".equals(stage)) {
+            InjuryBacktest.validate(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
+        if ("injuries-test".equals(stage)) {
+            InjuryBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
+            return;
+        }
         try (Connection connection = DriverManager.getConnection(
                 env("DB_URL"), env("DB_USERNAME"), env("DB_PASSWORD"))) {
             if (stage.startsWith("v2-")) {

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.fantasykai.injuries.InjuryCallJob;
 import com.fantasykai.projections.ProjectionDatabase;
 import com.fantasykai.projections.ProjectionJob;
 import com.fantasykai.projections.ProjectionProperties;
@@ -41,10 +42,12 @@ class DailyPullTests {
     private final ProjectionDatabase db = ProjectionDatabase.get();
     private final IngestService ingest = mock(IngestService.class);
     private final ProjectionJob job = mock(ProjectionJob.class);
+    private final InjuryCallJob calls = mock(InjuryCallJob.class);
 
     @BeforeEach
     void clear() {
         db.reset();
+        when(calls.run(anyInt())).thenReturn(new InjuryCallJob.Run(2026, 6, 700, 40, 0));
     }
 
     @Test
@@ -81,8 +84,8 @@ class DailyPullTests {
         pull(false, OCTOBER).run();
 
         verify(ingest).ingestCurrentSeason();
-        verifyNoInteractions(job);
-        assertThat(projectionRuns()).isEmpty();
+        verifyNoInteractions(job, calls);
+        assertThat(db.jdbc.queryForList("SELECT * FROM ingest_runs")).isEmpty();
     }
 
     /**
@@ -151,6 +154,65 @@ class DailyPullTests {
         verifyNoInteractions(job);
     }
 
+    /** After every pull that reads injuries, stats or Sleeper, and never before it. Weather changes no call. */
+    @Test
+    void theInjuryCallsFollowEveryPullThatCanChangeOne() {
+        when(job.run(2026)).thenReturn(new ProjectionRun(2026, Optional.empty(), 0, 0, 0, 0));
+        InOrder order = inOrder(ingest, job, calls);
+
+        pull(true, OCTOBER).run();
+        order.verify(ingest).ingestCurrentSeason();
+        order.verify(job).run(2026);
+        order.verify(calls).run(2026);
+        pull(true, OCTOBER).evening();
+        order.verify(ingest).ingestEvening();
+        order.verify(calls).run(2026);
+        pull(true, OCTOBER).sunday();
+        order.verify(ingest).ingestSleeper();
+        order.verify(calls).run(2026);
+        pull(true, OCTOBER).forecasts();
+        order.verify(ingest).ingestForecasts();
+        order.verifyNoMoreInteractions();
+
+        assertThat(runs(InjuryCallJob.SOURCE)).hasSize(3).allSatisfy(run -> assertThat(run)
+                .containsEntry("status", "SUCCESS").containsEntry("rows_read", 700).containsEntry("rows_upserted", 40));
+    }
+
+    /** Sleeper can fail on an evening the injury file came in. Both are said, and the calls are made. */
+    @Test
+    void theInjuryCallsAreMadeAfterAFailedPullAndTheirOwnFailureIsRecorded() {
+        IngestException pullFailure = new IngestException("sleeper 500");
+        IllegalStateException callFailure = new IllegalStateException("database went away");
+        doThrow(pullFailure).when(ingest).ingestEvening();
+        when(calls.run(anyInt())).thenThrow(callFailure);
+
+        assertThatThrownBy(() -> pull(true, OCTOBER).evening()).isSameAs(pullFailure)
+                .satisfies(e -> assertThat(e.getSuppressed()).containsExactly(callFailure));
+        assertThat(runs(InjuryCallJob.SOURCE)).singleElement().satisfies(run -> assertThat(run)
+                .containsEntry("status", "FAILED")
+                .containsEntry("error", "java.lang.IllegalStateException: database went away"));
+    }
+
+    @Test
+    void noWeekLeftToCallIsSkipped() {
+        when(calls.run(anyInt())).thenReturn(new InjuryCallJob.Run(2026, null, 0, 0, 0));
+        pull(true, OCTOBER).evening();
+        assertThat(runs(InjuryCallJob.SOURCE)).singleElement().satisfies(run -> assertThat(run)
+                .containsEntry("status", "SKIPPED").containsEntry("error", "no week left to call in 2026"));
+    }
+
+    /** By hand it is one pass: the calls come after Sleeper, and once. */
+    @Test
+    void aOneShotMakesTheInjuryCallsOnceAfterSleeper() {
+        when(job.run(2026)).thenReturn(new ProjectionRun(2026, Optional.empty(), 0, 0, 0, 0));
+        pull(true, OCTOBER).once();
+        InOrder order = inOrder(ingest, calls);
+        order.verify(ingest).ingestSleeper();
+        order.verify(calls).run(2026);
+        order.verify(ingest).ingestForecasts();
+        verify(calls).run(2026);
+    }
+
     /** A one-shot is a whole day by hand, and neither failure before them costs it the forecasts. */
     @Test
     void aOneShotPullsSleeperAndForecastsEvenAfterFailures() {
@@ -165,7 +227,7 @@ class DailyPullTests {
     }
 
     private DailyPull pull(boolean jobEnabled, Clock clock) {
-        return new DailyPull(ingest, job, new ProjectionProperties("weighted-average-v1", jobEnabled),
+        return new DailyPull(ingest, job, calls, new ProjectionProperties("weighted-average-v1", jobEnabled),
                 new IngestRunRecorder(db.jdbc),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
@@ -173,7 +235,10 @@ class DailyPullTests {
     }
 
     private List<Map<String, Object>> projectionRuns() {
-        return db.jdbc.queryForList("SELECT * FROM ingest_runs WHERE source = ? ORDER BY id",
-                ProjectionJob.SOURCE);
+        return runs(ProjectionJob.SOURCE);
+    }
+
+    private List<Map<String, Object>> runs(String source) {
+        return db.jdbc.queryForList("SELECT * FROM ingest_runs WHERE source = ? ORDER BY id", source);
     }
 }

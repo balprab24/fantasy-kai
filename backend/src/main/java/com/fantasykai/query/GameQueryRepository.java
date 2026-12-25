@@ -2,6 +2,7 @@ package com.fantasykai.query;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -38,6 +39,9 @@ public class GameQueryRepository {
              ORDER BY g.kickoff_at NULLS LAST, g.id
             """.formatted(VenueSql.FILED_AT_HOME_BUT_ABROAD);
 
+    /** A playoff week is over this long after its last kickoff. */
+    private static final Duration PLAYOFF_GAME_OVER = Duration.ofHours(12);
+
     private static final String NEXT_PLAYOFF_WEEK = """
             SELECT min(week) FROM games
              WHERE season = ? AND season_type <> 'REG' AND delisted_at IS NULL AND kickoff_at > ?
@@ -59,10 +63,10 @@ public class GameQueryRepository {
                 forecast(rs)), season, week);
     }
 
-    /** The first playoff week with a game that kicks off after {@code since}. */
-    public Optional<Integer> playoffWeek(int season, Instant since) {
+    /** The first playoff week that is not over at {@code now}. */
+    public Optional<Integer> playoffWeek(int season, Instant now) {
         return Optional.ofNullable(jdbc.queryForObject(NEXT_PLAYOFF_WEEK, Integer.class, season,
-                since.atOffset(ZoneOffset.UTC)));
+                now.minus(PLAYOFF_GAME_OVER).atOffset(ZoneOffset.UTC)));
     }
 
     private static GameRow.Forecast forecast(ResultSet rs) throws SQLException {

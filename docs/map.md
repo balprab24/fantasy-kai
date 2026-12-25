@@ -32,7 +32,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 |---|---|
 | `Ingestor` | One source, pulled for one season. Every one is under the freshness check |
 | `IngestService` | Orchestrator. Says which sources each pull reads and in what order, and wraps each in an `ingest_runs` row. One failing stops no other |
-| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections |
+| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls. Weather makes no calls |
 | `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
@@ -72,11 +72,12 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ExplainedScore` | A scored line with its parts: each stat as value × rate = points, and a `BonusLine` for each bonus that bears on the line (it has some of the stat, or the bonus was paid) with whether it was reached. Parts, then reached bonuses, summed in order, are the engine's total to the bit |
 | `InvalidRulesetException` · `NoSuchProfileException` | Drive the 422-vs-404 split |
 
-#### `query/` — Phase 3 · 17 files
+#### `query/` — Phase 3 · 19 files
 
 | Class | Does |
 |---|---|
 | `PlayerQueryRepository` | Every read the API makes, as parameterized JDBC |
+| `InjuryQueryRepository` · `InjuryCallRow` | A week's stored calls, each with both men's projected stat lines, and practice by the day we read it, up to the day of the game |
 | `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at` |
 | `VenueSql` | The rule for a game played abroad but filed under the home team's stadium. Shared with `ForecastIngestor` |
 | `StatColumns` | Generates the `SELECT` list from `StatKey`; reads a `ResultSet` into `double[]` by name |
@@ -88,7 +89,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 28 files
+#### `api/` — Phase 3 onward · 31 files
 
 | Class | Does |
 |---|---|
@@ -96,6 +97,8 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
 | `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most arrive with P7 |
+| `InjuryController` · `InjuryWeek` | `GET /api/v1/injuries?season=&week=&profileId=`, the week being played and Half PPR by default: each hurt player's odds, what they rest on and how many cases, the odds after each kind of practice, practice by day, his status, what he scores if he plays, the next man, his usual and (quarterbacks and backs only, and not behind a starter who is on reserve with no practice on the report) what it becomes if he sits, the percent of Sleeper's leagues that roster each of them, and the league's own report. The multipliers go on the stat line before it is scored, so bonuses move with it. No points in the playoffs, which have no projections. A `LOW_USUAL` player has his practice, status, usual points and report, no odds and no next man, and a `note` that says why |
+| `CurrentWeek` | The week being played, for `/games` and `/injuries` asked without one |
 | `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
 | `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
 | `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
@@ -108,6 +111,18 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `PageResponse` | Generic page envelope. `DEFAULT_SIZE=50`, `MAX_SIZE=200` |
 | `RankingRow` · `PlayerSummary` · `PlayerDetail` · `GamelogWeek` · `GamelogResponse` · `CareerResponse` · `CareerSeason` · `CareerWeek` · `ScoringProfileSummary` | Response records |
 | `PlayerNotFoundException` | 404 |
+
+#### `injuries/` — roadmap P5 · 7 files
+
+How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`](perf/injury-odds.md).
+
+| Class | Does |
+|---|---|
+| `InjuryOdds` | The odds he plays: a reserve list, then the team's game status, then his last practice. Pure, and what the backtest tested. Also both multipliers |
+| `InjuryRates` · `InjuryConfig` | The frozen file, `resources/injuries/injury-odds-v1.json`, read at startup. Written by `backtest.sh injuries-validate`, never by hand; new rates are a new file and id |
+| `BodyPart` · `Practice` | The report's words → the group or the kind of practice. An unknown practice is null, never "none" |
+| `InjuryCallJob` | After each pull that can change one: a call for every hurt player with 7 usual points whose game has not started, in one transaction. One with fewer who is on half of Sleeper's teams or more is listed as `LOW_USUAL`, without odds. Picks the next man off Sleeper's chart. Recorded in `ingest_runs` as `fantasykai.injury-calls` |
+| `InjuryCallRepository` | Writes `player_week_call` (`V14`, `V15`), and locks each row at its kickoff |
 
 #### `auth/` — Phase 5a/5b · 17 files
 

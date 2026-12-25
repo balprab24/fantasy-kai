@@ -59,7 +59,7 @@ public final class ProjectionDatabase {
     /** Empties every table these tests write. TRUNCATE does not fire the lock trigger. */
     public void reset() {
         jdbc.execute("""
-                TRUNCATE player_week_projection, player_week_projection_repairs,
+                TRUNCATE player_week_projection, player_week_projection_repairs, player_week_call_repairs,
                          player_game_appearances, player_game_stats, roster_week, injury_report,
                          games, players, teams, ingest_runs RESTART IDENTITY CASCADE
                 """);
@@ -97,12 +97,36 @@ public final class ProjectionDatabase {
                 + " VALUES (?, ?, ?, ?, ?, now())", season, week, playerId, teamId, reportStatus);
     }
 
+    /** The week's report on a player, replacing any he already has: his last practice, his status, his injury. */
+    public void practiced(int season, int week, long playerId, int teamId, String practice, String reportStatus,
+            String injury) {
+        jdbc.update("DELETE FROM injury_report WHERE season = ? AND week = ? AND player_id = ?", season, week, playerId);
+        jdbc.update("INSERT INTO injury_report (season, week, player_id, team_id, practice_status, report_status,"
+                + " practice_injury, ingested_at) VALUES (?, ?, ?, ?, ?, ?, ?, now())", season, week, playerId, teamId,
+                practice, reportStatus, injury);
+    }
+
     /** One Sleeper day for a quarterback, read at {@code at}: his place on the chart and his injury status. */
     public void charted(long playerId, Instant at, Integer order, String injury) {
+        charted(playerId, at, "QB", order, injury);
+    }
+
+    public void charted(long playerId, Instant at, String chart, Integer order, String injury) {
         jdbc.update("INSERT INTO player_day (player_id, seen_on, depth_chart_order, depth_chart_position,"
                 + " injury_status, seen_at) VALUES (?, ?, ?, ?, ?, ?)", playerId,
-                at.atZone(IngestProperties.EASTERN).toLocalDate(), order, order == null ? null : "QB", injury,
+                at.atZone(IngestProperties.EASTERN).toLocalDate(), order, order == null ? null : chart, injury,
                 at.atOffset(ZoneOffset.UTC));
+    }
+
+    /** A projected line of receiving yards and nothing else, ten to the point under every preset. */
+    public void projected(int season, int week, long playerId, long gameId, int teamId, double points, int games) {
+        String stats = Arrays.stream(StatKey.values()).map(StatKey::json).collect(Collectors.joining(", "));
+        String values = Arrays.stream(StatKey.values()).map(stat -> stat == StatKey.REC_YD ? "?" : "0")
+                .collect(Collectors.joining(", "));
+        jdbc.update("INSERT INTO player_week_projection (season, week, provider, player_id, game_id, team_id, "
+                + stats + ", pass_att, rush_att, targets, games_used, data_through_season, data_through_week,"
+                + " generated_at) VALUES (?, ?, 'weighted-average-v1', ?, ?, ?, " + values
+                + ", 0, 0, 0, ?, 2026, 1, now())", season, week, playerId, gameId, teamId, 10 * points, games);
     }
 
     /** The schedule no longer lists it: what {@code GameIngestor} records when nflverse drops a game. */
