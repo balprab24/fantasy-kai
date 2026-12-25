@@ -9,8 +9,12 @@ import com.fantasykai.projections.ProjectionProvider;
 import com.fantasykai.projections.RawProjection;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.query.ScoringPosition;
+import com.fantasykai.query.StreamerQueryRepository;
+import com.fantasykai.query.StreamerQueryRepository.Lines;
+import com.fantasykai.query.StreamerQueryRepository.WeekLine;
 import com.fantasykai.scoring.ExplainedScore;
 import com.fantasykai.scoring.ResolvedRuleset;
+import com.fantasykai.streamers.StreamerModel;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -27,8 +31,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Each player's expected points for every week left in a league's regular season, under that
- * league's ruleset -- league plan S2's "V1.1". Computed on read; nothing is stored, and the
- * projection job and its table are not involved: generation stays the owner's switch.
+ * league's ruleset -- league plan S2's "V1.1". Computed on read; nothing is stored. Only kickers and
+ * defenses come from a job's table ({@code StreamerJob}): their inputs are every team's games.
  *
  * <p>For each player:
  * <ul>
@@ -39,6 +43,8 @@ import org.springframework.stereotype.Component;
  *   <li>0 in the first remaining week only when he is Out for it;</li>
  *   <li>0 every week while on a reserve list or off the roster. A player on injured reserve may
  *       come back; until he is activated, he is projected not to (stated, not modelled);</li>
+ *   <li>a kicker or a defense: the line stored for each week, since theirs turns on the game. No line is
+ *       0: a bye, or a week somebody else kicks;</li>
  *   <li>Questionable and Doubtful get the full line. {@link AvailabilityStatus} carries no
  *       probabilities, and this does not invent one.</li>
  * </ul>
@@ -60,16 +66,17 @@ public class RestOfSeason {
     public enum Status {
         /** Projected from his history. */
         PROJECTED,
-        /** A skill player with no game to project from: a rookie before his first snap. */
+        /** No game to project from: a rookie before his first snap. Or a kicker who is not his team's. */
         NO_PROJECTION,
-        /** K or DST: not modelled (north-star §8). */
+        /** A kicker or a defense before their projections have been made, or a position nobody projects. */
         NOT_MODELED
     }
 
     /**
      * One player over the remaining weeks.
      *
-     * @param perGame      his projected line, scored; null unless {@code PROJECTED}
+     * @param perGame      his projected line, scored; null unless {@code PROJECTED}, and for a kicker or a defense,
+     *                     whose line is another one every week
      * @param weekly       expected points by week, unrounded -- 0 in a bye or a week he cannot play
      * @param availability what is known about the first remaining week
      * @param teamId       the NFL team the bye was read from; null when he has none
@@ -81,13 +88,25 @@ public class RestOfSeason {
             return weekly.values().stream().mapToDouble(Double::doubleValue).average().orElse(0);
         }
 
+        /** Points in a game he plays. Null unless {@code PROJECTED}. */
+        public Double typical() {
+            if (status != Status.PROJECTED) {
+                return null;
+            }
+            return perGame != null ? perGame.total()
+                    : weekly.values().stream().filter(points -> points != 0).mapToDouble(Double::doubleValue).average().orElse(0);
+        }
+
         public double week(int week) {
             return weekly.getOrDefault(week, 0.0);
         }
     }
 
-    /** @param weeks the regular-season weeks still to play, first to last; empty when none are */
-    public record Projection(int season, List<Integer> weeks, Map<Long, Outlook> players) {}
+    /**
+     * @param weeks       the regular-season weeks still to play, first to last; empty when none are
+     * @param notProjected K and DST, while nobody at that position has a projection yet
+     */
+    public record Projection(int season, List<Integer> weeks, Map<Long, Outlook> players, Set<String> notProjected) {}
 
     private static final String FIRST_OPEN_WEEK = """
             SELECT min(week) FROM games
@@ -104,26 +123,28 @@ public class RestOfSeason {
     private final JdbcProjectionInputs inputs;
     private final ProjectionProvider provider;
     private final AvailabilityService availability;
+    private final StreamerQueryRepository streamers;
     private final Clock clock;
 
     public RestOfSeason(JdbcTemplate jdbc, JdbcProjectionInputs inputs, ProjectionProvider provider,
-            AvailabilityService availability, Clock clock) {
+            AvailabilityService availability, StreamerQueryRepository streamers, Clock clock) {
         this.jdbc = jdbc;
         this.inputs = inputs;
         this.provider = provider;
         this.availability = availability;
+        this.streamers = streamers;
         this.clock = clock;
     }
 
     /**
-     * @param positions        each player's position, by our player id
+     * @param positions        each player's position, by our player id, or {@link TeamDefense#candidate}
      * @param playoffWeekStart the league's first playoff week; 0 or null when it has none
      */
     public Projection project(int season, Integer playoffWeekStart, Map<Long, String> positions,
-            ResolvedRuleset rules) {
+            ResolvedRuleset rules, LeagueStreamerRules kdst) {
         List<Integer> weeks = weeks(season, playoffWeekStart);
         if (weeks.isEmpty()) {
-            return new Projection(season, weeks, Map.of());
+            return new Projection(season, weeks, Map.of(), Set.of());
         }
         SeasonWeek first = new SeasonWeek(season, weeks.getFirst());
         Map<Integer, Set<Integer>> playing = schedule(season, weeks.getFirst(), weeks.getLast());
@@ -133,11 +154,24 @@ public class RestOfSeason {
         Map<Long, PlayerHistory> histories = inputs.histories(first, skill);
         Map<Long, Availability> known = availability.forWeek(first);
         Map<Long, Integer> listedTeams = listedTeams(positions.keySet());
+        Lines lines = streamers.lines(season, weeks.getFirst(), weeks.getLast(), StreamerModel.CURRENT);
+        Set<String> notProjected = new HashSet<>();
+        if (lines.kickers().isEmpty()) {
+            notProjected.add("K");
+        }
+        if (lines.defenses().isEmpty()) {
+            notProjected.add(TeamDefense.POSITION);
+        }
 
         Map<Long, Outlook> players = new LinkedHashMap<>();
         positions.forEach((id, position) -> {
             Availability status = known.getOrDefault(id, Availability.unknown(first));
             Integer team = status.teamId() != null ? status.teamId() : listedTeams.get(id);
+            if ("K".equals(position) || TeamDefense.POSITION.equals(position)) {
+                players.put(id, streamer(id, position, lines, notProjected.contains(position), weeks, kdst,
+                        TeamDefense.playerId(id) == null ? AvailabilityStatus.AVAILABLE : status.status(), team));
+                return;
+            }
             if (!ScoringPosition.ALL.contains(position)) {
                 players.put(id, new Outlook(id, position, Status.NOT_MODELED, null, zeros(weeks),
                         status.status(), team));
@@ -157,7 +191,23 @@ public class RestOfSeason {
             }
             players.put(id, new Outlook(id, position, Status.PROJECTED, perGame, weekly, status.status(), team));
         });
-        return new Projection(season, weeks, players);
+        return new Projection(season, weeks, players, notProjected);
+    }
+
+    private static Outlook streamer(long id, String position, Lines lines, boolean notProjected, List<Integer> weeks,
+            LeagueStreamerRules rules, AvailabilityStatus status, Integer team) {
+        boolean defense = TeamDefense.playerId(id) == null;
+        Integer of = defense ? Integer.valueOf((int) -id) : team;
+        List<WeekLine> his = defense ? lines.defenses().get(of) : lines.kickers().get(id);
+        Map<Integer, Double> weekly = zeros(weeks);
+        if (his == null) {
+            return new Outlook(id, position, notProjected ? Status.NOT_MODELED : Status.NO_PROJECTION, null, weekly,
+                    status, of);
+        }
+        StreamerModel model = StreamerModel.load(StreamerModel.CURRENT);
+        his.forEach(week -> weekly.put(week.week(), (defense ? model.scoreDefense(rules.defenses(), week.line())
+                : rules.kickers().kicker(week.line())).total()));
+        return new Outlook(id, position, Status.PROJECTED, null, weekly, status, of);
     }
 
     /** Whether he is expected to play {@code week}: a game, a roster spot, and not Out for it. */

@@ -258,11 +258,12 @@ export interface League {
 export interface SlotNeed {
   slot: string;
   label: string;
-  /** False for K, D/ST and IDP slots: listed, never scored. */
+  /** False for IDP slots, and for K and D/ST until their first projections: listed, never scored. */
   modeled: boolean;
   mine: number | null;
   median: number | null;
   diff: number | null;
+  /** Null for a defense, which has a name and no player page. */
   starterPlayerId: number | null;
   starterName: string | null;
 }
@@ -275,6 +276,7 @@ export interface PlayerOutlook {
   /** Mean over the remaining weeks, byes and absences counted as 0. */
   perWeek: number | null;
   perGame: number | null;
+  /** `parts` is empty for a kicker or a defense, whose line changes every week. */
   weeks: { week: number; points: number }[];
   parts: { stat: string; value: number; rate: number; points: number }[];
   bonusPoints: number | null;

@@ -68,16 +68,18 @@ class LineupOptimizerTests {
         assertThat(lineup.spots()).filteredOn(s -> s.playerId() != null && s.playerId() == 2L).isEmpty();
     }
 
+    /** Neither can fill a flex, however many points he has. */
     @Test
-    void kickerAndDefenseAreListedUnmodelledAndUnfilled() {
-        Lineup lineup = LineupOptimizer.solve(Map.of(RosterSlot.K, 1, RosterSlot.DST, 1, RosterSlot.BENCH, 6),
-                List.of(p(1, "K", 9)));
+    void aKickerAndADefenseFillTheirOwnSlots() {
+        long eagles = TeamDefense.candidate(28);
+        Lineup lineup = LineupOptimizer.solve(
+                Map.of(RosterSlot.K, 1, RosterSlot.DST, 1, RosterSlot.SUPERFLEX, 1, RosterSlot.BENCH, 6),
+                List.of(p(1, "K", 9), p(2, "K", 11), p(eagles, "DST", 8.5), p(TeamDefense.candidate(3), "DST", 6)));
 
-        assertThat(lineup.spots()).hasSize(2).allSatisfy(s -> {
-            assertThat(s.modeled()).isFalse();
-            assertThat(s.playerId()).isNull();
-        });
-        assertThat(lineup.total()).isZero();
+        assertThat(starters(lineup, RosterSlot.K)).containsExactly(2L);
+        assertThat(starters(lineup, RosterSlot.DST)).containsExactly(eagles);
+        assertThat(starters(lineup, RosterSlot.SUPERFLEX)).containsExactly((Long) null);
+        assertThat(lineup.total()).isEqualTo(19.5);
     }
 
     @Test
