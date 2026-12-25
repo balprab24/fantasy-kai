@@ -170,7 +170,8 @@ if [[ "$stage" == streamers-* ]]; then
     mkdir -p "$cache"
     base="https://github.com/nflverse/nflverse-data/releases/download"
     adp="https://fantasyfootballcalculator.com/api/v1/adp"
-    # A stage never downloads a season it may not read.
+    # A stage never downloads stats or drafts for a season it may not read. games.csv is one file for every
+    # season, and StreamerData leaves out the later ones.
     last=2017
     [[ "$stage" == streamers-validate ]] && last=2025
     [[ "$stage" == streamers-test ]] && last=2026
@@ -188,11 +189,13 @@ if [[ "$stage" == streamers-* ]]; then
             done
         fi
     done
-    while read -r name url; do
+    missing="$(while read -r name url; do
         [[ -z "$name" || -s "$cache/$name" ]] && continue
         echo "$name" >&2
         printf '%s\n%s\n' "$cache/$name" "$url"
-    done <<< "$wanted" | xargs -n 2 -P 6 sh -c 'curl -fsSL --retry 3 -o "$0.part" "$1" && mv "$0.part" "$0"'
+    done <<< "$wanted")"
+    # GNU xargs runs once on empty input.
+    [[ -z "$missing" ]] || printf '%s\n' "$missing" | xargs -n 2 -P 6 sh -c 'curl -fsSL --retry 3 -o "$0.part" "$1" && mv "$0.part" "$0"'
     export NFLVERSE_CACHE="$cache"
 fi
 if [[ "$stage" == calibration-v2 || "$stage" == calibration-v3 ]]; then

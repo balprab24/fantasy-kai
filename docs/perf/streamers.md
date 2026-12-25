@@ -82,17 +82,36 @@ harness and agreed in all 15 weeks.
   most often instead turns −1.47 into +1.38. That reading was in the report before 2026 was read, but as a side
   note. The first 12 by draft position was the bar.
 - **The opponent's expected points do nearly all the work.** Alone they get .270 through 2025 and .304 in 2026,
-  better than the whole model. A defense's own recent points get .116 and .086.
+  against the whole model's .279 and .285. A defense's own recent points get .116 and .086.
 - **findings.md said 9.3 against 7.1 for the same 15 weeks.** This is not that code or that list of drafted
   defenses, and which difference matters most has not been worked out.
 
-Known and not fixed: two drafted kickers are spelled differently by the two sources (Michael Badgley in 2019 and
-2024, Eddy Pineiro in 2026), so they counted as undrafted. It touches the kicker numbers only.
+## What the method section got wrong
+
+Found in review, after 2026 was read. The method above is left as it was committed, and nothing was run again with
+a fix, because every season has now been read.
+
+- **2026's drafts are not all from before the season.** The first game was September 9. The three lists run to
+  September 12, 13 and 15, so some of those drafters had seen week 1. In 2018 to 2025 every list ended before the first
+  game. How far this moved the 12 cannot be told from the lists.
+- **Wind is often missing, and missing counted as calm.** Of games not marked indoors, nflverse has no wind for 91 of
+  187 in 2022, 41 of 191 in 2023 and 114 of 158 in 2026, against 11 or fewer in every other season. Only the kicker
+  model reads wind, so 2026's kicker numbers are weaker than they look.
+- **A team that scores by recovering its own fumble was credited as a defensive touchdown.** One of our picks is
+  affected: Tennessee in week 11 of 2021 scored 0, not 6, which makes the first line 9.95. No 2026 pick is. The model
+  was fitted with the same mistake in it.
+- **The kicker list is whoever kicked that week**, which nobody knows for certain beforehand. One pick, Johnny Hekker in
+  2018, is a punter who filled in.
+- **Two drafted kickers counted as undrafted.** Michael Badgley is "Mike" in one source (2019 and 2024). Eddy Piñeiro
+  lost his ñ when names were compared (2026), and was our "undrafted" pick in 3 of the 15 weeks.
+- **Two checks were one-offs with no code kept:** points allowed against Sleeper (241 of 242 team games), and the
+  default kicking points against Sleeper's (459 of 459 lines). Both used weeks 1 to 8 of 2025, from Sleeper's public
+  weekly stats.
 
 ## If this is tried again
 
-2026 has now been read, so it cannot grade a second version. That takes 2027's games, and a bar that says which
-"drafted" it means.
+2026 has now been read, so it cannot grade a second version. That takes 2027's games, a bar that says which
+"drafted" it means, and draft lists saved before the first kickoff.
 
 What the application already stores was measured on the way, so a second version need not repeat it. On 2016 and
 2025, the columns `player_game_stats` keeps, added up by team from the same file, match nflverse's own team totals for

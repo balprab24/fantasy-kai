@@ -169,6 +169,8 @@ Show me 1440 and 390 each time.
 
 ## 9. Kickers and defenses
 
+**Stopped December 25, 2026.** The backtest missed its bar, so the rest of this prompt was not built. Don't run the page half. See `docs/perf/streamers.md`.
+
 ```
 Read docs/kai/findings.md: "Defenses" and "Kickers".
 
@@ -207,6 +209,8 @@ Run /review-pass on each, show me the page at 1440 and 390, then stop.
 ```
 
 ## 11. Moves, waivers and This week
+
+**Prompt 9 stopped, so there are no kicker or defense projections.** Decide what to do about them before running this.
 
 ```
 Read docs/kai/plan.md: "Backend". Read docs/kai/findings.md: "Waivers".
