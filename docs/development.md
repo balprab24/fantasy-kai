@@ -78,9 +78,9 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
-# Roadmap P9 kickers and defenses. No database. 2026 missed the bar, so nothing here is in the app:
-# docs/perf/streamers.md.
-./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test
+# Roadmap P9 kickers and defenses. No database. 2026 missed the bar and they are built anyway, on a smaller
+# claim: docs/perf/streamers.md. refit writes the model the app reads, streamers-v2.json, and grades nothing.
+./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test | streamers-refit
 
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
@@ -130,6 +130,10 @@ Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
 The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
 worked. They run only where the projection job does, because a call is made on a projected player.
+
+Every pull, weather included, ends by projecting the kickers and defenses of the week being played and every
+regular-season week after it, behind the same switch. The first pull after a kickoff locks that game's rows. The morning pull also reads any past season
+that has games and no kicker or defense stats, so the first one after `V17` is its backfill (about 4 seconds).
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -219,6 +223,13 @@ and Phase 11 re-captures before it compares anything.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
+- **Sleeper calls the Rams `LAR` where our games have `LA`.** It names a defense by its team and nothing else, so an
+  unmapped one is a defense nobody owns, and never an error. `LeagueRepository` maps it.
+- **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
+  26 times from 2014 to 2025. `KickingDefenseIngestor` counts one only when he recovered the other side's fumble or does
+  not play offense.
+- **A test on points allowed can pass with the wrong number.** Leagues pay by tier, so 9 and 13 both pay 4. A test that got a safety's
+  sign wrong stayed green until the score moved next to an edge.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.

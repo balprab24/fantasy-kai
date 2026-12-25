@@ -61,8 +61,8 @@ Read once on December 25, 2026, weeks 1 to 15, with the model frozen in `d6ba8f3
 | 2018 to 2025, 133 weeks | **10.00** | 8.07 | +1.93 | at least 8.5 a week | met |
 | 2026, 15 weeks | 6.33 | 7.81 | **−1.47** | a lead of at least 1.0 | **missed** |
 
-Both lines had to hold, so roadmap P9 stops here. There is no `V17`, no kicker or defense in the lineup, no
-`/api/v1/streamers`, and no page. The model stays in test code and is not in the application. Full reports:
+Both lines had to hold, so the bar is missed. What was decided after that is [below](#decided-after-seeing-2026-build-it-and-claim-less).
+The model graded here is `streamers-v1`, and the application does not use it. Full reports:
 [`choose-2017.md`](streamers/choose-2017.md), [`validate-2025.md`](streamers/validate-2025.md) and
 [`test-2026.md`](streamers/test-2026.md). The 2026 scores and the lead were worked out a second time outside the
 harness and agreed in all 15 weeks.
@@ -133,21 +133,53 @@ level with recent points, and .09 predicts almost nothing.
 
 These are the numbers of the model that was graded, `streamers-v1`, mistakes included.
 
+## The model the application uses: `streamers-v2`
+
+**It has not been graded on a season it had not seen, and none is left before 2027.** It is the same method and the same
+two settings, with the mistakes above put right, fitted on 2015 to 2025 only. Nothing was chosen again. The report is
+[`refit-2025.md`](streamers/refit-2025.md), from `./scripts/backtest.sh streamers-refit`.
+
+- **Wind nobody recorded** now counts as the outdoor average, 8.2 miles an hour, and not as calm: 178 games, 2014 to 2025.
+- **A touchdown an offense scores on its own fumble** no longer counts for its defense: 26 of them.
+- **A kick by a punter or somebody else filling in** is no longer a kicker's game: 19 of them.
+- **Michael Badgley (2019) and Eddy Piñeiro** are found under both spellings. Badgley in 2024 and Tyler Bass in 2025 really did not
+  kick, so their absence was right.
+- **Not fixed: 2026's draft lists still run past the opener.** Only the comparison with drafted ones used them, and
+  nothing in the application does.
+
+This moved very little. For 2025 the two versions' projections correlate at 1.000 for defenses and .999 for kickers, and the
+furthest apart is 0.19 points. That compares two models and says nothing about how right either is.
+
+**What is stored is what it was fitted on.** The application builds a team's form from its own database, and the fit read
+nflverse's files. Compared once, with no code kept, over 3,680 team games and 3,677 kicker games since 2020: every kicker game is the same, and
+so is every defensive stat, except the sacks in one game. The sacks a team gave up differ by at most 1 in 61 games, where nflverse credits one
+to a team and no player. The largest effect on a projected defense was 0.07 points.
+
+**What a member should know:**
+
+- The weeks in the claim used the closing line and the wind that was measured. A day ahead, both can still move. The live wind
+  is the forecast's highest over the game, where the fit had one reading.
+- A roof that opens counts as closed until somebody says otherwise: it was in 407 of 469 regular-season games since 2015
+  (nflverse's `games.csv`).
+- Weeks without a line are projected as an average game for that opponent and form.
+- We don't store how often a defense is rostered. Kickers have it.
+
 ## If this is tried again
 
 2026 has now been read, so it cannot grade a second version. That takes 2027's games, a bar that says which
 "drafted" it means, and draft lists saved before the first kickoff.
 
-What the application already stores was measured on the way, so a second version need not repeat it. On 2016 and
+What the application already stored was measured on the way, and `V17` adds what was missing. On 2016 and
 2025, the columns `player_game_stats` keeps, added up by team from the same file, match nflverse's own team totals for
 sacks, interceptions, forced and recovered fumbles, blocked kicks, return touchdowns and every kicking total. What
-is missing:
+was missing:
 
 - touchdowns on recovered fumbles: 23 in 2016 and 20 in 2025, against 35 and 31 the table has;
 - safeties credited to no player, in 11 team games in 2016 and 3 in 2025;
 - yards allowed, which needs the yards lost on sacks;
 - the distance of missed kicks, which Sleeper leagues can score one by one;
-- everything before 2020.
+- everything before 2020. **`V17` does not add it**: `games` starts in 2020, and only the fit needs 2015 to 2019, which it
+  reads from the files.
 
 Points allowed need no column: they come from the score, those touchdowns and the safeties. A stored league already
 keeps its kicker and defense settings, in `leagues.unmodeled_scoring`.
