@@ -67,7 +67,7 @@ Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
 ## Words
 
 - The headline is the answer: "Pick up the Saints. Keep your kicker." Never the name of the page.
-- Plain words and short sentences. "Out", not "DNP". "Should score 15", not "implied total 14.75".
+- Plain words and short sentences. A missed practice is "None", not "DNP" or "Out": "Out" is a player ruled out of the game. "Should score 15", not "implied total 14.75".
 - Every number has a reason beside it. If nothing changed, say "Nothing new".
 - Say how sure we are: "17%, as it stands", "from 95 cases like his".
 - Weather gets a mention at 60% rain or 15 mph wind. Otherwise it stays quiet.

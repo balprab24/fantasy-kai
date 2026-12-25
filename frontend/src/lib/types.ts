@@ -484,3 +484,77 @@ export interface GameWeek {
   week: number | null;
   games: Game[];
 }
+
+// ---- Injuries: `GET /api/v1/injuries` (InjuryController) ---------------------------------------
+
+/** What a team or a reserve list has said of him. */
+export type InjuryStatus = "RESERVE" | "OUT" | "DOUBTFUL" | "QUESTIONABLE" | "CLEARED";
+
+/**
+ * What his odds rest on, or why he has none: a status, his last practice (PRACTICE), no practice
+ * reported yet (NO_PRACTICE), or too few usual points for us to give any (LOW_USUAL).
+ */
+export type InjuryReason = InjuryStatus | "PRACTICE" | "NO_PRACTICE" | "LOW_USUAL";
+
+/** One report, by the day we read it. It can still show the practice of the day before. */
+export interface PracticeReading {
+  /** "2026-12-24". */
+  seenOn: string;
+  injury: string | null;
+  practice: "FULL" | "LIMITED" | "NONE" | null;
+  status: string | null;
+}
+
+export interface PracticeOdds {
+  /** 0 to 1. */
+  odds: number;
+  cases: number;
+}
+
+export interface InjuredPlayer {
+  player: { id: number; name: string; position: string; team: string };
+  /** Percent of Sleeper's leagues. Null is that Sleeper did not list him, never 0. */
+  rosteredPct: number | null;
+  opponent: string;
+  home: boolean;
+  kickoff: string | null;
+  injury: string | null;
+  status: InjuryStatus | null;
+  /** 0 to 1; null when it is too early to say, or we give him none. */
+  odds: number | null;
+  reason: InjuryReason;
+  /** The reason in words, only for LOW_USUAL. */
+  note: string | null;
+  cases: number;
+  /** Null once a status has settled it, and for LOW_USUAL. */
+  afterPractice: { full: PracticeOdds; limited: PracticeOdds; none: PracticeOdds } | null;
+  practice: PracticeReading[];
+  /** Null in the playoffs. `points` is null for LOW_USUAL. */
+  ifHePlays: { usual: number; points: number | null } | null;
+  /** Null when his team's depth chart does not say, and for LOW_USUAL. */
+  nextMan: {
+    player: { id: number; name: string; position: string; team: string };
+    rosteredPct: number | null;
+    usual: number | null;
+    /**
+     * Null for every receiver and tight end, for anyone who has played too little, and behind a starter who is
+     * on reserve with no practice on the report.
+     */
+    ifHeSits: number | null;
+    /** He is on the report himself. */
+    hurt: boolean;
+  } | null;
+  reportUrl: string;
+  updatedAt: string;
+  /** Set once his game has kicked off: the call no longer changes. */
+  lockedAt: string | null;
+}
+
+export interface InjuryWeek {
+  season: number;
+  /** Null when the season has no week left to show. */
+  week: number | null;
+  /** Null is that no calls have been made for the week, never that nobody is hurt. */
+  updatedAt: string | null;
+  players: InjuredPlayer[];
+}

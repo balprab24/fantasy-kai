@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HERO_CAPTURED, HERO_GAMES } from "@/components/landing/heroData";
 import { HeroMap } from "@/components/landing/HeroMap";
+import { PracticeBulbs } from "@/components/landing/PracticeBulbs";
 import { BUTTON_LANDING } from "@/components/ui/buttons";
 
 export const metadata: Metadata = {
@@ -18,12 +19,12 @@ const captured = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric
  * the map is a capture of the real one (`heroData.ts`, written by `scripts/capture-landing.mjs`),
  * and the page says which week and which day.
  *
- * It claims only what a member can open today. The design's other sections (the light bulbs, the
- * moves, the defenses, the rookies) arrive with the features they show (docs/kai/prompts.md).
+ * It claims only what a member can open today. The design's other sections (the moves, the
+ * defenses, the rookies) arrive with the features they show (docs/kai/prompts.md).
  */
 export default function Landing() {
   return (
-    <div className="@container">
+    <div className="@container overflow-x-clip">
       <HeroMap week={HERO_GAMES} captured={captured}>
         <h1 id="hero-title" className="type-hero max-lg:text-[clamp(50px,9cqw,80px)] max-lg:leading-none lg:[text-wrap:wrap] lg:text-[min(clamp(70px,5.75cqw,108px),calc((var(--card)-var(--lm)-24px)/7.6))]">
           Every story has a number.
@@ -39,6 +40,8 @@ export default function Landing() {
           <p className="text-[15.5px] text-soft max-sm:w-full max-sm:text-center lg:text-[16px]">Free. No ads, no paywall.</p>
         </div>
       </HeroMap>
+
+      <PracticeBulbs />
 
       {/* One last ask, over the same country seen from the ground. */}
       <section aria-labelledby="join-title" className="mt-20 flex flex-col lg:relative lg:mt-[110px] lg:block lg:aspect-[1920/1032] lg:max-h-[1100px] lg:w-full">

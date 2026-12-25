@@ -55,6 +55,9 @@
   --color-ring: #5f7268; /* a lamp that is out */
   --color-later: #26342d; /* a practice still to come */
   --color-speck: #3d4d45; /* a bye */
+  --color-ember: #5f4e35; /* the middle of an odds lamp at no chance at all, */
+  --color-ember-rim: #322c20; /* and its rim */
+  --color-cord: #2f3a34; /* what a bulb hangs from */
   --color-glow-1: #4b4a3c; /* the player's tables, a figure in the top band: `lit` over `night` at 25%, */
   --color-glow-2: #31332a; /* then 14%, */
   --color-glow-3: #1d231e; /* then 6%. The last band sits on `board`. */

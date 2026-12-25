@@ -227,7 +227,14 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
                                    expected in it, when weather is loud, the wording, the headline.
                                    Read by the Games page and the landing alike
-  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games scores by too
+  src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
+                                   "as it stands", the next man with or without a number, the
+                                   days, my matchup, the backups to add
+  src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
+                                   frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
+                                   the two together
+  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games and /injuries
+                                   score by too
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
@@ -249,15 +256,15 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    Tailwind's palette is removed, so a colour that is not a token
                                    draws nothing; tests/look.test.ts fails on one
   src/app/(app)/@modal/            the overlay slot: (.)players/[id] shows a player over the board
-                                   (an intercepted route on his own URL); rankings/ and profiles/
-                                   clear it when the bar's links are followed; default.tsx for loads
+                                   (an intercepted route on his own URL); rankings/, profiles/,
+                                   injuries/ and more/ clear it when the bar's links are followed; default.tsx for loads
   src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
                                    Movement, Attribution, AuthForm
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
                                    tab bar), TopNav (brand, the pages, AccountButton), TabBar (the
-                                   same pages under the thumb, below md), Brand (five lamps and
-                                   the name), nav.ts -- one nav definition for both, of what
-                                   exists only. RequireAccount -- the website's sign-in gate
+                                   first four and More under the thumb, below md), Brand (five
+                                   lamps and the name), nav.ts -- one nav definition for both, of
+                                   what exists only. RequireAccount -- the website's sign-in gate
     map/                           StadiumMap: the dark country with a light laid over it for every
                                    game (public/map, placed by layers.json; both copied from
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
@@ -265,13 +272,16 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     games/                         GamesWorkspace (the headline, the map, the week), GameRow,
                                    GamePlayers (who is projected to score in the open game, one
                                    quarterback a team)
+    injuries/                      InjuriesWorkspace (the filters, the days, already out),
+                                   InjuryRow, InjuryDetail (the open player: beside the list from
+                                   80rem, under his row below that)
     landing/                       the public pages: SiteHeader, HeroMap (a captured week on the
-                                   map and a card that reads one game out), StillPlate (the board
+                                   map and a card that reads one game out), PracticeBulbs (three
+                                   bulbs as bright as the rates), StillPlate (the board
                                    beside sign-in and register), heroData (every capture, written
                                    by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
-                                   and OddsFork (built and tested; no page has their data until
-                                   P5), WeekLamps, Segmented (native radios), DetailPanel (a
+                                   and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
                                    page's one panel). Around them: PageHead, Section, Figure,
                                    PosLabel, FormatBar (the scoring switch, each ruleset saying
                                    what it pays a catch), Select + SeasonSelect, Tabs + TabPanel,
@@ -298,8 +308,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    games across seasons, or one season; dependency-free columns),
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / /login /register -- the site header
-                                   (app): /week /games /rankings /players/[id] /teams /teams/[id]
-                                   /profiles -- the top nav, and behind RequireAccount
+                                   (app): /week /injuries /games /rankings /players/[id] /teams
+                                   /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
                                    with the TypeScript already here); contrast read off the
@@ -499,7 +509,8 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | A quarterback's colour is almost `lit` | `DESIGN.md` gives QB `#ffe0a3` and light `#ffe2b4`. A quarterback's beam and a lit figure look the same colour. The letters say which is which, so nothing is lost without the hue, but the two meanings are not separated by it |
-| Two pieces have no page yet | `PracticeLamp` (with `PracticeWeek`) and `OddsFork` are built and tested, and shown nowhere: practice by day is `injury_day`'s, and the odds are P5's |
+| Practice days can be a day off | The Injuries page names the day we read a practice, not the day it was held, because `injury_day` stores the first and nflverse's file can carry the day before. The page says so |
+| Injuries: no number for some backups | `/injuries` names the next man and gives only his usual points at receiver and tight end, where the frozen odds did not beat them, and behind a starter who is on reserve with no practice on the report, which was never tested. `injury-odds-v2` owes that test ([`injury-odds.md`](perf/injury-odds.md)) |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
 

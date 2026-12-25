@@ -22,7 +22,7 @@ const { Select } = await import("../src/components/ui/Select.tsx");
 const { Section } = await import("../src/components/ui/Section.tsx");
 const { TopNav } = await import("../src/components/shell/TopNav.tsx");
 const { TabBar } = await import("../src/components/shell/TabBar.tsx");
-const { PRIMARY_NAV, isActive } = await import("../src/components/shell/nav.ts");
+const { MORE_NAV, PRIMARY_NAV, isActive } = await import("../src/components/shell/nav.ts");
 const { Providers } = await import("../src/app/providers.tsx");
 
 /** The inline style of an opening tag, as a map. */
@@ -77,7 +77,7 @@ describe("PracticeLamp", () => {
 
   it("stands beside its word in a practice week, and a day still to come says so out loud", () => {
     const html = render(PracticeWeek, { days: WEEK });
-    assert.equal(text(html), "Mon Full Tue Limited Wed Out Thu Today Fri Not yet");
+    assert.equal(text(html), "Mon Full Tue Limited Wed None Thu Today Fri Not yet");
     assert.match(html, /<span class="sr-only">Not yet<\/span>/);
     assert.equal(attribute(tags(html, "div")[0], "aria-label"), "Practice this week");
     for (const lamp of tags(html, "span").filter((t) => t.includes("data-lamp"))) assert.match(lamp, /aria-hidden="true"/);
@@ -240,24 +240,37 @@ describe("the nav", () => {
     });
   };
 
-  it("has the five pages that exist, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
+  it("has the six pages that exist, in the rulebook's order, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
     visit("/");
     assert.deepEqual(
       links(top()).map(({ label, href }) => [label, href]),
-      [["This week", "/week"],
+      [["This week", "/week"], ["Injuries", "/injuries"],
       ["Games", "/games"], ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"]],
     );
   });
 
-  it("is the same on a phone as on a desktop, at every page", () => {
-    for (const at of ["/", "/week", "/teams/4", "/players/344"]) {
+  it("shows five on a phone: the first four, and More for the rest", () => {
+    visit("/injuries");
+    assert.deepEqual(
+      links(bar()).map(({ label, href }) => [label, href]),
+      [["This week", "/week"], ["Injuries", "/injuries"], ["Games", "/games"], ["Rankings", "/rankings"], ["More", "/more"]],
+    );
+    // Together the bar and More are the desktop's list: no page is reachable from only one of the two.
+    const reachable = [...links(bar()).slice(0, -1).map((l) => l.href), ...MORE_NAV.map((item) => item.href)];
+    assert.deepEqual(reachable, links(top()).map((l) => l.href));
+    for (const { label, about } of MORE_NAV) assert.ok(about, `${label} says nothing about itself on More`);
+  });
+
+  it("lights More on the pages it leads to, and says it is the page only on More itself", () => {
+    const more = (at: string) => {
       visit(at);
-      assert.deepEqual(links(bar()), links(top()), at);
-    }
+      return links(bar()).at(-1)!.current;
+    };
+    assert.deepEqual(["/more", "/teams/4", "/profiles", "/week"].map(more), ["page", "true", "true", null]);
   });
 
   it("links only to pages that exist", () => {
-    for (const { label, href } of PRIMARY_NAV) {
+    for (const { label, href } of [...PRIMARY_NAV, { label: "More", href: "/more" }]) {
       assert.ok(existsSync(new URL(`../src/app/(app)${href}/page.tsx`, import.meta.url)), `${label} leads to ${href}, which is no page`);
     }
   });
