@@ -90,6 +90,7 @@ public final class Backtest {
                 case "streamers-test" -> StreamerBacktest.test(cache, frozenCommit);
                 case "streamers-refit" -> StreamerBacktest.refit(cache);
                 case "streamers-factors" -> StreamerFactors.run(cache);
+                case "streamers-refit-v3" -> StreamerFactors.refit(cache);
                 default -> throw new IllegalArgumentException("unknown stage " + stage);
             }
             return;

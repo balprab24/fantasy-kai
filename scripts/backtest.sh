@@ -69,7 +69,7 @@
 #
 #     ./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test
 #
-# refit is the model the application uses: the same method on 2015-2025 with the data mistakes those three were
+# refit is the model before that, streamers-v2: the same method on 2015-2025 with the data mistakes those three were
 # graded with put right. It writes backend/src/main/resources/streamers/streamers-v2.json and grades nothing:
 #
 #     ./scripts/backtest.sh streamers-refit
@@ -78,6 +78,10 @@
 # rule and has to be committed). It adds about 400 MB to the cache, and never downloads 2026's:
 #
 #     ./scripts/backtest.sh streamers-factors
+#
+# refit-v3 fits what passed on 2015-2025 and writes the model the application uses, streamers-v3.json. It grades nothing:
+#
+#     ./scripts/backtest.sh streamers-refit-v3
 #
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
@@ -97,8 +101,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors|streamers-refit-v3) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors|streamers-refit-v3]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -113,7 +117,7 @@ if [[ "$stage" == signals-* ]]; then
 fi
 if [[ "$stage" == streamers-validate ]]; then
     frozen="backend/src/test/resources/projection/streamers-choices.json"
-elif [[ "$stage" == streamers-factors ]]; then
+elif [[ "$stage" == streamers-factors || "$stage" == streamers-refit-v3 ]]; then
     frozen="docs/perf/streamers-factors.md"
 elif [[ "$stage" == streamers-test || "$stage" == streamers-refit ]]; then
     frozen="backend/src/test/resources/projection/streamers-v1.json"
@@ -197,7 +201,7 @@ if [[ "$stage" == streamers-* ]]; then
     # A stage never downloads stats or drafts for a season it may not read. games.csv is one file for every
     # season, and StreamerData leaves out the later ones.
     last=2017
-    [[ "$stage" == streamers-validate || "$stage" == streamers-refit || "$stage" == streamers-factors ]] && last=2025
+    [[ "$stage" == streamers-validate || "$stage" == streamers-refit || "$stage" == streamers-factors || "$stage" == streamers-refit-v3 ]] && last=2025
     [[ "$stage" == streamers-test ]] && last=2026
     wanted="games.csv $base/schedules/games.csv"$'\n'
     for season in $(seq 2014 "$last"); do
@@ -213,7 +217,7 @@ if [[ "$stage" == streamers-* ]]; then
             done
         fi
     done
-    if [[ "$stage" == streamers-factors ]]; then
+    if [[ "$stage" == streamers-factors || "$stage" == streamers-refit-v3 ]]; then
         wanted+="players.csv $base/players/players.csv"$'\n'
         for season in $(seq 2014 2025); do
             wanted+="snap_counts_$season.csv $base/snap_counts/snap_counts_$season.csv"$'\n'

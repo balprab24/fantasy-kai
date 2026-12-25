@@ -47,10 +47,21 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
      *                            the projection assumes an average game
      * @param sacksGivenUp        what the opponent has allowed a game lately, the newest games counting most
      * @param interceptionsThrown the same
+     * @param pressureAllowed     the share of the opponent's dropbacks lately where its quarterback was hit or sacked. This
+     *                            and everything down to {@code startersOut} is null when it is not known, never 0
+     * @param opponentPace        seconds of clock between the opponent's snaps lately, in close games
+     * @param ownPace             the same for the defense's own offense
+     * @param indoors             a dome, or a moving roof that is closed or that nobody has called yet
+     * @param wind                the highest in the forecast, in miles an hour; null indoors, as are the next two
+     * @param temp                Fahrenheit
+     * @param rainChance          percent
+     * @param startersOut         its own starters listed Out or Doubtful, or on a reserve list
      * @param owner               null when he is free, or no league was asked about
      */
     public record Defense(int rank, String team, Game game, double points, Double opponentPoints, double sacksGivenUp,
-            double interceptionsThrown, Why why, List<StreamerScore.Part> parts, Owner owner) {}
+            double interceptionsThrown, Double pressureAllowed, Double opponentPace, Double ownPace, Boolean indoors,
+            Double wind, Double temp, Double rainChance, Integer startersOut, Why why, List<StreamerScore.Part> parts,
+            Owner owner) {}
 
     /**
      * @param rosteredPct percent of Sleeper's leagues that have him. Null is that Sleeper did not list him, never 0.
@@ -93,8 +104,9 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
                 IntStream.range(0, d.size()).mapToObj(i -> {
                     DefenseRow row = d.get(i).row();
                     return new Defense(i + 1, row.projected().team(), game(row.projected()), d.get(i).points(),
-                            row.opponentPoints(), row.sacksGivenUp(), row.interceptionsThrown(), d.get(i).why(),
-                            d.get(i).score().parts(),
+                            row.opponentPoints(), row.sacksGivenUp(), row.interceptionsThrown(), row.pressureAllowed(),
+                            row.opponentPace(), row.ownPace(), row.indoors(), row.wind(), row.temp(), row.rainChance(),
+                            row.startersOut(), d.get(i).why(), d.get(i).score().parts(),
                             league == null ? null : league.defenses().get(row.projected().teamId()));
                 }).toList(),
                 IntStream.range(0, k.size()).mapToObj(i -> {

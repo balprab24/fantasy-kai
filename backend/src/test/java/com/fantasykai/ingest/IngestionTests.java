@@ -129,7 +129,7 @@ class IngestionTests {
 
         /** The fixture CSV, with {@link #renameInHeader} applied to the header row. */
         private static String fixtureText(String asset) throws java.io.IOException {
-            String text = new String(new ClassPathResource("nflverse/" + asset)
+            String text = new String(new ClassPathResource("nflverse/" + asset.replace(".csv.gz", ".csv"))
                     .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             Map.Entry<String, String> rename = renameInHeader;
             if (rename == null) {
@@ -452,7 +452,11 @@ class IngestionTests {
                 .extracting(run -> run.get("source"))
                 .contains("nflverse.teams", "nflverse.players", "nflverse.schedules",
                         "nflverse.stats_player_week", "nflverse.snap_counts",
-                        "nflverse.weekly_rosters", "nflverse.injuries", "nflverse.kicking_defense");
+                        "nflverse.weekly_rosters", "nflverse.injuries", "nflverse.kicking_defense",
+                        "nflverse.play_by_play");
+        assertThat(jdbc.queryForObject("SELECT snap_pct FROM defense_game_snaps", java.math.BigDecimal.class))
+                .as("Hutchinson's, the one defender in the fixture").isEqualByComparingTo("90");
+        assertThat(jdbc.queryForObject("SELECT sum(dropbacks) FROM team_game_plays", Integer.class)).isPositive();
     }
 
     @Test

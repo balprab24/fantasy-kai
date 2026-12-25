@@ -101,7 +101,7 @@ class StreamerJobTests {
         StreamerForm<Long> form = new StreamerForm<>(model.halfLife());
         form.played("PHI", TeamGame.of(line, 2, 0, 240, 2, 30));
         form.played("HOU", TeamGame.of(new double[StreamerStat.COUNT], 3, 0, 170, 2, 30));
-        double[] inputs = form.defense("PHI", "HOU", new Matchup(true, 3, 44, false, 12));
+        double[] inputs = form.defense("PHI", "HOU", new Matchup(true, 3, 44, false, 12), Double.NaN);
         assertThat(inputs).startsWith(20.5, 3, 1, 3, 0, (170 + 40) / 33.0, 3, 1);
         Map<String, Object> stored = defense(phi, 16);
         assertThat(stored).containsEntry("opponent_points", 20.5).containsEntry("sacks_given_up", 3.0);
@@ -122,6 +122,91 @@ class StreamerJobTests {
                 .isEqualTo(kicker[StreamerStat.PAT_MADE.ordinal()], within(1e-9));
     }
 
+    /** Pressure and pace from the last meeting, the forecast, and a starter who is out: each reaches the model as itself. */
+    @Test
+    void whatV3AddedGoesInToo() {
+        db.jdbc.update("INSERT INTO team_game_plays VALUES (?, ?, 40, 10, 20, 640), (?, ?, 30, 3, 10, 280)", hou, played, phi, played);
+        db.jdbc.update("INSERT INTO game_forecast (game_id, issued_at, kickoff_at, wind, temp, rain_chance, fetched_at)"
+                + " SELECT id, now(), kickoff_at, 12, 30, 40, now() FROM games WHERE id = ?", next);
+        long starter = db.player("Starter", "CB", phi);
+        long reserve = db.player("On A Reserve List", "S", phi);
+        long backup = db.player("Backup", "LB", phi);
+        for (long man : List.of(starter, reserve, backup)) {
+            db.jdbc.update("INSERT INTO defense_game_snaps VALUES (?, ?, ?, ?)", man, played, phi, man == backup ? 49.99 : 50);
+            db.roster(2026, 16, man, phi, man == reserve ? "RES" : "ACT");
+            if (man != reserve) {
+                db.injury(2026, 16, man, phi, "Out");
+            }
+        }
+
+        run(THURSDAY);
+
+        assertThat(defense(phi, 16)).containsEntry("pressure_allowed", .25).containsEntry("opponent_pace", 32.0)
+                .containsEntry("own_pace", 28.0).containsEntry("indoors", false).containsEntry("wind", 12.0)
+                .containsEntry("temp", 30.0).containsEntry("rain_chance", 40.0).containsEntry("starters_out", 2);
+        assertThat(defense(phi, 17)).as("a man who is Out this week is back, and one on a reserve list is not")
+                .containsEntry("starters_out", 1).containsEntry("temp", null).containsEntry("rain_chance", null);
+        assertThat(defense(hou, 16)).as("nobody stored who plays for them").containsEntry("starters_out", null)
+                .containsEntry("pressure_allowed", .1);
+
+        // The last meeting as v3's own inputs: ten degrees under 40, and a 40% chance of rain.
+        StreamerForm<Long> form = new StreamerInputs(db.jdbc, new AvailabilityService(db.jdbc), Clock.systemUTC())
+                .form(model.halfLife());
+        double[] inputs = form.defense("PHI", "HOU", new Matchup(true, 3, 44, false, 12, 30, .4), 2);
+        assertThat(java.util.Arrays.copyOfRange(inputs, 9, 17)).containsExactly(.25, 32, 28, 0, 12, 10, .4, 2);
+        assertThat((Double) defense(phi, 16).get("sacks"))
+                .isEqualTo(model.defenseLine(inputs)[StreamerStat.SACKS.ordinal()], within(1e-9));
+    }
+
+    /** Indoors there is no wind, cold or rain, whatever the forecast for the city says. */
+    @Test
+    void aForecastDoesNotReachADome() {
+        db.jdbc.update("UPDATE games SET roof = 'dome' WHERE id = ?", next);
+        db.jdbc.update("INSERT INTO game_forecast (game_id, issued_at, kickoff_at, wind, temp, rain_chance, fetched_at)"
+                + " SELECT id, now(), kickoff_at, 30, 5, 100, now() FROM games WHERE id = ?", next);
+        run(THURSDAY);
+        assertThat(defense(phi, 16)).containsEntry("indoors", true).containsEntry("wind", null).containsEntry("temp", null)
+                .containsEntry("rain_chance", null);
+        StreamerForm<Long> form = new StreamerInputs(db.jdbc, new AvailabilityService(db.jdbc), Clock.systemUTC())
+                .form(model.halfLife());
+        assertThat(java.util.Arrays.copyOfRange(form.defense("PHI", "HOU", new Matchup(true, 3, 44, true, 30, 5, 1), 0), 12, 16))
+                .containsExactly(1, 0, 0, 0);
+    }
+
+    /**
+     * The week this model takes over in. Thursday's game kicked off under v2, and its rows are what we said. Sunday's v2
+     * rows were still open, so v3's take their place, and nobody is listed twice.
+     */
+    @Test
+    void aWeekThatStartedUnderTheLastModelKeepsWhatItSaid() {
+        int dal = db.team("DAL");
+        int nyg = db.team("NYG");
+        db.game(2026, 16, dal, nyg, THURSDAY.plusSeconds(3600));
+        db.jdbc.update("UPDATE games SET home_score = 1, away_score = 2 WHERE id = ?", db.game(2026, 14, dal, nyg, WEEK_15.minusSeconds(604_800)));
+        for (int team : new int[] {dal, nyg}) {
+            db.jdbc.update("INSERT INTO defense_game_stats SELECT ?, id, 0, 0, 300 FROM games WHERE week = 14", team);
+            long man = db.player("Man " + team, "LB", team);
+            db.played(man, db.jdbc.queryForObject("SELECT id FROM games WHERE week = 14", Long.class), team);
+            db.jdbc.update("UPDATE player_game_stats SET pass_att = 30 WHERE player_id = ?", man);
+        }
+        run(THURSDAY);
+        db.jdbc.update("UPDATE defense_week_projection SET provider = 'streamers-v2'");
+        db.jdbc.update("UPDATE kicker_week_projection SET provider = 'streamers-v2'");
+
+        run(THURSDAY.plusSeconds(7200));
+
+        assertThat(db.jdbc.queryForList("SELECT t.abbr || ' ' || p.week || ' ' || p.provider FROM defense_week_projection p"
+                + " JOIN teams t ON t.id = p.team_id ORDER BY 1", String.class)).containsExactly("DAL 16 streamers-v2",
+                "HOU 16 streamers-v3", "HOU 17 streamers-v3", "NYG 16 streamers-v2", "PHI 16 streamers-v3", "PHI 17 streamers-v3");
+        StreamerQueryRepository rows = new StreamerQueryRepository(db.jdbc);
+        assertThat(rows.defenses(2026, 16, StreamerModel.CURRENT)).extracting(d -> d.projected().team())
+                .containsExactlyInAnyOrder("DAL", "NYG", "HOU", "PHI");
+        assertThat(rows.kickers(2026, 16, StreamerModel.CURRENT)).hasSize(2);
+        assertThat(rows.lines(2026, 16, 17, StreamerModel.CURRENT).defenses().get(dal))
+                .extracting(StreamerQueryRepository.WeekLine::provider).containsExactly("streamers-v2");
+        assertThat(rows.lines(2026, 16, 17, StreamerModel.CURRENT).defenses().get(phi)).hasSize(2);
+    }
+
     /** Week 17 has no line and no forecast. Both are unknown, and an unknown is an average game and never a zero. */
     @Test
     void aGameWithoutALineIsProjectedAsAnAverageOne() {
@@ -140,7 +225,7 @@ class StreamerJobTests {
         var row = new StreamerQueryRepository(db.jdbc).defenses(2026, 16, StreamerModel.CURRENT).stream()
                 .filter(d -> d.projected().team().equals("PHI")).findFirst().orElseThrow();
         assertThat(row.projected().steps()).extracting(StreamerQueryRepository.Step::reason)
-                .containsExactly("AVERAGE", "LINE", "OPPONENT");
+                .containsExactly("AVERAGE", "LINE", "OPPONENT", "PRESSURE", "PACE", "WEATHER", "STARTERS_OUT");
         assertThat(row.projected().steps().getFirst().line()).isEqualTo(model.defenseLine(model.defenseTypical()));
         assertThat(row.projected().home()).isTrue();
         assertThat(row.projected().opponent()).isEqualTo("HOU");

@@ -33,6 +33,22 @@ class StreamerFactorsTests {
         }
     }
 
+    /** He started eight games ago and has not played since: one game in eight is no starter. A ninth game back is not read. */
+    @Test
+    void aStarterIsOneOfTheLastEightGames() {
+        java.util.Map<String, Double> with = java.util.Map.of("old", 100.0, "new", 40.0);
+        java.util.Map<String, Double> without = java.util.Map.of("new", 60.0);
+        List<java.util.Map<String, Double>> games = new java.util.ArrayList<>(java.util.Collections.nCopies(4, without));
+        games.addAll(java.util.Collections.nCopies(4, with));
+        assertThat(com.fantasykai.streamers.StreamerForm.starters(games)).containsExactlyInAnyOrder("old", "new");
+        games.addFirst(without);
+        assertThat(com.fantasykai.streamers.StreamerForm.starters(games)).containsExactly("new");
+        games.addFirst(java.util.Map.of());
+        assertThat(com.fantasykai.streamers.StreamerForm.starters(games)).as("a game with no snaps stored is not eight men missing")
+                .containsExactly("new");
+        assertThat(com.fantasykai.streamers.StreamerForm.starters(List.<java.util.Map<String, Double>>of())).isEmpty();
+    }
+
     private static Offense offense(StreamerPlays plays) {
         assertThat(plays.offenses).containsOnlyKeys(new Slot(2020, 1, "LV"));
         return plays.offenses.values().iterator().next();
@@ -58,8 +74,8 @@ class StreamerFactorsTests {
         Offense offense = offense(plays("1,1,Punt,pass,60,10,1,0,1,1,1,3000", "2,1,Punt,pass,60,10,1,0,1,0,1,2970",
                 "3,1,Punt,pass,60,10,1,0,1,0,0,2930", "1,2,Punt,run,60,10,1,0,0,1,0,2000",
                 "1,2,Punt,no_play,60,10,1,0,1,1,0,1990"));
-        assertThat(offense.dropbacks).isEqualTo(3);
-        assertThat(offense.pressured).isEqualTo(2);
+        assertThat(offense.counts.dropbacks()).isEqualTo(3);
+        assertThat(offense.counts.pressured()).isEqualTo(2);
     }
 
     /** Only two snaps in a row, of one drive, close and before the fourth quarter. */
@@ -69,8 +85,8 @@ class StreamerFactorsTests {
                 "3,1,Punt,no_play,60,10,1,0,0,0,0,2960", "3,1,Punt,run,60,10,1,0,0,0,0,2950",
                 "1,2,Punt,run,60,10,1,9,0,0,0,2000", "2,2,Punt,run,60,10,1,9,0,0,0,1970",
                 "1,3,Punt,run,60,10,4,0,0,0,0,900", "2,3,Punt,run,60,10,4,0,0,0,0,870"));
-        assertThat(offense.gaps).isEqualTo(1);
-        assertThat(offense.seconds).isEqualTo(30);
+        assertThat(offense.counts.gaps()).isEqualTo(1);
+        assertThat(offense.counts.seconds()).isEqualTo(30);
     }
 
     /** The league went for it on 2 of 4. Last season still counts, and the one before it does not. */

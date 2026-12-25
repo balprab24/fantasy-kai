@@ -82,6 +82,7 @@ class DailyHistoryTests {
     private final PlayerIngestor players = mock(PlayerIngestor.class);
     private final StatIngestor stats = mock(StatIngestor.class);
     private final KickingDefenseIngestor kickingDefense = mock(KickingDefenseIngestor.class);
+    private final DefenseFactorIngestor defenseFactors = mock(DefenseFactorIngestor.class);
     private final SnapCountIngestor snaps = mock(SnapCountIngestor.class);
     private final RosterWeekIngestor rosters = mock(RosterWeekIngestor.class);
 
@@ -130,7 +131,8 @@ class DailyHistoryTests {
         });
         server.start();
 
-        Map.of(teams, "teams", players, "players", stats, "stats", snaps, "snaps", rosters, "rosters", kickingDefense, "kickingDefense")
+        Map.of(teams, "teams", players, "players", stats, "stats", snaps, "snaps", rosters, "rosters", kickingDefense, "kickingDefense",
+                        defenseFactors, "defenseFactors")
                 .forEach((ingestor, source) -> {
                     when(ingestor.source()).thenReturn(source);
                     when(ingestor.copiesFrom()).thenReturn(Optional.empty());
@@ -464,7 +466,8 @@ class DailyHistoryTests {
 
     private IngestService at(Instant now) {
         NflverseClient nflverse = new NflverseClient(props());
-        return new IngestService(teams, players, new GameIngestor(nflverse, db.jdbc), stats, kickingDefense, snaps, rosters,
+        return new IngestService(teams, players, new GameIngestor(nflverse, db.jdbc), stats, kickingDefense, defenseFactors,
+                snaps, rosters,
                 new InjuryReportIngestor(nflverse, db.jdbc, db.transaction, clock(now)),
                 new InjuryDayIngestor(db.jdbc, clock(now)), lineDay(now), sleeper(now),
                 mock(ForecastIngestor.class),

@@ -5,11 +5,15 @@ import static com.fantasykai.scoring.StreamerStat.*;
 import com.fantasykai.scoring.StreamerRules;
 import com.fantasykai.scoring.StreamerStat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
 
 /**
  * Every defense's and kicker's recent games, and the model's inputs made from them. The backtest and the job both feed
@@ -24,15 +28,34 @@ public final class StreamerForm<K> {
 
     private static final StreamerRules DEFAULT = StreamerRules.SLEEPER_DEFAULT;
 
-    /** One team's side of a game that is over: its defense's line, and what its offense gave away. */
+    /** Degrees in Fahrenheit under this are cold. */
+    private static final double COLD = 40;
+
+    /** A starter plays at least this share of his defense's snaps, in percent... */
+    private static final double STARTER_SNAPS = 50;
+    /** ...over its last games, one he missed counting as none. */
+    private static final int STARTER_GAMES = 8;
+
+    /** What one offense did, from play-by-play: {@code PlayCounter} says what each is. */
+    public record Plays(double dropbacks, double pressured, double gaps, double seconds) {}
+
+    /**
+     * One team's side of a game that is over: its defense's line, and what its offense gave away.
+     *
+     * @param plays null when no play-by-play is stored for the game
+     */
     public record TeamGame(double[] defense, double sacksTaken, double interceptionsThrown, double passNet,
-            double passPlays) {
+            double passPlays, Plays plays) {
 
         /** Adjusted net passing: yards after sacks, 20 for a touchdown, 45 off for an interception. */
         public static TeamGame of(double[] defense, double sacksTaken, double interceptions, double netPassYards,
                 double passTouchdowns, double attempts) {
             return new TeamGame(defense, sacksTaken, interceptions,
-                    netPassYards + 20 * passTouchdowns - 45 * interceptions, attempts + sacksTaken);
+                    netPassYards + 20 * passTouchdowns - 45 * interceptions, attempts + sacksTaken, null);
+        }
+
+        public TeamGame with(Plays of) {
+            return new TeamGame(defense, sacksTaken, interceptionsThrown, passNet, passPlays, of);
         }
     }
 
@@ -40,9 +63,16 @@ public final class StreamerForm<K> {
      * What is known beforehand about one team's game. NaN is not known, never 0.
      *
      * @param spread points this team is favored by
-     * @param wind   miles an hour; ignored indoors
+     * @param wind   miles an hour; ignored indoors, as are the next two
+     * @param temp   Fahrenheit
+     * @param rain   the chance of rain or snow, 0 to 1
      */
-    public record Matchup(boolean home, double spread, double total, boolean indoors, double wind) {
+    public record Matchup(boolean home, double spread, double total, boolean indoors, double wind, double temp,
+            double rain) {
+
+        public Matchup(boolean home, double spread, double total, boolean indoors, double wind) {
+            this(home, spread, total, indoors, wind, Double.NaN, Double.NaN);
+        }
 
         double expected() {
             return total / 2 + spread / 2;
@@ -93,7 +123,25 @@ public final class StreamerForm<K> {
         return lastKicker.get(team);
     }
 
-    /** In {@link StreamerModel#DEFENSE_INPUTS}' order. Null when either team has no game yet. */
+    /**
+     * In {@link StreamerModel#DEFENSE_INPUTS}' order. Null when either team has no game yet.
+     *
+     * @param startersOut how many of {@link #starters} are known to be out; NaN when nobody can say
+     */
+    public double[] defense(String team, String opponent, Matchup game, double startersOut) {
+        double[] known = defense(team, opponent, game);
+        if (known == null) {
+            return null;
+        }
+        List<TeamGame> own = games.get(team);
+        List<TeamGame> them = games.get(opponent);
+        double[] more = {rate(them, Plays::pressured, Plays::dropbacks), rate(them, Plays::seconds, Plays::gaps),
+            rate(own, Plays::seconds, Plays::gaps), game.indoors() ? 1 : 0, game.indoors() ? 0 : game.wind(),
+            game.indoors() ? 0 : Math.max(0, COLD - game.temp()), game.indoors() ? 0 : game.rain(), startersOut};
+        return DoubleStream.concat(Arrays.stream(known), Arrays.stream(more)).toArray();
+    }
+
+    /** The first nine of them, which is all {@code streamers-v1} and {@code v2} knew. */
     public double[] defense(String team, String opponent, Matchup game) {
         List<TeamGame> own = games.get(team);
         List<TeamGame> them = games.get(opponent);
@@ -128,6 +176,34 @@ public final class StreamerForm<K> {
 
     public static double extra(double[] line) {
         return line[PAT_MADE.ordinal()] + line[PAT_MISSED.ordinal()];
+    }
+
+    /**
+     * A defense's starters, from who played in its last games.
+     *
+     * @param newestFirst each man's share of the snaps, in percent; a game nobody has the snaps of is skipped
+     */
+    public static <T> Set<T> starters(List<Map<T, Double>> newestFirst) {
+        List<Map<T, Double>> last = newestFirst.stream().limit(STARTER_GAMES).filter(game -> !game.isEmpty()).toList();
+        Map<T, Double> shares = new HashMap<>();
+        last.forEach(game -> game.forEach((man, share) -> shares.merge(man, share, Double::sum)));
+        return shares.entrySet().stream().filter(e -> e.getValue() / last.size() >= STARTER_SNAPS).map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
+    }
+
+    /** One count over another across the same games as {@link #form}. NaN when none of them has its plays stored. */
+    private double rate(List<TeamGame> past, ToDoubleFunction<Plays> top, ToDoubleFunction<Plays> bottom) {
+        double a = 0;
+        double b = 0;
+        for (int age = 0; age < Math.min(past.size(), StreamerModel.FORM_GAMES); age++) {
+            Plays plays = past.get(age).plays();
+            if (plays != null) {
+                double weight = Math.pow(0.5, age / halfLife);
+                a += weight * top.applyAsDouble(plays);
+                b += weight * bottom.applyAsDouble(plays);
+            }
+        }
+        return b == 0 ? Double.NaN : a / b;
     }
 
     private <T> double form(List<T> past, ToDoubleFunction<T> stat) {

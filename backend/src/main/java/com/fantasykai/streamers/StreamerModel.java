@@ -35,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
  * @param yards          yards of made field goals for each try, and the part past 30
  * @param defenseTypical the average of each input, which stands in for one that is not known, such as a line not out
  *                       yet. Null in {@code streamers-v1}, which was never given an unknown
- * @param kickerTypical  the same. Its wind is the average outdoors
+ * @param kickerTypical  the same. Its wind is the average outdoors. A defense's is over every game, 0 indoors: the few
+ *                       miles an hour between them are worth under a tenth of a point
  */
 public record StreamerModel(String id, List<Integer> seasons, double halfLife, double penalty,
         Map<StreamerStat, Fit> defense, double tdPerTakeaway, Map<StreamerStat, Double> average,
@@ -43,11 +44,12 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
         double patMade, double[] yards, double[] defenseTypical, double[] kickerTypical) {
 
     /** The one production uses. */
-    public static final String CURRENT = "streamers-v2";
+    public static final String CURRENT = "streamers-v3";
 
     /** From the defense's side. Its opponent's numbers are what that offense gives up. */
     public static final List<String> DEFENSE_INPUTS = List.of("opponentPoints", "spread", "home",
-            "sacksGivenUp", "interceptionsThrown", "opponentPassing", "sacks", "interceptions", "points");
+            "sacksGivenUp", "interceptionsThrown", "opponentPassing", "sacks", "interceptions", "points",
+            "pressureAllowed", "opponentPace", "ownPace", "indoors", "wind", "cold", "rain", "startersOut");
 
     public static final List<String> KICKER_INPUTS =
             List.of("teamPoints", "total", "indoors", "wind", "home", "tries", "points");
@@ -58,15 +60,23 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
         LINE,
         /** The sacks and interceptions the offense across from a defense gives up, and how well it passes. */
         OPPONENT,
-        /** A kicker's roof and wind. */
+        /** How often the opponent's quarterback has been hit or sacked. */
+        PRESSURE,
+        /** How long both offenses let the clock run between snaps. */
+        PACE,
+        /** The roof and the wind, and for a defense the cold and the rain too. */
         WEATHER,
+        /** A defense's own starters who are known to be out. */
+        STARTERS_OUT,
         /** His, or its, own recent games. */
         FORM
     }
 
     /** Which inputs each reason is, by place. Every input is in one. */
     private static final Map<Reason, int[]> DEFENSE_REASONS = new EnumMap<>(Map.of(
-            Reason.LINE, new int[] {0, 1, 2}, Reason.OPPONENT, new int[] {3, 4, 5}, Reason.FORM, new int[] {6, 7, 8}));
+            Reason.LINE, new int[] {0, 1, 2}, Reason.OPPONENT, new int[] {3, 4, 5}, Reason.PRESSURE, new int[] {9},
+            Reason.PACE, new int[] {10, 11}, Reason.WEATHER, new int[] {12, 13, 14, 15}, Reason.STARTERS_OUT, new int[] {16},
+            Reason.FORM, new int[] {6, 7, 8}));
     private static final Map<Reason, int[]> KICKER_REASONS = new EnumMap<>(Map.of(
             Reason.LINE, new int[] {0, 1, 4}, Reason.WEATHER, new int[] {2, 3}, Reason.FORM, new int[] {5, 6}));
 
@@ -95,8 +105,8 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
     }
 
     /**
-     * A frozen file by its id. Reads ask for {@link #CURRENT} only, so the change that adds a v3 also has to say how a
-     * week locked under this one is still read.
+     * A frozen file by its id. A game that kicked off under an older model keeps that model's row, and is scored with that
+     * model's own spread, so its file stays.
      */
     public static StreamerModel load(String id) {
         return LOADED.computeIfAbsent(id, StreamerModel::read);

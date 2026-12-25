@@ -64,7 +64,8 @@ class StreamerWeekTests {
         StreamerWeek week = week();
         for (Defense defense : week.defenses()) {
             assertThat(defense.why().moved()).extracting(Moved::reason)
-                    .containsExactly(Reason.LINE, Reason.OPPONENT, Reason.FORM);
+                    .containsExactly(Reason.LINE, Reason.OPPONENT, Reason.PRESSURE, Reason.PACE, Reason.WEATHER,
+                            Reason.STARTERS_OUT, Reason.FORM);
             adds(defense.why(), defense.parts(), defense.points());
             assertThat(defense.why().moved()).filteredOn(m -> m.reason() != Reason.LINE).as("an average team, but for its line")
                     .allSatisfy(m -> assertThat(m.points()).isZero());
@@ -75,6 +76,25 @@ class StreamerWeekTests {
         adds(elliott.why(), elliott.parts(), elliott.points());
         assertThat(elliott.why().moved()).extracting(Moved::reason)
                 .containsExactly(Reason.LINE, Reason.WEATHER, Reason.FORM);
+    }
+
+    /** Two starters out cost it, a pressured quarterback helps it, and each is said on its own. */
+    @Test
+    void eachNewFactorIsAReasonWithItsPoints() {
+        long game = db.game(2026, 17, phi, hou, SUNDAY.plusSeconds(604_800));
+        new StreamerRows(2026).defense(17, phi, game, 22.0, 9, .20).defense(17, hou, game, 22.0, 16, 3).save(db.jdbc, THURSDAY);
+        StreamerQueryRepository rows = new StreamerQueryRepository(db.jdbc);
+        StreamerWeek week = StreamerWeek.of(2026, 17, rows.defenses(2026, 17, StreamerModel.CURRENT), List.of(), null);
+        assertThat(week.defenses()).extracting(Defense::team).containsExactly("PHI", "HOU");
+        assertThat(moved(week.defenses().getFirst(), Reason.PRESSURE)).isGreaterThan(.2);
+        assertThat(moved(week.defenses().getFirst(), Reason.STARTERS_OUT)).isZero();
+        assertThat(moved(week.defenses().getLast(), Reason.STARTERS_OUT)).isLessThan(-.4);
+        assertThat(moved(week.defenses().getLast(), Reason.PRESSURE)).isZero();
+        week.defenses().forEach(d -> adds(d.why(), d.parts(), d.points()));
+    }
+
+    private static double moved(Defense defense, Reason reason) {
+        return defense.why().moved().stream().filter(m -> m.reason() == reason).findFirst().orElseThrow().points();
     }
 
     @Test

@@ -26,7 +26,11 @@ class StreamerRepository {
             boolean indoors, Double wind) {}
 
     record DefenseRow(int week, int teamId, long gameId, List<Step> steps, Double opponentPoints, double sacksGivenUp,
-            double interceptionsThrown) {}
+            double interceptionsThrown, Factors factors) {}
+
+    /** What the reasons V18 added name. */
+    record Factors(Double pressureAllowed, Double opponentPace, Double ownPace, boolean indoors, Double wind, Double temp,
+            Double rainChance, Integer startersOut) {}
 
     /** Who is already on the record for the week: neither a team nor a man gets a second row. */
     record Locked(Set<String> kickers, Set<String> defenses) {}
@@ -35,8 +39,8 @@ class StreamerRepository {
     private static final String INSERT_KICKER = insert("kicker_week_projection",
             "season, week, provider, player_id, game_id, team_id, team_points, indoors, wind, generated_at", true);
     private static final String INSERT_DEFENSE = insert("defense_week_projection",
-            "season, week, provider, team_id, game_id, opponent_points, sacks_given_up, interceptions_thrown, generated_at",
-            false);
+            "season, week, provider, team_id, game_id, opponent_points, sacks_given_up, interceptions_thrown, pressure_allowed,"
+            + " opponent_pace, own_pace, indoors, wind, temp, rain_chance, starters_out, generated_at", false);
 
     private final JdbcTemplate jdbc;
 
@@ -67,28 +71,33 @@ class StreamerRepository {
         return locked;
     }
 
-    Locked locked(int season, String provider) {
+    /** Whichever model said it: the first one on the record is the only one. */
+    Locked locked(int season) {
         Set<String> kickers = new HashSet<>();
         jdbc.query("SELECT week, team_id, player_id FROM kicker_week_projection"
-                + " WHERE season = ? AND provider = ? AND locked_at IS NOT NULL", rs -> {
+                + " WHERE season = ? AND locked_at IS NOT NULL", rs -> {
                     kickers.add(rs.getInt("week") + " team " + rs.getInt("team_id"));
                     kickers.add(rs.getInt("week") + " player " + rs.getLong("player_id"));
-                }, season, provider);
+                }, season);
         Set<String> defenses = new HashSet<>(jdbc.queryForList("SELECT week || ' team ' || team_id FROM"
-                + " defense_week_projection WHERE season = ? AND provider = ? AND locked_at IS NOT NULL", String.class,
-                season, provider));
+                + " defense_week_projection WHERE season = ? AND locked_at IS NOT NULL", String.class, season));
         return new Locked(kickers, defenses);
     }
 
-    /** Inside the caller's transaction, so a failure leaves the previous projections as they were. */
+    /**
+     * Inside the caller's transaction, so a failure leaves the previous projections as they were. An older model's open
+     * rows go too: left there, each would lock at its kickoff beside this one's.
+     */
     void replaceOpen(int season, String provider, List<KickerRow> kickers, List<DefenseRow> defenses, Instant now) {
         for (String table : List.of("kicker_week_projection", "defense_week_projection")) {
-            jdbc.update("DELETE FROM " + table + " WHERE season = ? AND provider = ? AND locked_at IS NULL", season, provider);
+            jdbc.update("DELETE FROM " + table + " WHERE season = ? AND locked_at IS NULL", season);
         }
         jdbc.batchUpdate(INSERT_KICKER, kickers.stream().map(k -> args(k.steps(), true, season, k.week(), provider,
                 k.playerId(), k.gameId(), k.teamId(), k.teamPoints(), k.indoors(), k.wind(), utc(now))).toList());
         jdbc.batchUpdate(INSERT_DEFENSE, defenses.stream().map(d -> args(d.steps(), false, season, d.week(), provider,
-                d.teamId(), d.gameId(), d.opponentPoints(), d.sacksGivenUp(), d.interceptionsThrown(), utc(now))).toList());
+                d.teamId(), d.gameId(), d.opponentPoints(), d.sacksGivenUp(), d.interceptionsThrown(),
+                d.factors().pressureAllowed(), d.factors().opponentPace(), d.factors().ownPace(), d.factors().indoors(),
+                d.factors().wind(), d.factors().temp(), d.factors().rainChance(), d.factors().startersOut(), utc(now))).toList());
     }
 
     private static Object[] args(List<Step> steps, boolean kicking, Object... first) {

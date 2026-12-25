@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -147,9 +148,9 @@ final class StreamerFactors {
         Slot across = new Slot(slot.season(), slot.week(), side.opponent());
         return Map.of(
                 Factor.BACKUP, new double[] {absences.quarterbackOut(across, them) ? 1 : 0},
-                Factor.PRESSURE, new double[] {ratio(plays, them, halfLife, (s, o) -> o.pressured, (s, o) -> o.dropbacks)},
-                Factor.PACE, new double[] {ratio(plays, them, halfLife, (s, o) -> o.seconds, (s, o) -> o.gaps),
-                    ratio(plays, own, halfLife, (s, o) -> o.seconds, (s, o) -> o.gaps)},
+                Factor.PRESSURE, new double[] {ratio(plays, them, halfLife, (s, o) -> o.counts.pressured(), (s, o) -> o.counts.dropbacks())},
+                Factor.PACE, new double[] {ratio(plays, them, halfLife, (s, o) -> o.counts.seconds(), (s, o) -> o.counts.gaps()),
+                    ratio(plays, own, halfLife, (s, o) -> o.counts.seconds(), (s, o) -> o.counts.gaps())},
                 Factor.WEATHER, new double[] {side.matchup().indoors() ? 1 : 0,
                     side.matchup().indoors() ? 0 : side.matchup().wind(), day.cold(), day.rain()},
                 Factor.STARTERS_OUT, new double[] {absences.startersOut(slot, own)});
@@ -175,7 +176,7 @@ final class StreamerFactors {
     }
 
     /** @param cold degrees under 40; {@code rain} is 0 or 1. Both 0 indoors and NaN when nobody wrote it down */
-    record Day(double cold, double rain, boolean high) {}
+    record Day(double temp, double cold, double rain, boolean high) {}
 
     static Map<Slot, Day> days(StreamerData data, Path games, Map<String, String> notes) throws IOException {
         Map<Slot, Day> days = new HashMap<>();
@@ -187,7 +188,7 @@ final class StreamerFactors {
             boolean indoors = "dome".equals(r.get("roof")) || "closed".equals(r.get("roof"));
             SignalData.Weather w = SignalData.weather(r.get("temp"), "", notes.getOrDefault(r.get("game_id"), ""));
             String stadium = r.get("stadium_id");
-            Day day = new Day(indoors ? 0 : w.temp() == null ? Double.NaN : Math.max(0, 40 - w.temp()),
+            Day day = new Day(w.temp() == null ? Double.NaN : w.temp(), indoors ? 0 : w.temp() == null ? Double.NaN : Math.max(0, 40 - w.temp()),
                     indoors ? 0 : w.rainChance() == null ? Double.NaN : w.rainChance() / 100.0,
                     stadium.startsWith("MEX") || stadium.startsWith("DEN") && !"Neutral".equals(r.get("location")));
             int week = Integer.parseInt(r.get("week"));
@@ -255,8 +256,7 @@ final class StreamerFactors {
     /** The current model with these factors' numbers after its own. */
     private static Model fit(List<Game> games, List<Factor> factors, boolean kicking, int to, Choices choices) {
         List<Factor> volume = factors.stream().filter(f -> f != Factor.ACCURACY).toList();
-        Function<Game, Row> with = g -> new Row(g.row().slot(), g.row().name(), Stream.concat(Stream.of(g.row().inputs()),
-                volume.stream().map(f -> g.factors().get(f))).flatMapToDouble(Arrays::stream).toArray(), g.row().line());
+        Function<Game, Row> with = g -> withFactors(g, volume);
         List<Row> rows = games.stream().filter(g -> g.row().slot().season() <= to).map(with).toList();
         if (!kicking) {
             StreamerModel model = StreamerBacktest.fit("factors", rows, rows.stream().map(StreamerFactors::kickerless).toList(),
@@ -451,23 +451,65 @@ final class StreamerFactors {
         return new double[] {drawn[100], drawn[3899]};
     }
 
-    /** One factor's numbers dealt out again among the teams of the same season. */
-    private static List<Game> shuffled(List<Game> games, Factor factor, long seed) {
+    /** Each factor's numbers dealt out again among the teams of the same season, one factor at a time. */
+    private static List<Game> shuffled(List<Game> games, List<Factor> factors, long seed) {
         Random random = new Random(seed);
         Map<Integer, List<Game>> seasons = games.stream().collect(Collectors.groupingBy(g -> g.row().slot().season(),
                 TreeMap::new, Collectors.toList()));
         List<Game> dealt = new ArrayList<>();
         seasons.values().forEach(season -> {
-            List<double[]> values = new ArrayList<>(season.stream().map(g -> g.factors().get(factor)).toList());
-            Collections.shuffle(values, random);
+            Map<Factor, List<double[]>> values = new EnumMap<>(Factor.class);
+            for (Factor factor : factors) {
+                List<double[]> of = new ArrayList<>(season.stream().map(g -> g.factors().get(factor)).toList());
+                Collections.shuffle(of, random);
+                values.put(factor, of);
+            }
             for (int i = 0; i < season.size(); i++) {
-                dealt.add(new Game(season.get(i).row(), Map.of(factor, values.get(i))));
+                int at = i;
+                dealt.add(new Game(season.get(i).row(), factors.stream().collect(Collectors.toMap(f -> f,
+                        f -> values.get(f).get(at)))));
             }
         });
         return dealt;
     }
 
     // ---- the stage -------------------------------------------------------------------
+
+    private static final Path V3 = Path.of("src", "main", "resources", "streamers", "streamers-v3.json");
+
+    /**
+     * {@code streamers-refit-v3}: the kept factors on every season from 2015 to 2025, with the inputs made by the class
+     * production makes them with. It writes nothing unless those are the numbers that were graded. It grades nothing.
+     */
+    static void refit(Path cache) throws IOException {
+        Choices choices = JsonMapper.shared().readValue(Files.readString(CHOICES), Choices.class);
+        StreamerPlays plays = StreamerPlays.load(cache, FROM, LAST);
+        StreamerData data = StreamerData.load(cache, LAST, true, plays.notes);
+        Map<Slot, Day> days = days(data, cache.resolve("games.csv"), plays.notes);
+        StreamerAbsences absences = StreamerAbsences.load(data, cache, FROM, LAST);
+        Map<Slot, Row> graded = games(data, plays, absences, days, choices.halfLife(), false).stream()
+                .collect(Collectors.toMap(g -> g.row().slot(), g -> withFactors(g, KEPT)));
+
+        data.learn(plays, days);
+        List<Row> served = data.defenses(choices.halfLife(), absences).stream()
+                .filter(r -> r.slot().season() >= FROM).toList();
+        if (served.size() != graded.size()) {
+            throw new IllegalStateException(served.size() + " rows served and " + graded.size() + " graded");
+        }
+        for (Row row : served) {
+            double[] was = graded.get(row.slot()).inputs();
+            for (int i = 0; i < was.length; i++) {
+                if (row.inputs().length != was.length || !(Math.abs(row.inputs()[i] - was[i]) < 1e-9)
+                        && !(Double.isNaN(row.inputs()[i]) && Double.isNaN(was[i]))) {
+                    throw new IllegalStateException(row.slot() + " is served " + Arrays.toString(row.inputs())
+                            + " and was graded on " + Arrays.toString(was));
+                }
+            }
+        }
+        StreamerModel model = StreamerBacktest.fit("streamers-v3", served, data.kickers(choices.halfLife()), LAST, choices, true);
+        Files.writeString(V3, StreamerBacktest.JSON.writeValueAsString(model) + "\n");
+        System.out.println("wrote " + V3 + " from " + served.size() + " defense games, each input as it was graded");
+    }
 
     static void run(Path cache) throws IOException {
         Choices choices = JsonMapper.shared().readValue(Files.readString(CHOICES), Choices.class);
@@ -485,10 +527,40 @@ final class StreamerFactors {
             md.append(judge(kicking, games(data, plays, absences, days, choices.halfLife(), kicking),
                     kicking ? games(before, plays, absences, days, choices.halfLife(), true) : null, choices));
         }
+        List<Game> defenses = games(data, plays, absences, days, choices.halfLife(), false);
+        StreamerModel whole = StreamerBacktest.fit("factors", defenses.stream().map(g -> withFactors(g, KEPT)).toList(),
+                defenses.stream().map(g -> kickerless(g.row())).toList(), LAST, choices, true);
+        md.append("## What the kept ones are worth\n\nIn default points, fitted on 2015 to 2025, from an average game.\n\n");
+        int from = defenses.getFirst().row().inputs().length;
+        for (Factor f : KEPT) {
+            for (int c = 0; c < defenses.getFirst().factors().get(f).length; c++, from++) {
+                int at = from;
+                double[] seen = defenses.stream().mapToDouble(g -> withFactors(g, KEPT).inputs()[at]).filter(v -> !Double.isNaN(v))
+                        .sorted().toArray();
+                double[] low = whole.defenseTypical().clone();
+                double[] high = low.clone();
+                low[at] = seen[seen.length / 20];
+                high[at] = seen[seen.length * 19 / 20];
+                md.append(line("- %s, number %d: from %.3f to %.3f (the middle 90%% of games) moves it %+.2f", f.title, c + 1, low[at],
+                        high[at], points(whole, high) - points(whole, low)));
+            }
+        }
         for (int season = FROM; season <= LAST; season++) {
             data.fingerprint(cache.resolve("play_by_play_" + season + ".csv.gz"));
         }
         StreamerBacktest.report("streamers-factors", md + StreamerBacktest.files(data));
+    }
+
+    /** What the rule kept, in the order {@link StreamerModel#DEFENSE_INPUTS} has them. */
+    static final List<Factor> KEPT = List.of(Factor.PRESSURE, Factor.PACE, Factor.WEATHER, Factor.STARTERS_OUT);
+
+    static Row withFactors(Game g, List<Factor> factors) {
+        return new Row(g.row().slot(), g.row().name(), Stream.concat(Stream.of(g.row().inputs()),
+                factors.stream().map(f -> g.factors().get(f))).flatMapToDouble(Arrays::stream).toArray(), g.row().line());
+    }
+
+    private static double points(StreamerModel model, double[] inputs) {
+        return model.scoreDefense(DEFAULT, model.defenseLine(inputs)).total();
     }
 
     private static String judge(boolean kicking, List<Game> games, List<Game> unfilled, Choices choices) {
@@ -503,30 +575,26 @@ final class StreamerFactors {
 
         StringBuilder md = new StringBuilder(line("## %s%n%n%,d games. **A factor passes if the miss is lower over all of them and in"
                 + " at least %d of 8 seasons.**%n%n| | Average miss | Change | 95%% range | Seasons lower | | Squared error | Correlation |"
-                + " Random copies that pass |%n|---|---:|---:|---:|---:|---|---:|---:|---:|", kicking ? "Kickers" : "Defenses",
+                + " Random copies that pass | That do as well |%n|---|---:|---:|---:|---:|---|---:|---:|---:|---:|", kicking ? "Kickers" : "Defenses",
                 current.size(), MOST));
         if (unfilled != null) {
             Grade g = grade(said(unfilled, to -> fit(unfilled, List.of(), kicking, to, choices)), scored);
-            md.append(line("| Current model, wind missing | %.4f | %+.4f | | | | %.4f | %.4f | |", g.miss(), g.miss() - now.miss(),
+            md.append(line("| Current model, wind missing | %.4f | %+.4f | | | | %.4f | %.4f | | |", g.miss(), g.miss() - now.miss(),
                     g.squared(), g.correlation()));
         }
-        md.append(line("| **Current model** | **%.4f** | | | | | %.4f | %.4f | |", now.miss(), now.squared(), now.correlation()));
+        md.append(line("| **Current model** | **%.4f** | | | | | %.4f | %.4f | | |", now.miss(), now.squared(), now.correlation()));
         Map<Game, Double> line = said(games, to -> lineAlone(games, kicking, to, choices));
-        md.append(row("The betting line alone", line, current, now, scored, "", ""));
+        md.append(row("The betting line alone", line, current, now, scored, "", " | "));
         List<Factor> passed = new ArrayList<>();
         for (Factor factor : Factor.of(kicking)) {
             boolean pass = grade(alone.get(factor), scored).passes(now);
             if (pass) {
                 passed.add(factor);
             }
-            long lucky = IntStream.range(0, SHUFFLES).parallel().filter(i -> {
-                List<Game> dealt = shuffled(games, factor, 20261225L + i);
-                return grade(said(dealt, to -> fit(dealt, List.of(factor), kicking, to, choices)), scored).passes(now);
-            }).count();
             md.append(row(factor.title, alone.get(factor), current, now, scored, pass ? "**passes**" : "misses",
-                    line("%.0f%%", 100.0 * lucky / SHUFFLES).strip()));
+                    lucky(games, List.of(factor), kicking, choices, scored, now, grade(alone.get(factor), scored))));
         }
-        md.append(row("All of them together", project.apply(Factor.of(kicking)), current, now, scored, "", ""));
+        md.append(row("All of them together", project.apply(Factor.of(kicking)), current, now, scored, "", " | "));
         // The rule's fourth line.
         passed.sort(Comparator.comparingDouble(f -> grade(alone.get(f), scored).miss()));
         List<Factor> kept = new ArrayList<>(passed);
@@ -534,7 +602,8 @@ final class StreamerFactors {
             Map<Game, Double> together = project.apply(kept);
             boolean pass = grade(together, scored).passes(now);
             md.append(row("Together: " + kept.stream().map(f -> f.title.toLowerCase()).collect(Collectors.joining(", ")),
-                    together, current, now, scored, pass ? "**passes**" : "misses", ""));
+                    together, current, now, scored, pass ? "**passes**" : "misses",
+                    lucky(games, List.copyOf(kept), kicking, choices, scored, now, grade(together, scored))));
             if (pass) {
                 break;
             }
@@ -547,6 +616,20 @@ final class StreamerFactors {
         md.append(seasons("Current model", now)).append(seasons("The betting line alone", grade(line, scored)));
         Factor.of(kicking).forEach(f -> md.append(seasons(f.title, grade(alone.get(f), scored))));
         return md.append("\n").toString();
+    }
+
+    /**
+     * How often the same numbers dealt out at random pass, and how often they lower the miss as much as the real ones
+     * did. The second was added after the first run had been read. Neither decides anything.
+     */
+    private static String lucky(List<Game> games, List<Factor> factors, boolean kicking, Choices choices,
+            ToDoubleFunction<Game> scored, Grade now, Grade real) {
+        List<Grade> dealt = IntStream.range(0, SHUFFLES).parallel().mapToObj(i -> {
+            List<Game> copy = shuffled(games, factors, 20261225L + i);
+            return grade(said(copy, to -> fit(copy, factors, kicking, to, choices)), scored);
+        }).toList();
+        return line("%.0f%% | %.1f%%", 100.0 * dealt.stream().filter(g -> g.passes(now)).count() / SHUFFLES,
+                100.0 * dealt.stream().filter(g -> g.miss() <= real.miss()).count() / SHUFFLES).strip();
     }
 
     private static String row(String title, Map<Game, Double> said, Map<Game, Double> current, Grade now,

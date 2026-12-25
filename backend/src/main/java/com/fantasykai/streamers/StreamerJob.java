@@ -8,7 +8,10 @@ import com.fantasykai.query.GameQueryRepository;
 import com.fantasykai.query.GameRow;
 import com.fantasykai.streamers.StreamerForm.Matchup;
 import com.fantasykai.streamers.StreamerInputs.Kickers;
+import com.fantasykai.streamers.StreamerInputs.People;
+import com.fantasykai.streamers.StreamerInputs.StartersOut;
 import com.fantasykai.streamers.StreamerRepository.DefenseRow;
+import com.fantasykai.streamers.StreamerRepository.Factors;
 import com.fantasykai.streamers.StreamerRepository.KickerRow;
 import com.fantasykai.streamers.StreamerRepository.Locked;
 import java.time.Clock;
@@ -104,8 +107,10 @@ public class StreamerJob {
                 gameDay.put(ids.get(game.awayTeam()), day);
             }
         }
-        Map<Integer, Kickers> kickers = inputs.kickers(new SeasonWeek(season, first), form, teams, gameDay);
-        Locked done = repository.locked(season, model.id());
+        People people = inputs.people(new SeasonWeek(season, first));
+        Map<Integer, Kickers> kickers = inputs.kickers(people, form, teams, gameDay);
+        Map<Integer, StartersOut> out = inputs.startersOut(people, season);
+        Locked done = repository.locked(season);
 
         int sides = 0;
         List<KickerRow> kicking = new ArrayList<>();
@@ -122,7 +127,9 @@ public class StreamerJob {
                     int id = ids.get(team);
                     Matchup matchup = StreamerInputs.matchup(game, home);
                     if (!done.defenses().contains(week + " team " + id)) {
-                        defense(form, week, game, id, team, opponent, matchup, defending);
+                        StartersOut starters = out.getOrDefault(id, StartersOut.UNKNOWN);
+                        defense(form, week, game, id, team, opponent, matchup,
+                                week == first ? starters.thisWeek() : starters.later(), defending);
                     }
                     Kickers his = kickers.getOrDefault(id, Kickers.NOBODY);
                     Long kicker = week == first ? his.thisWeek() : his.later();
@@ -139,10 +146,14 @@ public class StreamerJob {
 
     /** Not written for a team that has never played, or one whose opponent has not. */
     private void defense(StreamerForm<Long> form, int week, GameRow game, int id, String team, String opponent,
-            Matchup matchup, List<DefenseRow> rows) {
-        double[] x = form.defense(team, opponent, matchup);
+            Matchup matchup, Integer startersOut, List<DefenseRow> rows) {
+        double[] x = form.defense(team, opponent, matchup, startersOut == null ? Double.NaN : startersOut);
         if (x != null) {
-            rows.add(new DefenseRow(week, id, game.id(), model.defenseSteps(x), orNull(x[0]), x[3], x[4]));
+            boolean outdoors = !matchup.indoors();
+            rows.add(new DefenseRow(week, id, game.id(), model.defenseSteps(x), orNull(x[0]), x[3], x[4],
+                    new Factors(orNull(x[9]), orNull(x[10]), orNull(x[11]), matchup.indoors(),
+                            outdoors ? orNull(matchup.wind()) : null, outdoors ? orNull(matchup.temp()) : null,
+                            outdoors ? orNull(100 * matchup.rain()) : null, startersOut)));
         }
     }
 

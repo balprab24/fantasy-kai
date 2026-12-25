@@ -296,19 +296,39 @@ final class StreamerData {
 
     // ---- the rows a model is fitted on and graded on ---------------------------------
 
+    /** What {@code streamers-v3} added: the plays and the weather. */
+    void learn(StreamerPlays plays, Map<Slot, StreamerFactors.Day> days) {
+        plays.offenses.forEach((slot, o) -> games.computeIfPresent(slot, (s, game) -> game.with(new StreamerForm.Plays(
+                o.counts.dropbacks(), o.counts.pressured(), o.counts.gaps(), o.counts.seconds()))));
+        days.forEach((slot, day) -> sides.computeIfPresent(slot, (s, side) -> new Side(side.opponent(), side.opponentPoints(),
+                new Matchup(side.matchup().home(), side.matchup().spread(), side.matchup().total(), side.matchup().indoors(),
+                        side.matchup().wind(), day.temp(), day.rain()))));
+    }
+
     /** Every defense's game, with form from the games before it and nothing later. */
     List<Row> defenses(double halfLife) {
+        return defenses(halfLife, null);
+    }
+
+    /** @param absences null for the first nine inputs alone */
+    List<Row> defenses(double halfLife, StreamerAbsences absences) {
+        Map<String, List<Slot>> before = new HashMap<>();
         StreamerForm<String> form = new StreamerForm<>(halfLife);
         List<Row> rows = new ArrayList<>();
         inOrder(week -> {
             for (Slot slot : week) {
                 Side side = sides.get(slot);
-                double[] inputs = form.defense(slot.team(), side.opponent(), side.matchup());
+                double[] inputs = absences == null ? form.defense(slot.team(), side.opponent(), side.matchup())
+                        : form.defense(slot.team(), side.opponent(), side.matchup(),
+                                absences.startersOut(slot, before.getOrDefault(slot.team(), List.of())));
                 if (inputs != null) {
                     rows.add(new Row(slot, slot.team(), inputs, games.get(slot).defense()));
                 }
             }
-            week.forEach(slot -> form.played(slot.team(), games.get(slot)));
+            week.forEach(slot -> {
+                form.played(slot.team(), games.get(slot));
+                before.computeIfAbsent(slot.team(), t -> new ArrayList<>()).addFirst(slot);
+            });
         });
         return rows;
     }

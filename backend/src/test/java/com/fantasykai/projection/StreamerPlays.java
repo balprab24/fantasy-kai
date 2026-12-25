@@ -3,6 +3,7 @@ package com.fantasykai.projection;
 import static com.fantasykai.projection.StreamerData.n;
 import static com.fantasykai.projection.StreamerData.today;
 
+import com.fantasykai.ingest.PlayCounter;
 import com.fantasykai.projection.StreamerData.Slot;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -35,10 +36,8 @@ final class StreamerPlays {
         final Map<String, int[]> fourths = new HashMap<>();
         int reached;
         int stalled;
-        int dropbacks;
-        int pressured;
-        int gaps;
-        double seconds;
+        /** Pressure and pace, as production counts them. */
+        PlayCounter.Counts counts;
     }
 
     private record Drive(String game, String number, String team) {}
@@ -71,9 +70,10 @@ final class StreamerPlays {
         StreamerPlays all = new StreamerPlays();
         Map<Drive, String> reached = new HashMap<>();
         Map<Drive, Slot> whose = new HashMap<>();
-        Drive before = null;
-        double clock = 0;
+        PlayCounter counter = new PlayCounter();
+        Map<PlayCounter.Side, Slot> sides = new HashMap<>();
         for (CSVRecord r : plays) {
+            counter.add(r);
             if (!"REG".equals(r.get("season_type"))) {
                 continue;
             }
@@ -83,6 +83,7 @@ final class StreamerPlays {
             }
             Slot slot = new Slot((int) n(r, "season"), (int) n(r, "week"), today(r.get("posteam")));
             Offense offense = all.offenses.computeIfAbsent(slot, s -> new Offense());
+            sides.put(new PlayCounter.Side(r.get("game_id"), r.get("posteam")), slot);
             Drive drive = new Drive(r.get("game_id"), r.get("fixed_drive"), r.get("posteam"));
             String type = r.get("play_type");
             boolean inRange = n(r, "yardline_100") <= RANGE;
@@ -95,19 +96,8 @@ final class StreamerPlays {
                 tally[0]++;
                 tally[1] += SNAPS.contains(type) ? 1 : 0;
             }
-            if (n(r, "qb_dropback") == 1 && SNAPS.contains(type)) {
-                offense.dropbacks++;
-                offense.pressured += n(r, "qb_hit") == 1 || n(r, "sack") == 1 ? 1 : 0;
-            }
-            double now = n(r, "game_seconds_remaining");
-            boolean counts = SNAPS.contains(type) && n(r, "qtr") <= 3 && Math.abs(n(r, "score_differential")) <= 8;
-            if (counts && drive.equals(before) && clock - now >= 0 && clock - now <= 60) {
-                offense.gaps++;
-                offense.seconds += clock - now;
-            }
-            before = counts ? drive : null;
-            clock = now;
         }
+        sides.forEach((side, slot) -> all.offenses.get(slot).counts = counter.counts().get(side));
         reached.forEach((drive, result) -> {
             Offense offense = all.offenses.get(whose.get(drive));
             offense.reached++;

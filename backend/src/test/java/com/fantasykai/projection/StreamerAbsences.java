@@ -7,6 +7,7 @@ import com.fantasykai.projection.StreamerData.Slot;
 import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.signals.WeekSignals;
+import com.fantasykai.streamers.StreamerForm;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -15,8 +16,6 @@ import java.util.Map;
 
 /** Who was known to be out before each game, from the week's roster and injury report. */
 final class StreamerAbsences {
-
-    static final double STARTER = .5;
 
     private record Man(String id, int season, int week) {}
 
@@ -31,7 +30,7 @@ final class StreamerAbsences {
     private final Map<Man, AvailabilityStatus> reports = new HashMap<>();
     private final Map<Slot, String> threwMost = new HashMap<>();
     private final Map<Slot, Double> mostPasses = new HashMap<>();
-    /** The share of the defense's snaps each man played. */
+    /** The share of the defense's snaps each man played, in percent. */
     private final Map<Slot, Map<String, Double>> defenders = new HashMap<>();
 
     /** Reads through {@code data}, so the report fingerprints these files too. */
@@ -58,7 +57,7 @@ final class StreamerAbsences {
                 String id = ids.get(r.get("pfr_player_id"));
                 if ("REG".equals(r.get("game_type")) && id != null && n(r, "defense_pct") > 0) {
                     out.defenders.computeIfAbsent(new Slot(of, (int) n(r, "week"), today(r.get("team"))),
-                            s -> new HashMap<>()).put(id, n(r, "defense_pct"));
+                            s -> new HashMap<>()).put(id, 100 * n(r, "defense_pct"));
                 }
             });
         }
@@ -104,10 +103,7 @@ final class StreamerAbsences {
     }
 
     int startersOut(Slot game, List<Slot> before) {
-        List<Slot> last = before.stream().limit(WeekSignals.REGULAR_FROM_GAMES).toList();
-        Map<String, Double> share = new HashMap<>();
-        last.forEach(slot -> defenders.getOrDefault(slot, Map.of()).forEach((man, pct) -> share.merge(man, pct, Double::sum)));
-        return (int) share.entrySet().stream().filter(e -> e.getValue() / last.size() >= STARTER)
-                .filter(e -> out(e.getKey(), game)).count();
+        return (int) StreamerForm.starters(before.stream().map(slot -> defenders.getOrDefault(slot, Map.of())).toList())
+                .stream().filter(man -> out(man, game)).count();
     }
 }
