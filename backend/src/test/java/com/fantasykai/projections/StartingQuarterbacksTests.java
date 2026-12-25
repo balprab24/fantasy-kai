@@ -3,6 +3,8 @@ package com.fantasykai.projections;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
+import com.fantasykai.projections.StartingQuarterbacks.Starters;
+import com.fantasykai.scoring.StatKey;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +24,7 @@ class StartingQuarterbacksTests {
 
     private final ProjectionDatabase db = ProjectionDatabase.get();
     private final StartingQuarterbacks starting =
-            new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc));
+            new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc), db.regularQuarterbacks());
     private int phi;
     private int hou;
     private long hurts;
@@ -47,8 +49,8 @@ class StartingQuarterbacksTests {
         db.charted(stroud, THURSDAY, 1, null);
 
         assertThat(starting.forWeek(2026, 16)).containsOnly(
-                Map.entry("PHI", new Quarterback(hurts, "Jalen Hurts")),
-                Map.entry("HOU", new Quarterback(stroud, "C.J. Stroud")));
+                Map.entry("PHI", new Starters(new Quarterback(hurts, "Jalen Hurts"), null)),
+                Map.entry("HOU", new Starters(new Quarterback(stroud, "C.J. Stroud"), null)));
     }
 
     /** Every word Sleeper had on 2026-12-24 that is not Questionable, and COV. */
@@ -184,6 +186,75 @@ class StartingQuarterbacksTests {
         assertThat(insteadOf()).isEmpty();
     }
 
+    // ---- the regular one, healthy again ------------------------------------------------
+
+    /**
+     * As Drake Maye will be: out four games, healthy, and third on a chart that still has his stand-in first. Both
+     * count until Sleeper moves him, and the man between them is still a backup.
+     */
+    @Test
+    void theRegularStarterCountsAsWellUntilTheChartPutsHimBackOnTop() {
+        mckeeHasStartedSinceHurtsWas("RES");
+        db.charted(hurts, WEDNESDAY, 3, null);
+        db.charted(mckee, WEDNESDAY, 1, null);
+        db.charted(payton, WEDNESDAY, 2, null);
+
+        Quarterback stoodIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(starting.forWeek(2026, 16))
+                .containsOnly(Map.entry("PHI", new Starters(stoodIn, new Quarterback(hurts, "Jalen Hurts"))));
+        assertThat(insteadOf()).containsOnly(Map.entry(payton, stoodIn));
+
+        chart(THURSDAY, null, null, null);
+        Quarterback starter = new Quarterback(hurts, "Jalen Hurts");
+        assertThat(starting.forWeek(2026, 16)).containsOnly(Map.entry("PHI", new Starters(starter, null)));
+        assertThat(insteadOf()).containsOnly(Map.entry(mckee, starter), Map.entry(payton, starter));
+    }
+
+    /** Off the chart altogether, as Puka Nacua was, or not in that day's list at all. */
+    @Test
+    void whereSleeperHasHimDoesNotMatter() {
+        mckeeHasStartedSinceHurtsWas("RES");
+        db.charted(mckee, THURSDAY, 1, null);
+        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isEqualTo(new Quarterback(hurts, "Jalen Hurts"));
+
+        db.charted(hurts, THURSDAY, null, null);
+        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isEqualTo(new Quarterback(hurts, "Jalen Hurts"));
+    }
+
+    /** By either feed. He is not ranked for being hurt, so nobody is said to start instead of him. */
+    @Test
+    void whileHeIsStillHurtHeDoesNotCount() {
+        mckeeHasStartedSinceHurtsWas("RES");
+        db.charted(hurts, WEDNESDAY, 2, "Out");
+        db.charted(mckee, WEDNESDAY, 1, null);
+        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isNull();
+
+        db.charted(hurts, THURSDAY, 2, null);
+        db.charted(mckee, THURSDAY, 1, null);
+        db.injury(2026, 16, hurts, phi, "Out");
+        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isNull();
+        assertThat(insteadOf()).containsOnlyKeys(payton);
+    }
+
+    /** The same games without an injury: he was benched, and the chart is right. */
+    @Test
+    void aBenchedStarterIsABackup() {
+        mckeeHasStartedSinceHurtsWas("ACT");
+        db.charted(hurts, THURSDAY, 2, null);
+        db.charted(mckee, THURSDAY, 1, null);
+        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isNull();
+        assertThat(insteadOf()).containsOnlyKeys(hurts, payton);
+    }
+
+    /** Weeks 8 to 15: Hurts threw in the first four, and McKee in the four Hurts was listed {@code status} for. */
+    private void mckeeHasStartedSinceHurtsWas(String status) {
+        for (int week = 8; week <= 15; week++) {
+            long game = db.game(2026, week, phi, hou, KICKOFF.minus(Duration.ofDays(7L * (16 - week))));
+            db.stats(week < 12 ? hurts : mckee, game, phi, new double[StatKey.COUNT], 30, 0, 0);
+            db.roster(2026, week, hurts, phi, week < 12 ? "ACT" : status);
+        }
+    }
+
     private Map<Long, Quarterback> insteadOf() {
         AvailabilityService availability = new AvailabilityService(db.jdbc);
         SeasonWeek week = new SeasonWeek(2026, 16);
@@ -192,8 +263,8 @@ class StartingQuarterbacksTests {
     }
 
     private Long philadelphia() {
-        Quarterback quarterback = starting.forWeek(2026, 16).get("PHI");
-        return quarterback == null ? null : quarterback.playerId();
+        Starters starters = starting.forWeek(2026, 16).get("PHI");
+        return starters == null ? null : starters.first().playerId();
     }
 
     private long quarterback(String name, int team) {

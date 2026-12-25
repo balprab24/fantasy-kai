@@ -7,6 +7,8 @@ import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.ProjectionProperties;
+import com.fantasykai.projections.RegularQuarterbacks;
+import com.fantasykai.projections.RegularQuarterbacks.PastGame;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.projections.TargetWeek;
 import com.fantasykai.projections.TargetWeekResolver;
@@ -29,7 +31,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -127,6 +128,7 @@ public class WeekSignalJob {
     private final TargetWeekResolver resolver;
     private final GameQueryRepository schedule;
     private final AvailabilityService availability;
+    private final RegularQuarterbacks regulars;
     private final ScoringProfiles profiles;
     private final ProjectionProperties projections;
     private final WeekSignalRepository repository;
@@ -135,14 +137,15 @@ public class WeekSignalJob {
     private final Clock clock;
 
     WeekSignalJob(JdbcTemplate jdbc, TransactionTemplate transaction, TargetWeekResolver resolver,
-            GameQueryRepository schedule, AvailabilityService availability, ScoringProfiles profiles,
-            ProjectionProperties projections, WeekSignalRepository repository, SignalRates rates,
-            InjuryRates injuryRates, Clock clock) {
+            GameQueryRepository schedule, AvailabilityService availability, RegularQuarterbacks regulars,
+            ScoringProfiles profiles, ProjectionProperties projections, WeekSignalRepository repository,
+            SignalRates rates, InjuryRates injuryRates, Clock clock) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.resolver = resolver;
         this.schedule = schedule;
         this.availability = availability;
+        this.regulars = regulars;
         this.profiles = profiles;
         this.projections = projections;
         this.repository = repository;
@@ -327,7 +330,9 @@ public class WeekSignalJob {
                 }
             });
             readPlayed(data, week, players, teams);
-            readRegularQuarterbacks(data, week, teams);
+            regulars.read(week).forEach((team, games) -> WeekSignals.regularQuarterback(
+                    games.stream().map(PastGame::threwMost).toList())
+                    .ifPresent(quarterback -> data.regularQuarterback.put(team, quarterback)));
             readCalls(data, week);
         }
         return data;
@@ -420,37 +425,6 @@ public class WeekSignalJob {
         });
         last.forEach((team, game) -> data.lastGames.put(team,
                 new LastGame(game.gameId(), game.week(), game.complete() && rostered.contains(team))));
-    }
-
-    /** Who threw the most in each of a team's last games says who its regular quarterback is. */
-    private void readRegularQuarterbacks(Week data, SeasonWeek week, Object[] teams) {
-        Map<Integer, Long[]> threwMost = new HashMap<>();
-        jdbc.query(con -> {
-            var ps = con.prepareStatement("""
-                    WITH recent AS (
-                        SELECT t.team_id, g.id AS game_id,
-                               row_number() OVER (PARTITION BY t.team_id ORDER BY g.season DESC, g.week DESC) AS age
-                          FROM unnest(?) AS t (team_id)
-                          JOIN games g ON t.team_id IN (g.home_team_id, g.away_team_id)
-                         WHERE g.season_type = 'REG' AND g.delisted_at IS NULL AND (g.season, g.week) < (?, ?))
-                    SELECT DISTINCT ON (r.team_id, r.age) r.team_id, r.age, s.player_id
-                      FROM recent r
-                      JOIN player_game_stats s ON s.game_id = r.game_id AND s.team_id = r.team_id AND s.pass_att > 0
-                      JOIN players p ON p.id = s.player_id AND p.position = 'QB'
-                     WHERE r.age <= ?
-                     ORDER BY r.team_id, r.age, s.pass_att DESC, s.player_id
-                    """);
-            ps.setArray(1, con.createArrayOf("int", teams));
-            ps.setInt(2, week.season());
-            ps.setInt(3, week.week());
-            ps.setInt(4, WeekSignals.REGULAR_FROM_GAMES);
-            return ps;
-        }, rs -> {
-            threwMost.computeIfAbsent(rs.getInt("team_id"), team -> new Long[WeekSignals.REGULAR_FROM_GAMES])
-                    [rs.getInt("age") - 1] = rs.getLong("player_id");
-        });
-        threwMost.forEach((team, newestFirst) -> WeekSignals.regularQuarterback(Arrays.asList(newestFirst))
-                .ifPresent(quarterback -> data.regularQuarterback.put(team, quarterback)));
     }
 
     /** Who the injury calls have out, and who gets his work. */

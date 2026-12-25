@@ -393,7 +393,7 @@ class ProjectionOrderingTests {
 
     /** Nobody is on a depth chart in these tests. */
     private static StartingQuarterbacks charts(ProjectionDatabase db) {
-        return new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc));
+        return new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc), db.regularQuarterbacks());
     }
 
     private static List<Long> ids(ProjectionBoard board) {

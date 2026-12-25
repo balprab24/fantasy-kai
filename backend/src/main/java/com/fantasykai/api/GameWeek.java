@@ -1,6 +1,7 @@
 package com.fantasykai.api;
 
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
+import com.fantasykai.projections.StartingQuarterbacks.Starters;
 import com.fantasykai.query.GameRow;
 import com.fantasykai.query.GameRow.Roof;
 import java.math.BigDecimal;
@@ -33,8 +34,11 @@ public record GameWeek(int season, Integer week, List<Game> games) {
      * @param score    null until the game is over and the score is in
      * @param quarterback the healthy one highest on Sleeper's depth chart before the game; null when
      *                 the chart does not say. He can be one nobody has projected: a first start
+     * @param returningQuarterback the team's regular one, healthy again, while the chart still has
+     *                 {@code quarterback} above him. Either could play. Null for nobody, which is nearly always
      */
-    public record Side(String team, BigDecimal expected, Integer score, Quarterback quarterback) {}
+    public record Side(String team, BigDecimal expected, Integer score, Quarterback quarterback,
+            Quarterback returningQuarterback) {}
 
     public record Stadium(String id, String name) {}
 
@@ -45,14 +49,20 @@ public record GameWeek(int season, Integer week, List<Game> games) {
      */
     public record Forecast(Integer temp, Integer wind, Integer rainChance, String shortText, Instant issuedAt) {}
 
-    static Game game(GameRow row, Map<String, Quarterback> quarterbacks) {
+    static Game game(GameRow row, Map<String, Starters> starters) {
         GameRow.Forecast f = row.forecastThatCounts();
         return new Game(row.id(), row.kickoff(),
-                new Side(row.awayTeam(), row.expected(false), row.awayScore(), quarterbacks.get(row.awayTeam())),
-                new Side(row.homeTeam(), row.expected(true), row.homeScore(), quarterbacks.get(row.homeTeam())),
+                side(row.awayTeam(), row.expected(false), row.awayScore(), starters.get(row.awayTeam())),
+                side(row.homeTeam(), row.expected(true), row.homeScore(), starters.get(row.homeTeam())),
                 row.spreadLine(), row.totalLine(),
                 row.stadiumId() == null ? null : new Stadium(row.stadiumId(), row.stadiumName()),
                 row.abroad(), row.overhead(),
                 f == null ? null : new Forecast(f.temp(), f.wind(), f.rainChance(), f.shortText(), f.issuedAt()));
+    }
+
+    /** @param starters null when the chart does not say */
+    private static Side side(String team, BigDecimal expected, Integer score, Starters starters) {
+        return new Side(team, expected, score, starters == null ? null : starters.first(),
+                starters == null ? null : starters.returning());
     }
 }

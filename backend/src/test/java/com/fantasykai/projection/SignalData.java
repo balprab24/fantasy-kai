@@ -7,12 +7,15 @@ import com.fantasykai.projection.InjuryData.TeamWeek;
 import com.fantasykai.projection.InjuryData.When;
 import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.AvailabilityStatus;
+import com.fantasykai.projections.RegularQuarterbacks;
+import com.fantasykai.projections.RegularQuarterbacks.PastGame;
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.signals.WeekSignals;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -20,6 +23,7 @@ import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -70,13 +74,22 @@ final class SignalData {
 
     private final Map<TeamWeek, Day> days = new HashMap<>();
     private final Map<String, NavigableSet<When>> teamGames = new HashMap<>();
+    /** Quarterbacks who were hurt and did not play. */
+    private final Map<TeamWeek, Set<String>> missedHurt = new HashMap<>();
+    private final boolean healthyAgain;
 
-    private SignalData(InjuryData injuries) {
+    private SignalData(InjuryData injuries, boolean healthyAgain) {
         this.injuries = injuries;
+        this.healthyAgain = healthyAgain;
     }
 
-    static SignalData load(Path cache, int history, int from, int to) throws IOException {
-        SignalData data = new SignalData(InjuryData.load(cache, history, from, to));
+    /**
+     * @param healthyAgain whether a regular quarterback counts as soon as he is healthy again, as he does on the
+     *                     site. {@code week-signals-v1} was fitted without him, so a fit that has to come out the
+     *                     same leaves him out
+     */
+    static SignalData load(Path cache, int history, int from, int to, boolean healthyAgain) throws IOException {
+        SignalData data = new SignalData(InjuryData.load(cache, history, from, to), healthyAgain);
         data.injuries.games.keySet().forEach(game -> data.teamGames
                 .computeIfAbsent(game.team(), team -> new TreeSet<>()).add(new When(game.season(), game.week())));
         Map<String, String> notes = new HashMap<>();
@@ -135,6 +148,15 @@ final class SignalData {
                         Math::max);
             }
         }
+        injuries.rosters.forEach((at, rostered) -> {
+            When when = new When(at.season(), at.week());
+            if ("QB".equals(injuries.positions.get(at.player()))
+                    && !injuries.played.getOrDefault(at.player(), new TreeMap<>()).containsKey(when)
+                    && WeekSignals.hurt(status(at.player(), rostered.team(), when))) {
+                missedHurt.computeIfAbsent(new TeamWeek(at.season(), at.week(), rostered.team()), t -> new HashSet<>())
+                        .add(at.player());
+            }
+        });
         injuries.played.forEach((player, games) -> {
             String position = injuries.positions.get(player);
             if (ScoringPosition.ALL.contains(position)) {
@@ -189,24 +211,38 @@ final class SignalData {
     }
 
     /**
-     * The healthy quarterback highest on the chart, as {@code StartingQuarterbacks} picks him. When two are
-     * level or there is no chart it names nobody, and then the site ranks them all.
+     * The healthy quarterback highest on the chart, or the regular one who is healthy again, as
+     * {@code StartingQuarterbacks} picks them. When two are level or there is no chart it names nobody, and then
+     * the site ranks them all.
      */
     private boolean expectedToStart(String player, String team, When when) {
         Map<String, Integer> chart = new HashMap<>(injuries.charts
                 .getOrDefault(new TeamWeek(when.season(), when.week(), team), Map.of()).getOrDefault("QB", Map.of()));
-        chart.keySet().removeIf(qb -> !injuries.healthy(new PlayerWeek(qb, when.season(), when.week()), team));
+        chart.keySet().removeIf(qb -> !healthy(qb, team, when));
         Integer first = chart.values().stream().min(Integer::compareTo).orElse(null);
         List<String> top = chart.keySet().stream().filter(qb -> Objects.equals(chart.get(qb), first)).toList();
-        return top.size() != 1 || top.getFirst().equals(player);
+        return top.size() != 1 || top.getFirst().equals(player)
+                || healthyAgain && RegularQuarterbacks.healthyAgain(
+                        qb -> !qb.equals(top.getFirst()) && healthy(qb, team, when), top.getFirst(),
+                        lastGames(team, when)).filter(player::equals).isPresent();
+    }
+
+    private boolean healthy(String player, String team, When when) {
+        return injuries.healthy(new PlayerWeek(player, when.season(), when.week()), team);
     }
 
     private boolean regularQuarterbackOut(String team, When when) {
-        List<String> newestFirst = teamGames.get(team).headSet(when, false).descendingSet().stream()
-                .limit(WeekSignals.REGULAR_FROM_GAMES)
-                .map(game -> threwMost(new TeamWeek(game.season(), game.week(), team))).toList();
-        return WeekSignals.regularQuarterback(newestFirst)
+        return WeekSignals.regularQuarterback(lastGames(team, when).stream().map(PastGame::threwMost).toList())
                 .filter(regular -> WeekSignals.out(status(regular, team, when))).isPresent();
+    }
+
+    /** Newest first. */
+    private List<PastGame<String>> lastGames(String team, When when) {
+        return teamGames.get(team).headSet(when, false).descendingSet().stream()
+                .limit(WeekSignals.REGULAR_FROM_GAMES)
+                .map(game -> new TeamWeek(game.season(), game.week(), team))
+                .map(game -> new PastGame<>(threwMost(game), game.season() == when.season()
+                        ? missedHurt.getOrDefault(game, Set.of()) : Set.<String>of())).toList();
     }
 
     private String threwMost(TeamWeek game) {

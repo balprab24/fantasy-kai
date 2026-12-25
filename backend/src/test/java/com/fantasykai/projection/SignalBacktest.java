@@ -367,7 +367,7 @@ final class SignalBacktest {
     static void validate(Path cache) throws IOException {
         int first = InjuryBacktest.FIRST;
         int choose = InjuryBacktest.VALIDATION;
-        SignalData data = SignalData.load(cache, first - 1, first, choose);
+        SignalData data = SignalData.load(cache, first - 1, first, choose, false);
         List<Case> fitted = counted(data, first, choose - 1);
         List<Case> chosenOn = counted(data, choose, choose);
         // Fitted again without 2025, which injury-odds-v1 has seen.
@@ -419,7 +419,7 @@ final class SignalBacktest {
         int season = InjuryBacktest.TEST;
         SignalRates rates = SignalRates.load(SignalRates.CURRENT);
         InjuryRates injuries = InjuryRates.load(InjuryRates.CURRENT);
-        SignalData data = SignalData.load(cache, InjuryBacktest.PRODUCTION_HISTORY, season, season);
+        SignalData data = SignalData.load(cache, InjuryBacktest.PRODUCTION_HISTORY, season, season, true);
         List<Said> said = served(rates, injuries, counted(data, season, season));
 
         StringBuilder md = header("test", data);

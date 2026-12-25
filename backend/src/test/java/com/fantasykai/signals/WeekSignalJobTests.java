@@ -653,7 +653,7 @@ class WeekSignalJobTests {
 
     private WeekSignalJob.Run run(Instant now) {
         return new WeekSignalJob(db.jdbc, db.transaction, new TargetWeekResolver(db.jdbc),
-                new GameQueryRepository(db.jdbc), new AvailabilityService(db.jdbc),
+                new GameQueryRepository(db.jdbc), new AvailabilityService(db.jdbc), db.regularQuarterbacks(),
                 new ScoringProfiles(db.jdbc, new RulesetJson(JsonMapper.shared()), new RulesetValidator()),
                 new ProjectionProperties(PROVIDER, true), repository, rates, injuryRates,
                 Clock.fixed(now, ZoneOffset.UTC)).run(2026);

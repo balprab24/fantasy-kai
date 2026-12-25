@@ -1645,6 +1645,38 @@ class ProjectionApiTests {
                 .as("he is out, which is why he is not ranked").isTrue();
     }
 
+    /**
+     * Out last week, healthy now, and second on a chart Sleeper has not caught up. Both hold a place, and neither
+     * is a backup. The third man still is.
+     */
+    @Test
+    void theRegularQuarterbackHealthyAgainIsRankedWithTheOneTheChartHasFirst() {
+        long regular = player("Regular Quarterback", "QB", buf);
+        long standIn = player("Stand-In Quarterback", "QB", buf);
+        long third = player("Third Quarterback", "QB", buf);
+        threw(regular, game(WEEK - 2, buf, bal, inDays(-12)), buf);
+        threw(standIn, game(WEEK - 1, buf, bal, inDays(-5)), buf);
+        roster(WEEK - 1, regular, buf, "RES");
+        long game = game(WEEK, buf, bal, inDays(2));
+        store(WEEK, new Proj(regular, game, buf, Map.of(StatKey.PASS_YD, 300.0)),
+                new Proj(standIn, game, buf, Map.of(StatKey.PASS_YD, 200.0)),
+                new Proj(third, game, buf, Map.of(StatKey.PASS_YD, 100.0)));
+        for (long id : List.of(regular, standIn, third)) {
+            roster(id, buf, "ACT");
+        }
+        charted(standIn, 1);
+        charted(regular, 2);
+        charted(third, 3);
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1&position=QB");
+        assertThat(ids(board)).containsExactly(regular, standIn);
+        assertThat(rowOf(board, standIn).get("positionRank").asInt()).isEqualTo(2);
+        assertThat(board.get("excluded").get("backups").asInt()).isEqualTo(1);
+        JsonNode page = getJson(rest, detailPath(regular, 1)).get("projection");
+        assertThat(page.get("starter").isNull()).isTrue();
+        assertThat(page.get("positionRank").asInt()).isEqualTo(1);
+    }
+
     // ------------------------------------------------------------------ shape
 
     /**
@@ -1765,6 +1797,14 @@ class ProjectionApiTests {
         jdbc.update("""
                 INSERT INTO player_game_stats (player_id, game_id, season, week, team_id, snap_pct, rec, rec_yd)
                 SELECT ?, ?, g.season, g.week, ?, 85.50, 4, 40 FROM games g WHERE g.id = ?
+                """, player, game, team, game);
+    }
+
+    /** A game he threw every pass of. */
+    private void threw(long player, long game, int team) {
+        jdbc.update("""
+                INSERT INTO player_game_stats (player_id, game_id, season, week, team_id, pass_att)
+                SELECT ?, ?, g.season, g.week, ?, 30 FROM games g WHERE g.id = ?
                 """, player, game, team, game);
     }
 
