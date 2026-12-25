@@ -31,7 +31,8 @@ for the job (§7). The job stays switched off; no endpoint or UI changed.
    slightly worse for the weighted baseline (§5).
 2. **Availability uses known information only.**
    - `Out` and applicable reserve lists are excluded from the projection rankings.
-   - `Questionable` and `Doubtful` players stay projected and ranked, with a visible status.
+   - `Questionable` and `Doubtful` players stay projected and ranked, with a visible status. Since
+     2026-12-25 a Doubtful quarterback is the exception: projected, not ranked (§6).
    - Injury availability is not predicted (§6).
    - **No unexplained disappearance.** A player excluded for availability keeps his stored
      projection. His page says a projection exists and that he is unavailable, and the board
@@ -205,6 +206,10 @@ On 2025's 406 player-weeks that were projected before kickoff and then absent:
   - the board's caption counts who was left out and lists them on request
     (`excluded.unavailable` in the API).
 - **DOUBTFUL** and **QUESTIONABLE** are ranked unchanged and carry a badge. We don't predict.
+  A Doubtful **quarterback** is not ranked (owner decision, 2026-12-25): none of the 36 listed above
+  a healthy one from 2015 to 2026 played, and only one man plays there
+  ([`perf/week-signals.md`](perf/week-signals.md)). `excluded.backups` counts him. One who is Out only on
+  Sleeper can keep his place for a while, with a label (§9, `outOnSleeper`).
 - **UNKNOWN** applies when roster or injury data is missing or stale. The player is ranked, and
   the caption says what we don't know. Degrade, never 500.
 
@@ -249,12 +254,14 @@ timestamp.
 2. roster DEV, CUT or RET &rarr; `NOT_ON_ROSTER`, not ranked, and not projected;
 3. report Out &rarr; `OUT`, not ranked. Roster ACT with Out is not a conflict: ACT is membership
    of the 53, Out is this week's game;
-4. Doubtful &rarr; `DOUBTFUL`, then Questionable &rarr; `QUESTIONABLE`, both ranked with a badge;
+4. Doubtful &rarr; `DOUBTFUL`, then Questionable &rarr; `QUESTIONABLE`, both ranked with a badge,
+   except a Doubtful quarterback (`AvailabilityRules.ranked`);
 5. roster ACT or INA &rarr; `AVAILABLE`;
 6. otherwise &rarr; `UNKNOWN`, ranked.
 
 Any other value is no information, never unavailability. Two reports for one player-week keep
-the more restrictive, because 2025–26 carry no timestamp to order them.
+the more restrictive, because 2025–26 carry no timestamp to order them. Since roadmap P7 the depth
+chart can also keep a quarterback off the board, whatever his status (§9, `starter`).
 
 **Which week answers (`AvailabilityService`).**
 
@@ -305,7 +312,7 @@ absences reproduced.
 - **Not projected at all** (not rostered that week): 45 absent, 0 who played.
 - **Game-day inactives with no designation:** 37, which cannot be known in time.
 - **Doubtful sat 11 times out of 11** in 2025. It stays ranked: that is the approved rule, and
-  this check does not tune it.
+  this check does not tune it. (Quarterbacks came off on 2026-12-25, on a longer count.)
 - **The leak this cannot see.** The roster file is each week's *final* snapshot, so a player
   activated from reserve, or elevated from the practice squad, after a Saturday 06:00 pull shows
   ACT here.
@@ -516,7 +523,8 @@ sketch above and the code differ, this is the code:
   the member asked for; `availabilityAsOf` is the older of the last *successful* roster pull and
   the last successful injury pull, and null if either never succeeded. It is when a pull ran, not
   which week it covered.
-- **`excluded`.** `unavailable` counts stored lines the board does not rank. `noHistory`, `bye` and
+- **`excluded`.** `unavailable` counts stored lines whose player is out or inactive, and `backups` (since
+  2026-12-24) the other quarterbacks who aren't expected to start, hurt or not. `noHistory`, `bye` and
   (from Slice 6.0) `notProjected` count the job's candidates (a `PROJECTED_ROSTER_STATUSES` status,
   a skill position) with no line, and are known only for `READY`: `null` otherwise, and `null` when
   a stored history is corrupt (logged by name; the job fails its whole run on that, a request must
@@ -573,6 +581,28 @@ sketch above and the code differ, this is the code:
     one when `STALE`; `null` with no row stored), so the caption can say which week a stale board
     shows even when a filter leaves the page empty;
   - `excluded.notProjected`, above.
+- **Added by roadmap P7, 2026-12-24** (`V16`; the rules and how they were tested are in
+  [`perf/week-signals.md`](perf/week-signals.md)). `points`, `parts`, `bonuses`, `usage`, `presets` and both
+  ranks are now **this week's**: the stored line, which is his usual one, times the week's stored signals.
+  - Each row carries `usual`, the usual line's points, and `reasons`: an entry for each signal that moves him or
+    couldn't be worked out, always in the order `LINE`, `WEATHER`, `BACK`, `TEAMMATE`. The first kind has the
+    `points` it is worth under the caller's rules and its `inputs`. The second has `points: null`, says why in
+    `skipped` (`NO_LINE`, `NO_FORECAST`, `ROOF_UNKNOWN`, `LAST_GAME_UNKNOWN`, `INJURIES_UNKNOWN`), and moves nothing.
+  - `usual` + the reasons + `other` = `points`, exactly, to two decimals. `other` is only rounding.
+  - The envelope and the player route carry `signalsAsOf`. Null means nobody has worked them out for that week,
+    so every line is the usual one. Empty `reasons` under a date means nothing is moving him by a tenth of a point,
+    or he has fewer than three games.
+  - `starter` is the healthy man highest on Sleeper's depth chart, on every other quarterback his team has: a backup,
+    or a hurt starter, even one it still lists first. He has no place, `excluded.backups` counts him, and his own
+    page still shows his line. Three kinds have none. One is Out or on a reserve list, which is why he isn't ranked.
+    Another is the team's regular quarterback once he is healthy with no game status: he is ranked beside the one
+    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)). The third is
+    the next bullet's, while he keeps his place. When the chart names nobody, nobody has one. A Doubtful quarterback
+    isn't ranked then either.
+  - `outOnSleeper` is true for a quarterback Sleeper lists first and has Out, when nothing official rules him out. That
+    can be last week's Out, so he keeps his place until this week's official report covers his team, and a screen that
+    ranks him says so beside his name. After that he isn't ranked, and it stays true: it is why.
+  - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)
 

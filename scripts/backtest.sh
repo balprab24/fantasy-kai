@@ -52,8 +52,16 @@
 #
 #     ./scripts/backtest.sh injuries-validate | injuries-test
 #
-# These two need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
-# more for test), apart from the cache below, so nobody else's 2026 changes under them.
+# Week signals (docs/kai/prompts.md 7; docs/perf/week-signals.md): what the betting line, the weather, a
+# first game back and a missing teammate do to a usual stat line. Fitted on 2015-2024, every choice made
+# on 2025. validate writes the file production loads,
+# backend/src/main/resources/signals/week-signals-v1.json; test reads 2026 once:
+#
+#     ./scripts/backtest.sh signals-validate | signals-test
+#
+# These four need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
+# more for a test; the signals add 20 MB of play-by-play a season), apart from the cache below, so
+# nobody else's 2026 changes under them.
 #
 # Kickers and defenses (docs/perf/streamers.md, which holds the bar): choose picks two settings on 2016-2017,
 # validate projects 2018-2025 a season at a time and writes the model if the first line of the bar is met, and
@@ -84,8 +92,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test|streamers-refit) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test|streamers-refit]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -94,6 +102,9 @@ if [[ "$stage" == v2-* ]]; then
 fi
 if [[ "$stage" == injuries-* ]]; then
     frozen="backend/src/main/resources/injuries/injury-odds-v1.json"
+fi
+if [[ "$stage" == signals-* ]]; then
+    frozen="backend/src/main/resources/signals/week-signals-v1.json"
 fi
 if [[ "$stage" == streamers-validate ]]; then
     frozen="backend/src/test/resources/projection/streamers-choices.json"
@@ -145,19 +156,20 @@ if [[ -n "$dirty" ]]; then
 fi
 export BACKTEST_HEAD="$head"
 
-if [[ "$stage" == injuries-* ]]; then
+if [[ "$stage" == injuries-* || "$stage" == signals-* ]]; then
     cache="$repo/.cache/nflverse-injuries"
     mkdir -p "$cache"
     base="https://github.com/nflverse/nflverse-data/releases/download"
     # validate never even downloads 2026.
     last=2025
-    [[ "$stage" == injuries-test ]] && last=2026
+    [[ "$stage" == *-test ]] && last=2026
     assets="players/players.csv schedules/games.csv"
     for season in $(seq 2014 "$last"); do
         assets+=" stats_player/stats_player_week_$season.csv snap_counts/snap_counts_$season.csv"
         if [[ "$season" != 2014 ]]; then
             assets+=" injuries/injuries_$season.csv depth_charts/depth_charts_$season.csv"
             assets+=" weekly_rosters/roster_weekly_$season.csv"
+            [[ "$stage" == signals-* ]] && assets+=" pbp/play_by_play_$season.csv.gz"
         fi
     done
     for asset in $assets; do

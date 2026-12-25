@@ -14,7 +14,7 @@ public enum AvailabilityStatus {
     AVAILABLE(true),
     /** Officially Questionable: ranked, and shown as such. */
     QUESTIONABLE(true),
-    /** Officially Doubtful: ranked, and shown as such. */
+    /** Officially Doubtful: ranked, and shown as such. Not a quarterback ({@link AvailabilityRules#ranked}). */
     DOUBTFUL(true),
     /** Officially Out for the week's game: projected, not ranked. */
     OUT(false),

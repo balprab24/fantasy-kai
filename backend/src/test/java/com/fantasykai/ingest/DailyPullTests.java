@@ -16,6 +16,7 @@ import com.fantasykai.projections.ProjectionJob;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionRun;
 import com.fantasykai.projections.SeasonWeek;
+import com.fantasykai.signals.WeekSignalJob;
 import com.fantasykai.streamers.StreamerJob;
 import java.time.Clock;
 import java.time.Duration;
@@ -44,12 +45,14 @@ class DailyPullTests {
     private final IngestService ingest = mock(IngestService.class);
     private final ProjectionJob job = mock(ProjectionJob.class);
     private final InjuryCallJob calls = mock(InjuryCallJob.class);
+    private final WeekSignalJob signals = mock(WeekSignalJob.class);
     private final StreamerJob streamers = mock(StreamerJob.class);
 
     @BeforeEach
     void clear() {
         db.reset();
         when(calls.run(anyInt())).thenReturn(new InjuryCallJob.Run(2026, 6, 700, 40, 0));
+        when(signals.run(anyInt())).thenReturn(new WeekSignalJob.Run(2026, 6, 455, 900, 0));
         when(streamers.run(anyInt())).thenReturn(new StreamerJob.Run(2026, 6, 400, 390, 400, 0));
     }
 
@@ -87,7 +90,7 @@ class DailyPullTests {
         pull(false, OCTOBER).run();
 
         verify(ingest).ingestCurrentSeason();
-        verifyNoInteractions(job, calls);
+        verifyNoInteractions(job, calls, signals);
         assertThat(db.jdbc.queryForList("SELECT * FROM ingest_runs")).isEmpty();
     }
 
@@ -204,16 +207,89 @@ class DailyPullTests {
                 .containsEntry("status", "SKIPPED").containsEntry("error", "no week left to call in 2026"));
     }
 
-    /** By hand it is one pass: the calls come after Sleeper, and once. */
+    /** By hand it is one pass: the calls come after Sleeper, the signals after everything, and each once. */
     @Test
-    void aOneShotMakesTheInjuryCallsOnceAfterSleeper() {
+    void aOneShotMakesTheInjuryCallsOnceAfterSleeperAndTheSignalsLast() {
         when(job.run(2026)).thenReturn(new ProjectionRun(2026, Optional.empty(), 0, 0, 0, 0));
         pull(true, OCTOBER).once();
-        InOrder order = inOrder(ingest, calls);
+        InOrder order = inOrder(ingest, calls, signals);
         order.verify(ingest).ingestSleeper();
         order.verify(calls).run(2026);
         order.verify(ingest).ingestForecasts();
+        order.verify(signals).run(2026);
+        order.verifyNoMoreInteractions();
         verify(calls).run(2026);
+        verify(signals).run(2026);
+    }
+
+    /** They are made from the projections, the calls, the lines and the forecasts, so they follow every pull. */
+    @Test
+    void theWeeksSignalsFollowEveryPull() {
+        when(job.run(2026)).thenReturn(new ProjectionRun(2026, Optional.empty(), 0, 0, 0, 0));
+        InOrder order = inOrder(ingest, job, calls, signals);
+
+        pull(true, OCTOBER).run();
+        order.verify(calls).run(2026);
+        order.verify(signals).run(2026);
+        pull(true, OCTOBER).evening();
+        order.verify(calls).run(2026);
+        order.verify(signals).run(2026);
+        pull(true, OCTOBER).sunday();
+        order.verify(calls).run(2026);
+        order.verify(signals).run(2026);
+        pull(true, OCTOBER).forecasts();
+        order.verify(ingest).ingestForecasts();
+        order.verify(signals).run(2026);
+        order.verifyNoMoreInteractions();
+
+        assertThat(runs(WeekSignalJob.SOURCE)).hasSize(4).allSatisfy(run -> assertThat(run)
+                .containsEntry("status", "SUCCESS").containsEntry("rows_read", 455)
+                .containsEntry("rows_upserted", 900));
+    }
+
+    /** A stadium weather.gov fails on costs that forecast, not the signals of everybody else. */
+    @Test
+    void theSignalsAreMadeAfterAFailedPullAndTheirOwnFailureIsRecorded() {
+        IngestException pullFailure = new IngestException("weather.gov 500");
+        IllegalStateException signalFailure = new IllegalStateException("database went away");
+        doThrow(pullFailure).when(ingest).ingestForecasts();
+        when(signals.run(anyInt())).thenThrow(signalFailure);
+
+        assertThatThrownBy(() -> pull(true, OCTOBER).forecasts()).isSameAs(pullFailure)
+                .satisfies(e -> assertThat(e.getSuppressed()).containsExactly(signalFailure));
+        assertThat(runs(WeekSignalJob.SOURCE)).singleElement().satisfies(run -> assertThat(run)
+                .containsEntry("status", "FAILED")
+                .containsEntry("error", "java.lang.IllegalStateException: database went away"));
+    }
+
+    @Test
+    void noWeekLeftForSignalsIsSkipped() {
+        when(signals.run(anyInt())).thenReturn(new WeekSignalJob.Run(2026, null, 0, 0, 0));
+        pull(true, OCTOBER).forecasts();
+        assertThat(runs(WeekSignalJob.SOURCE)).singleElement().satisfies(run -> assertThat(run)
+                .containsEntry("status", "SKIPPED").containsEntry("error", "no regular-season week left in 2026"));
+    }
+
+    /** The three jobs together: each runs once, in one order, and one that fails costs the ones after it nothing. */
+    @Test
+    void callsThenSignalsThenKickersAndDefenses_whateverFails() {
+        IllegalStateException callFailure = new IllegalStateException("calls");
+        IllegalStateException signalFailure = new IllegalStateException("signals");
+        when(calls.run(2026)).thenThrow(callFailure);
+        when(signals.run(2026)).thenThrow(signalFailure);
+
+        assertThatThrownBy(() -> pull(true, OCTOBER).evening()).isSameAs(callFailure)
+                .satisfies(e -> assertThat(e.getSuppressed()).containsExactly(signalFailure));
+
+        InOrder order = inOrder(ingest, calls, signals, streamers);
+        order.verify(ingest).ingestEvening();
+        order.verify(calls).run(2026);
+        order.verify(signals).run(2026);
+        order.verify(streamers).run(2026);
+        order.verifyNoMoreInteractions();
+        assertThat(runs(InjuryCallJob.SOURCE)).singleElement().satisfies(r -> assertThat(r).containsEntry("status", "FAILED"));
+        assertThat(runs(WeekSignalJob.SOURCE)).singleElement().satisfies(r -> assertThat(r).containsEntry("status", "FAILED"));
+        assertThat(runs(StreamerJob.SOURCE)).singleElement().satisfies(r -> assertThat(r).containsEntry("status", "SUCCESS"));
     }
 
     /** Every pull can move a line, a kicker or the wind, so kickers and defenses come last after each of them. */
@@ -259,7 +335,7 @@ class DailyPullTests {
     }
 
     private DailyPull pull(boolean jobEnabled, Clock clock) {
-        return new DailyPull(ingest, job, calls, streamers, new ProjectionProperties("weighted-average-v1", jobEnabled),
+        return new DailyPull(ingest, job, calls, signals, streamers, new ProjectionProperties("weighted-average-v1", jobEnabled),
                 new IngestRunRecorder(db.jdbc),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),

@@ -77,6 +77,8 @@ Note: quarterbacks came out at -4.7 from very few cases. The design uses -1.2.
 
 A team should score `total / 2 + spread / 2` from its own side. The weather effects are what's left after the betting line, so they don't count twice. Weather mattered in 13.5% of games.
 
+What the site uses was refitted on 2015 to 2025 and tested on 2026: `docs/perf/week-signals.md`. Being indoors came out as nothing, and the quarterbacks' -4.7 was mostly backups who came on late.
+
 All of it together moved the average miss from 5.42 to 5.36 (1.1%). On players a signal touched, 2.8%. **So never claim to be the most accurate.** The value is in the reasons and the moves.
 
 ## Defenses

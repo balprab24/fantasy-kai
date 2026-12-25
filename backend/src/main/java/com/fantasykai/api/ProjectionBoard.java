@@ -34,21 +34,27 @@ import java.time.Instant;
  *                         on a Tuesday after a successful pull, the week's injury report may not
  *                         exist yet (reports start Wednesday), and every player then reads
  *                         {@code UNKNOWN} under a recent time
+ * @param signalsAsOf      when the week's signals were last worked out. Null when they have not been
+ *                         for this week: every line is then the usual one, with no reasons
  * @param excluded         who the board left out, and why
  * @param page             the ranked rows
  */
 public record ProjectionBoard(String state, Integer season, Integer week, Integer rowsWeek,
         ProjectionSource source, SeasonWeek dataThrough, Instant generatedAt, Instant availabilityAsOf,
-        Excluded excluded, PageResponse<ProjectionRow> page) {
+        Instant signalsAsOf, Excluded excluded, PageResponse<ProjectionRow> page) {
 
     /**
-     * Who is missing from the board, so that no player disappears without being counted. All four
+     * Who is missing from the board, so that no player disappears without being counted. All five
      * respect the position filter and ignore the name search: the count is of the week's board,
      * not of what the member typed.
      *
      * @param unavailable players with a stored projection the board does not rank: Out, on a
      *                    reserve list, or off the roster. Their line is kept, and their own
      *                    page shows it
+     * @param backups     the other quarterbacks with a stored projection the board does not rank: the
+     *                    depth chart keeps him off, or he is Doubtful. A hurt starter is here too, unless he
+     *                    is Out in the official report or on a reserve list. Their own pages show the line,
+     *                    and who starts if the chart says
      * @param noHistory   rostered players the job would have projected but for having no
      *                    regular-season game before the week (decided by the job's own reader, so
      *                    a debut already played in this week does not remove him). Null unless
@@ -61,9 +67,9 @@ public record ProjectionBoard(String state, Integer season, Integer week, Intege
      * @param notProjected rostered players the job would have projected, on a team that plays,
      *                    who have history and still have no line: the job did not write one (a
      *                    game that kicked off before its first run, for one). The remainder, so
-     *                    that the four counts and the page cover everyone the job could have
+     *                    that the five counts and the page cover everyone the job could have
      *                    projected, and his own page says {@code UNAVAILABLE}. Null exactly when
      *                    {@code noHistory} is, because it is a difference with it
      */
-    public record Excluded(int unavailable, Integer noHistory, Integer bye, Integer notProjected) {}
+    public record Excluded(int unavailable, int backups, Integer noHistory, Integer bye, Integer notProjected) {}
 }
