@@ -30,7 +30,10 @@ final class StreamerAbsences {
     private final Map<Man, AvailabilityStatus> reports = new HashMap<>();
     private final Map<Slot, String> threwMost = new HashMap<>();
     private final Map<Slot, Double> mostPasses = new HashMap<>();
-    /** The share of the defense's snaps each man played, in percent. */
+    /**
+     * The share of the defense's snaps each man played, in whole percents, which is what the source has and the database
+     * keeps. As a fraction, a man who averaged exactly half came out just under it.
+     */
     private final Map<Slot, Map<String, Double>> defenders = new HashMap<>();
 
     /** Reads through {@code data}, so the report fingerprints these files too. */
@@ -57,7 +60,7 @@ final class StreamerAbsences {
                 String id = ids.get(r.get("pfr_player_id"));
                 if ("REG".equals(r.get("game_type")) && id != null && n(r, "defense_pct") > 0) {
                     out.defenders.computeIfAbsent(new Slot(of, (int) n(r, "week"), today(r.get("team"))),
-                            s -> new HashMap<>()).put(id, 100 * n(r, "defense_pct"));
+                            s -> new HashMap<>()).put(id, (double) Math.round(100 * n(r, "defense_pct")));
                 }
             });
         }
