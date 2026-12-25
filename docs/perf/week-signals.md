@@ -62,9 +62,59 @@ gap between the two.
 ./scripts/backtest.sh signals-test       # only once that file is committed
 ```
 
+## What was chosen on 2025
+
+The full report is [`week-signals/validate-2025.md`](week-signals/validate-2025.md). The average miss on everyone,
+fitted on 2015 to 2024:
+
+| Choice | Served | The other way |
+|---|---|---|
+| The line is against | his own recent games: **5.424** | the average team: 5.455 |
+| Being indoors | is no signal: **5.424** | has an effect: 5.443 |
+| An effect is | a share of his usual points: **5.424** | a number of points: 5.428 |
+| Small and backward effects | are dropped: **5.424** | are kept: 5.427 |
+| First game back | only if he was hurt: 5.424 | after any missed game: **5.420** |
+
+Only the first two are more than a few thousandths of a point. On the last, 2025 leans very slightly the other
+way. Hurt stays the rule, because the site tells people why: "first game back" would be the wrong reason for a
+healthy player who wasn't used.
+
+**The quarterback in `findings.md` who loses 4.7 points in his first game back is mostly not coming back.** Of 459
+quarterbacks since 2015 with 5 or more usual points who missed a game and then appeared, 344 weren't the expected
+starter: they came on late and scored 5.5 against a usual 9.9. The 115 who were scored 13.2 against 13.7. That is
+why only the expected starter counts here.
+
+## Result on 2026: passed
+
+Read once on December 24, 2026, with the effects frozen in `ad5228f`: weeks 1 to 15, 2,462 players' games. The
+full report is [`week-signals/test-2026.md`](week-signals/test-2026.md).
+
+| Average miss, Half PPR points | Usual points | With the signals | Smaller by | Without the next man's rows |
+|---|---:|---:|---:|---:|
+| QB | 6.59 | 6.38 | 3.3% | 2.5% |
+| RB | 5.68 | 5.56 | 2.2% | 1.8% |
+| WR | 5.25 | 5.20 | 1.0% | 1.0% |
+| TE | 4.60 | 4.46 | 3.0% | 3.0% |
+| Everyone | 5.50 | 5.38 | 2.1% | 1.8% |
+| **Touched** (810, and 778) | 5.31 | 5.09 | **4.2%** | **3.4%** |
+
+Read beside it, and not part of the bar:
+
+- **About a point of that 3.4% is not skill.** The same signals dealt to the wrong players still made the average
+  miss 0.95% smaller, because usual points run a little high. The squared error isn't fooled by that: dealt to the
+  wrong players it got 1.1% bigger, and on the right ones 1.6% smaller.
+- **If the line counted as touching a player**, it would be 2.3% on 2,190 games: over the bar too, but not by much.
+- **First game back is the weak one.** On 106 games the average miss was 1.1% smaller and the squared error 1.3%
+  bigger. In 2025 it was 5.0% and 2.4% smaller. Keep grading it.
+- Receivers gained least, and their squared error barely moved (0.25%).
+- Under 5 usual points, where nothing was fitted, touched players improved by 4.7% (387 games). The site uses the
+  signals there too.
+
 ## What the test can't show
 
 - **It knows the weather that happened and the last line before kickoff.** The site has a forecast and the line
   as it stands, so it will do a little worse than this. `game_forecast` and `line_day` began in December 2026
   and can measure it once they hold a season.
 - **The site has a chance of rain, not rain.** It takes that share of the rain effect: at 35%, 35% of it.
+- **2026 had been looked at before**, by the owner's own run on December 22 and 23, which is where the bar's 2%
+  comes from, and for the next man by `injury-odds-v1`. These effects were chosen without it.
