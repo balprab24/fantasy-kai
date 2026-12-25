@@ -92,7 +92,7 @@ class WeekSignalJobTests {
         PlayerSignal line = only(smith);
         assertThat(line.signal()).isEqualTo(LINE);
         assertThat(line.gameId()).isEqualTo(game);
-        assertThat(line.inputs()).isEqualTo(new Line(14.75, 23));
+        assertDue(line, 14.75, 23);
         assertThat(line.multiplier()).isEqualTo(1 + effects("WR").line() * (14.75 - 23), within(1e-12));
         assertThat(only(hurts).multiplier()).isEqualTo(1 + effects("QB").line() * (14.75 - 23), within(1e-12));
         assertThat(db.jdbc.queryForMap("SELECT * FROM player_week_signal WHERE player_id = ?", smith))
@@ -155,7 +155,7 @@ class WeekSignalJobTests {
         line(game, "-7.0", "36.5");
         db.jdbc.update("UPDATE games SET kickoff_at = NULL WHERE id = ?", game);
         run();
-        assertThat(only(smith).inputs()).isEqualTo(new Line(14.75, 23));
+        assertDue(only(smith), 14.75, 23);
     }
 
     @ParameterizedTest
@@ -665,6 +665,13 @@ class WeekSignalJobTests {
 
     private List<PlayerSignal> signals(long player) {
         return repository.forWeek(WEEK_16, PROVIDER).byPlayer().getOrDefault(player, List.of());
+    }
+
+    /** Within a rounding error: the weights are powers, and {@code Math.pow}'s last digit depends on the machine. */
+    private static void assertDue(PlayerSignal line, double teamPoints, double recentTeamPoints) {
+        Line inputs = (Line) line.inputs();
+        assertThat(inputs.teamPoints()).isEqualTo(teamPoints);
+        assertThat(inputs.recentTeamPoints()).isEqualTo(recentTeamPoints, within(1e-12));
     }
 
     private PlayerSignal only(long player) {

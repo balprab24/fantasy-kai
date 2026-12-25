@@ -299,6 +299,9 @@ and Phase 11 re-captures before it compares anything.
   `14.499999999999998`, and `Math.round` breaks ties toward positive infinity, so `-0.125` and
   `+0.125` rounded different distances — and `pass_int`/`fum_lost` carry negative rates.
   `roundForDisplay` uses `BigDecimal` `HALF_UP`.
+- **`Math.pow` can end in a different digit on another machine.** Java allows it. The weighted average of three
+  23s was 23 on an ARM Mac and 23.000000000000004 on CI, so a test that compared it exactly passed here and
+  failed there. Anything with a half-life in it is compared `within(1e-12)`.
 - **`ResultSet.wasNull()` reports on the last column *read*, and Java evaluates arguments left to
   right.** `new Cached(compile(rs.getString("rules")), rs.wasNull() ? null : owner)` asks whether
   `rules` was null, not `user_id` — so every preset's NULL owner became user 0, and all four
