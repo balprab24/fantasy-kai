@@ -12,12 +12,18 @@ const COLOUR: Record<WhyRow["kind"], string> = { usual: "", gained: "text-lit", 
  * ends at the total.
  */
 export function WhyPoints({
+  title,
+  lead,
   row,
   counted,
   total,
   stale,
   children,
 }: {
+  /** "Why 9.8", unless they are the points of the man playing for him. */
+  title?: string;
+  /** Said before the figures. */
+  lead?: React.ReactNode;
   row: ProjectionRow;
   /** Whether the week is in his points yet. */
   counted: boolean;
@@ -33,8 +39,9 @@ export function WhyPoints({
   return (
     <section aria-labelledby="why" className="min-w-0">
       <h2 id="why" className={`mb-3.5 ${SECTION_HEADING}`}>
-        Why {formatPoints(row.points)}
+        {title ?? `Why ${formatPoints(row.points)}`}
       </h2>
+      {lead}
       <dl className={`transition-opacity ${stale ? "opacity-60" : ""}`}>
         {rows.map((r) => (
           <div

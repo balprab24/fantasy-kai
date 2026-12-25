@@ -304,7 +304,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    history), PlayerHead (his name, his game, the chance he plays
                                    and its bulb), WhyPoints (his number as a list that adds up),
                                    WillHePlay (practice, the odds fork, who plays if he sits, the
-                                   report), HisSeason (a lamp a week, byes told from missed games
+                                   report; and for a man ruled out, InHisPlace: the page leads
+                                   with who is in for him and that man's own number), HisSeason (a lamp a week, byes told from missed games
                                    by each week's schedule), and a tab each for PlayerTables +
                                    StatTable (the game log and career, every figure on a tile as
                                    bright as it was good), PerformanceChart (last 17 games across

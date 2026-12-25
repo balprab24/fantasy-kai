@@ -12,7 +12,7 @@ import { createElement } from "react";
 import { attribute, render, tags, text } from "./support/components.ts";
 import { visit } from "./support/next.ts";
 import type {
-  CareerResponse, GameWeek, GamelogResponse, InjuryWeek, PlayerDetail, PlayerProjection, ProjectionRow,
+  CareerResponse, GameWeek, GamelogResponse, InjuredPlayer, InjuryWeek, PlayerDetail, PlayerProjection, ProjectionRow, Reason,
 } from "../src/lib/types.ts";
 
 const { AuthProvider } = await import("../src/lib/auth.tsx");
@@ -31,12 +31,14 @@ const ID = real.player.id;
 const HALF_PPR = 2;
 const SEASON = 2026;
 
-function open(over: Partial<Answers> = {}, query = ""): string {
-  const { player, projection, career, gamelog, injuries } = { ...real, ...over };
+function open(over: Partial<Answers> & { next?: PlayerProjection } = {}, query = ""): string {
+  const { player, projection, career, gamelog, injuries, next } = { next: undefined, ...real, ...over };
   const client = new QueryClient();
   client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
   client.setQueryData(["player", ID], player);
   client.setQueryData(["projection", ID, HALF_PPR], projection);
+  const after = injuries.players.find((p) => p.player.id === ID)?.nextMan;
+  if (next && after) client.setQueryData(["projection", after.player.id, HALF_PPR], next);
   client.setQueryData(["career", ID, HALF_PPR], career);
   client.setQueryData(["gamelog", ID, HALF_PPR, SEASON], gamelog);
   client.setQueryData(["injuries", HALF_PPR], injuries);
@@ -85,14 +87,61 @@ describe("a hurt player's page", () => {
 });
 
 describe("a player who is out", () => {
+  const jacobs = real.injuries.players.find((p) => p.player.id === ID)!;
   const barkley = real.injuries.players.find((p) => p.player.id !== ID)!;
-  const page = text(open({ injuries: { ...healthy, players: [{ ...barkley, player: real.injuries.players.find((p) => p.player.id === ID)!.player }] } }));
+  const out: InjuredPlayer = { ...barkley, player: jacobs.player };
+  const list = (player: InjuredPlayer): InjuryWeek => ({ ...healthy, players: [player] });
+  /** Tank Bigsby as the board had him: what he usually scores, the line, and Barkley's work. */
+  const line = { ...row.reasons![0], points: -0.59 } as Reason;
+  const work: Reason = {
+    signal: "TEAMMATE", points: 2.76, skipped: null, inputs: { playerId: ID, name: "Josh Jacobs", position: "RB", status: "RESERVE" },
+  };
+  const bigsby = withRow({ playerId: out.nextMan!.player.id, name: "Tank Bigsby", points: 5.85, usual: 3.68, other: 0, reasons: [line, work] });
+  const page = text(open({ injuries: list(out), next: bigsby }));
 
-  it("says so, and who has his work", () => {
-    assert.match(page, /Out on injured reserve/);
-    assert.match(page, /No\. On injured reserve with a neck injury\./);
-    assert.match(page, /In his place, it’s Tank Bigsby\./);
-    assert.doesNotMatch(page, /If he sits/);
+  it("leads with who is in for him, and that man's own points for the week", () => {
+    assert.match(page, /Out on injured reserve In his place, Tank Bigsby He’s on 9% of teams\. What he usually scores Recent games count most 3\.7/);
+    assert.match(page, /Betting line .* −0\.6 More work Josh Jacobs is on injured reserve \+2\.8 .*Week 16 5\.8/);
+    assert.match(page, /Will he play\? .*No\. On injured reserve with a neck injury\./);
+  });
+
+  it("has no number of his own: no why, no if", () => {
+    assert.doesNotMatch(page, /Why \d|If he plays|If he sits|12\.3/);
+    assert.match(text(open()), /Why 12\.3 .*If he plays 12\.3/, "the man in doubt has both, or this proves nothing");
+  });
+
+  it("says when the extra work isn't in the number", () => {
+    assert.doesNotMatch(page, /extra work/);
+    const without = { ...bigsby, projection: { ...bigsby.projection!, points: 3.09, reasons: [line] } };
+    assert.match(text(open({ injuries: list(out), next: without })), /Week 16 3\.1 The extra work isn’t counted yet\./);
+    // His quarterback being out is a teammate's absence too, and gives him no more work.
+    const passer = { ...work, points: -0.4, inputs: { ...work.inputs!, position: "QB" } } as Reason;
+    const receiver = { ...without, projection: { ...without.projection, position: "WR" as const, reasons: [passer] } };
+    const unsaid = { ...out, nextMan: { ...out.nextMan!, ifHeSits: null } };
+    assert.match(text(open({ injuries: list(unsaid), next: receiver })), /worth to a backup receiver, so it isn’t counted\./);
+  });
+
+  it("takes the week's roster for it when the injury list doesn't have him", () => {
+    const reserve = withRow({ availability: { ...row.availability, status: "RESERVE" } });
+    const quiet = text(open({ injuries: healthy, projection: reserve }));
+    assert.match(quiet, /Out on injured reserve In his place We only look up who is next for players who usually score 7 or more points/);
+    assert.match(quiet, /Will he play\? No\. On injured reserve\./);
+    assert.doesNotMatch(quiet, /Why \d|If he plays|12\.3/);
+    // Last week's line says how he was listed last week.
+    assert.match(text(open({ injuries: healthy, projection: { ...reserve, state: "STALE" } })), /Why 12\.3/);
+  });
+
+  it("doesn't take Sleeper's word alone", () => {
+    assert.match(text(open({ injuries: healthy, projection: withRow({ outOnSleeper: true }) })), /Sleeper has him Out\. .*Why 12\.3/);
+  });
+
+  it("names him without a number when he has none", () => {
+    const none = { ...bigsby, state: "NO_HISTORY" as const, projection: null };
+    assert.match(text(open({ injuries: list(out), next: none })), /In his place, Tank Bigsby He’s on 9% of teams\. We have no number for him this week\./);
+  });
+
+  it("says so when the depth chart names nobody", () => {
+    assert.match(text(open({ injuries: list({ ...out, nextMan: null }) })), /In his place His team’s depth chart doesn’t say who is next\./);
   });
 });
 

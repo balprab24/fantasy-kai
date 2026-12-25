@@ -80,7 +80,8 @@ describe("the words beside the opponent", () => {
 
   it("give the odds the injuries page gives", () => {
     assert.equal(rowStatus(healthy, hurt({})), "65% to play");
-    assert.equal(rowStatus(healthy, hurt({ reason: "OUT", odds: 0 })), "Out");
+    assert.equal(rowStatus(healthy, hurt({ status: "OUT", reason: "OUT", odds: 0 })), "Out");
+    assert.equal(rowStatus(healthy, hurt({ status: "RESERVE", reason: "LOW_USUAL", odds: null })), "Out", "too little for odds, and out");
     assert.equal(rowStatus(healthy, hurt({ reason: "NO_PRACTICE", odds: null })), "Hurt, no odds yet");
   });
 

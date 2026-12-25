@@ -1,43 +1,60 @@
 import { formatPoints } from "@/lib/board";
 import { forkLine, isOut, lastPractice, nextManOf, oddsOf, practiceDays, reportDay, reportNote, statusLine } from "@/lib/injuries";
+import { MIN_USUAL } from "@/lib/injuryRates";
 import { positionHue } from "@/lib/positions";
 import { availabilityBadge } from "@/lib/projections";
 import { teamNickname } from "@/lib/teams";
-import type { InjuredPlayer, ProjectionRow } from "@/lib/types";
+import type { InjuredPlayer, InjuryWeek, PlayerProjection, ProjectionRow } from "@/lib/types";
+import { mayNotPlay, workNotCounted } from "@/lib/weekChanges";
 import { Beam } from "../ui/Beam";
 import { LINK_QUIET } from "../ui/buttons";
 import { OddsFork } from "../ui/OddsFork";
 import { PracticeWeek } from "../ui/PracticeLamp";
 import { SECTION_HEADING } from "../ui/Section";
+import { Skeleton } from "../ui/StatusMessage";
+import { WhyPoints } from "./WhyPoints";
 
 const LINE = "text-[16px] leading-[23px] text-soft";
 
 /**
  * Whether he plays: how he practiced, and what each kind of last practice has meant for players like
- * him. For a healthy player it is a sentence. On a phone it follows straight on from the chance under
- * his name, so its heading is there for a screen reader alone.
+ * him. For a healthy player it is a sentence, and for one who is ruled out it is no. On a phone it follows
+ * straight on from the chance under his name, so its heading is there for a screen reader alone.
  */
-export function WillHePlay({ hurt, row }: {
+export function WillHePlay({ hurt, row, out }: {
   /** Null when he isn't on this week's list. */
   hurt: InjuredPlayer | null;
   row: ProjectionRow | null;
+  /** Why he is ruled out; null while he may play. */
+  out: string | null;
 }) {
   return (
     <section aria-labelledby="plays" className="min-w-0">
-      <h2 id="plays" className={`mb-3.5 ${SECTION_HEADING} ${hurt ? "max-md:sr-only" : ""}`}>
+      <h2 id="plays" className={`mb-3.5 ${SECTION_HEADING} ${hurt && out === null ? "max-md:sr-only" : ""}`}>
         Will he play?
       </h2>
-      {row?.starter && (
-        <p className={`mb-3 ${LINE}`}>
-          <b className="font-[560] text-text">He isn’t expected to start.</b> {row.starter.name} is, for the {teamNickname(row.team)}.
-        </p>
+      {out !== null ? (
+        <>
+          {hurt && <Practice player={hurt} />}
+          <p className={hurt && practiceDays(hurt).length > 0 ? `mt-5 ${LINE}` : LINE}>
+            <b className="font-[560] text-text">No.</b> {hurt && isOut(hurt) ? reportNote(hurt) : `${out[0].toUpperCase()}${out.slice(1)}.`}
+          </p>
+        </>
+      ) : (
+        <>
+          {row?.starter && (
+            <p className={`mb-3 ${LINE}`}>
+              <b className="font-[560] text-text">He isn’t expected to start.</b> {row.starter.name} is, for the {teamNickname(row.team)}.
+            </p>
+          )}
+          {row?.outOnSleeper && (
+            <p className={`mb-3 ${LINE}`}>
+              <b className="font-[560] text-text">Sleeper has him Out.</b> It isn’t official yet, and it can be last week’s news.
+            </p>
+          )}
+          {hurt ? <Hurt player={hurt} /> : <p className={LINE}>{healthyWords(row)}</p>}
+        </>
       )}
-      {row?.outOnSleeper && (
-        <p className={`mb-3 ${LINE}`}>
-          <b className="font-[560] text-text">Sleeper has him Out.</b> It isn’t official yet, and it can be last week’s news.
-        </p>
-      )}
-      {hurt ? <Hurt player={hurt} /> : <p className={LINE}>{healthyWords(row)}</p>}
     </section>
   );
 }
@@ -49,20 +66,24 @@ function healthyWords(row: ProjectionRow | null): string {
   return "Nothing new. He isn’t on this week’s injury list.";
 }
 
+function Practice({ player }: { player: InjuredPlayer }) {
+  const days = practiceDays(player);
+  if (days.length === 0) return null;
+  return (
+    <div className="lg:mt-[18px]">
+      <PracticeWeek days={days} />
+      <p className="mt-2.5 text-[14px] leading-[19px] text-mute">By the day we read the report. It can run a day behind.</p>
+    </div>
+  );
+}
+
 function Hurt({ player: p }: { player: InjuredPlayer }) {
   const odds = oddsOf(p);
-  const days = practiceDays(p);
   const fork = p.afterPractice;
   const last = p.reason === "PRACTICE" || p.reason === "QUESTIONABLE" ? lastPractice(p)?.practice : null;
-  const basis = statusLine(p);
   return (
     <>
-      {days.length > 0 && (
-        <div className="lg:mt-[18px]">
-          <PracticeWeek days={days} />
-          <p className="mt-2.5 text-[14px] leading-[19px] text-mute">By the day we read the report. It can run a day behind.</p>
-        </div>
-      )}
+      <Practice player={p} />
       {(odds.kind === "early" || odds.kind === "none") && <p className={`mt-5 ${LINE}`}>{odds.words}</p>}
       {fork ? (
         <>
@@ -74,20 +95,92 @@ function Hurt({ player: p }: { player: InjuredPlayer }) {
         </>
       ) : (
         <p className={`mt-5 ${LINE}`}>
-          <b className="font-[560] text-text">{isOut(p) ? "No." : reportNote(p)}</b> {isOut(p) ? reportNote(p) : basis}
+          <b className="font-[560] text-text">{reportNote(p)}</b> {statusLine(p)}
         </p>
       )}
     </>
   );
 }
 
-/** Who gets the work if he sits, and what he goes from and to. */
+/** "He’s on 9% of teams. He’s hurt too.": what follows a next man's name. */
+function aboutNextMan(man: NonNullable<InjuredPlayer["nextMan"]>): string {
+  const pct = man.rosteredPct;
+  return `${pct === null ? "" : ` He’s on ${pct > 0 && pct < 1 ? "under 1" : Math.round(pct)}% of teams.`}${man.hurt ? " He’s hurt too." : ""}`;
+}
+
+/**
+ * Who plays for a man who is ruled out, and what he should score. It leads the page, where a healthy
+ * player's own number would be, and it is the number Rankings has for him.
+ */
+export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
+  /** Null when the injury list doesn't have him, so nobody has looked up who is next. */
+  hurt: InjuredPlayer | null;
+  /** The next man's own week; undefined when it didn't load. */
+  next: PlayerProjection | undefined;
+  /** This week's list, to say why it doesn't name anybody and whether the next man is on it too. */
+  listed: InjuryWeek | undefined;
+  loading: boolean;
+  /** `next` is the last answer, while another ruleset's is on its way. */
+  stale: boolean;
+  /** What the points are scored by. */
+  children: React.ReactNode;
+}) {
+  const man = hurt?.nextMan ?? null;
+  if (!man) {
+    return (
+      <section aria-labelledby="why" className="min-w-0">
+        <h2 id="why" className={`mb-3.5 ${SECTION_HEADING}`}>
+          In his place
+        </h2>
+        <p className={LINE}>
+          {!listed?.updatedAt
+            ? "This week’s injuries didn’t load, so we can’t say who is next."
+            : hurt && hurt.reason !== "LOW_USUAL"
+              ? "His team’s depth chart doesn’t say who is next."
+              : `We only look up who is next for players who usually score ${MIN_USUAL} or more points in Half PPR.`}
+        </p>
+        <p className="mt-2 type-small text-mute">{children}</p>
+      </section>
+    );
+  }
+  const title = `In his place, ${man.player.name}`;
+  const about = aboutNextMan(man).trim();
+  // Only this week's: an older line is from when the starter played.
+  const row = next?.state === "PROJECTED" ? next.projection : null;
+  if (loading || (stale && row?.playerId !== man.player.id)) return <Skeleton className="h-[260px]" />;
+  if (!row) {
+    return (
+      <section aria-labelledby="why" className="min-w-0">
+        <h2 id="why" className={`mb-3.5 ${SECTION_HEADING}`}>
+          {title}
+        </h2>
+        <p className={LINE}>
+          {about} We have no number for him this week.
+        </p>
+      </section>
+    );
+  }
+  const work = workNotCounted(hurt!, row);
+  return (
+    <WhyPoints
+      title={title}
+      lead={about && <p className={`mb-4 ${LINE}`}>{about}</p>}
+      row={row}
+      counted={next?.signalsAsOf != null}
+      total={mayNotPlay(row, listed?.players.find((p) => p.player.id === row.playerId)) ? "If he plays" : `Week ${row.week}`}
+      stale={stale}
+    >
+      {work && <span className="mb-1 block text-soft">{work}</span>}
+      {children}
+    </WhyPoints>
+  );
+}
+
+/** Who gets the work if he sits, and what he goes from and to. For a man still in doubt. */
 export function IfHeSits({ player: p }: { player: InjuredPlayer }) {
   const next = nextManOf(p);
-  const opening = isOut(p) ? "In his place, it’s" : "If he sits, it’s";
   if (next.kind === "nobody") return <p className={LINE}>His team’s depth chart doesn’t say who is next.</p>;
   const man = p.nextMan!;
-  const pct = man.rosteredPct;
   const usual = man.usual ?? 0;
   const max = Math.max(12, 1.12 * Math.max(usual, man.ifHeSits ?? 0));
   const hue = positionHue(man.player.position);
@@ -95,10 +188,9 @@ export function IfHeSits({ player: p }: { player: InjuredPlayer }) {
     <>
       <p className="mb-4 text-[17px] leading-[25px] text-soft">
         <b className="font-semibold text-text">
-          {opening} {next.name}.
+          If he sits, it’s {next.name}.
         </b>
-        {pct !== null && ` He’s on ${pct > 0 && pct < 1 ? "under 1" : Math.round(pct)}% of teams.`}
-        {man.hurt && " He’s hurt too."}
+        {aboutNextMan(man)}
         {next.kind === "named" && ` ${next.why}`}
       </p>
       {next.kind === "number" && (

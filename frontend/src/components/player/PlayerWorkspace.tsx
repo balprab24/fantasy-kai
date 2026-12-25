@@ -15,7 +15,7 @@ import {
 } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
 import type { CareerSeason, GamelogWeek, PlayerProjection } from "@/lib/types";
-import { mayNotPlay } from "@/lib/weekChanges";
+import { mayNotPlay, ruledOut } from "@/lib/weekChanges";
 import { BUTTON_ICON } from "../ui/buttons";
 import { Icon } from "../ui/Icon";
 import { ScoringLink } from "../ui/ScoringLink";
@@ -30,7 +30,7 @@ import { PlayerHead } from "./PlayerHead";
 import { CareerError, CareerTable, GameLog, HeatLegend, TableSkeleton, type CareerMode } from "./PlayerTables";
 import { ScoringCompare } from "./ScoringCompare";
 import { WhyPoints } from "./WhyPoints";
-import { IfHeSits, Reports, WillHePlay } from "./WillHePlay";
+import { IfHeSits, InHisPlace, Reports, WillHePlay } from "./WillHePlay";
 
 const RANKED = ["QB", "RB", "WR", "TE"];
 
@@ -42,6 +42,10 @@ const NO_NUMBER: Partial<Record<PlayerProjection["state"], string>> = {
   UNAVAILABLE: "This week’s numbers aren’t out yet.",
   NO_UPCOMING_WEEK: "There are no games left to project this season.",
 };
+
+/** This week, in two columns from lg: his number, and whether he plays. */
+const COLUMNS =
+  "mt-[18px] grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(40px,6vw,88px)] md:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]";
 
 /** The sequence only changes when the board writes it, before this view mounts. */
 const noSubscription = () => () => {};
@@ -64,11 +68,11 @@ function int(raw: string | null): number | null {
  * This week is always the week being played. `?season=` is about his season and the tabs, so a link
  * from an old season's board opens on that season with this week still at the top.
  *
- * Requests: the player; his line for the week and the week's injuries; the career under the chosen
- * ruleset; the season's game log; the board's first page for his overall rank (shared with the
- * board's cache); the schedule of each week he has no game in, to tell a bye from a game he missed;
- * and, only once the Scoring tab is open, the career under every other ruleset. Season, scoring and
- * tab live in the URL, replaced rather than pushed: a refresh or a shared link opens the same view,
+ * Requests: the player; his line for the week and the week's injuries, and the line of the man in for
+ * him once he is ruled out; the career under the chosen ruleset; the season's game log; the board's
+ * first page for his overall rank (shared with the board's cache); the schedule of each week he has no
+ * game in, to tell a bye from a game he missed; and, only once the Scoring tab is open, the career
+ * under every other ruleset. Season, scoring and tab live in the URL, replaced rather than pushed: a refresh or a shared link opens the same view,
  * and back goes to wherever you came from rather than through every season you tried. In the overlay
  * the writes go through `router.replace` with `scroll: false`: after a bare `replaceState` there,
  * Next scrolled the view back to its top (measured). On a page they go to history directly, because
@@ -118,6 +122,11 @@ export function PlayerWorkspace({
   const ranked = RANKED.includes(position);
   const projection = usePlayerProjection(playerId, profileId, ranked);
   const injuries = useInjuryWeek(profileId, ranked && profileId !== null);
+  const hurt = injuries.data?.players.find((p) => p.player.id === playerId) ?? null;
+  const row = projection.data?.projection ?? null;
+  // Ruled out, he has no "if he plays": the page leads with the man who is in for him.
+  const out = ruledOut(projection.data?.state === "PROJECTED" ? row : null, hurt ?? undefined);
+  const inHisPlace = usePlayerProjection(hurt?.nextMan?.player.id ?? 0, profileId, out !== null);
   const overall = useOverallRank(playerId, profileId, season, ranked && !!player.data);
   const allProfiles = profiles.data ?? [];
   // The same season under every ruleset: fetched once the Scoring tab is open, not for every player.
@@ -195,7 +204,7 @@ export function PlayerWorkspace({
   // will push it down.
   const tabsRef = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
-  const ready = !!career.data && (season === null || !!gamelog.data) && (!ranked || !(projection.isLoading || injuries.isLoading));
+  const ready = !!career.data && (season === null || !!gamelog.data) && (!ranked || !(projection.isLoading || injuries.isLoading || inHisPlace.isLoading));
   useEffect(() => {
     if (opened.current || !ready) return;
     opened.current = true;
@@ -272,10 +281,8 @@ export function PlayerWorkspace({
     );
   }
 
-  const hurt = injuries.data?.players.find((p) => p.player.id === playerId) ?? null;
-  const row = projection.data?.projection ?? null;
   const unsettled = mayNotPlay(row, hurt ?? undefined);
-  const odds = hurt && unsettled ? oddsOf(hurt) : null;
+  const odds = out ?? (hurt && unsettled ? oddsOf(hurt) : null);
   const weekLoading = ranked && (projection.isLoading || injuries.isLoading || profileId === null);
   const noNumber = projection.data && !row ? NO_NUMBER[projection.data.state] : undefined;
 
@@ -321,10 +328,19 @@ export function PlayerWorkspace({
 
       {weekLoading ? (
         <Skeleton className="mt-8 h-[340px] md:mt-16" />
+      ) : ranked && out && (row || hurt) ? (
+        <div className={COLUMNS}>
+          <InHisPlace hurt={hurt} next={inHisPlace.data} listed={injuries.data} loading={inHisPlace.isLoading} stale={inHisPlace.isPlaceholderData}>
+            {scoring}
+          </InHisPlace>
+          <div className="mt-11 lg:mt-0">
+            <WillHePlay hurt={hurt} row={row} out={out.words} />
+          </div>
+        </div>
       ) : ranked && (row || hurt) ? (
-        <div className="mt-[18px] grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(40px,6vw,88px)] md:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr]">
+        <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
           <div className="lg:col-start-2 lg:row-start-1">
-            <WillHePlay hurt={hurt} row={row} />
+            <WillHePlay hurt={hurt} row={row} out={null} />
           </div>
           <div className="mt-11 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
             {row ? (

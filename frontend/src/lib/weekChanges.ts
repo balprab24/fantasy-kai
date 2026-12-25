@@ -1,6 +1,6 @@
 import { formatPoints } from "./board";
 import { LOUD_RAIN, LOUD_WIND } from "./games";
-import { isOut, oddsOf } from "./injuries";
+import { OUT_WORDS, gainOf, isOut, lastPractice, oddsOf, type Odds } from "./injuries";
 import { matchup, teamNickname } from "./teams";
 import { availabilityBadge } from "./projections";
 import type { WeekSort } from "./boardParams";
@@ -225,4 +225,51 @@ export const nothingNew = (row: ProjectionRow) => (row.reasons ?? []).length ===
 export function mayNotPlay(row: ProjectionRow | null, hurt: InjuredPlayer | undefined): boolean {
   if (hurt) return hurt.reason !== "CLEARED" || isOut(hurt);
   return row !== null && (row.outOnSleeper === true || availabilityBadge(row.availability.status) !== null);
+}
+
+/**
+ * "Out" and why, for a player who is ruled out: by his team, by a reserve list, or because he is on no
+ * roster. Null while he may still play, an Out that only Sleeper has included. Either source is enough: the
+ * injury list leaves out most men who score little, and the week's rosters can be a pull behind it.
+ *
+ * @param row his line for the week being played; not one from an earlier week, whose status is as old
+ */
+export function ruledOut(row: ProjectionRow | null, hurt: InjuredPlayer | undefined): Extract<Odds, { kind: "out" }> | null {
+  const status = hurt && isOut(hurt) ? hurt.status : row?.availability.status;
+  if (status === "RESERVE" || status === "OUT") return { kind: "out", words: OUT_WORDS[status] };
+  return status === "NOT_ON_ROSTER" ? { kind: "out", words: "not on an active roster" } : null;
+}
+
+/** Whether a next man's points this week already have the starter's work in them. */
+const hasTheWork = (row: ProjectionRow) =>
+  (row.reasons ?? []).some((r) => r.signal === "TEAMMATE" && r.points !== null && r.inputs?.position === row.position);
+
+/**
+ * Why the man playing for `out` has nothing added for the work he takes over. Null when it is added, and
+ * when it would be worth nothing.
+ */
+export function workNotCounted(out: InjuredPlayer, row: ProjectionRow): string | null {
+  const next = out.nextMan;
+  if (next === null || hasTheWork(row)) return null;
+  if (next.ifHeSits !== null) return (gainOf(out) ?? 0) > 0 ? "The extra work isn’t counted yet." : null;
+  const catcher = row.position === "WR" ? "receiver" : row.position === "TE" ? "tight end" : null;
+  if (catcher) return `We can’t say what the extra work is worth to a backup ${catcher}, so it isn’t counted.`;
+  if (out.status === "RESERVE" && lastPractice(out) === null) {
+    return "The extra work isn’t counted. We haven’t tested that for a starter who is on injured reserve and not on the injury report.";
+  }
+  return "He has played too little for us to count the extra work.";
+}
+
+/**
+ * The hurt players with one number for each man who is already in for a starter: his points this week, as
+ * Rankings has them. What the injury list says he would score "if he sits" leaves out the betting line and
+ * the weather. A man the board doesn't rank keeps no number.
+ */
+export function settleNextMen(players: readonly InjuredPlayer[], board: readonly ProjectionRow[]): InjuredPlayer[] {
+  const rows = new Map(board.map((row) => [row.playerId, row]));
+  return players.map((p) => {
+    if (!isOut(p) || p.nextMan === null || p.nextMan.ifHeSits === null) return p;
+    const row = rows.get(p.nextMan.player.id);
+    return { ...p, nextMan: { ...p.nextMan, ...(row ? { usual: usualOf(row), ifHeSits: row.points } : { ifHeSits: null }) } };
+  });
 }
