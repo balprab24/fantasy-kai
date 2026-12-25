@@ -4,6 +4,7 @@ import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.InjuryRates;
 import com.fantasykai.injuries.Practice;
 import com.fantasykai.projections.AvailabilityRules;
+import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.SeasonWeek;
@@ -55,10 +56,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <ul>
  *   <li>{@link WeekSignal#LINE}: his team's points by the line, against the same in his own recent games.</li>
  *   <li>{@link WeekSignal#WEATHER}: the forecast for the game, where it can reach the field.</li>
- *   <li>{@link WeekSignal#BACK}: his team last played without him, and he was listed as hurt for it.</li>
+ *   <li>{@link WeekSignal#BACK}: his team last played without him, he was listed as hurt for it, and he is not
+ *       out of this one too.</li>
  *   <li>{@link WeekSignal#TEAMMATE}: the injury calls have the man ahead of him out, or else his team's
- *       regular quarterback. A quarterback under {@link InjuryRates#minUsual} has no call, so he is missed: 6 of
- *       the 387 teams without their regular quarterback from 2015 to 2025.</li>
+ *       regular quarterback, if he is still on it. A quarterback under {@link InjuryRates#minUsual} has no call,
+ *       so he is missed: 6 of the 387 times a team was without its regular quarterback from 2015 to 2025.</li>
  * </ul>
  *
  * <p>What it cannot work out it skips and says why ({@link Skipped}). That is never an error.
@@ -93,8 +95,20 @@ public class WeekSignalJob {
     /** @param complete everything that could say he missed it, and how he was listed, is stored */
     private record LastGame(long gameId, int week, boolean complete) {}
 
-    /** A player who is known not to be playing this week. */
-    private record Out(Teammate player, double usual) {}
+    /**
+     * A player who is known not to be playing this week.
+     *
+     * @param practiced what he did in practice is on the week's report
+     */
+    private record Out(Teammate player, int teamId, double usual, boolean practiced) {
+
+        /**
+         * Which of two the man behind them gets his number from. {@code InjuryCallJob} picks the same way
+         * (docs/perf/injury-odds.md, "One number behind two hurt men"), but it also counts men who may play.
+         */
+        static final Comparator<Out> COUNTS_FIRST = Comparator.comparing(Out::practiced)
+                .thenComparing(Out::usual).reversed().thenComparing(out -> out.player().playerId());
+    }
 
     /** A multiplier and what it was made from, or why there is none. */
     private record Found(Double multiplier, Skipped skipped, SignalInputs inputs) {
@@ -112,6 +126,7 @@ public class WeekSignalJob {
     private final TransactionTemplate transaction;
     private final TargetWeekResolver resolver;
     private final GameQueryRepository schedule;
+    private final AvailabilityService availability;
     private final ScoringProfiles profiles;
     private final ProjectionProperties projections;
     private final WeekSignalRepository repository;
@@ -120,12 +135,14 @@ public class WeekSignalJob {
     private final Clock clock;
 
     WeekSignalJob(JdbcTemplate jdbc, TransactionTemplate transaction, TargetWeekResolver resolver,
-            GameQueryRepository schedule, ScoringProfiles profiles, ProjectionProperties projections,
-            WeekSignalRepository repository, SignalRates rates, InjuryRates injuryRates, Clock clock) {
+            GameQueryRepository schedule, AvailabilityService availability, ScoringProfiles profiles,
+            ProjectionProperties projections, WeekSignalRepository repository, SignalRates rates,
+            InjuryRates injuryRates, Clock clock) {
         this.jdbc = jdbc;
         this.transaction = transaction;
         this.resolver = resolver;
         this.schedule = schedule;
+        this.availability = availability;
         this.profiles = profiles;
         this.projections = projections;
         this.repository = repository;
@@ -221,10 +238,14 @@ public class WeekSignalJob {
                 new Weather(forecast.temp(), forecast.wind(), forecast.rainChance(), forecast.issuedAt()));
     }
 
-    /** Null when his team has not played this season, he played in its last game, or he sat it out healthy. */
+    /**
+     * Null when his team has not played this season, he played in its last game, he sat it out healthy, or he
+     * will not play in this one either.
+     */
     private static Found back(Week data, Projected player, Effects effects) {
         LastGame last = data.lastGames.get(player.teamId());
-        if (last == null || data.played(player).stream().anyMatch(game -> game.gameId() == last.gameId())) {
+        if (last == null || data.sitting.contains(player.id())
+                || data.played(player).stream().anyMatch(game -> game.gameId() == last.gameId())) {
             return null;
         }
         if (!last.complete()) {
@@ -248,7 +269,9 @@ public class WeekSignalJob {
         }
         Out quarterback = "QB".equals(player.position()) ? null
                 : data.out.get(data.regularQuarterback.get(player.teamId()));
-        return quarterback == null ? null : Found.of(WeekSignals.quarterbackOut(effects), quarterback.player());
+        // One who has left since is somebody else's.
+        return quarterback == null || quarterback.teamId() != player.teamId() ? null
+                : Found.of(WeekSignals.quarterbackOut(effects), quarterback.player());
     }
 
     // ---- everything one week needs ---------------------------------------------------
@@ -262,10 +285,12 @@ public class WeekSignalJob {
         private final Map<Integer, LastGame> lastGames = new HashMap<>();
         /** By player, only for a game his present team played with him on it. */
         private final Map<Long, AvailabilityStatus> listedForLast = new HashMap<>();
+        /** Out of this week's game, on a reserve list or off the roster: whoever the board does not rank. */
+        private final Set<Long> sitting = new HashSet<>();
         /** Whether anybody has been called hurt this week. A real week has dozens. */
         private boolean called;
         private final Map<Long, Out> out = new HashMap<>();
-        /** By the man who gets his work. Behind two of them, the one with more usual points. */
+        /** By the man who gets his work. */
         private final Map<Long, Out> ahead = new HashMap<>();
         /** By team. */
         private final Map<Integer, Long> regularQuarterback = new HashMap<>();
@@ -296,6 +321,11 @@ public class WeekSignalJob {
         if (!data.projected.isEmpty()) {
             Object[] players = data.projected.keySet().toArray();
             Object[] teams = data.projected.values().stream().map(Projected::teamId).distinct().toArray();
+            availability.forWeek(week).forEach((player, known) -> {
+                if (!known.ranked()) {
+                    data.sitting.add(player);
+                }
+            });
             readPlayed(data, week, players, teams);
             readRegularQuarterbacks(data, week, teams);
             readCalls(data, week);
@@ -438,15 +468,14 @@ public class WeekSignalJob {
                     if (player == null || status == null) {
                         return;
                     }
-                    Out out = new Out(new Teammate(player.id(), rs.getString("full_name"), player.position(), status),
-                            player.usual());
-                    data.out.put(player.id(), out);
                     String practice = rs.getString("practice");
+                    Out out = new Out(new Teammate(player.id(), rs.getString("full_name"), player.position(), status),
+                            player.teamId(), player.usual(), practice != null);
+                    data.out.put(player.id(), out);
                     Long next = rs.getObject("next_player_id", Long.class);
                     if (next != null && !InjuryOdds.onlyOnReserve(practice == null ? null : Practice.valueOf(practice),
                             InjuryOdds.Reason.valueOf(rs.getString("reason")))) {
-                        data.ahead.merge(next, out, BinaryOperator.maxBy(Comparator.comparingDouble(Out::usual)
-                                .thenComparing(other -> other.player().playerId())));
+                        data.ahead.merge(next, out, BinaryOperator.minBy(Out.COUNTS_FIRST));
                     }
                 }, week.season(), week.week());
     }

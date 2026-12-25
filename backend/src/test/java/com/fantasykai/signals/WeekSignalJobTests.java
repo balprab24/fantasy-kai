@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.injuries.InjuryRates;
+import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.ProjectionDatabase;
 import com.fantasykai.projections.ProjectionProperties;
@@ -252,6 +253,7 @@ class WeekSignalJobTests {
         missed(smith, 15);
         db.roster(2026, 15, smith, phi, roster);
         report(15, smith, reported);
+        db.roster(2026, 16, smith, phi, "ACT");
         run();
 
         PlayerSignal back = only(smith);
@@ -276,6 +278,19 @@ class WeekSignalJobTests {
         db.roster(2026, 15, smith, hou, "ACT");
         run();
         assertThat(signals(smith)).as("another team's").isEmpty();
+    }
+
+    /** On 2026-12-25, 66 of the 81 the job had coming back were still on a reserve list. Doubtful may yet play. */
+    @ParameterizedTest
+    @CsvSource(value = {"RES, null, false", "ACT, Out, false", "ACT, Doubtful, true", "ACT, null, true"},
+            nullValues = "null")
+    void aPlayerWhoIsStillOutIsNotBack(String roster, String reported, boolean back) {
+        missed(smith, 15);
+        report(15, smith, "Out");
+        db.roster(2026, 16, smith, phi, roster);
+        report(16, smith, reported);
+        run();
+        assertThat(signals(smith)).hasSize(back ? 1 : 0);
     }
 
     /** The bye is not a game he missed. The one before it was. */
@@ -365,9 +380,23 @@ class WeekSignalJobTests {
         assertThat(only(shipley).multiplier()).isEqualTo(
                 InjuryOdds.nextManMultiplier(injuryRates, "RB", 4, 9).orElseThrow(), within(1e-12));
 
+        // Out too, but hurt since the report. InjuryCallJob counts from the man who is on it.
+        call(barkley, "OUT", null, shipley);
+        run();
+        assertThat(((Teammate) only(shipley).inputs()).playerId()).isEqualTo(bigsby);
+    }
+
+    /** Level, it is the smaller id: InjuryCallJob's order, so the two pages show one number. */
+    @ParameterizedTest
+    @CsvSource({"15, 9, Saquon Barkley", "9, 15, Tank Bigsby", "9, 9, Saquon Barkley"})
+    void behindTwoMenWhoAreOutItIsTheOneWithMoreUsualPoints(double his, double other, String counts) {
+        long barkley = player("Saquon Barkley", "RB", his);
+        long bigsby = player("Tank Bigsby", "RB", other);
+        long shipley = player("Will Shipley", "RB", 4);
+        call(bigsby, "OUT", "NONE", shipley);
         call(barkley, "OUT", "NONE", shipley);
         run();
-        assertThat(((Teammate) only(shipley).inputs()).playerId()).as("both out").isEqualTo(barkley);
+        assertThat(((Teammate) only(shipley).inputs()).name()).isEqualTo(counts);
     }
 
     /** No real back has 80 usual points. The rule is the backtest's: with nothing to gain he is a teammate again. */
@@ -402,6 +431,19 @@ class WeekSignalJobTests {
                 InjuryOdds.nextManMultiplier(injuryRates, "QB", 6, 20).orElseThrow(), within(1e-12));
         assertThat(signals(hurts)).isEmpty();
         assertThat(signal(texan, TEAMMATE)).as("the other team's").isNull();
+    }
+
+    /** He threw the most in all three, and was traded to Houston and hurt there. Nobody here is without him. */
+    @Test
+    void aQuarterbackWhoHasLeftIsNobodysMissingQuarterback() {
+        db.moveTo(hurts, hou);
+        db.jdbc.update("UPDATE player_week_projection SET team_id = ? WHERE player_id = ?", hou, hurts);
+        long texan = db.player("Nico Collins", "WR", hou);
+        db.projected(2026, 16, texan, game, hou, 14, 3);
+        call(hurts, "OUT", "NONE", null);
+        run();
+        assertThat(signals(smith)).isEmpty();
+        assertThat(signal(texan, TEAMMATE)).as("he never threw for them").isNull();
     }
 
     /** Hurts threw the most in two of three. McKee starting last week does not make McKee the regular. */
@@ -611,7 +653,7 @@ class WeekSignalJobTests {
 
     private WeekSignalJob.Run run(Instant now) {
         return new WeekSignalJob(db.jdbc, db.transaction, new TargetWeekResolver(db.jdbc),
-                new GameQueryRepository(db.jdbc),
+                new GameQueryRepository(db.jdbc), new AvailabilityService(db.jdbc),
                 new ScoringProfiles(db.jdbc, new RulesetJson(JsonMapper.shared()), new RulesetValidator()),
                 new ProjectionProperties(PROVIDER, true), repository, rates, injuryRates,
                 Clock.fixed(now, ZoneOffset.UTC)).run(2026);
