@@ -9,7 +9,8 @@
  * `fixtures/projection-board-week-counted.json` is the same from an API that counts the week, captured
  * 2026-12-25 (week 16, Half PPR, with the week before's depth charts and no forecasts): the first row,
  * and the next one the betting line moves. The page has to describe both rightly, because an API that
- * counts the week still sends usual points until its first pull.
+ * counts the week still sends usual points until its first pull. `outOnSleeper` was added to its rows the same
+ * day, as the API then sent it.
  */
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
@@ -85,6 +86,7 @@ describe("a captured board that counts the week", () => {
     assert.ok(!Number.isNaN(Date.parse(counted.signalsAsOf ?? "")), String(counted.signalsAsOf));
     assert.equal(typeof counted.excluded.backups, "number");
     assert.match(excludedLine(counted.excluded) ?? "", / · 40 quarterbacks not expected to start · /);
+    for (const row of counted.page.content) assert.equal(row.outOnSleeper, false, row.name);
   });
 
   it("is described as what it is, and the one before it as what it was", () => {

@@ -64,8 +64,11 @@ export interface AvailabilityBadge {
  * The badge a row carries, or null for none. Available and Unknown get none: before the week's
  * injury report exists (it usually starts Wednesday) every player reads Unknown, and a badge on
  * every row would say nothing. The caption's availability stamp says how current the check is.
+ *
+ * `outOnSleeper` is the API's (`ProjectionRow`): only Sleeper has him Out, so it names Sleeper.
  */
-export function availabilityBadge(status: AvailabilityStatus): AvailabilityBadge | null {
+export function availabilityBadge(status: AvailabilityStatus, outOnSleeper = false): AvailabilityBadge | null {
+  if (outOnSleeper) return { label: "Out on Sleeper", short: "O", tone: "alert", note: "not official yet" };
   switch (status) {
     case "AVAILABLE":
     case "UNKNOWN":
@@ -94,13 +97,13 @@ export function availabilityBadge(status: AvailabilityStatus): AvailabilityBadge
  * module stays import-free; null when the schedule has no time.
  */
 export function weekRowWords(
-  row: { home: boolean; opponent: string; locked: boolean; status: AvailabilityStatus },
+  row: { home: boolean; opponent: string; locked: boolean; status: AvailabilityStatus; outOnSleeper?: boolean },
   kickoffSpoken: string | null,
 ): string[] {
   const words = [`${row.home ? "home against" : "away at"} ${row.opponent}`];
   if (row.locked) words.push("locked, his game has kicked off");
   else words.push(kickoffSpoken === null ? "kickoff time to be decided" : `kicks off ${kickoffSpoken}`);
-  const badge = availabilityBadge(row.status);
+  const badge = availabilityBadge(row.status, row.outOnSleeper);
   if (badge) words.push(badge.note ? `${badge.label}, ${badge.note}` : badge.label);
   return words;
 }
@@ -166,7 +169,8 @@ export function typicalMiss(
  * What the points take in after the method's own summary, and what they don't, said in the popover so
  * nobody assumes either (§5.4). Until the week has been counted every line is a usual one, and the
  * betting line and the weather are still among the things it ignores. `statuses` is what a mark
- * beside a name means. The API that counts the week also keeps a Doubtful quarterback off the board.
+ * beside a name means. The API that counts the week also keeps a Doubtful quarterback off the board, and
+ * says when only Sleeper has one Out.
  */
 export function methodNotes(weekCounted: boolean): { counts: string | null; ignores: string; statuses: string } {
   const statuses =
@@ -177,7 +181,7 @@ export function methodNotes(weekCounted: boolean): { counts: string | null; igno
           "That average is his usual points. Once he has played three games, the week counts too: what the betting line expects his team to score, the weather, a first game back from an injury, and a teammate who is out.",
         ignores:
           "It doesn't look at how the opponent defends his position or at game script, and it knows only the injuries in the reports we read.",
-        statuses: `${statuses} A Doubtful quarterback isn't ranked. The healthy one behind him is.`,
+        statuses: `${statuses} A Doubtful quarterback isn't ranked. The healthy one behind him is. “Out on Sleeper” can be last week's news, so he stays ranked until his team's injury report is in.`,
       }
     : {
         counts: null,

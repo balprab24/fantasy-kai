@@ -66,7 +66,7 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
       {rows.length > 0 && (
         <ul>
           {rows.map(({ playerId, name, position, row, returning }) => {
-            const badge = row && availabilityBadge(row.availability.status);
+            const badge = row && availabilityBadge(row.availability.status, row.outOnSleeper);
             return (
               <li key={playerId} className="relative grid min-h-[47px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-seam py-2 hover:text-lit">
                 <span className="min-w-0">

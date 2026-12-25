@@ -206,7 +206,8 @@
           }
         ],
         "other": 0.0,
-        "starter": null
+        "starter": null,
+        "outOnSleeper": false
       },
       {
         "playerId": 3167,
@@ -345,7 +346,8 @@
           }
         ],
         "other": 0.0,
-        "starter": null
+        "starter": null,
+        "outOnSleeper": false
       }
     ],
     "page": 0,

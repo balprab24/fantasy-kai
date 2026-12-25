@@ -408,6 +408,11 @@ export interface ProjectionRow {
   rank: number | null;
   positionRank: number | null;
   usage: ProjectionUsage;
+  /**
+   * A quarterback Sleeper lists first and has Out, when nothing official rules him out. That can be left over from
+   * last week, so he is ranked until his team is on this week's injury report. An older API doesn't send it.
+   */
+  outOnSleeper?: boolean;
 }
 
 /**

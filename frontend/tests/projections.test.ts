@@ -78,6 +78,13 @@ describe("availabilityBadge", () => {
   it("answers every status the API can send", () => {
     for (const status of every) assert.doesNotThrow(() => availabilityBadge(status), status);
   });
+
+  it("names Sleeper when only Sleeper has him Out, in words at every width", () => {
+    const badge = { label: "Out on Sleeper", short: "O", tone: "alert", note: "not official yet" };
+    assert.deepEqual(availabilityBadge("AVAILABLE", true), badge);
+    assert.deepEqual(availabilityBadge("UNKNOWN", true), badge);
+    assert.equal(availabilityBadge("AVAILABLE", false), null);
+  });
 });
 
 describe("excludedLine", () => {
@@ -192,7 +199,8 @@ describe("what the method counts", () => {
     const marks = /^Questionable \(Q\) and Doubtful \(D\) players are projected as if they play\. In 2025, none of the 11 Doubtful players our backtest followed played\./;
     for (const counted of [false, true]) assert.match(methodNotes(counted).statuses, marks);
     assert.doesNotMatch(methodNotes(false).statuses, /quarterback/);
-    assert.match(methodNotes(true).statuses, / A Doubtful quarterback isn't ranked\. The healthy one behind him is\.$/);
+    assert.match(methodNotes(true).statuses, / A Doubtful quarterback isn't ranked\. The healthy one behind him is\. /);
+    assert.match(methodNotes(true).statuses, /\. “Out on Sleeper” can be last week's news, so he stays ranked until his team's injury report is in\.$/);
   });
 });
 
@@ -217,6 +225,7 @@ describe("a /week row's words", () => {
   it("reads the badge in words, the Doubtful qualifier included", () => {
     assert.deepEqual(weekRowWords({ ...row, status: "DOUBTFUL" }, "Sun 1:00 PM ET").at(-1), "Doubtful, if he plays");
     assert.deepEqual(weekRowWords({ ...row, status: "QUESTIONABLE" }, "Sun 1:00 PM ET").at(-1), "Questionable");
+    assert.deepEqual(weekRowWords({ ...row, outOnSleeper: true }, "Sun 1:00 PM ET").at(-1), "Out on Sleeper, not official yet");
   });
 
   it("ends a compact row's name with them, and leaves the season board's name as it was", () => {
