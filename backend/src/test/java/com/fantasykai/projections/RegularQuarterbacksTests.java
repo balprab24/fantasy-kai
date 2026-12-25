@@ -86,9 +86,9 @@ class RegularQuarterbacksTests {
         assertThat(RegularQuarterbacks.healthyAgain("McKee"::equals, "Payton", games)).contains("McKee");
     }
 
-    /** He is behind on the chart and hurt, or has left. Either way he is not one of the healthy men behind the first. */
+    /** He has a game status, or has left. Either way he is not one of the men it asks about. */
     @Test
-    void onlyAHealthyManBehindTheFirstCanBe() {
+    void onlyAManWithNoGameStatusBehindTheFirstCanBe() {
         List<PastGame<String>> games = games(4, game("McKee", "Hurts"), 4, game("Hurts"));
         assertThat(RegularQuarterbacks.healthyAgain("Payton"::equals, "McKee", games)).isEmpty();
     }
@@ -233,7 +233,7 @@ class RegularQuarterbacksTests {
         return games;
     }
 
-    /** With everybody but {@code first} healthy behind him. */
+    /** With everybody but {@code first} behind him with no game status. */
     private static String returning(String first, List<PastGame<String>> games) {
         return RegularQuarterbacks.healthyAgain(name -> !name.equals(first), first, games).orElse(null);
     }

@@ -93,6 +93,16 @@ class AvailabilityRulesTests {
         assertThat(AVAILABLE.ranked()).isTrue();
     }
 
+    /** Either feed's word is enough, and Questionable is one. Knowing nothing is not. */
+    @Test
+    void noGameStatusTakesSilenceFromBothFeeds() {
+        assertThat(AvailabilityStatus.values()).filteredOn(status -> AvailabilityRules.noGameStatus(status, null))
+                .containsExactlyInAnyOrder(AVAILABLE, UNKNOWN);
+        for (String sleeper : new String[] {"Questionable", "Doubtful", "Out", "IR"}) {
+            assertThat(AvailabilityRules.noGameStatus(AVAILABLE, sleeper)).as(sleeper).isFalse();
+        }
+    }
+
     /** Projected means rostered, available or not: Out and reserve players keep a raw line. */
     @Test
     void reserveAndActivePlayersAreProjectedOffRosterOnesAreNot() {

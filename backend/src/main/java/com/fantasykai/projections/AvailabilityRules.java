@@ -99,6 +99,17 @@ public final class AvailabilityRules {
     }
 
     /**
+     * Whether neither feed gives him a status: {@link #expectedToPlay}, and not Questionable either. A team's
+     * regular quarterback needs that to be ranked beside the one the chart has first
+     * ({@link StartingQuarterbacks}).
+     *
+     * @param sleeperInjury {@code player_day.injury_status}, or null for none
+     */
+    public static boolean noGameStatus(AvailabilityStatus status, String sleeperInjury) {
+        return sleeperInjury == null && status != AvailabilityStatus.QUESTIONABLE && expectedToPlay(status, null);
+    }
+
+    /**
      * Sleeper says he does not play. Every status it has but Questionable and Doubtful: a list he is
      * on, or Out. When it was said matters, and is the caller's to check: on a Monday "Out" is still
      * about last week's game.

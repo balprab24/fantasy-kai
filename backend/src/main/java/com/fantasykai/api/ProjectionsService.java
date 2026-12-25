@@ -67,8 +67,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>Availability is read at request time and decides only whether the board ranks a line
  * ({@link ProjectionRow#ranked()}); the line itself is kept whatever the status. "Availability
- * decides the board, never the raw line". So does the depth chart, for a healthy quarterback it has
- * somebody else starting ahead of ({@link StartingQuarterbacks#startingInsteadOf}).
+ * decides the board, never the raw line". So does the depth chart, for a quarterback it has somebody
+ * else starting ahead of ({@link StartingQuarterbacks#startingInsteadOf}).
  *
  * <p><strong>Which week, and what state.</strong> The week is the resolver's
  * ({@link CurrentTargetWeek}, decision D1(a) of {@code docs/projections-slice-5-plan.md}): the

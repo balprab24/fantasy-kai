@@ -1647,10 +1647,10 @@ class ProjectionApiTests {
 
     /**
      * Out last week, healthy now, and second on a chart Sleeper has not caught up. Both hold a place, and neither
-     * is a backup. The third man still is.
+     * is a backup. The third man still is. With any game status only the one the chart has first is ranked.
      */
     @Test
-    void theRegularQuarterbackHealthyAgainIsRankedWithTheOneTheChartHasFirst() {
+    void theRegularQuarterbackIsRankedWithTheOneTheChartHasFirstOnlyWithNoGameStatus() {
         long regular = player("Regular Quarterback", "QB", buf);
         long standIn = player("Stand-In Quarterback", "QB", buf);
         long third = player("Third Quarterback", "QB", buf);
@@ -1675,6 +1675,21 @@ class ProjectionApiTests {
         JsonNode page = getJson(rest, detailPath(regular, 1)).get("projection");
         assertThat(page.get("starter").isNull()).isTrue();
         assertThat(page.get("positionRank").asInt()).isEqualTo(1);
+
+        for (String status : List.of("Questionable", "Doubtful", "Out")) {
+            jdbc.update("DELETE FROM injury_report WHERE player_id = ?", regular);
+            injury(regular, buf, status);
+            boolean out = "Out".equals(status);
+            board = getJson(rest, BOARD + "?profileId=1&position=QB");
+            assertThat(ids(board)).as(status).containsExactly(standIn);
+            assertThat(rowOf(board, standIn).get("positionRank").asInt()).isEqualTo(1);
+            assertThat(board.get("excluded").get("backups").asInt()).as(status).isEqualTo(out ? 1 : 2);
+            assertThat(board.get("excluded").get("unavailable").asInt()).as(status).isEqualTo(out ? 1 : 0);
+            page = getJson(rest, detailPath(regular, 1)).get("projection");
+            assertThat(page.get("points").asDouble()).as("his line is kept").isEqualTo(12.0);
+            assertThat(page.get("rank").isNull()).as(status).isTrue();
+            assertThat(page.get("starter").isNull()).as("Out is why he is not ranked").isEqualTo(out);
+        }
     }
 
     // ------------------------------------------------------------------ shape

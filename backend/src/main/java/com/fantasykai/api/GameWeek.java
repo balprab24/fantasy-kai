@@ -34,8 +34,9 @@ public record GameWeek(int season, Integer week, List<Game> games) {
      * @param score    null until the game is over and the score is in
      * @param quarterback the healthy one highest on Sleeper's depth chart before the game; null when
      *                 the chart does not say. He can be one nobody has projected: a first start
-     * @param returningQuarterback the team's regular one, healthy again, while the chart still has
-     *                 {@code quarterback} above him. Either could play. Null for nobody, which is nearly always
+     * @param returningQuarterback the team's regular one, healthy again with no game status, while the chart
+     *                 still has {@code quarterback} above him. Either could play. Null for nobody, which is
+     *                 nearly always
      */
     public record Side(String team, BigDecimal expected, Integer score, Quarterback quarterback,
             Quarterback returningQuarterback) {}

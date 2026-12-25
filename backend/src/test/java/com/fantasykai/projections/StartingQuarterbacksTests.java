@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Which quarterback a team is shown with, against a real database. The cases are week 16 of 2026's. */
@@ -83,12 +84,15 @@ class StartingQuarterbacksTests {
         assertThat(philadelphia()).isNull();
     }
 
-    /** One day at a time: he was first yesterday, and is off today's chart. */
+    /** One day at a time: he was first yesterday, and today Sleeper does not have him, or has him off its chart. */
     @Test
     void onlyTheNewestDayCounts() {
         chart(WEDNESDAY, null, null, null);
-        db.charted(hurts, THURSDAY, null, null);
         db.charted(mckee, THURSDAY, 2, null);
+        assertThat(philadelphia()).isEqualTo(mckee);
+        assertThat(insteadOf()).containsOnlyKeys(hurts, payton);
+
+        db.charted(hurts, THURSDAY, null, null);
         assertThat(philadelphia()).isEqualTo(mckee);
     }
 
@@ -160,20 +164,36 @@ class StartingQuarterbacksTests {
                 .doesNotContainKey(stroud);
     }
 
-    /** Drake Maye on 2026-12-24: out, and third, behind the man starting for him. Puka Nacua was off his chart. */
+    /**
+     * Drake Maye on 2026-12-24: out, and third, behind the man starting for him. Puka Nacua was off his chart. The
+     * official report can be days behind Sleeper, and until it says Out, going by that would rank him as well.
+     */
     @ParameterizedTest
-    @ValueSource(strings = {"3", "NULL"})
-    void aHurtStarterSleeperHasMovedDownIsNotABackup(String place) {
-        chart(THURSDAY, "Out", null, null);
-        db.jdbc.update("UPDATE player_day SET depth_chart_order = " + place + " WHERE player_id = ?", hurts);
-        assertThat(insteadOf()).containsOnly(Map.entry(payton, new Quarterback(mckee, "Tanner McKee")));
+    @CsvSource(value = {"3, Out", "null, Out", "3, Doubtful", "3, Questionable"}, nullValues = "null")
+    void aHurtStarterSleeperHasMovedDownIsNotRankedBesideHisStandIn(Integer place, String injury) {
+        db.charted(hurts, THURSDAY, place, injury);
+        db.charted(mckee, THURSDAY, 2, null);
+        db.charted(payton, THURSDAY, 4, null);
+        Quarterback standIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(insteadOf()).containsOnly(Map.entry(hurts, standIn), Map.entry(payton, standIn));
     }
 
-    /** Doubtful on the official report alone. It says so beside his name, and he may yet start. */
+    /** Payton never started. Being Doubtful is no reason to rank him when the healthy man above him is not. */
     @Test
-    void aDoubtfulStarterAndTheManBehindHimAreBothLeftAlone() {
-        db.injury(2026, 16, hurts, phi, "Doubtful");
+    void norIsAHurtBackup() {
+        db.injury(2026, 16, payton, phi, "Doubtful");
         chart(THURSDAY, null, null, null);
+        assertThat(insteadOf()).containsOnlyKeys(mckee, payton);
+    }
+
+    /** Doubtful on the official report, and Sleeper still has him first or level. It says so beside his name. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void aDoubtfulStarterSleeperHasNotMovedDownIsLeftAlone(int place) {
+        db.injury(2026, 16, hurts, phi, "Doubtful");
+        db.charted(hurts, THURSDAY, 1, null);
+        db.charted(mckee, THURSDAY, place, null);
+        db.charted(payton, THURSDAY, 4, null);
         assertThat(insteadOf()).containsOnly(Map.entry(payton, new Quarterback(mckee, "Tanner McKee")));
     }
 
@@ -190,11 +210,13 @@ class StartingQuarterbacksTests {
 
     /**
      * As Drake Maye will be: out four games, healthy, and third on a chart that still has his stand-in first. Both
-     * count until Sleeper moves him, and the man between them is still a backup.
+     * count until Sleeper moves him, and the man between them is still a backup. He is on the week's injury report,
+     * with no game status, as anybody is who missed a practice.
      */
     @Test
     void theRegularStarterCountsAsWellUntilTheChartPutsHimBackOnTop() {
         mckeeHasStartedSinceHurtsWas("RES");
+        db.injury(2026, 16, hurts, phi, null);
         db.charted(hurts, WEDNESDAY, 3, null);
         db.charted(mckee, WEDNESDAY, 1, null);
         db.charted(payton, WEDNESDAY, 2, null);
@@ -221,19 +243,23 @@ class StartingQuarterbacksTests {
         assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isEqualTo(new Quarterback(hurts, "Jalen Hurts"));
     }
 
-    /** By either feed. He is not ranked for being hurt, so nobody is said to start instead of him. */
-    @Test
-    void whileHeIsStillHurtHeDoesNotCount() {
+    /**
+     * By either feed, and Questionable is enough. The one the chart has first is the only one ranked, and who that is
+     * is said on his line, unless the official report has him Out: then that is why he is not ranked.
+     */
+    @ParameterizedTest
+    @CsvSource(value = {"Questionable, null", "null, Questionable", "Doubtful, null", "null, Doubtful", "Out, null",
+            "null, Out", "null, IR"}, nullValues = "null")
+    void withAGameStatusOnlyTheOneTheChartHasFirstCounts(String report, String sleeper) {
         mckeeHasStartedSinceHurtsWas("RES");
-        db.charted(hurts, WEDNESDAY, 2, "Out");
-        db.charted(mckee, WEDNESDAY, 1, null);
-        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isNull();
-
-        db.charted(hurts, THURSDAY, 2, null);
+        db.injury(2026, 16, hurts, phi, report);
+        db.charted(hurts, THURSDAY, 2, sleeper);
         db.charted(mckee, THURSDAY, 1, null);
-        db.injury(2026, 16, hurts, phi, "Out");
-        assertThat(starting.forWeek(2026, 16).get("PHI").returning()).isNull();
-        assertThat(insteadOf()).containsOnlyKeys(payton);
+
+        Quarterback stoodIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(starting.forWeek(2026, 16)).containsOnly(Map.entry("PHI", new Starters(stoodIn, null)));
+        assertThat(insteadOf()).isEqualTo("Out".equals(report) ? Map.of(payton, stoodIn)
+                : Map.of(hurts, stoodIn, payton, stoodIn));
     }
 
     /** The same games without an injury: he was benched, and the chart is right. */

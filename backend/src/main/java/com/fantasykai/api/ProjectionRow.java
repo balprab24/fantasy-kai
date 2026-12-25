@@ -39,9 +39,11 @@ import java.util.List;
  * @param other       what the rounding left over: {@code usual}, the reasons and this add up to
  *                    {@code points} exactly, to two decimals. A screen that shows fewer has its own
  *                    leftover to show
- * @param starter     who the depth chart has starting instead of him, for a healthy quarterback it does
- *                    not. He is not ranked then. Null for everybody else, and for a team's regular
- *                    quarterback who is healthy again: he is ranked beside the one the chart has first
+ * @param starter     who the depth chart has starting instead of him, for a quarterback listed below that
+ *                    man or not at all. He is not ranked then. Null for everybody else: for one who is Out
+ *                    or on a reserve list, which is why he is not ranked, and for a team's regular
+ *                    quarterback who is healthy again with no game status, who is ranked beside the one the
+ *                    chart has first
  * @param rawPoints   the unrounded total the board sorts on; never serialized
  * @param dataThrough the newest game this line was built from; never serialized on a row, only
  *                    summarised on the board's envelope

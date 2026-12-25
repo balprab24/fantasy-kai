@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 /**
  * Whether a team's regular quarterback is healthy again while the depth chart still has somebody else first.
  * Sleeper moves a starter down its chart, or off it, once he is ruled out, and nobody has measured how soon it
- * moves him back. {@link StartingQuarterbacks} ranks them both until it does.
+ * moves him back. {@link StartingQuarterbacks} ranks them both until it does, if he has no game status.
  *
  * <p>The backtest asks {@link #healthyAgain} too, so who it counts is who the site ranks. Why the rule is this
  * one, and how often it was right from 2015 to 2025, is in {@code docs/perf/week-signals.md}.
@@ -93,7 +93,8 @@ public class RegularQuarterbacks {
      * starter who was benched is nobody's regular quarterback, however many he started. If two men fit, it is the
      * one who has thrown the most in a newer game.
      *
-     * @param behind      whether a quarterback is healthy, on the team, and not {@code first}
+     * @param behind      whether a quarterback is on the team with no game status
+     *                    ({@link AvailabilityRules#noGameStatus}), and not {@code first}
      * @param newestFirst the team's last {@link WeekSignals#REGULAR_FROM_GAMES}
      */
     public static <T> Optional<T> healthyAgain(Predicate<T> behind, T first, List<PastGame<T>> newestFirst) {

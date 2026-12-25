@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Sleeper moves a starter down its chart once he is ruled out. When a team's regular quarterback is healthy
  * again and still below the man who filled in, either could play, so both count until the chart puts him back
- * on top ({@link RegularQuarterbacks#healthyAgain}).
+ * on top ({@link RegularQuarterbacks#healthyAgain}). That takes no game status in either feed. With one, even
+ * Questionable, only the man the chart has first counts.
  *
  * <p>The chart is the newest day read <strong>before the game kicked off</strong>, so a starter hurt
  * during the game is still who started it, and at most a week old: an older one is no news about this
@@ -40,16 +41,22 @@ public class StartingQuarterbacks {
      * Who could play for a team.
      *
      * @param first     the healthy one highest on the chart
-     * @param returning its regular quarterback, healthy again, while the chart still has {@code first} above him;
-     *                  null for nobody
+     * @param returning its regular quarterback, healthy again with no game status, while the chart still has
+     *                  {@code first} above him; null for nobody
      */
     public record Starters(Quarterback first, Quarterback returning) {}
 
     /** @param seenOn null for one Sleeper has said nothing about all week, and then so is the rest */
     private record Charted(int teamId, String team, LocalDate seenOn, Integer order, String injury,
-            Quarterback player) {}
+            Quarterback player) {
 
-    /** @param backups healthy, and neither of the starters */
+        /** The same man on a day Sleeper did not have him: it has said nothing about him. */
+        Charted unseen() {
+            return new Charted(teamId, team, null, null, null, player);
+        }
+    }
+
+    /** @param backups everybody the chart keeps off the board */
     private record Chart(String team, Starters starters, List<Quarterback> backups) {}
 
     /** Driven by the ~100 rostered quarterbacks, so it reads player_day by its key however long that gets. */
@@ -88,10 +95,12 @@ public class StartingQuarterbacks {
     }
 
     /**
-     * By player: who starts instead of him, for every healthy quarterback who is not expected to.
+     * By player: who starts instead of him, for every quarterback below that man on the chart or off it. Hurt or
+     * not, because a starter Sleeper has moved down is not ranked beside his stand-in until he has no game status.
      *
-     * <p>A hurt one is left out. Sleeper moves a starter down its chart, or off it, once he is ruled out, so
-     * where he stands does not make him a backup. How he is listed decides about him, as it does for anybody.
+     * <p>Two kinds are not in it, and how they are listed decides about them, as it does for anybody. One is Out or
+     * on a reserve list in the official report, which is why he is not ranked. The other is hurt and still above
+     * the man who starts: Doubtful, say, before Sleeper has ruled him out.
      *
      * @param roster {@link AvailabilityService#roster} for {@code week}, already read
      * @param known  {@link AvailabilityService#forWeek(SeasonWeek, Map)} for the same
@@ -133,16 +142,17 @@ public class StartingQuarterbacks {
             List<PastGame<Long>> lastGames) {
         LocalDate newest = rows.stream().map(Charted::seenOn).filter(Objects::nonNull).max(LocalDate::compareTo)
                 .orElse(null);
-        Map<Long, Charted> day = rows.stream().filter(row -> row.seenOn() != null && row.seenOn().equals(newest))
-                .collect(Collectors.toMap(row -> row.player().playerId(), row -> row));
-        // By both feeds. Sleeper has said nothing against one it did not have that day.
-        Map<Long, Quarterback> healthy = rows.stream().map(Charted::player).distinct()
-                .filter(quarterback -> AvailabilityRules.expectedToPlay(known.get(quarterback.playerId()).status(),
-                        day.containsKey(quarterback.playerId()) ? day.get(quarterback.playerId()).injury() : null))
-                .collect(Collectors.toMap(Quarterback::playerId, quarterback -> quarterback));
-
+        Map<Long, Charted> day = new HashMap<>();
+        for (Charted row : rows) {
+            if (newest != null && newest.equals(row.seenOn())) {
+                day.put(row.player().playerId(), row);
+            } else {
+                day.putIfAbsent(row.player().playerId(), row.unseen());
+            }
+        }
         Map<Integer, List<Quarterback>> byOrder = day.values().stream()
-                .filter(row -> row.order() != null && healthy.containsKey(row.player().playerId()))
+                .filter(row -> row.order() != null && AvailabilityRules.expectedToPlay(
+                        known.get(row.player().playerId()).status(), row.injury()))
                 .collect(Collectors.groupingBy(Charted::order, TreeMap::new,
                         Collectors.mapping(Charted::player, Collectors.toList())));
         List<Quarterback> top = byOrder.isEmpty() ? List.of() : byOrder.values().iterator().next();
@@ -150,10 +160,16 @@ public class StartingQuarterbacks {
             return Optional.empty();
         }
         Quarterback first = top.getFirst();
-        Quarterback returning = RegularQuarterbacks.healthyAgain(
-                id -> id != first.playerId() && healthy.containsKey(id), first.playerId(), lastGames)
-                .map(healthy::get).orElse(null);
-        return Optional.of(new Chart(rows.getFirst().team(), new Starters(first, returning), healthy.values().stream()
-                .filter(quarterback -> !quarterback.equals(first) && !quarterback.equals(returning)).toList()));
+        int place = day.get(first.playerId()).order();
+        Map<Long, Charted> behind = day.values().stream()
+                .filter(row -> row.order() == null || row.order() > place)
+                .collect(Collectors.toMap(row -> row.player().playerId(), row -> row));
+        Quarterback returning = RegularQuarterbacks.healthyAgain(id -> behind.containsKey(id)
+                        && AvailabilityRules.noGameStatus(known.get(id).status(), behind.get(id).injury()),
+                first.playerId(), lastGames).map(id -> behind.get(id).player()).orElse(null);
+        return Optional.of(new Chart(rows.getFirst().team(), new Starters(first, returning),
+                behind.values().stream().map(Charted::player)
+                        .filter(quarterback -> !quarterback.equals(returning)
+                                && known.get(quarterback.playerId()).ranked()).toList()));
     }
 }

@@ -171,6 +171,10 @@ class GameWeekTests {
         assertThat(only(16).away().quarterback()).isEqualTo(new Quarterback(mills, "Davis Mills"));
         assertThat(only(16).away().returningQuarterback()).isEqualTo(new Quarterback(stroud, "C.J. Stroud"));
         assertThat(only(16).home().returningQuarterback()).isNull();
+
+        db.injury(2026, 16, stroud, hou, "Questionable");
+        assertThat(only(16).away().quarterback()).isEqualTo(new Quarterback(mills, "Davis Mills"));
+        assertThat(only(16).away().returningQuarterback()).as("with a game status, only the one it has first").isNull();
     }
 
     /** The regular season's week is the one the projections are on; then the playoffs, then none. */

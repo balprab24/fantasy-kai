@@ -211,9 +211,9 @@ final class SignalData {
     }
 
     /**
-     * The healthy quarterback highest on the chart, or the regular one who is healthy again, as
-     * {@code StartingQuarterbacks} picks them. When two are level or there is no chart it names nobody, and then
-     * the site ranks them all.
+     * The healthy quarterback highest on the chart, or the regular one who is healthy again with no game status,
+     * as {@code StartingQuarterbacks} picks them. When two are level or there is no chart it names nobody, and
+     * then the site ranks them all.
      */
     private boolean expectedToStart(String player, String team, When when) {
         Map<String, Integer> chart = new HashMap<>(injuries.charts
@@ -223,8 +223,9 @@ final class SignalData {
         List<String> top = chart.keySet().stream().filter(qb -> Objects.equals(chart.get(qb), first)).toList();
         return top.size() != 1 || top.getFirst().equals(player)
                 || healthyAgain && RegularQuarterbacks.healthyAgain(
-                        qb -> !qb.equals(top.getFirst()) && healthy(qb, team, when), top.getFirst(),
-                        lastGames(team, when)).filter(player::equals).isPresent();
+                        qb -> !qb.equals(top.getFirst()) && healthy(qb, team, when)
+                                && AvailabilityRules.noGameStatus(status(qb, team, when), null),
+                        top.getFirst(), lastGames(team, when)).filter(player::equals).isPresent();
     }
 
     private boolean healthy(String player, String team, When when) {
