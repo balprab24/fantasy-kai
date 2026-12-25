@@ -276,7 +276,10 @@ Per the working agreement: report design gaps you are *not* fixing.
   positional-constant workaround is not built. The measurement is still owed here:
   [`kai/findings.md`](kai/findings.md) puts a defense's season average at .10 for predicting next
   week's points and its model at .29, but outside this repo's backtest harness, and P9 refits it in
-  the harness.
+  the harness. **Measured 2026-12-25:** its recent points .12 and
+  the model .28 on 2018–2025, .09 and .29 on 2026. P9 then missed its
+  bar and nothing was built, so K and DST are still listed in the lineup and left empty
+  ([`perf/streamers.md`](perf/streamers.md)).
 - **`ScoringPosition` is a 4-constant whitelist** (QB/RB/WR/TE). League import introduces
   FLEX/SUPERFLEX/K/DST slot types that it cannot currently express.
 - **ESPN player mapping is already solved and nobody noticed.** `PlayerIngestor` packs `espn` into
@@ -352,7 +355,7 @@ of injuries, lines and forecasts not saved cannot be got back.
 | **P6** | Injuries page | The first new page, on `GET /api/v1/injuries`: odds now and after each kind of practice, practice by day, the next man up, and our note with the official report's link | January 2027 |
 | **P7** | Lines, weather and roles in every projection | `V16`: `player_week_signal` — one multiplier on the stat line per player, week and signal (line, weather, back, teammate), with the inputs behind it, never points. A signal's points are the score after it minus the score before it, in a fixed order, so the parts add up under every ruleset. Refit 2015–2024, choose on 2025, test once on 2026, against a bar committed first: no position worse, and players a signal touches at least 2% better. The depth chart keeps a healthy backup quarterback off the board. A missing line or forecast skips its signal and says so | February–March 2027 |
 | **P8** | Games, Rankings and Player pages | `GET /api/v1/games` (each team's expected score, the line, the latest forecast, the players who change most) and the Games page with the stadium map; Rankings and Player in the new look, keeping every scoring profile, filter, URL parameter and the player overlay. Three PRs | February–March 2027. **The endpoint is built early (2026-12-24)**, without the players who change most, who wait for P7 |
-| **P9** | Kickers and defenses | `V17`: kicker and defense stats and projection tables, backfilled 2015–2026 from nflverse; `player_game_stats` untouched. Raw stats projected and scored on read under each league's Sleeper settings, or Sleeper's defaults; points allowed taken as a spread around the opponent's expected score, so any tier table works. A season-by-season backtest from 2018 against a bar committed first. A real slot in `LineupOptimizer`. `GET /api/v1/streamers` and its page. Reverses §9 | February–March 2027 |
+| **P9** | Kickers and defenses | `V17`: kicker and defense stats and projection tables, backfilled 2015–2026 from nflverse; `player_game_stats` untouched. Raw stats projected and scored on read under each league's Sleeper settings, or Sleeper's defaults; points allowed taken as a spread around the opponent's expected score, so any tier table works. A season-by-season backtest from 2018 against a bar committed first. A real slot in `LineupOptimizer`. `GET /api/v1/streamers` and its page. Reverses §9. **Missed its bar on 2026 and stopped (2026-12-25):** the best undrafted defense averaged 10.0 a week from 2018 to 2025 against a bar of 8.5, then trailed the drafted ones by 1.47 in 2026, where it had to lead by 1.0. None of this row is built except the backtest ([`perf/streamers.md`](perf/streamers.md)) | ⛔ **stopped 2026-12-25**, owner to decide what is next |
 | **P10** | Rookies | `V18`: `player_draft` and `report_link`. Open work computed on read. Starter odds by draft slot and the week-by-week curve, frozen as versioned JSON. `GET /api/v1/rookies` and its page. Next year's class from CollegeFootballData, labelled a list, not a ranking. No college-stats model (§9) | before the draft, April 29, 2027 |
 | **P11** | Moves, waivers and This week | For a member's league: the best lineup, then the free player, kicker or defense that adds the most, then the next with the first one added, until a move adds under a point — each with who he replaces, both numbers and the reasons. `GET /leagues/{id}/moves` and `/waivers`; the This week and Waivers pages. Three PRs | May–July 2027 |
 | **P12** | Trades | `POST /api/v1/leagues/{id}/trades/evaluate`: both teams' best lineups solved before and after for every remaining week, the change per week and on average for both sides (§7, 2026-12-23), and up to four trades that help both, the search capped from a measurement on the server. The Trades page, with the trade in the URL. Never a value beside a single player | May–July 2027 |
@@ -401,7 +404,8 @@ by number still point at something written down:
   A second copy of 2020–2026 kicks can disagree with the first after a stat correction. P9 should
   say why it needs new tables (the 2015–2019 backfill may be the reason) or read the existing
   columns. **Decided 2026-12-23 (owner): reuse the kicking and defense stats already stored, and
-  add only what is missing.**
+  add only what is missing.** What is missing is listed in
+  [`perf/streamers.md`](perf/streamers.md), measured 2026-12-25; no table was added, because P9 missed its bar.
 - **"The reasons always add up" and "one decimal" ([`DESIGN.md`](../DESIGN.md)) conflict on screen.**
   Rounded one at a time, the parts can miss the rounded total. In
   [`kai/design/source/Injuries.html`](kai/design/source/Injuries.html) 3 of 19 rows miss by 0.1 to

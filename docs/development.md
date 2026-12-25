@@ -78,6 +78,10 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
+# Roadmap P9 kickers and defenses. No database. 2026 missed the bar, so nothing here is in the app:
+# docs/perf/streamers.md.
+./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)

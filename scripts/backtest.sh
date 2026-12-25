@@ -93,7 +93,7 @@ fi
 if [[ "$stage" == streamers-validate ]]; then
     frozen="backend/src/test/resources/projection/streamers-choices.json"
 elif [[ "$stage" == streamers-test ]]; then
-    frozen="backend/src/main/resources/streamers/streamers-v1.json"
+    frozen="backend/src/test/resources/projection/streamers-v1.json"
 fi
 frozen_commit=""
 if [[ "$stage" == streamers-validate || ( "$stage" != validate && "$stage" != *-validate && "$stage" != *-choose ) ]]; then

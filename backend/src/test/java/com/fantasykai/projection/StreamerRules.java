@@ -1,6 +1,6 @@
-package com.fantasykai.scoring;
+package com.fantasykai.projection;
 
-import static com.fantasykai.scoring.StreamerStat.*;
+import static com.fantasykai.projection.StreamerStat.*;
 
 import java.util.List;
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.Map;
  *
  * @param rates by {@link StreamerStat#ordinal()}
  */
-public record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier> yardsAllowed) {
+record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier> yardsAllowed) {
 
     /** {@code points} for allowing at most {@code upTo}, and more than the tier before it. */
     public record Tier(int upTo, double points) {}

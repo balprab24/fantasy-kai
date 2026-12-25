@@ -1,10 +1,7 @@
 package com.fantasykai.projection;
 
-import static com.fantasykai.scoring.StreamerStat.*;
+import static com.fantasykai.projection.StreamerStat.*;
 
-import com.fantasykai.scoring.StreamerRules;
-import com.fantasykai.scoring.StreamerStat;
-import com.fantasykai.streamers.StreamerModel;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;

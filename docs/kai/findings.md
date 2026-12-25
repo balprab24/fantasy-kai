@@ -92,6 +92,8 @@ The gain in the first row is 1.5 points a week, give or take 1.1. Ahead in 9 of 
 
 How well each predicts next week's points: season average .10, the model .29. Nearly all of the model is how many points the opponent should score. Inputs: opponent's expected points, spread, home, sacks and interceptions the opponent gives up, opponent passing efficiency, and the defense's own sacks, interceptions and points.
 
+**Refitted in the repo's harness on December 25, 2026, this did not hold:** 10.0 against 8.1 from 2018 to 2025, then 6.3 against 7.8 in 2026. See [`../perf/streamers.md`](../perf/streamers.md).
+
 ## Kickers
 
 9.4 against 8.2 for drafted kickers from 2018 to 2025. In 2026: 9.9 against 9.4, and the drafted ones won 9 of 15 weeks. Show the list and call it a coin flip. Inputs: his team's expected points, total, indoors, wind, home, recent field goal tries and points.

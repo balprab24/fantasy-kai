@@ -1,12 +1,9 @@
 package com.fantasykai.projection;
 
-import static com.fantasykai.scoring.StreamerStat.*;
+import static com.fantasykai.projection.StreamerStat.*;
 
 import com.fantasykai.projection.StreamerData.Row;
-import com.fantasykai.scoring.StreamerRules;
-import com.fantasykai.scoring.StreamerStat;
-import com.fantasykai.streamers.StreamerModel;
-import com.fantasykai.streamers.StreamerModel.Fit;
+import com.fantasykai.projection.StreamerModel.Fit;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,6 +31,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>choose reads nothing after 2017 and writes the two settings. validate projects each season from 2018 to 2025
  * from the seasons before it, and writes the model only if the first line of the bar is met. test reads 2026 with
  * that model. {@code backtest.sh} refuses each until the file before it is committed.
+ *
+ * <p>2026 missed the second line, so none of this is in the application.
  */
 final class StreamerBacktest {
 
@@ -49,7 +48,7 @@ final class StreamerBacktest {
     private static final String ID = "streamers-v1";
     private static final StreamerRules DEFAULT = StreamerRules.SLEEPER_DEFAULT;
     private static final Path CHOICES = Path.of("src", "test", "resources", "projection", "streamers-choices.json");
-    static final Path MODEL = Path.of("src", "main", "resources", "streamers", ID + ".json");
+    static final Path MODEL = Path.of("src", "test", "resources", "projection", ID + ".json");
 
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
             .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();

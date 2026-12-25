@@ -1,14 +1,10 @@
-package com.fantasykai.scoring;
+package com.fantasykai.projection;
 
 /**
- * Every kicking and team-defense stat a league can score: {@link StatKey}'s job for the two positions
- * a player's stat line does not cover.
- *
- * <p>Separate from {@code StatKey} because that enum is three things at once -- the v1 ruleset allowlist, the
- * width of a player's line, and columns of {@code player_game_stats} -- and a defense is a team, with points
- * allowed that no per-stat rate can score. This is the only place these stats are named.
+ * Every kicking and team-defense stat a league can score, for {@link StreamerBacktest}. Research only: the
+ * application scores neither, and {@code StatKey} is still the only place a stat it can score is named.
  */
-public enum StreamerStat {
+enum StreamerStat {
     FG_MADE_0_19, FG_MADE_20_29, FG_MADE_30_39, FG_MADE_40_49, FG_MADE_50_59, FG_MADE_60_PLUS,
     // A blocked kick is a miss, as Sleeper counts it.
     FG_MISSED_0_19, FG_MISSED_20_29, FG_MISSED_30_39, FG_MISSED_40_49, FG_MISSED_50_59, FG_MISSED_60_PLUS,

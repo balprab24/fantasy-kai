@@ -1,8 +1,7 @@
-package com.fantasykai.streamers;
+package com.fantasykai.projection;
 
-import static com.fantasykai.scoring.StreamerStat.*;
+import static com.fantasykai.projection.StreamerStat.*;
 
-import com.fantasykai.scoring.StreamerStat;
 import java.util.List;
 import java.util.Map;
 
@@ -23,7 +22,7 @@ import java.util.Map;
  * @param patMade       the share of extra points made
  * @param yards         yards of made field goals for each try, and the part past 30
  */
-public record StreamerModel(String id, List<Integer> seasons, double halfLife, double penalty,
+record StreamerModel(String id, List<Integer> seasons, double halfLife, double penalty,
         Map<StreamerStat, Fit> defense, double tdPerTakeaway, Map<StreamerStat, Double> average,
         double[] pointsMisses, double[] yardsMisses, Fit tries, Fit pats, double[] made, double[] missed,
         double patMade, double[] yards) {
