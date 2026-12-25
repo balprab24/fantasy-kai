@@ -82,6 +82,14 @@ public final class Backtest {
             InjuryBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
         }
+        if ("signals-validate".equals(stage)) {
+            SignalBacktest.validate(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
+        if ("signals-test".equals(stage)) {
+            SignalBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
+            return;
+        }
         try (Connection connection = DriverManager.getConnection(
                 env("DB_URL"), env("DB_USERNAME"), env("DB_PASSWORD"))) {
             if (stage.startsWith("v2-")) {

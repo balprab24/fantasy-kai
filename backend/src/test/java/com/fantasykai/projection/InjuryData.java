@@ -11,6 +11,7 @@ import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +32,7 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.zip.GZIPInputStream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -91,22 +93,44 @@ final class InjuryData {
     /** The healthy player behind a starter who sat. Usual points for both, and what the next man scored. */
     record NextManCase(int season, String position, double usual, double starterUsual, double points) {}
 
+    record Rostered(String team, String status) {
+
+        /** INA is written on game day; on the 53 is all anyone knew before it. */
+        boolean active() {
+            return "ACT".equals(status) || "INA".equals(status);
+        }
+    }
+
+    /** A starter, whether or not he then played, and the healthy player behind him. */
+    record Behind(InjuryCase starter, String player) {}
+
     /** A game by a player with {@link #MIN_USUAL} usual points who was on no report that week. */
     record HealthyGame(int season, double usual, double points) {}
 
     final List<String> files = new ArrayList<>();
     final List<InjuryCase> cases = new ArrayList<>();
     final List<NextManCase> nextMen = new ArrayList<>();
+    final List<Behind> behind = new ArrayList<>();
     final List<HealthyGame> healthy = new ArrayList<>();
     /** Cases left out because the report does not say what he did in practice. */
     int noPractice;
 
     private final ResolvedRuleset halfPpr = UncertaintyFit.ruleset("Half PPR");
-    private final Map<TeamWeek, LocalDate> games = new HashMap<>();
+    final Map<TeamWeek, LocalDate> games = new HashMap<>();
     private final Map<Integer, Integer> lastFinishedWeek = new HashMap<>();
-    private final Map<String, NavigableMap<When, Double>> played = new HashMap<>();
-    private final Map<String, String> positions = new HashMap<>();
+    /** By player: Half PPR points in every game he played. */
+    final Map<String, NavigableMap<When, Double>> played = new HashMap<>();
+    final Map<String, String> positions = new HashMap<>();
     private final Map<String, String> gsisByPfr = new HashMap<>();
+    /** Which team he played each of those games for. */
+    final Map<PlayerWeek, String> teams = new HashMap<>();
+    /** Who threw for each team, and how many times. */
+    final Map<TeamWeek, Map<String, Double>> passes = new HashMap<>();
+    /** What the week's report said of him. */
+    final Map<PlayerWeek, AvailabilityStatus> reports = new HashMap<>();
+    final Map<PlayerWeek, Rostered> rosters = new HashMap<>();
+    /** team-week -> position -> player -> order, 1 for a starter. */
+    final Map<TeamWeek, Map<String, Map<String, Integer>>> charts = new HashMap<>();
     private final Set<TeamWeek> withSnaps = new HashSet<>();
 
     /** Every case from {@code from} to {@code to}. Usual points count games from {@code history} on. */
@@ -159,7 +183,7 @@ final class InjuryData {
 
     private void readStats(Path file) throws IOException {
         Set<String> required = new HashSet<>(COLUMNS.values());
-        required.addAll(Set.of("player_id", "season", "week", "season_type"));
+        required.addAll(Set.of("player_id", "season", "week", "season_type", "team", "attempts"));
         each(file, required, r -> {
             if (!"REG".equals(r.get("season_type")) || r.get("player_id").isBlank()) {
                 return;
@@ -171,8 +195,15 @@ final class InjuryData {
             });
             // Half PPR has no position override, so which position it is scored under changes nothing.
             double points = ScoringEngine.score(new StatLine("RB", stats), halfPpr);
-            played.computeIfAbsent(r.get("player_id"), p -> new TreeMap<>())
-                    .put(new When(Integer.parseInt(r.get("season")), Integer.parseInt(r.get("week"))), points);
+            String player = r.get("player_id");
+            int season = Integer.parseInt(r.get("season"));
+            int week = Integer.parseInt(r.get("week"));
+            played.computeIfAbsent(player, p -> new TreeMap<>()).put(new When(season, week), points);
+            teams.put(new PlayerWeek(player, season, week), r.get("team"));
+            if (NflverseExtras.number(r.get("attempts")) > 0) {
+                passes.computeIfAbsent(new TeamWeek(season, week, r.get("team")), t -> new HashMap<>())
+                        .put(player, NflverseExtras.number(r.get("attempts")));
+            }
         });
     }
 
@@ -189,12 +220,13 @@ final class InjuryData {
             if (player != null && NflverseExtras.SKILL.contains(r.get("position"))
                     && NflverseExtras.number(r.get("offense_snaps")) > 0) {
                 played.computeIfAbsent(player, p -> new TreeMap<>()).putIfAbsent(new When(season, week), 0.0);
+                teams.putIfAbsent(new PlayerWeek(player, season, week), r.get("team"));
             }
         });
     }
 
     /** Null with fewer than three games before {@code when}. */
-    private Double usual(String player, When when) {
+    Double usual(String player, When when) {
         NavigableMap<When, Double> before = played.getOrDefault(player, new TreeMap<>()).headMap(when, false);
         if (before.size() < MIN_GAMES) {
             return null;
@@ -216,7 +248,7 @@ final class InjuryData {
 
     private void build(Path cache, int season) throws IOException {
         record Report(String player, int week, String team, String practice, String injury, String status) {}
-        List<Report> reports = new ArrayList<>();
+        List<Report> listed = new ArrayList<>();
         Set<TeamWeek> posted = new HashSet<>();
         each(cache.resolve("injuries_" + season + ".csv"), Set.of("game_type", "team", "week", "gsis_id",
                 "report_status", "report_primary_injury", "practice_primary_injury", "practice_status"), r -> {
@@ -226,25 +258,22 @@ final class InjuryData {
             int week = Integer.parseInt(r.get("week"));
             String injury = r.get("practice_primary_injury").isBlank() ? r.get("report_primary_injury")
                     : r.get("practice_primary_injury");
-            reports.add(new Report(r.get("gsis_id"), week, r.get("team"), r.get("practice_status"), injury,
+            listed.add(new Report(r.get("gsis_id"), week, r.get("team"), r.get("practice_status"), injury,
                     r.get("report_status")));
             if (AvailabilityRules.knownReportStatus(r.get("report_status"))) {
                 posted.add(new TeamWeek(season, week, r.get("team")));
             }
         });
 
-        Set<PlayerWeek> reported = new HashSet<>();
-        Map<PlayerWeek, AvailabilityStatus> statuses = new HashMap<>();
-        for (Report r : reports) {
+        for (Report r : listed) {
             PlayerWeek key = new PlayerWeek(r.player(), season, r.week());
             // Listed twice in a week (2024 had two): the more restrictive, as the ingest keeps.
             AvailabilityStatus status = AvailabilityRules.classify("ACT", r.status());
-            AvailabilityStatus earlier = statuses.get(key);
+            AvailabilityStatus earlier = reports.get(key);
             if (earlier != null && earlier.compareTo(status) >= 0) {
                 continue;
             }
-            statuses.put(key, status);
-            reported.add(key);
+            reports.put(key, status);
             TeamWeek game = new TeamWeek(season, r.week(), r.team());
             String position = positions.get(r.player());
             When when = new When(season, r.week());
@@ -267,29 +296,29 @@ final class InjuryData {
             cases.add(new InjuryCase(r.player(), season, r.week(), r.team(), position, usual, practice,
                     BodyPart.of(r.injury()), status, posted.contains(game), points(r.player(), when)));
         }
-        nextMen(cache, season, statuses);
-        healthyGames(season, reported);
+        nextMen(cache, season);
+        healthyGames(season);
     }
 
     /**
-     * For every case who sat: the man production would name. The lowest order below his at his
-     * position, healthy by the week's report and on the active roster, and the most usual points when
-     * two share an order. Counted when that man played.
+     * For every case: the man production would name. The lowest order below his at his position, healthy
+     * by the week's report and on the active roster, and the most usual points when two share an order.
+     * Counted when the starter sat and that man played.
      */
-    private void nextMen(Path cache, int season, Map<PlayerWeek, AvailabilityStatus> statuses) throws IOException {
-        Map<TeamWeek, Map<String, Map<String, Integer>>> charts = charts(cache, season);
-        Map<PlayerWeek, String> roster = new HashMap<>();
+    private void nextMen(Path cache, int season) throws IOException {
+        readCharts(cache, season);
         each(cache.resolve("roster_weekly_" + season + ".csv"),
                 Set.of("game_type", "gsis_id", "week", "team", "status"), r -> {
-            // INA is written on game day; on the 53 is all anyone knew before it.
-            if ("REG".equals(r.get("game_type")) && Set.of("ACT", "INA").contains(r.get("status"))) {
-                roster.put(new PlayerWeek(r.get("gsis_id"), season, Integer.parseInt(r.get("week"))),
-                        TEAM_2015.getOrDefault(r.get("team"), r.get("team")));
+            if ("REG".equals(r.get("game_type"))) {
+                // Two teams in a week: the one whose 53 he is on.
+                rosters.merge(new PlayerWeek(r.get("gsis_id"), season, Integer.parseInt(r.get("week"))),
+                        new Rostered(TEAM_2015.getOrDefault(r.get("team"), r.get("team")), r.get("status")),
+                        (first, second) -> first.active() && !second.active() ? first : second);
             }
         });
-        record Behind(String player, int order, double usual) {}
+        record Healthy(String player, int order, double usual) {}
         for (InjuryCase c : cases) {
-            if (c.season() != season || c.played()) {
+            if (c.season() != season) {
                 continue;
             }
             When when = new When(season, c.week());
@@ -299,31 +328,35 @@ final class InjuryData {
             if (his == null) {
                 continue;
             }
-            List<Behind> behind = new ArrayList<>();
+            List<Healthy> below = new ArrayList<>();
             chart.forEach((player, order) -> {
                 PlayerWeek key = new PlayerWeek(player, season, c.week());
-                AvailabilityStatus status = statuses.getOrDefault(key, AvailabilityStatus.AVAILABLE);
-                if (order > his && c.team().equals(roster.get(key))
-                        && AvailabilityRules.expectedToPlay(status, null)) {
+                if (order > his && healthy(key, c.team())) {
                     Double usual = usual(player, when);
-                    behind.add(new Behind(player, order, usual == null ? Double.NEGATIVE_INFINITY : usual));
+                    below.add(new Healthy(player, order, usual == null ? Double.NEGATIVE_INFINITY : usual));
                 }
             });
-            behind.stream().min(Comparator.comparingInt(Behind::order)
-                    .thenComparing(Comparator.comparingDouble(Behind::usual).reversed())
-                    .thenComparing(Behind::player)).ifPresent(next -> {
+            below.stream().min(Comparator.comparingInt(Healthy::order)
+                    .thenComparing(Comparator.comparingDouble(Healthy::usual).reversed())
+                    .thenComparing(Healthy::player)).ifPresent(next -> {
+                behind.add(new Behind(c, next.player()));
                 Double points = points(next.player(), when);
-                if (points != null && next.usual() > Double.NEGATIVE_INFINITY) {
+                if (!c.played() && points != null && next.usual() > Double.NEGATIVE_INFINITY) {
                     nextMen.add(new NextManCase(season, c.position(), next.usual(), c.usual(), points));
                 }
             });
         }
     }
 
-    /** team-week -> position -> player -> order, 1 for a starter. */
-    private Map<TeamWeek, Map<String, Map<String, Integer>>> charts(Path cache, int season) throws IOException {
+    /** On the team's 53 and expected to play, by the week's report. */
+    boolean healthy(PlayerWeek player, String team) {
+        Rostered rostered = rosters.get(player);
+        return rostered != null && rostered.active() && rostered.team().equals(team)
+                && AvailabilityRules.expectedToPlay(reports.getOrDefault(player, AvailabilityStatus.AVAILABLE), null);
+    }
+
+    private void readCharts(Path cache, int season) throws IOException {
         Path file = cache.resolve("depth_charts_" + season + ".csv");
-        Map<TeamWeek, Map<String, Map<String, Integer>>> charts = new HashMap<>();
         if (season <= 2024) {
             each(file, Set.of("club_code", "week", "game_type", "formation", "depth_position", "depth_team",
                     "gsis_id"), r -> {
@@ -340,7 +373,7 @@ final class InjuryData {
                             .merge(r.get("gsis_id"), Integer.parseInt(r.get("depth_team")), Math::min);
                 }
             });
-            return charts;
+            return;
         }
         // Since 2025 the file is one chart a day, by its date in UTC: the newest up to game day.
         Map<String, NavigableMap<LocalDate, Map<String, Map<String, Integer>>>> days = new HashMap<>();
@@ -364,10 +397,9 @@ final class InjuryData {
                 charts.put(game, newest.getValue());
             }
         });
-        return charts;
     }
 
-    private void healthyGames(int season, Set<PlayerWeek> reported) {
+    private void healthyGames(int season) {
         played.forEach((player, weeks) -> {
             if (!ScoringPosition.ALL.contains(positions.get(player))) {
                 return;
@@ -376,7 +408,7 @@ final class InjuryData {
                     .forEach((when, points) -> {
                         Double usual = usual(player, when);
                         if (usual != null && usual >= MIN_USUAL
-                                && !reported.contains(new PlayerWeek(player, season, when.week()))) {
+                                && !reports.containsKey(new PlayerWeek(player, season, when.week()))) {
                             healthy.add(new HealthyGame(season, usual, points));
                         }
                     });
@@ -387,12 +419,12 @@ final class InjuryData {
         return lastFinishedWeek.get(season);
     }
 
-    private interface Row {
+    interface Row {
         void read(CSVRecord record);
     }
 
     /** Streams a file (one is 91 MB), refusing one that is missing or lacks a column, and fingerprints it. */
-    private void each(Path file, Set<String> required, Row row) throws IOException {
+    void each(Path file, Set<String> required, Row row) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new IOException(file + " is not in the cache; run scripts/backtest.sh, which fills it");
         }
@@ -403,7 +435,8 @@ final class InjuryData {
             throw new IllegalStateException(e);
         }
         long rows = 0;
-        try (InputStream in = new DigestInputStream(Files.newInputStream(file), digest);
+        try (InputStream raw = new DigestInputStream(Files.newInputStream(file), digest);
+                InputStream in = file.toString().endsWith(".gz") ? new GZIPInputStream(raw) : raw;
                 Reader reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8);
                 CSVParser parser = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).get()
                         .parse(reader)) {
@@ -416,6 +449,7 @@ final class InjuryData {
                 row.read(record);
                 rows++;
             }
+            raw.transferTo(OutputStream.nullOutputStream());
         }
         files.add(String.format(Locale.ROOT, "%s: %,d rows, sha256 %s", file.getFileName(), rows,
                 HexFormat.of().formatHex(Arrays.copyOf(digest.digest(), 8))));

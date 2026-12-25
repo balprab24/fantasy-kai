@@ -76,15 +76,6 @@ public class InjuryCallJob {
     /** The odds and the next man were both counted in Half PPR. */
     private static final String COUNTED_IN = "Half PPR";
 
-    /** Usual points were counted from at least this many games. */
-    private static final int MIN_GAMES = 3;
-
-    /**
-     * Where the next man gets a number as well as a name. Receivers and tight ends have a fit too, but their
-     * usual points were the closer guess in 2026 (owner decision 2026-12-24, docs/perf/injury-odds.md).
-     */
-    private static final Set<String> NEXT_MAN_NUMBERED = Set.of("QB", "RB");
-
     /** Under the usual points the rates need, he is still listed at this percent of Sleeper's teams. */
     private static final BigDecimal LISTED_FROM_PCT = BigDecimal.valueOf(50);
 
@@ -176,7 +167,8 @@ public class InjuryCallJob {
         Game game = data.openGames.get(player.teamId());
         Usual usual = data.usual.get(id);
         boolean lowUsual = usual != null && usual.points() < rates.minUsual();
-        if (game == null || usual == null || (lowUsual ? !data.widelyRostered.contains(id) : usual.games() < MIN_GAMES)
+        if (game == null || usual == null
+                || (lowUsual ? !data.widelyRostered.contains(id) : usual.games() < InjuryOdds.MIN_GAMES)
                 || !AvailabilityRules.PROJECTED_ROSTER_STATUSES.contains(player.status())) {
             return null;
         }
@@ -212,7 +204,8 @@ public class InjuryCallJob {
                     new Call(Reason.LOW_USUAL, null, 0), call.reason().status(), 1, null);
         }
         return new PlayerCall(id, game.id(), player.teamId(), injury, part, last, call, null,
-                InjuryOdds.playsMultiplier(rates, status), nextMan(data, player, usual, onlyOnReserve(last, call)));
+                InjuryOdds.playsMultiplier(rates, status),
+                nextMan(data, player, usual, InjuryOdds.onlyOnReserve(last, call.reason())));
     }
 
     /**
@@ -224,7 +217,7 @@ public class InjuryCallJob {
      * New England's third quarterback, behind the one starting for him. So he is put back where he was,
      * above the first man without more usual points. Only one quarterback plays, so he goes back on top.
      *
-     * @param onlyOnReserve then he is named without a number: see {@link #onlyOnReserve}
+     * @param onlyOnReserve then he is named without a number: see {@link InjuryOdds#onlyOnReserve}
      */
     private NextMan nextMan(Week data, RosterEntry starter, Usual starterUsual, boolean onlyOnReserve) {
         Integer his = data.order(starter);
@@ -251,23 +244,13 @@ public class InjuryCallJob {
                 .map(chart::get)
                 .map(next -> {
                     Usual usual = data.usual.get(next.playerId());
-                    OptionalDouble multiplier = onlyOnReserve || usual == null || usual.games() < MIN_GAMES
-                            || !NEXT_MAN_NUMBERED.contains(position) ? OptionalDouble.empty()
+                    OptionalDouble multiplier = onlyOnReserve || usual == null || usual.games() < InjuryOdds.MIN_GAMES
+                            || !InjuryOdds.NEXT_MAN_NUMBERED.contains(position) ? OptionalDouble.empty()
                             : InjuryOdds.nextManMultiplier(rates, next.position(), usual.points(), starterUsual.points());
                     return new NextMan(next.playerId(), data.hurt(next),
                             multiplier.isPresent() ? multiplier.getAsDouble() : null);
                 })
                 .orElse(null);
-    }
-
-    /**
-     * On a reserve list, with no practice of his on this week's report. The fit was never tested behind such a
-     * man, so his backup gets no number (owner decision 2026-12-24, docs/perf/injury-odds.md, "Not tested: a
-     * starter who is only on injured reserve"). One hurt too lately to be on the report is not among them: he
-     * will be on it.
-     */
-    private static boolean onlyOnReserve(Practice last, Call call) {
-        return last == null && call.reason() == Reason.RESERVE;
     }
 
     /**
@@ -290,7 +273,7 @@ public class InjuryCallJob {
      */
     private static Comparator<PlayerCall> testedFirst(Week data) {
         return Comparator.comparingInt((PlayerCall call) -> call.last() != null ? 0
-                        : onlyOnReserve(call.last(), call.call()) ? 2 : 1)
+                        : InjuryOdds.onlyOnReserve(call.last(), call.call().reason()) ? 2 : 1)
                 .thenComparingDouble(call -> -data.usualPoints(call.playerId()))
                 .thenComparingLong(PlayerCall::playerId);
     }

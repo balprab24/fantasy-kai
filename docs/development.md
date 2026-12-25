@@ -78,6 +78,10 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
+# Roadmap P7 week signals, the same split and the same .cache/. validate writes
+# resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
+./scripts/backtest.sh signals-validate | signals-test
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
@@ -124,8 +128,9 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
-The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
-worked. They run only where the projection job does, because a call is made on a projected player.
+The first three pulls then make the week's injury calls (`player_week_call`), and every pull ends by working
+out the week's signals (`player_week_signal`), whether or not the pull worked. Both run only where the
+projection job does, because both are about a projected player.
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -210,8 +215,19 @@ and Phase 11 re-captures before it compares anything.
 - **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
   2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
+- **Nobody has measured how late Sleeper moves a healthy starter back up its chart.** Until it does, the board ranks
+  a team's regular quarterback beside the one listed first, if he has no game status (`RegularQuarterbacks`). On
+  nflverse's charts for the week, 2015 to 2024, that man threw the most 50 times in 66. On its charts for the day,
+  since 2025, never in 5.
+  `player_day` began about 2026-12-23. Once it holds a few weeks, compare the man it had first before kickoff with
+  the one who threw the most, and drop the rule if Sleeper is that prompt ([`perf/week-signals.md`](perf/week-signals.md)).
+- **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
+  team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
+  hurt are left out. After three missed games the first one names his stand-in.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
-  from a reading on the day of the game; before that, the official report decides.
+  from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
+  Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
+  from any day: at worst, a regular quarterback who is healthy again is ranked a few days late.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
@@ -290,6 +306,9 @@ and Phase 11 re-captures before it compares anything.
   `14.499999999999998`, and `Math.round` breaks ties toward positive infinity, so `-0.125` and
   `+0.125` rounded different distances — and `pass_int`/`fum_lost` carry negative rates.
   `roundForDisplay` uses `BigDecimal` `HALF_UP`.
+- **`Math.pow` can end in a different digit on another machine.** Java allows it. The weighted average of three
+  23s was 23 on an ARM Mac and 23.000000000000004 on CI, so a test that compared it exactly passed here and
+  failed there. Anything with a half-life in it is compared `within(1e-12)`.
 - **`ResultSet.wasNull()` reports on the last column *read*, and Java evaluates arguments left to
   right.** `new Cached(compile(rs.getString("rules")), rs.wasNull() ? null : owner)` asks whether
   `rules` was null, not `user_id` — so every preset's NULL owner became user 0, and all four

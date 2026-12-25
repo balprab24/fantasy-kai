@@ -181,6 +181,7 @@ class ReadApiTests {
         assertThat(game.path("away").path("team").asString("")).isEqualTo("BAL");
         assertThat(game.path("home").path("expected").isNull()).isTrue();
         assertThat(game.path("home").path("quarterback").isNull()).isTrue();
+        assertThat(game.path("home").path("returningQuarterback").isNull()).isTrue();
         assertThat(game.path("forecast").isNull()).isTrue();
 
         for (String bad : List.of("week=0", "week=23", "season=2025&week=one", "season=99999")) {

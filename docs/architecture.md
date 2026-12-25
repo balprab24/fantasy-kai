@@ -26,6 +26,7 @@ Full PPR, half PPR, standard and TE premium stop being three code paths and beco
 | **Project the stat line, never the points** | A projection row carries the same 13 `StatKey` columns and is scored by the unmodified `ScoringEngine`. A projected point value is right for exactly one ruleset — the `fantasy_points` mistake, one layer up. north-star §3.1 | never |
 | **Store signal components, never a blended rank** | A rank is a function of (signals × recipe × league). Storing it freezes the recipe and turns a weight change into a backfill. north-star §3.2 | never |
 | `SignalKey` is the only place a blendable signal is named | Same three-jobs trick as `StatKey`, one level up: recipe allowlist, dot-product index, signals-table column name. north-star §3.3 | never |
+| `WeekSignal` is the only place a week signal is named, and **its order never changes** | A week signal (line, weather, first game back, teammate) is a multiplier on the usual stat line. It is worth the score after it less the score before it, so the parts add up under every ruleset, and another order would share the same total out differently. Not a `SignalKey`: no recipe weights it. north-star §3.4 | never |
 | **Every ranked number carries its parts** — `ExplainedScore`, not `double` | "Why is he ranked here" *is* the product. Explanation bolted on afterwards ends up absent or wrong. | never |
 | Every external signal is optional; a ranking computes without it | $0 budget, unlicensed sources, and ESPN will break mid-season. Degrade the explanation, never 500 the endpoint. | never |
 | A trade is valued in **expected wins** — until the win model passes its bar, in **the points a week it adds to each team's best lineup** — never a per-player number | A context-free player value is exactly what every basic calculator gets wrong. north-star §7. The interim is an owner decision of 2026-12-23; until then this row said expected wins with no exception | never |
@@ -44,12 +45,15 @@ backend/src/main/java/com/fantasykai/
   query/       JdbcTemplate reads, StatKey-generated SQL, the sort/filter whitelists
   api/         REST controllers, DTOs, RFC 7807 errors, scoring-profile writes
   injuries/    the odds a hurt player plays, from a frozen file, and the job that stores each week's calls
+  signals/     what moves a player off his usual numbers this week, from a frozen file, and the job that
+               stores each week's multipliers
   auth/        security filter chain, JWT, rotating refresh tokens, Argon2id, Redis rate limiting
   leagues/     league import: the LeagueProvider seam, Sleeper, the scoring mapper, the one
                allowlisted outbound client, and every league table (one copy per member)
 backend/src/main/resources/db/migration/     Flyway migrations, V1 onward
 backend/src/test/java/com/fantasykai/projection/
-               the projection and injury backtests: test-scoped research code, never in the jar
+               the projection, injury and week-signal backtests: test-scoped research code, never in
+               the jar
 frontend/src/  Next.js App Router: app/(site) public pages, app/(app) the signed-in workspace,
                components/, lib/ (api.ts holds the only access token, in memory)
 deploy/        production Compose stack, Caddyfile, runbook, acceptance checks
