@@ -164,10 +164,78 @@ to a team and no player. The largest effect on a projected defense was 0.07 poin
 - Weeks without a line are projected as an average game for that opponent and form.
 - We don't store how often a defense is rostered. Kickers have it.
 
-## If this is tried again
+## The test for 2027, written December 25, 2026
 
-2026 has now been read, so it cannot grade a second version. That takes 2027's games, a bar that says which
-"drafted" it means, and draft lists saved before the first kickoff.
+**In 2027 our defense order has to predict scores better than the opponent's expected points alone. If it doesn't, we
+switch to the betting line.** Owner decision. The rest is fixed now, before any 2027 game, and is not changed after the
+first kickoff.
+
+- **What is graded:** the projections production stored before each game, `defense_week_projection`, for weeks 1 to 17 of
+  2027. Both orders come from the same row, so they know the same things: ours is the projected points in Sleeper's
+  default scoring, and the line's is `opponent_points`, fewest first. A row with no line is left out of both.
+- **How:** the correlation of each with the points that followed, as in the table above.
+- **The decision:** if ours is higher, we keep the model. Level to three decimals or lower, we switch. There is no
+  margin, and the 95% range is reported but does not decide.
+- **The model:** `streamers-v2`, as committed in `30aea67`. If a new fit replaces it before the season, its id goes here
+  before the first kickoff. If one replaces it during the season, the test still grades the model in use at that
+  kickoff, on the same games.
+- **If fewer than 90% of the team games are stored with a line,** both orders are worked out from nflverse's files and
+  closing lines instead, with the same model.
+- **It is read once,** after week 17's last game, and published here whichever way it goes. No command does this yet.
+- **What switching means:** defenses are listed by the points the line expects of the opponent, fewest first. Their
+  projected points are fitted again on that one number, so lineups still have some, and the site stops crediting our
+  order.
+- **Kickers** have no bar. The same comparison, with their own team's expected points, is reported next to it.
+
+**What to expect.** This is a closer race than the one against recent points, and one season can go either way by luck.
+Measured once on December 25, 2026, with no code kept, each season projected from the ones before it:
+
+| | Our order | The line alone | |
+|---|---:|---:|---|
+| 2018 | .278 | .288 | behind |
+| 2019 | .295 | .271 | ahead |
+| 2020 | .256 | .265 | behind |
+| 2021 | .283 | .270 | ahead |
+| 2022 | .191 | .183 | ahead |
+| 2023 | .242 | .249 | behind |
+| 2024 | .364 | .348 | ahead |
+| 2025 | .285 | .281 | ahead |
+| 2018 to 2025 together | .279 | .270 | ahead |
+| 2026, from [`test-2026.md`](streamers/test-2026.md) | .285 | .304 | behind |
+
+Drawing 17 weeks at random from 2018 to 2025, ours came out ahead 3 times in 4. So even if the model is as good as it was
+then, there is about a 1 in 4 chance of switching. That costs little, because the two are nearly level, and the line is
+simpler.
+
+### Save the draft lists before the first kickoff
+
+They do not decide the test. They are the only way to say later how the drafted defenses did, and they can't be had
+afterwards: Fantasy Football Calculator shows about the last week of drafts, which is how 2026's ran past the opener. On
+December 25, 2026 it had nothing for 2027 yet (HTTP 400).
+
+On the day of the first game, before it kicks off, from the checkout:
+
+```bash
+season=2027
+dir=.cache/streamers; mkdir -p "$dir"
+for format in standard half-ppr ppr; do for position in DEF PK; do
+  file="$dir/adp_${format}_${position}_$season.json"
+  curl -fsS -o "$file" "https://fantasyfootballcalculator.com/api/v1/adp/$format?teams=12&year=$season&position=$position" \
+    && python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(sys.argv[1], len(m["players"]), m["meta"]["start_date"], m["meta"]["end_date"])' "$file"
+done; done
+shasum -a 256 "$dir"/adp_*_"$season".json
+```
+
+1. Six lines have to print, and no end date may be after the day you run it.
+2. Commit the six hashes and dates to this section the same day. That is what shows they were not fetched later.
+3. Copy the files somewhere that is backed up. `.cache/` is not in git, and the backtest reads what is there and never
+   downloads it again.
+
+"Drafted" then means what it meant above: the first 12 by average draft position over the three formats together.
+
+## What the application stores, and what was missing
+
+2026 has been read, so it can't grade a second version of anything here.
 
 What the application already stored was measured on the way, and `V17` adds what was missing. On 2016 and
 2025, the columns `player_game_stats` keeps, added up by team from the same file, match nflverse's own team totals for

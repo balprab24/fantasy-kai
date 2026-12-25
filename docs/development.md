@@ -147,6 +147,10 @@ weather.gov's caches can answer with an older forecast after a newer one (seen 2
 half days out have none, which is normal. A stadium weather.gov fails on twice makes the run `FAILED` and turns
 aggregate health DOWN until the next pull. It touches nothing else.
 
+**Before the first kickoff of 2027: save the draft lists.** They can't be had afterwards. The command, and the test our
+defense order has to pass that season, are in
+[`perf/streamers.md`](perf/streamers.md#the-test-for-2027-written-december-25-2026).
+
 **Check on or after December 30, 2026: when does nflverse really update injuries?** Its schedule
 does not say, and a file that lands after Thursday's kickoff is no use for Thursday's games. Every
 fetch now logs the file's own `last_modified`. On the VM, from the checkout:

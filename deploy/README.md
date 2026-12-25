@@ -295,10 +295,14 @@ never in the repository.
 
 **3. Tag the running image:** `docker tag fantasykai-backend:latest fantasykai-backend:<running-sha>`.
 
-**Deploy `V16` (PR #136) before `V17` (PR #138), or in the same release.** Flyway refuses a migration numbered below one already applied, so
-once production has `V17`, a backend with a new `V16` does not start: *"Detected resolved migration not
-applied to database: 16"*. If `V17` has to go first, renumber `V16` in #136 to the next free number before it merges. Do
-not turn on `out-of-order`.
+**`V16` (PR #136) goes before `V17` (PR #138), or in the same release.** #138 is built on #136, so nothing that has
+`V17` lacks `V16`. Merge #136 first. Flyway refuses a migration numbered below one already applied: with `V17` alone in
+production, a backend with a new `V16` does not start. Do not turn on `out-of-order`.
+
+The upgrade from `V15` was run on December 25, 2026 on a copy of the local database, filled by one real pull at `V15`.
+`V16` and `V17` applied, every table that was there came out identical, and one pull then ran the projections, the
+injury calls, the signals, and the kickers and defenses. The `V15` build also started on the upgraded database, so
+rolling back the image works.
 
 **`V17` (kickers and defenses) makes aggregate health DOWN until its first morning pull**, because a source that has never run
 counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
