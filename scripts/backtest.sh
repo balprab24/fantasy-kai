@@ -55,6 +55,12 @@
 # These two need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
 # more for test), apart from the cache below, so nobody else's 2026 changes under them.
 #
+# Kickers and defenses (docs/perf/streamers.md, which holds the bar): choose picks two settings on 2016-2017,
+# validate projects 2018-2025 a season at a time and writes the model if the first line of the bar is met, and
+# test reads 2026 once. Each refuses to run until the file before it is committed. No database:
+#
+#     ./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test
+#
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
 # reports print every file's sha256, and deleting the cache is how you choose new data.
@@ -73,8 +79,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|streamers-choose|streamers-validate|streamers-test]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -84,8 +90,13 @@ fi
 if [[ "$stage" == injuries-* ]]; then
     frozen="backend/src/main/resources/injuries/injury-odds-v1.json"
 fi
+if [[ "$stage" == streamers-validate ]]; then
+    frozen="backend/src/test/resources/projection/streamers-choices.json"
+elif [[ "$stage" == streamers-test ]]; then
+    frozen="backend/src/main/resources/streamers/streamers-v1.json"
+fi
 frozen_commit=""
-if [[ "$stage" != validate && "$stage" != *-validate ]]; then
+if [[ "$stage" == streamers-validate || ( "$stage" != validate && "$stage" != *-validate && "$stage" != *-choose ) ]]; then
     if ! git -C "$repo" ls-files --error-unmatch "$frozen" >/dev/null 2>&1; then
         echo "refusing the $stage stage: $frozen is not committed." >&2
         echo "run the matching validate, commit the file it writes, then run $stage." >&2
@@ -152,6 +163,36 @@ if [[ "$stage" == injuries-* ]]; then
             mv "$file.part" "$file"
         fi
     done
+    export NFLVERSE_CACHE="$cache"
+fi
+if [[ "$stage" == streamers-* ]]; then
+    cache="$repo/.cache/streamers"
+    mkdir -p "$cache"
+    base="https://github.com/nflverse/nflverse-data/releases/download"
+    adp="https://fantasyfootballcalculator.com/api/v1/adp"
+    # A stage never downloads a season it may not read.
+    last=2017
+    [[ "$stage" == streamers-validate ]] && last=2025
+    [[ "$stage" == streamers-test ]] && last=2026
+    wanted="games.csv $base/schedules/games.csv"$'\n'
+    for season in $(seq 2014 "$last"); do
+        for kind in team player; do
+            name="stats_${kind}_week_$season.csv"
+            wanted+="$name $base/stats_$kind/$name"$'\n'
+        done
+        if [[ "$season" -ge 2018 ]]; then
+            for format in standard half-ppr ppr; do
+                for position in DEF PK; do
+                    wanted+="adp_${format}_${position}_$season.json $adp/$format?teams=12&year=$season&position=$position"$'\n'
+                done
+            done
+        fi
+    done
+    while read -r name url; do
+        [[ -z "$name" || -s "$cache/$name" ]] && continue
+        echo "$name" >&2
+        printf '%s\n%s\n' "$cache/$name" "$url"
+    done <<< "$wanted" | xargs -n 2 -P 6 sh -c 'curl -fsSL --retry 3 -o "$0.part" "$1" && mv "$0.part" "$0"'
     export NFLVERSE_CACHE="$cache"
 fi
 if [[ "$stage" == calibration-v2 || "$stage" == calibration-v3 ]]; then

@@ -82,6 +82,16 @@ public final class Backtest {
             InjuryBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
         }
+        if (stage.startsWith("streamers-")) {
+            Path cache = Path.of(env("NFLVERSE_CACHE"));
+            switch (stage) {
+                case "streamers-choose" -> StreamerBacktest.choose(cache);
+                case "streamers-validate" -> StreamerBacktest.validate(cache);
+                case "streamers-test" -> StreamerBacktest.test(cache, frozenCommit);
+                default -> throw new IllegalArgumentException("unknown stage " + stage);
+            }
+            return;
+        }
         try (Connection connection = DriverManager.getConnection(
                 env("DB_URL"), env("DB_USERNAME"), env("DB_PASSWORD"))) {
             if (stage.startsWith("v2-")) {

@@ -1,0 +1,330 @@
+package com.fantasykai.projection;
+
+import static com.fantasykai.scoring.StreamerStat.*;
+
+import com.fantasykai.projection.StreamerData.Row;
+import com.fantasykai.scoring.StreamerRules;
+import com.fantasykai.scoring.StreamerStat;
+import com.fantasykai.streamers.StreamerModel;
+import com.fantasykai.streamers.StreamerModel.Fit;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * {@code scripts/backtest.sh streamers-choose}, {@code streamers-validate} and {@code streamers-test} (roadmap
+ * P9). The bar and the method are docs/perf/streamers.md, committed before any of this ran.
+ *
+ * <p>choose reads nothing after 2017 and writes the two settings. validate projects each season from 2018 to 2025
+ * from the seasons before it, and writes the model only if the first line of the bar is met. test reads 2026 with
+ * that model. {@code backtest.sh} refuses each until the file before it is committed.
+ */
+final class StreamerBacktest {
+
+    /** The bar. */
+    static final double MIN_AVERAGE = 8.5;
+    static final double MIN_LEAD = 1.0;
+
+    private static final int FIRST_FIT = 2015;
+    private static final int LAST_CHOICE = 2017;
+    private static final int VALIDATION_FROM = 2018;
+    private static final int VALIDATION_TO = 2025;
+    static final int TEST = 2026;
+    private static final String ID = "streamers-v1";
+    private static final StreamerRules DEFAULT = StreamerRules.SLEEPER_DEFAULT;
+    private static final Path CHOICES = Path.of("src", "test", "resources", "projection", "streamers-choices.json");
+    static final Path MODEL = Path.of("src", "main", "resources", "streamers", ID + ".json");
+
+    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
+            .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
+
+    record Choices(double halfLife, double penalty) {}
+
+    /** One week: what our undrafted pick scored, and the average of the drafted. */
+    record Week(int season, int week, String pick, double projected, double scored, double drafted) {
+
+        double lead() {
+            return scored - drafted;
+        }
+    }
+
+    private StreamerBacktest() {}
+
+    // ---- fitting ---------------------------------------------------------------------
+
+    static StreamerModel fit(List<Row> defenses, List<Row> kickers, int to, Choices choices) {
+        List<Row> d = defenses.stream().filter(r -> r.slot().season() >= FIRST_FIT && r.slot().season() <= to).toList();
+        List<Row> k = kickers.stream().filter(r -> r.slot().season() >= FIRST_FIT && r.slot().season() <= to).toList();
+        Map<StreamerStat, Fit> fits = new EnumMap<>(StreamerStat.class);
+        for (StreamerStat stat : List.of(SACKS, INTERCEPTIONS, FUMBLES_RECOVERED, FUMBLES_FORCED, POINTS_ALLOWED,
+                YARDS_ALLOWED)) {
+            fits.put(stat, ridge(d, r -> r.line()[stat.ordinal()], choices.penalty()));
+        }
+        Map<StreamerStat, Double> average = new EnumMap<>(StreamerStat.class);
+        for (StreamerStat stat : List.of(RETURN_TD, SAFETIES, BLOCKED_KICKS)) {
+            average.put(stat, sum(d, stat) / d.size());
+        }
+        double tries = k.stream().mapToDouble(r -> StreamerData.tries(r.line())).sum();
+        double[] made = IntStream.range(0, DISTANCES).mapToDouble(i -> sum(k, madeFrom(i)) / tries).toArray();
+        double[] missed = IntStream.range(0, DISTANCES).mapToDouble(i -> sum(k, missedFrom(i)) / tries).toArray();
+        return new StreamerModel(ID, IntStream.rangeClosed(FIRST_FIT, to).boxed().toList(), choices.halfLife(),
+                choices.penalty(), fits, sum(d, DEFENSE_TD) / (sum(d, INTERCEPTIONS) + sum(d, FUMBLES_RECOVERED)),
+                average, misses(d, fits.get(POINTS_ALLOWED), POINTS_ALLOWED),
+                misses(d, fits.get(YARDS_ALLOWED), YARDS_ALLOWED),
+                ridge(k, r -> StreamerData.tries(r.line()), choices.penalty()),
+                ridge(k, r -> StreamerData.extra(r.line()), choices.penalty()), made, missed,
+                sum(k, PAT_MADE) / (sum(k, PAT_MADE) + sum(k, PAT_MISSED)),
+                new double[] {sum(k, FG_YARDS) / tries, sum(k, FG_YARDS_OVER_30) / tries});
+    }
+
+    private static double sum(List<Row> rows, StreamerStat stat) {
+        return rows.stream().mapToDouble(r -> r.line()[stat.ordinal()]).sum();
+    }
+
+    private static Fit ridge(List<Row> rows, ToDoubleFunction<Row> actual, double penalty) {
+        Ridge ridge = Ridge.fit(rows.stream().map(Row::inputs).toArray(double[][]::new),
+                rows.stream().mapToDouble(actual).toArray(), penalty);
+        return new Fit(ridge.rawStart(), ridge.rawWeights());
+    }
+
+    /** The middles of 100 equal slices of the past misses: small enough to freeze, and the same shape. */
+    private static double[] misses(List<Row> rows, Fit fit, StreamerStat stat) {
+        double[] sorted = rows.stream().mapToDouble(r -> r.line()[stat.ordinal()] - fit.at(r.inputs())).sorted().toArray();
+        return IntStream.range(0, 100).mapToDouble(i -> sorted[(int) ((i + 0.5) / 100 * sorted.length)]).toArray();
+    }
+
+    // ---- grading ---------------------------------------------------------------------
+
+    static double projectedDefense(StreamerModel model, Row row, StreamerRules rules) {
+        return rules.defense(model.defenseLine(row.inputs()), model.pointsMisses(), model.yardsMisses());
+    }
+
+    /** The best projection outside {@code drafted} each week, against the average inside it. */
+    static List<Week> grade(List<Row> rows, int season, int lastWeek, Collection<String> drafted,
+            ToDoubleFunction<Row> projected, ToDoubleFunction<Row> scored) {
+        Set<String> taken = new HashSet<>(drafted);
+        List<Week> weeks = new ArrayList<>();
+        for (int w = 1; w <= lastWeek; w++) {
+            int week = w;
+            List<Row> slate = rows.stream().filter(r -> r.slot().season() == season && r.slot().week() == week).toList();
+            Row pick = slate.stream().filter(r -> !taken.contains(r.name()))
+                    .max(Comparator.comparingDouble(projected).thenComparing(Row::name)).orElseThrow();
+            weeks.add(new Week(season, week, pick.name(), projected.applyAsDouble(pick), scored.applyAsDouble(pick),
+                    slate.stream().filter(r -> taken.contains(r.name())).mapToDouble(scored).average().orElseThrow()));
+        }
+        return weeks;
+    }
+
+    private static double mean(List<Week> weeks, ToDoubleFunction<Week> of) {
+        return weeks.stream().mapToDouble(of).average().orElseThrow();
+    }
+
+    /** The middle 95% of the average over weeks drawn again and again from these. */
+    static double[] interval(List<Week> weeks, ToDoubleFunction<Week> of) {
+        Random random = new Random(20261225L);
+        double[] means = IntStream.range(0, 4000).mapToDouble(rep -> IntStream.range(0, weeks.size())
+                .mapToDouble(i -> of.applyAsDouble(weeks.get(random.nextInt(weeks.size())))).average().orElseThrow())
+                .sorted().toArray();
+        return new double[] {means[100], means[3899]};
+    }
+
+    private static double correlation(List<Row> rows, ToDoubleFunction<Row> a, ToDoubleFunction<Row> b) {
+        double ma = rows.stream().mapToDouble(a).average().orElseThrow();
+        double mb = rows.stream().mapToDouble(b).average().orElseThrow();
+        double ab = 0;
+        double aa = 0;
+        double bb = 0;
+        for (Row row : rows) {
+            double x = a.applyAsDouble(row) - ma;
+            double y = b.applyAsDouble(row) - mb;
+            ab += x * y;
+            aa += x * x;
+            bb += y * y;
+        }
+        return ab / Math.sqrt(aa * bb);
+    }
+
+    static int lastFantasyWeek(int season) {
+        return season <= 2020 ? 16 : 17;
+    }
+
+    // ---- stages ----------------------------------------------------------------------
+
+    static void choose(Path cache) throws IOException {
+        StreamerData data = StreamerData.load(cache, LAST_CHOICE);
+        StringBuilder md = new StringBuilder("| Half-life | Penalty | Defense miss | Kicker miss |\n|---:|---:|---:|---:|\n");
+        Choices best = null;
+        double least = Double.POSITIVE_INFINITY;
+        for (double halfLife : new double[] {4, 8, 16}) {
+            List<Row> defenses = data.defenses(halfLife);
+            List<Row> kickers = data.kickers(halfLife);
+            for (double penalty : new double[] {.01, .1, 1}) {
+                Choices choices = new Choices(halfLife, penalty);
+                double d = 0;
+                double k = 0;
+                for (int season : new int[] {2016, 2017}) {
+                    StreamerModel model = fit(defenses, kickers, season - 1, choices);
+                    d += defenses.stream().filter(r -> r.slot().season() == season).mapToDouble(r -> Math.abs(
+                            projectedDefense(model, r, DEFAULT) - DEFAULT.defense(r.line()))).average().orElseThrow() / 2;
+                    k += kickers.stream().filter(r -> r.slot().season() == season).mapToDouble(r -> Math.abs(
+                            DEFAULT.kicker(model.kickerLine(r.inputs())) - DEFAULT.kicker(r.line()))).average()
+                            .orElseThrow() / 2;
+                }
+                md.append(line("| %.0f | %s | %.4f | %.4f |", halfLife, penalty, d, k));
+                // One pair for both: a defense and a kicker each count once.
+                if (d + k < least) {
+                    least = d + k;
+                    best = choices;
+                }
+            }
+        }
+        Files.createDirectories(CHOICES.getParent());
+        Files.writeString(CHOICES, JSON.writeValueAsString(best) + "\n");
+        report("streamers-choose", "# Streamers: the two settings, chosen on 2016 and 2017\n\nChosen: half-life "
+                + best.halfLife() + ", penalty " + best.penalty() + ".\n\n" + md + files(data));
+    }
+
+    static void validate(Path cache) throws IOException {
+        Choices choices = JSON.readValue(Files.readString(CHOICES), Choices.class);
+        StreamerData data = StreamerData.load(cache, VALIDATION_TO);
+        List<Row> defenses = data.defenses(choices.halfLife());
+        List<Row> kickers = data.kickers(choices.halfLife());
+        List<StreamerModel> models = IntStream.rangeClosed(VALIDATION_FROM, VALIDATION_TO)
+                .mapToObj(season -> fit(defenses, kickers, season - 1, choices)).toList();
+        Report report = grade(data, defenses, kickers, models, VALIDATION_FROM, VALIDATION_TO);
+        double average = mean(report.defense(), Week::scored);
+        boolean pass = average >= MIN_AVERAGE;
+        if (pass) {
+            Files.createDirectories(MODEL.getParent());
+            Files.writeString(MODEL, JSON.writeValueAsString(fit(defenses, kickers, VALIDATION_TO, choices)) + "\n");
+        }
+        report("streamers-validate", line("# Streamers, 2018 to 2025, each season from the ones before it%n%n"
+                + "**%s.** Our undrafted defense averaged **%.2f** a week over %d weeks; the bar is %.1f.%n",
+                pass ? "First line met" : "First line missed", average, report.defense().size(), MIN_AVERAGE)
+                + report.markdown() + files(data));
+    }
+
+    static void test(Path cache, String frozenCommit) throws IOException {
+        StreamerModel model = JSON.readValue(Files.readString(MODEL), StreamerModel.class);
+        StreamerData data = StreamerData.load(cache, TEST);
+        List<Row> defenses = data.defenses(model.halfLife());
+        List<Row> kickers = data.kickers(model.halfLife());
+        Report report = grade(data, defenses, kickers, List.of(model), TEST, TEST);
+        double lead = mean(report.defense(), Week::lead);
+        report("streamers-test", line("# Streamers, 2026, read once%n%nModel frozen in `%s`.%n%n**%s.** Our undrafted"
+                + " defense beat the drafted ones by **%.2f** a week over %d weeks; the bar is %.1f.%n", frozenCommit,
+                lead >= MIN_LEAD ? "Second line met" : "Second line missed", lead, report.defense().size(), MIN_LEAD)
+                + report.markdown() + files(data));
+    }
+
+    private record Report(List<Week> defense, String markdown) {}
+
+    private static Report grade(StreamerData data, List<Row> defenses, List<Row> kickers, List<StreamerModel> models,
+            int from, int to) {
+        StreamerRules noFourteen = withoutFourteenToTwenty();
+        List<Week> defense = new ArrayList<>();
+        List<Week> byCount = new ArrayList<>();
+        List<Week> atZero = new ArrayList<>();
+        List<Week> kicker = new ArrayList<>();
+        List<Row> graded = new ArrayList<>();
+        Map<Row, Double> said = new java.util.IdentityHashMap<>();
+        StringBuilder seasons = new StringBuilder(
+                "| Season | Weeks | Our pick | Drafted | Lead | Kicker | Drafted kickers | Lead |\n"
+                + "|---|---:|---:|---:|---:|---:|---:|---:|\n");
+        StringBuilder drafted = new StringBuilder();
+        for (int season = from; season <= to; season++) {
+            StreamerModel model = models.get(season - from);
+            int last = Math.min(lastFantasyWeek(season), data.weeksPlayed.get(season));
+            List<Week> d = grade(defenses, season, last, data.draftedDefenses.get(season),
+                    r -> projectedDefense(model, r, DEFAULT), r -> DEFAULT.defense(r.line()));
+            List<Week> k = grade(kickers, season, last, data.draftedKickers.get(season),
+                    r -> DEFAULT.kicker(model.kickerLine(r.inputs())), r -> DEFAULT.kicker(r.line()));
+            defense.addAll(d);
+            kicker.addAll(k);
+            byCount.addAll(grade(defenses, season, last, data.mostDrafted.get(season),
+                    r -> projectedDefense(model, r, DEFAULT), r -> DEFAULT.defense(r.line())));
+            atZero.addAll(grade(defenses, season, last, data.draftedDefenses.get(season),
+                    r -> projectedDefense(model, r, noFourteen), r -> noFourteen.defense(r.line())));
+            int of = season;
+            defenses.stream().filter(r -> r.slot().season() == of && r.slot().week() <= last).forEach(r -> {
+                graded.add(r);
+                said.put(r, projectedDefense(model, r, DEFAULT));
+            });
+            seasons.append(line("| %d | %d | %.2f | %.2f | %+.2f | %.2f | %.2f | %+.2f |", season, d.size(),
+                    mean(d, Week::scored), mean(d, Week::drafted), mean(d, Week::lead), mean(k, Week::scored),
+                    mean(k, Week::drafted), mean(k, Week::lead)));
+            drafted.append(line("- %d: %s. Drafted kickers with no kick that season: %s", season,
+                    String.join(", ", data.draftedDefenses.get(season)), data.unmatchedKickers(season)));
+        }
+        double[] average = interval(defense, Week::scored);
+        double[] lead = interval(defense, Week::lead);
+        double[] kickerLead = interval(kicker, Week::lead);
+        StringBuilder md = new StringBuilder();
+        md.append(line("%n| | Average | 95%% range |%n|---|---:|---:|"));
+        md.append(line("| Our undrafted defense | %.2f | %.2f to %.2f |", mean(defense, Week::scored), average[0], average[1]));
+        md.append(line("| Drafted defenses | %.2f | |", mean(defense, Week::drafted)));
+        md.append(line("| Defense lead | %+.2f | %+.2f to %+.2f |", mean(defense, Week::lead), lead[0], lead[1]));
+        md.append(line("| Our undrafted kicker | %.2f | |", mean(kicker, Week::scored)));
+        md.append(line("| Drafted kickers | %.2f | |", mean(kicker, Week::drafted)));
+        md.append(line("| Kicker lead | %+.2f | %+.2f to %+.2f |", mean(kicker, Week::lead), kickerLead[0], kickerLead[1]));
+        md.append(line("%nWeeks ahead: defense %d of %d, kicker %d of %d.%n",
+                defense.stream().filter(w -> w.lead() > 0).count(), defense.size(),
+                kicker.stream().filter(w -> w.lead() > 0).count(), kicker.size()));
+        md.append(line("We said our defense would score %.2f. Across all %,d defense games the correlation with what"
+                + " happened is **%.3f**; a defense's own recent points alone get %.3f and the opponent's expected"
+                + " points alone %.3f.%n", mean(defense, Week::projected), graded.size(),
+                correlation(graded, said::get, r -> DEFAULT.defense(r.line())),
+                correlation(graded, r -> r.inputs()[8], r -> DEFAULT.defense(r.line())),
+                correlation(graded, r -> -r.inputs()[0], r -> DEFAULT.defense(r.line()))));
+        md.append("Not part of the bar:\n\n");
+        md.append(line("- Drafted read as the 12 taken in the most drafts: %.2f against %.2f, a lead of %+.2f.",
+                mean(byCount, Week::scored), mean(byCount, Week::drafted), mean(byCount, Week::lead)));
+        md.append(line("- With 0 points for 14 to 20 allowed, as in Sleeper's `pts_std`: %.2f against %.2f, a lead of"
+                + " %+.2f.%n", mean(atZero, Week::scored), mean(atZero, Week::drafted), mean(atZero, Week::lead)));
+        md.append(seasons).append("\n## Drafted defenses\n\n").append(drafted);
+        md.append("\n## Every week\n\n| Season | Week | Our defense | Said | Scored | Drafted | Our kicker | Scored | Drafted |\n"
+                + "|---|---:|---|---:|---:|---:|---|---:|---:|\n");
+        for (int i = 0; i < defense.size(); i++) {
+            Week d = defense.get(i);
+            Week k = kicker.get(i);
+            md.append(line("| %d | %d | %s | %.1f | %.0f | %.1f | %s | %.0f | %.1f |", d.season(), d.week(), d.pick(),
+                    d.projected(), d.scored(), d.drafted(), k.pick(), k.scored(), k.drafted()));
+        }
+        return new Report(defense, md.toString());
+    }
+
+    private static StreamerRules withoutFourteenToTwenty() {
+        return new StreamerRules(DEFAULT.rates(), DEFAULT.pointsAllowed().stream()
+                .map(t -> t.upTo() == 20 ? new StreamerRules.Tier(20, 0) : t).toList(), DEFAULT.yardsAllowed());
+    }
+
+    private static String files(StreamerData data) {
+        return "\n## Files\n\nHEAD " + System.getenv("BACKTEST_HEAD") + "\n\n- " + String.join("\n- ", data.files) + "\n";
+    }
+
+    private static String line(String format, Object... args) {
+        return String.format(Locale.ROOT, format, args) + "\n";
+    }
+
+    private static void report(String stage, String markdown) throws IOException {
+        Path file = Backtest.OUT.resolve(stage + ".md");
+        Files.writeString(file, markdown);
+        System.out.println(markdown.lines().limit(60).reduce("", (a, b) -> a + b + "\n") + "\nwritten to " + file);
+    }
+}
