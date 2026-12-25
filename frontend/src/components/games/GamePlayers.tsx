@@ -76,7 +76,9 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
                   <span className="ml-0.5 text-[14px] text-mute">{position}</span>
                   {!row && <span className="block text-[14px] leading-[19px] text-soft">No projection yet</span>}
                   {badge && <span className="block text-[14px] leading-[19px] text-soft">{badge.note ? `${badge.label}, ${badge.note}` : badge.label}</span>}
-                  {returning && <span className="block text-[14px] leading-[19px] text-soft">Either quarterback could start</span>}
+                  {returning && side.score === null && (
+                    <span className="block text-[14px] leading-[19px] text-soft">Either quarterback could start</span>
+                  )}
                 </span>
                 <span className="text-right text-[17px] font-[580]">
                   {row ? (

@@ -76,5 +76,10 @@ describe("the players under an open game", () => {
     assert.equal(noted.length, 1);
     assert.match(noted[0], new RegExp(burrow.name));
     assert.ok(rows.some((row) => row.includes("The One The Chart Has") && row.includes("No projection yet")));
+
+    const over = [game({ away: side(burrow.team!, { ...chart, score: 20 }), home: side(gibbs.team!, { score: 23 }) })];
+    // With every game over the page opens on the first one, so he is still on screen.
+    assert.match(text(open(GamesWorkspace, counted, over)), new RegExp(burrow.name));
+    assert.doesNotMatch(text(open(GamesWorkspace, counted, over)), /could start/);
   });
 });
