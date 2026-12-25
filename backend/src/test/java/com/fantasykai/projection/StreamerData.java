@@ -69,13 +69,15 @@ final class StreamerData {
     final Map<Integer, List<String>> draftedKickers = new TreeMap<>();
     /** The other reading of "drafted": the twelve taken in the most drafts. */
     final Map<Integer, List<String>> mostDrafted = new TreeMap<>();
-    private final Map<Slot, TeamGame> games = new HashMap<>();
-    private final Map<Slot, Map<String, Kicks<String>>> kicks = new HashMap<>();
+    final Map<Slot, TeamGame> games = new HashMap<>();
+    final Map<Slot, Map<String, Kicks<String>>> kicks = new HashMap<>();
     /** With {@code fixed}: touchdowns a team scored on the other one's fumbles. */
     private final Map<Slot, Double> fumbleTouchdowns = new HashMap<>();
     private final boolean fixed;
+    private Map<String, String> notes = Map.of();
     /** What {@code fixed} changed, for the report. */
     int windUnknown;
+    int windFilled;
     int ownFumbles;
     int fillIns;
 
@@ -83,8 +85,18 @@ final class StreamerData {
         this.fixed = fixed;
     }
 
+    static StreamerData empty() {
+        return new StreamerData(true);
+    }
+
     static StreamerData load(Path cache, int to, boolean fixed) throws IOException {
+        return load(cache, to, fixed, Map.of());
+    }
+
+    /** @param notes play-by-play's weather note by game, which has the wind where {@code games.csv} lost it */
+    static StreamerData load(Path cache, int to, boolean fixed, Map<String, String> notes) throws IOException {
         StreamerData data = new StreamerData(fixed);
+        data.notes = notes;
         data.schedule(cache.resolve("games.csv"), to);
         for (int season = HISTORY; season <= to; season++) {
             data.players(cache.resolve("stats_player_week_" + season + ".csv"));
@@ -115,7 +127,7 @@ final class StreamerData {
         return "mikebadgley".equals(same) ? "michaelbadgley" : same;
     }
 
-    private static double n(CSVRecord r, String column) {
+    static double n(CSVRecord r, String column) {
         double value = NflverseExtras.number(r.get(column));
         return Double.isNaN(value) ? 0 : value;
     }
@@ -143,8 +155,14 @@ final class StreamerData {
             String away = today(r.get("away_team"));
             double wind = n(r, "wind");
             if (fixed && !indoors && Double.isNaN(NflverseExtras.number(r.get("wind")))) {
-                wind = Double.NaN;
-                windUnknown++;
+                Integer noted = notes.isEmpty() ? null
+                        : SignalData.weather("", "", notes.getOrDefault(r.get("game_id"), "")).wind();
+                wind = noted == null ? Double.NaN : noted;
+                if (noted == null) {
+                    windUnknown++;
+                } else {
+                    windFilled++;
+                }
             }
             sides.put(new Slot(season, week, home), new Side(away, n(r, "away_score"),
                     new Matchup(!neutral, spread, total, indoors, wind)));
@@ -316,7 +334,7 @@ final class StreamerData {
         return rows;
     }
 
-    private void inOrder(Consumer<List<Slot>> week) {
+    void inOrder(Consumer<List<Slot>> week) {
         weeksPlayed.forEach((season, last) -> {
             for (int w = 1; w <= last; w++) {
                 int of = w;
@@ -328,7 +346,7 @@ final class StreamerData {
 
     // ---- files -----------------------------------------------------------------------
 
-    private void each(Path file, Consumer<CSVRecord> row) throws IOException {
+    void each(Path file, Consumer<CSVRecord> row) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new IOException(file + " is not in the cache; run scripts/backtest.sh, which fills it");
         }
@@ -339,6 +357,10 @@ final class StreamerData {
             parser.forEach(row);
         }
         files.add(file.getFileName() + ": sha256 " + sha256(bytes));
+    }
+
+    void fingerprint(Path file) throws IOException {
+        files.add(file.getFileName() + ": sha256 " + sha256(Files.readAllBytes(file)));
     }
 
     private static String sha256(byte[] bytes) {

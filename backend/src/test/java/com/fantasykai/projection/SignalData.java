@@ -47,7 +47,7 @@ final class SignalData {
     private static final Pattern WIND = Pattern.compile("Wind:\\D*(\\d+)");
 
     /** What {@code games.csv} says of the lists that every file since 2021 calls RES. */
-    private static final Set<String> RESERVE_BEFORE_2021 = Set.of("PUP", "NFI", "NON", "RSN", "RSR", "SUS");
+    static final Set<String> RESERVE_BEFORE_2021 = Set.of("PUP", "NFI", "NON", "RSN", "RSR", "SUS");
 
     /** Each null is a value nobody wrote down. {@code rainChance} is 0 or 100: it did or it did not. */
     record Weather(Integer temp, Integer wind, Integer rainChance) {}

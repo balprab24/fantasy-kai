@@ -67,7 +67,7 @@ final class InjuryData {
             Map.entry(StatKey.FUM_LOST, "fumbles_lost_total"), Map.entry(StatKey.RET_TD, "special_teams_tds")));
 
     /** 2015's rosters spell five teams differently from every other file. */
-    private static final Map<String, String> TEAM_2015 =
+    static final Map<String, String> TEAM_2015 =
             Map.of("ARZ", "ARI", "BLT", "BAL", "CLV", "CLE", "HST", "HOU", "SL", "STL");
 
     record When(int season, int week) implements Comparable<When> {

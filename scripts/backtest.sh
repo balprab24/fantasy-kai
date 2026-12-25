@@ -74,6 +74,11 @@
 #
 #     ./scripts/backtest.sh streamers-refit
 #
+# factors tries eleven more things to know before kickoff, on 2015-2025 (docs/perf/streamers-factors.md, which holds the
+# rule and has to be committed). It adds about 400 MB to the cache, and never downloads 2026's:
+#
+#     ./scripts/backtest.sh streamers-factors
+#
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
 # reports print every file's sha256, and deleting the cache is how you choose new data.
@@ -92,8 +97,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|streamers-choose|streamers-validate|streamers-test|streamers-refit|streamers-factors]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -108,6 +113,8 @@ if [[ "$stage" == signals-* ]]; then
 fi
 if [[ "$stage" == streamers-validate ]]; then
     frozen="backend/src/test/resources/projection/streamers-choices.json"
+elif [[ "$stage" == streamers-factors ]]; then
+    frozen="docs/perf/streamers-factors.md"
 elif [[ "$stage" == streamers-test || "$stage" == streamers-refit ]]; then
     frozen="backend/src/test/resources/projection/streamers-v1.json"
 fi
@@ -190,7 +197,7 @@ if [[ "$stage" == streamers-* ]]; then
     # A stage never downloads stats or drafts for a season it may not read. games.csv is one file for every
     # season, and StreamerData leaves out the later ones.
     last=2017
-    [[ "$stage" == streamers-validate || "$stage" == streamers-refit ]] && last=2025
+    [[ "$stage" == streamers-validate || "$stage" == streamers-refit || "$stage" == streamers-factors ]] && last=2025
     [[ "$stage" == streamers-test ]] && last=2026
     wanted="games.csv $base/schedules/games.csv"$'\n'
     for season in $(seq 2014 "$last"); do
@@ -206,6 +213,16 @@ if [[ "$stage" == streamers-* ]]; then
             done
         fi
     done
+    if [[ "$stage" == streamers-factors ]]; then
+        wanted+="players.csv $base/players/players.csv"$'\n'
+        for season in $(seq 2014 2025); do
+            wanted+="snap_counts_$season.csv $base/snap_counts/snap_counts_$season.csv"$'\n'
+            [[ "$season" == 2014 ]] && continue
+            wanted+="play_by_play_$season.csv.gz $base/pbp/play_by_play_$season.csv.gz"$'\n'
+            wanted+="injuries_$season.csv $base/injuries/injuries_$season.csv"$'\n'
+            wanted+="roster_weekly_$season.csv $base/weekly_rosters/roster_weekly_$season.csv"$'\n'
+        done
+    fi
     missing="$(while read -r name url; do
         [[ -z "$name" || -s "$cache/$name" ]] && continue
         echo "$name" >&2

@@ -92,7 +92,9 @@ final class StreamerBacktest {
         double[] typicalKicker = unknowns ? typical(k, r -> true) : null;
         if (unknowns) {
             // Indoors has no wind, so what stands in for a missing reading is the average outdoors.
-            typicalKicker[WIND] = typical(k, r -> r.inputs()[INDOORS] == 0)[WIND];
+            if (typicalKicker.length > WIND) {
+                typicalKicker[WIND] = typical(k, r -> r.inputs()[INDOORS] == 0)[WIND];
+            }
             d = known(d, typicalDefense);
             k = known(k, typicalKicker);
         }
@@ -184,7 +186,7 @@ final class StreamerBacktest {
         return new double[] {means[100], means[3899]};
     }
 
-    private static double correlation(List<Row> rows, ToDoubleFunction<Row> a, ToDoubleFunction<Row> b) {
+    static double correlation(List<Row> rows, ToDoubleFunction<Row> a, ToDoubleFunction<Row> b) {
         double ma = rows.stream().mapToDouble(a).average().orElseThrow();
         double mb = rows.stream().mapToDouble(b).average().orElseThrow();
         double ab = 0;
@@ -426,15 +428,15 @@ final class StreamerBacktest {
                 .map(t -> t.upTo() == 20 ? new StreamerRules.Tier(20, 0) : t).toList(), DEFAULT.yardsAllowed());
     }
 
-    private static String files(StreamerData data) {
+    static String files(StreamerData data) {
         return "\n## Files\n\nHEAD " + System.getenv("BACKTEST_HEAD") + "\n\n- " + String.join("\n- ", data.files) + "\n";
     }
 
-    private static String line(String format, Object... args) {
+    static String line(String format, Object... args) {
         return String.format(Locale.ROOT, format, args) + "\n";
     }
 
-    private static void report(String stage, String markdown) throws IOException {
+    static void report(String stage, String markdown) throws IOException {
         Path file = Backtest.OUT.resolve(stage + ".md");
         Files.writeString(file, markdown);
         System.out.println(markdown.lines().limit(60).reduce("", (a, b) -> a + b + "\n") + "\nwritten to " + file);
