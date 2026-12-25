@@ -2,6 +2,8 @@
 
 Roadmap P9. Measured by `scripts/backtest.sh streamers-*`.
 
+Trying to improve the model, with the rule committed first: [`streamers-factors.md`](streamers-factors.md).
+
 ## The bar, committed before any model was built
 
 Each week, take the defense with the best projection among those nobody drafted.
