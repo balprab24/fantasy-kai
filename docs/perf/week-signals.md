@@ -27,7 +27,7 @@ touched to make it pass.
   other.
 - **Touched.** He has a weather, first-game-back or teammate signal worth a tenth of a point or more. The betting
   line doesn't count as touching him: nearly every number has one. `docs/kai/findings.md` says 2.8% "on
-  players a signal touched" and doesn't say who that was. This is the only reading I found that gives it.
+  players a signal touched" and doesn't say who that was. This is the only reading found that gives it.
 - **As served.** The four signals in order (line, weather, first game back, teammate), each one multiplier on his
   stat line, and any worth less than a tenth of a point dropped.
 
@@ -82,7 +82,7 @@ healthy player who wasn't used.
 **The quarterback in `findings.md` who loses 4.7 points in his first game back is mostly not coming back.** Of 459
 quarterbacks since 2015 with 5 or more usual points who missed a game and then appeared, 344 weren't the expected
 starter: they came on late and scored 5.5 against a usual 9.9. The 115 who were scored 13.2 against 13.7. That is
-why only the expected starter counts here.
+why only the expected starter counts here. (A one-off count on the same data, not in the reports.)
 
 ## Result on 2026: passed
 
@@ -100,8 +100,8 @@ full report is [`week-signals/test-2026.md`](week-signals/test-2026.md).
 
 Read beside it, and not part of the bar:
 
-- **About a point of that 3.4% is not skill.** The same signals dealt to the wrong players still made the average
-  miss 0.95% smaller, because usual points run a little high. The squared error isn't fooled by that: dealt to the
+- **Of that 3.4%, 0.95 isn't skill.** The same signals dealt to the wrong players still made the average miss
+  0.95% smaller, because usual points run a little high. The squared error isn't fooled by that: dealt to the
   wrong players it got 1.1% bigger, and on the right ones 1.6% smaller.
 - **If the line counted as touching a player**, it would be 2.3% on 2,190 games: over the bar too, but not by much.
 - **First game back is the weak one.** On 106 games the average miss was 1.1% smaller and the squared error 1.3%
@@ -110,11 +110,15 @@ Read beside it, and not part of the bar:
 - Under 5 usual points, where nothing was fitted, touched players improved by 4.7% (387 games). The site uses the
   signals there too.
 
-## What the test can't show
+## Where the site differs from the test
 
-- **It knows the weather that happened and the last line before kickoff.** The site has a forecast and the line
-  as it stands, so it will do a little worse than this. `game_forecast` and `line_day` began in December 2026
-  and can measure it once they hold a season.
+- **The test knows the weather that happened and the last line before kickoff.** The site has a forecast and the
+  line as it stands, so it will do a little worse than this. `game_forecast` and `line_day` began in December
+  2026 and can measure it once they hold a season.
 - **The site has a chance of rain, not rain.** It takes that share of the rain effect: at 35%, 35% of it.
+- **"Out" is what the injury calls say** (`player_week_call`), so the odds and the signals can't disagree about who
+  is out. A regular quarterback with under 7 usual points mostly has no call, so his teammates get no signal. From
+  2015 to 2025 that would have missed 6 of the 387 weeks a team was without him. (Also a one-off count.)
+- **A player with fewer than three games gets no signals at all.** Nobody like that was in the test.
 - **2026 had been looked at before**, by the owner's own run on December 22 and 23, which is where the bar's 2%
   comes from, and for the next man by `injury-odds-v1`. These effects were chosen without it.

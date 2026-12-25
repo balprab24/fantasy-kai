@@ -78,6 +78,10 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
+# Roadmap P7 week signals, the same split and the same .cache/. validate writes
+# resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
+./scripts/backtest.sh signals-validate | signals-test
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
@@ -124,8 +128,9 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
-The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
-worked. They run only where the projection job does, because a call is made on a projected player.
+The first three pulls then make the week's injury calls (`player_week_call`), and every pull ends by working
+out the week's signals (`player_week_signal`), whether or not the pull worked. Both run only where the
+projection job does, because both are about a projected player.
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -210,6 +215,10 @@ and Phase 11 re-captures before it compares anything.
 - **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
   2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
+- **A starting quarterback who is healthy again isn't ranked until Sleeper moves him back up its chart.** The
+  board takes a healthy quarterback the chart doesn't have starting for a backup (`StartingQuarterbacks`), and
+  nobody has measured how late Sleeper is. `player_day` began about 2026-12-23. Once it holds a few weeks,
+  compare the man it had starting before kickoff with the one who threw the most.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon

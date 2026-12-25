@@ -353,7 +353,7 @@ default, because the checkout is the new code and a build from it would undo the
 Caddyfile moved too, `git checkout <running-sha> -- deploy/Caddyfile` and repeat step 6. The
 rollback's *image* half is proven by step 1; these two commands have not yet been run on the VM.
 
-## 8. Repairing a locked projection or injury call
+## 8. Repairing a locked projection, injury call or week signal
 
 A projection row **locks at its game's kickoff** and is from then on the record of what was
 projected before the game: the live-accuracy report compares it with what happened. A trigger on
@@ -406,6 +406,24 @@ $C exec -T postgres psql -U fantasykai fantasykai -c \
 ```
 
 `InjuryCallSchemaTests` checks all of it on every build. It has not been needed on production.
+
+**A week signal** (`player_week_signal`, `V16`) is the same again, with `fantasykai.signal_repair_reason` and
+`player_week_signal_repairs`. A player has up to four rows a week, so name the one:
+
+```bash
+$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
+BEGIN;
+SET LOCAL fantasykai.signal_repair_reason = '<why, one sentence, at least 10 characters>';
+DELETE FROM player_week_signal
+ WHERE season = <season> AND week = <week> AND provider = 'weighted-average-v1' AND player_id = <id>
+   AND signal = '<LINE, WEATHER, BACK or TEAMMATE>';
+COMMIT;
+SQL
+$C exec -T postgres psql -U fantasykai fantasykai -c \
+  "SELECT id, repaired_at, operation, reason, db_user, old_row FROM player_week_signal_repairs ORDER BY id DESC LIMIT 5;"
+```
+
+`WeekSignalSchemaTests` checks it on every build.
 
 ## 9. Switching the projection job on (and off)
 
@@ -506,6 +524,16 @@ pulls. Their row is `fantasykai.injury-calls`, and a `FAILED` one turns health D
 ```sql
 SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked
   FROM player_week_call GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC, 3;
+```
+
+**And the week's signals** (since `V16`), at the end of every pull, the weather ones included. Their row is
+`fantasykai.week-signals`, and a `FAILED` one turns health DOWN too. `skipped` says what was missing: a few
+`NO_LINE` early in the week are normal, and `INJURIES_UNKNOWN` on everyone means the injury calls haven't run.
+
+```sql
+SELECT season, week, signal, skipped, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked,
+       max(generated_at) AS as_of
+  FROM player_week_signal GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 2 DESC, 3, 4;
 ```
 
 **Turn off:** `PROJECTIONS_JOB_ENABLED=false` (or remove it) and `$C up -d --wait backend`. Open rows

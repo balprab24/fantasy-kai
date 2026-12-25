@@ -573,6 +573,21 @@ sketch above and the code differ, this is the code:
     one when `STALE`; `null` with no row stored), so the caption can say which week a stale board
     shows even when a filter leaves the page empty;
   - `excluded.notProjected`, above.
+- **Added by roadmap P7, 2026-12-24** (`V16`; the rules and how they were tested are in
+  [`perf/week-signals.md`](perf/week-signals.md)). `points`, `parts`, `bonuses`, `usage`, `presets` and both
+  ranks are now **this week's**: the stored line, which is his usual one, times the week's stored signals.
+  - Each row carries `usual`, the usual line's points, and `reasons`: an entry for each signal that moves him or
+    couldn't be worked out, always in the order `LINE`, `WEATHER`, `BACK`, `TEAMMATE`. The first kind has the
+    `points` it is worth under the caller's rules and its `inputs`. The second has `points: null`, says why in
+    `skipped` (`NO_LINE`, `NO_FORECAST`, `ROOF_UNKNOWN`, `LAST_GAME_UNKNOWN`, `INJURIES_UNKNOWN`), and moves nothing.
+  - `usual` + the reasons + `other` = `points`, exactly, to two decimals. `other` is only rounding.
+  - The envelope and the player route carry `signalsAsOf`. Null means nobody has worked them out for that week,
+    so every line is the usual one. Empty `reasons` under a date means nothing is moving him by a tenth of a point,
+    or he has fewer than three games.
+  - `starter` is who Sleeper's depth chart has starting instead of him, on a healthy quarterback it doesn't. He
+    has no place, `excluded.backups` counts him, and his own page still shows his line. A hurt quarterback is
+    decided by his injury status alone, because Sleeper moves a starter down its chart once he is ruled out.
+  - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)
 
