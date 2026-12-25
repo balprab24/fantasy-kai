@@ -9,7 +9,7 @@ import { ordinal, positionHue, positionName, positionPlural } from "../src/lib/p
 import { matchup, teamNickname } from "../src/lib/teams.ts";
 import "./support/components.ts";
 
-const { boardHeadline, boardLead, leaguesHeadline, scoringHeadline, teamHeadline, weekHeadline } = await import(
+const { boardHeadline, boardLead, changesHeadline, leaguesHeadline, scoringHeadline, teamHeadline, weekHeadline } = await import(
   "../src/lib/headlines.ts"
 );
 
@@ -149,5 +149,23 @@ describe("a team", () => {
     assert.equal(matchup("BUF", false), "at Bills");
     assert.equal(matchup("NYJ", null), "Jets");
     assert.equal(matchup(null, true), "–");
+  });
+});
+
+describe("Rankings' headline", () => {
+  const board = { state: "READY" as const, week: 16, rowsWeek: 16, counted: true };
+
+  it("says the week changed things only when the week is in the points", () => {
+    assert.equal(changesHeadline(board), "What this week changes.");
+    assert.equal(changesHeadline({ ...board, counted: false }), "What they usually score.");
+  });
+
+  it("names an older week's rows as that week's", () => {
+    assert.equal(changesHeadline({ ...board, state: "STALE", rowsWeek: 15 }), "What Week 15 changed.");
+  });
+
+  it("says when there is nothing to show, as /week does", () => {
+    assert.equal(changesHeadline({ ...board, state: "UNAVAILABLE", rowsWeek: null, counted: false }), "Week 16 isn't out yet.");
+    assert.equal(changesHeadline({ ...board, state: "NO_UPCOMING_WEEK", counted: false }), "No games left to project.");
   });
 });

@@ -10,7 +10,7 @@ import type { Position, ScoringProfile } from "@/lib/types";
 const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"].map((p) => ({ value: p, label: p === "ALL" ? "All" : p }));
 
 /**
- * /week's controls: the position, the ruleset and the name search. The season board's (FilterBar)
+ * /week's controls: the position, the ruleset and the name search. Rankings' (BoardControls)
  * minus Season, Window and View, which mean nothing for one week's projections, in the same pieces
  * so the two read as one product. On a phone it is two rows -- the five positions, then ruleset and
  * search -- because a segment is one tap where a menu is two.
@@ -49,7 +49,7 @@ export function WeekControls({
           disabled={!profiles}
           onChange={(e) => {
             if (e.currentTarget.value === "new-ruleset") {
-              // Navigation, not a selection: keep the current label while leaving (as FilterBar).
+              // Navigation, not a selection: keep the current label while leaving (as ScoringLink).
               e.currentTarget.value = String(profileId ?? "");
               router.push("/profiles");
               return;

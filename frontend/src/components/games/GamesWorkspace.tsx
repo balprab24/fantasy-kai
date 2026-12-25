@@ -6,9 +6,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { gameAt, gamesHead, groupGames, isOver, stadiumLights, type GameSort } from "@/lib/games";
 import { profileLabel } from "@/lib/profiles";
-import { useGameWeek, useProfiles, useSelectedProfile, useWeekBoard } from "@/lib/queries";
+import { useGameWeek, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import type { Game } from "@/lib/types";
-import { rememberedProfile } from "@/lib/weekProfile";
 import { GamePlayers, type PlayersState } from "./GamePlayers";
 import { GAME_COLUMNS, GameRow } from "./GameRow";
 
@@ -22,18 +21,16 @@ const SORTS = [
  * by game with what the line expects of each team. One game is open at a time and it is the one the
  * ring is round, whether it was chosen in the list or on the map.
  *
- * The players under an open game are scored by the ruleset /week was last set to, so the two pages
- * agree. The page says whether their points count the line and the forecast, instead of leaving it to
- * be assumed: they do once the week's signals have been worked out (`signalsAsOf`).
+ * The players under an open game are scored by the member's last ruleset, as on every other page. The
+ * page says whether their points count the line and the forecast, instead of leaving it to be assumed:
+ * they do once the week's signals have been worked out (`signalsAsOf`).
  */
 export function GamesWorkspace() {
   const week = useGameWeek();
   const [sort, setSort] = useState<GameSort>("kickoff");
   // Undefined until the member chooses: the week opens on its next game. Null is "all closed".
   const [chosen, setChosen] = useState<number | null | undefined>(undefined);
-  const [stored] = useState(() => (typeof window === "undefined" ? null : rememberedProfile()));
-  const own = useProfiles().data?.find((p) => !p.preset)?.id ?? null;
-  const { profiles, profileId } = useSelectedProfile(stored ?? own);
+  const { profiles, profileId } = useSelectedProfile(null);
   const board = useWeekBoard(profileId, null);
 
   const data = week.data;

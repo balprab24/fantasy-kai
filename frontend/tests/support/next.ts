@@ -2,10 +2,12 @@
 import { createElement, type ReactNode } from "react";
 
 let path = "/";
+let query = "";
 
-/** Where the page under test is. */
-export function visit(pathname: string) {
+/** Where the page under test is, and what its address asks for. */
+export function visit(pathname: string, search = "") {
   path = pathname;
+  query = search;
 }
 
 /** Every address the page under test was sent to, oldest first. */
@@ -13,8 +15,7 @@ export const pushed: string[] = [];
 
 export const usePathname = () => path;
 
-/** No page under test is opened with a query. */
-export const useSearchParams = () => new URLSearchParams();
+export const useSearchParams = () => new URLSearchParams(query);
 
 export const useRouter = () => ({ push: (href: string) => void pushed.push(href) });
 

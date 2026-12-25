@@ -3,6 +3,7 @@ import { ApiError, api } from "./api";
 import { withoutBoardMetrics } from "./board";
 import { useAuth } from "./auth";
 import { loadWeekBoard, type WeekBoard } from "./weekBoard";
+import { rememberedProfile } from "./weekProfile";
 import type {
   CareerResponse,
   GamelogResponse,
@@ -12,6 +13,7 @@ import type {
   LeagueSummary,
   Page,
   PlayerDetail,
+  PlayerProjection,
   Position,
   MemberBoardRow,
   ProjectionBoard,
@@ -176,6 +178,40 @@ export function usePlayer(id: number) {
   });
 }
 
+/** His line for the week being played, with what moved it, or why there is none. */
+export function usePlayerProjection(id: number, profileId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ["projection", id, profileId],
+    queryFn: () => api<PlayerProjection>(`/api/v1/players/${id}/projection?profileId=${profileId}`),
+    enabled: enabled && id > 0 && profileId !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The teams that played in each of these weeks, to tell a bye from a game somebody missed. The API has no
+ * list of byes, so each week is its schedule. Weeks already played, so the answers don't change, and they
+ * are the same for every player: kept as long as the board is, a season costs at most a request a week
+ * however many players are opened. A member has 120 reads a minute (`MemberRateLimitFilter`).
+ */
+export function useTeamsByWeek(season: number | null, weeks: readonly number[]) {
+  const answers = useQueries({
+    queries: weeks.map((week) => ({
+      queryKey: ["games", season, week],
+      queryFn: () => api<GameWeek>(`/api/v1/games?season=${season}&week=${week}`),
+      enabled: season !== null,
+      staleTime: Infinity,
+      gcTime: 30 * 60_000,
+    })),
+  });
+  return new Map(
+    weeks.flatMap((week, i) => {
+      const games = answers[i].data?.games;
+      return games?.length ? [[week, new Set(games.flatMap((g) => [g.away.team, g.home.team]))] as const] : [];
+    }),
+  );
+}
+
 export function useGamelog(id: number, profileId: number | null, season: number | null) {
   return useQuery({
     queryKey: ["gamelog", id, profileId, season],
@@ -257,18 +293,22 @@ export function useOverallRank(id: number, profileId: number | null, season: num
  * sees -- and be cached as the answer. Until the list arrives the result is
  * null and every query keyed on it waits.
  *
- * Half PPR is the fallback because it is what most real leagues run, so the
- * first board a visitor sees is the one most likely to be theirs.
+ * When the page asked for none, or for one that isn't theirs, it is the last
+ * ruleset the member chose on any page, else the first they made, else Half PPR,
+ * which most real leagues run. Every page resolves it here, because a player's
+ * points have to be the same number on all of them.
  */
 export function useSelectedProfile(requested: number | null) {
   const profiles = useProfiles();
+  // Read on every render: the menu's own links drop the address's ruleset without leaving the page.
+  const remembered = typeof window === "undefined" ? null : rememberedProfile();
   const list = profiles.data;
-
-  let profileId: number | null = null;
-  if (list) {
-    profileId = list.some((p) => p.id === requested)
-      ? requested
-      : (list.find((p) => p.preset && p.name === "Half PPR")?.id ?? list[0]?.id ?? null);
-  }
-  return { profiles, profileId };
+  const theirs = (id: number | null) => list?.find((p) => p.id === id);
+  const profile =
+    theirs(requested) ??
+    theirs(remembered) ??
+    list?.find((p) => !p.preset) ??
+    list?.find((p) => p.name === "Half PPR") ??
+    list?.[0];
+  return { profiles, profileId: profile?.id ?? null };
 }

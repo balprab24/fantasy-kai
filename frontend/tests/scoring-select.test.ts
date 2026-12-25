@@ -1,44 +1,32 @@
 import { strict as assert } from "node:assert";
 import { beforeEach, describe, it } from "node:test";
-import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import "./support/components.ts";
+import { Children, isValidElement, type ReactElement, type ReactNode, type SelectHTMLAttributes } from "react";
+import { render, tags, attribute } from "./support/components.ts";
 import { pushed } from "./support/next.ts";
+import type { ScoringProfile } from "../src/lib/types.ts";
 
-const { FilterBar } = await import("../src/components/rankings/FilterBar.tsx");
-const { Select } = await import("../src/components/ui/Select.tsx");
+const { ScoringLink } = await import("../src/components/ui/ScoringLink.tsx");
 
-type ScoringSelect = ReactElement<ComponentProps<typeof Select>>;
+type Menu = ReactElement<SelectHTMLAttributes<HTMLSelectElement>>;
 
-/** The board's Scoring menu, found in what `FilterBar` returns, so its real handler can be called. */
-function scoringSelect(node: ReactNode): ScoringSelect | undefined {
-  for (const child of Children.toArray(node)) {
-    if (!isValidElement<{ label?: string; children?: ReactNode }>(child)) continue;
-    if (child.type === Select && child.props.label === "Scoring") return child as ScoringSelect;
-    const found = scoringSelect(child.props.children);
-    if (found) return found;
-  }
-}
+const profiles = [
+  { id: 2, name: "Half PPR", preset: true },
+  { id: 3, name: "Full PPR", preset: true },
+] as ScoringProfile[];
 
 function setup() {
   const selected: number[] = [];
   const boardParams = new URLSearchParams("profileId=2&season=2026&pos=WR");
-  const ignore = () => {};
-  // FilterBar calls no React hook of its own, so it can be called as the function it is.
-  const select = scoringSelect(
-    FilterBar({
-      profiles: [
-        { id: 2, name: "Half PPR", preset: true },
-        { id: 3, name: "Full PPR", preset: true },
-      ],
-      profileId: 2,
-      onProfile: (id) => {
-        selected.push(id);
-        boardParams.set("profileId", String(id));
-      },
-      view: "overview", onView: ignore, season: 2026, onSeason: ignore, scope: "season", onScope: ignore,
-      position: "WR", onPosition: ignore, find: "", onFind: ignore, filtersOpen: false, onFilters: ignore,
-    }),
-  );
+  // Its one hook is the router, which the test stands in for, so it can be called as the function it is.
+  const link = ScoringLink({
+    profiles,
+    profileId: 2,
+    onProfile: (id) => {
+      selected.push(id);
+      boardParams.set("profileId", String(id));
+    },
+  }) as ReactElement<{ children: ReactNode }>;
+  const select = Children.toArray(link.props.children).find((c): c is Menu => isValidElement(c) && c.type === "select");
   assert.ok(select, "the Scoring menu was not found");
   const options = Children.toArray(select.props.children).filter(isValidElement) as ReactElement<{ value: string; children: ReactNode }>[];
   const last = options.at(-1)!;
@@ -73,5 +61,12 @@ describe("scoring select", () => {
     assert.deepEqual(selected, [3]);
     assert.deepEqual(pushed, []);
     assert.equal(boardParams.get("profileId"), "3");
+  });
+
+  it("is a named menu, whatever is drawn under it", () => {
+    const html = render(ScoringLink, { profiles, profileId: 2, onProfile: () => {} });
+    const [select] = tags(html, "select");
+    assert.equal(attribute(select, "aria-label"), "Change scoring");
+    assert.match(html, /<span aria-hidden="true">Change scoring<\/span>/);
   });
 });

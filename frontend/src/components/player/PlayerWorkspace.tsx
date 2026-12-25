@@ -6,31 +6,47 @@ import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useSyncExte
 import { ApiError } from "@/lib/api";
 import { clearBoardReturn, readBoardReturn } from "@/lib/boardReturn";
 import { boardSequenceSnapshot, neighbours, parseBoardSequence, type SequenceEntry } from "@/lib/boardSequence";
-import { lastName, pickSeason } from "@/lib/player";
-import { parseTab, seasonLamps, type PlayerTab } from "@/lib/playerView";
-import { positionHue, positionPlural } from "@/lib/positions";
-import { profileLabel } from "@/lib/profiles";
-import { useCareer, useCareers, useGamelog, useOverallRank, usePlayer, useSelectedProfile } from "@/lib/queries";
-import { FIRST_SEASON, currentSeason } from "@/lib/season";
-import type { ScoringProfile } from "@/lib/types";
+import { oddsOf } from "@/lib/injuries";
+import { ageOn, pickSeason } from "@/lib/player";
+import { parseTab, quietWeeks, seasonLamps, type PlayerTab } from "@/lib/playerView";
+import { profileLabel, profileSentence } from "@/lib/profiles";
+import {
+  useCareer, useCareers, useGamelog, useInjuryWeek, useOverallRank, usePlayer, usePlayerProjection, useSelectedProfile, useTeamsByWeek,
+} from "@/lib/queries";
+import { FIRST_SEASON, LAST_REGULAR_WEEK, currentSeason } from "@/lib/season";
+import type { CareerSeason, GamelogWeek, PlayerProjection } from "@/lib/types";
+import { mayNotPlay, ruledOut } from "@/lib/weekChanges";
+import { rememberProfile } from "@/lib/weekProfile";
 import { BUTTON_ICON } from "../ui/buttons";
 import { Icon } from "../ui/Icon";
+import { ScoringLink } from "../ui/ScoringLink";
 import { SeasonSelect } from "../ui/SeasonSelect";
 import { Section } from "../ui/Section";
 import { Segmented } from "../ui/Segmented";
-import { Select } from "../ui/Select";
 import { Skeleton, StatusMessage } from "../ui/StatusMessage";
-import { WeekLamps } from "../ui/WeekLamps";
+import { TabPanel, Tabs } from "../ui/Tabs";
+import { HisSeason } from "./HisSeason";
 import { PerformanceChart } from "./PerformanceChart";
-import { PlayerHead, ScoringPanel, SeasonFigures, type SeasonAnswer } from "./PlayerOverview";
+import { PlayerHead } from "./PlayerHead";
 import { CareerError, CareerTable, GameLog, HeatLegend, TableSkeleton, type CareerMode } from "./PlayerTables";
 import { ScoringCompare } from "./ScoringCompare";
+import { WhyPoints } from "./WhyPoints";
+import { IfHeSits, InHisPlace, Reports, WillHePlay } from "./WillHePlay";
 
 const RANKED = ["QB", "RB", "WR", "TE"];
 
-/** The pinned bar's height, and how far below it a section counts as the one being read. */
-const BAR = 56;
-const READING = 90;
+/** Why there is no number for him this week. A week that isn't out says nothing about him. */
+const NO_NUMBER: Partial<Record<PlayerProjection["state"], string>> = {
+  BYE: "His team has the week off.",
+  NO_HISTORY: "He has no games for us to project him from yet.",
+  NOT_ROSTERED: "He isn’t on a team, so he has no number this week.",
+  UNAVAILABLE: "This week’s numbers aren’t out yet.",
+  NO_UPCOMING_WEEK: "There are no games left to project this season.",
+};
+
+/** This week, in two columns from lg: his number, and whether he plays. */
+const COLUMNS =
+  "mt-[18px] grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(40px,6vw,88px)] md:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]";
 
 /** The sequence only changes when the board writes it, before this view mounts. */
 const noSubscription = () => () => {};
@@ -40,36 +56,28 @@ function int(raw: string | null): number | null {
 }
 
 /**
- * A player, as a fantasy asset: who he is, what his season is worth under your
- * scoring, how it went week by week, how every ruleset you can use prices the
- * same games, and every season before it.
+ * A player: what he should score this week and why, whether he plays, and how his season has gone.
+ * Under that is everything else we have on him, a tab at a time -- the game log, his games charted,
+ * his career, and the same season under every ruleset.
  *
  * Two shapes, one component. `page` is `/players/[id]` opened directly -- a
  * shared link, a refresh -- with a way back to the board. `overlay` is the same
- * URL opened from the board (an intercepted route, `PlayerOverlay`), shown over
- * the board without leaving it, with the previous and next player on the
+ * URL opened from a list (an intercepted route, `PlayerOverlay`), shown over
+ * the list without leaving it, with the previous and next player on the
  * board one step away.
  *
- * One column, top to bottom. His name and the season's points lead; under them
- * a bar of section links that stays at the top of the screen and follows the
- * scroll. Then his season -- four numbers, the panel with the two choices
- * behind every number on the page (ruleset and season), a lamp for each week
- * -- and the evidence: the game log, his games charted, his career, and the
- * same season under every ruleset. Once his name has scrolled away the bar
- * carries it, and once the panel has, the bar carries its two choices too.
+ * This week is always the week being played. `?season=` is about his season and the tabs, so a link
+ * from an old season's board opens on that season with this week still at the top.
  *
- * Requests: the player (a primary-key read); the career under the chosen
- * ruleset (feeds the season, the chart and the career); the season's game
- * log; the board's first page for his overall rank (shared with the board's
- * cache); and, only once the Scoring panel is near the screen, the career
- * under every other ruleset. Season, scoring and section live in the URL,
- * replaced rather than pushed: a refresh or a shared link opens the same view,
- * and back goes to wherever you came from rather than through every season
- * you tried. In the overlay the writes go through `router.replace` with
- * `scroll: false`: after a bare `replaceState` there, Next scrolled the view
- * back to its top (measured: a section link clicked halfway down landed at 2px
- * instead of on the career). On a page they go to history directly, because a
- * router navigation to this URL is intercepted (see `write`).
+ * Requests: the player; his line for the week and the week's injuries, and the line of the man in for
+ * him once he is ruled out; the career under the chosen ruleset; the season's game log; the board's
+ * first page for his overall rank (shared with the board's cache); the schedule of each week he has no
+ * game in, to tell a bye from a game he missed; and, only once the Scoring tab is open, the career
+ * under every other ruleset. Season, scoring and tab live in the URL, replaced rather than pushed: a refresh or a shared link opens the same view,
+ * and back goes to wherever you came from rather than through every season you tried. In the overlay
+ * the writes go through `router.replace` with `scroll: false`: after a bare `replaceState` there,
+ * Next scrolled the view back to its top (measured). On a page they go to history directly, because
+ * a router navigation to this URL is intercepted (see `write`).
  */
 export function PlayerWorkspace({
   playerId,
@@ -89,7 +97,7 @@ export function PlayerWorkspace({
   const pathname = usePathname();
   const router = useRouter();
   const now = currentSeason();
-  const sectionsId = useId();
+  const tabsId = useId();
 
   const requestedSeason = int(params.get("season"));
   const validSeason =
@@ -113,16 +121,24 @@ export function PlayerWorkspace({
 
   const position = player.data?.position ?? "";
   const ranked = RANKED.includes(position);
+  const projection = usePlayerProjection(playerId, profileId, ranked);
+  const injuries = useInjuryWeek(profileId, ranked && profileId !== null);
+  const hurt = injuries.data?.players.find((p) => p.player.id === playerId) ?? null;
+  const row = projection.data?.projection ?? null;
+  // His line can still be last week's, and then so are its game and his status in it.
+  const current = projection.data?.state === "PROJECTED" ? row : null;
+  // Ruled out, he has no "if he plays": the page leads with the man who is in for him.
+  const out = ruledOut(current, hurt ?? undefined);
+  const inHisPlace = usePlayerProjection(hurt?.nextMan?.player.id ?? 0, profileId, out !== null);
   const overall = useOverallRank(playerId, profileId, season, ranked && !!player.data);
   const allProfiles = profiles.data ?? [];
-  // The same season under every ruleset: fetched once the Scoring panel comes
-  // near the screen (or the URL opens on it), not for every player opened.
-  const [scoringNear, setScoringNear] = useState(tab === "scoring");
+  // The same season under every ruleset: fetched once the Scoring tab is open, not for every player.
   const careers = useCareers(
     playerId,
     allProfiles.map((p) => p.id),
-    scoringNear && ranked,
+    tab === "scoring" && ranked,
   );
+  const [today] = useState(() => new Date());
   const [careerMode, setCareerMode] = useState<CareerMode>("total");
 
   const selected = seasons.find((s) => s.season === season) ?? null;
@@ -185,71 +201,18 @@ export function PlayerWorkspace({
       else router.replace(url, { scroll: false });
     });
   };
-  const setTab = (t: PlayerTab) => write({ tab: t === "overview" ? null : t });
+  const setTab = (t: PlayerTab) => write({ tab: t });
 
-  // The section links follow the scroll: the current section is the last one
-  // whose top has passed just under the pinned bar. The same pass notes when
-  // his name and the panel have scrolled away (the bar then carries them) and
-  // when the Scoring section is near (its requests go out then). Measured on the
-  // overlay's own scroll, or the window's on a page.
-  const viewRef = useRef<HTMLDivElement>(null);
-  const headRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<PlayerTab>(tab);
-  const [pastName, setPastName] = useState(false);
-  const [pastPanel, setPastPanel] = useState(false);
-  useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const dialog = view.closest("dialog");
-    const scroller: HTMLElement | Window = dialog ?? window;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const top = dialog ? dialog.getBoundingClientRect().top : 0;
-      const height = dialog ? dialog.clientHeight : window.innerHeight;
-      let current: PlayerTab = "overview";
-      for (const key of ["log", "performance", "career", "scoring"] as const) {
-        const el = document.getElementById(`${sectionsId}-${key}`);
-        if (el && el.getBoundingClientRect().top <= top + READING) current = key;
-      }
-      setActive(current);
-      const gone = (el: HTMLElement | null) => !!el && el.getBoundingClientRect().bottom < top + BAR;
-      setPastName(gone(headRef.current));
-      setPastPanel(gone(panelRef.current));
-      const scoring = document.getElementById(`${sectionsId}-scoring`);
-      if (scoring && scoring.getBoundingClientRect().top < top + height + 480) setScoringNear(true);
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    };
-    measure();
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      scroller.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, [sectionsId, career.data, gamelog.data]);
-
-  // Straight there, never a glide: a scroll takes as long as the browser likes.
-  const pick = (key: PlayerTab) => {
-    setTab(key);
-    if (key === "scoring") setScoringNear(true);
-    if (key === "overview") (viewRef.current?.closest("dialog") ?? window).scrollTo({ top: 0 });
-    else document.getElementById(`${sectionsId}-${key}`)?.scrollIntoView({ block: "start" });
-  };
-
-  // A link that names a section opens scrolled to it, once its parts have
-  // something in them to scroll to.
+  // A link that names a tab opens scrolled to it, once the season above it is in and nothing more
+  // will push it down.
+  const tabsRef = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
-  const ready = !!career.data && (season === null || !!gamelog.data);
+  const ready = !!career.data && (season === null || !!gamelog.data) && (!ranked || !(projection.isLoading || injuries.isLoading || inHisPlace.isLoading));
   useEffect(() => {
     if (opened.current || !ready) return;
     opened.current = true;
-    if (tab !== "overview") document.getElementById(`${sectionsId}-${tab}`)?.scrollIntoView({ block: "start" });
-  }, [ready, tab, sectionsId]);
+    if (tab !== "overview") tabsRef.current?.scrollIntoView({ block: "start" });
+  }, [ready, tab]);
 
   // Previous and next keep the view's own rules and tab: stepping through the
   // board is for comparing players under the same scoring.
@@ -321,152 +284,191 @@ export function PlayerWorkspace({
     );
   }
 
-  const sections = [
-    { key: "overview" as const, label: "Season" },
+  const unsettled = mayNotPlay(current, hurt ?? undefined);
+  const odds = out ?? (hurt && unsettled ? oddsOf(hurt) : null);
+  const weekLoading = ranked && (projection.isLoading || injuries.isLoading || profileId === null);
+  const noNumber = projection.data && !row ? NO_NUMBER[projection.data.state] : undefined;
+
+  // The season being played runs to the week before this one, even for someone who hasn't played lately,
+  // as long as he is still where he last played. Any other season stops at his last game.
+  const lastTeam = gamelog.data?.weeks.filter((w) => w.seasonType === "REG").sort((a, b) => b.week - a.week)[0]?.team;
+  const thisWeek = injuries.data?.season === season ? injuries.data.week : null;
+  const through = thisWeek !== null && lastTeam !== undefined && lastTeam === player.data?.team ? Math.min(thisWeek - 1, LAST_REGULAR_WEEK) : null;
+
+  const age = ageOn(player.data?.birthDate ?? null, today);
+  const onProfile = (id: number) => {
+    rememberProfile(id);
+    write({ profileId: String(id) });
+  };
+  const onSeason = (s: number) => write({ season: String(s) });
+  const scoring = (
+    <>
+      {profile && `${profileSentence(profile)} `}
+      <ScoringLink profiles={profiles.data} profileId={profileId} onProfile={onProfile} />
+    </>
+  );
+  const tabs = [
     { key: "log" as const, label: "Game log" },
     ...(ranked ? [{ key: "performance" as const, label: "Performance" }] : []),
     { key: "career" as const, label: "Career" },
     ...(ranked ? [{ key: "scoring" as const, label: "Scoring" }] : []),
   ];
-  const answer: SeasonAnswer = {
-    season,
-    line: selected,
-    loading: career.isLoading || (profileId === null && !career.data),
-    failed: !!career.error && !career.data,
-    stale: careerStale,
-  };
-  const onProfile = (id: number) => write({ profileId: String(id) });
-  const onSeason = (s: number) => write({ season: String(s) });
+  const shownTab = tabs.some((t) => t.key === tab) ? tab : "log";
 
   return (
     <Frame variant={variant}>
       {chrome}
 
-      <div ref={viewRef}>
-        <div ref={headRef}>
-          {player.data ? (
-            <PlayerHead player={player.data} answer={answer} scoringLabel={scoringLabel} scored={ranked} current={now} />
-          ) : (
-            <Skeleton className="mt-2 mb-6 h-[184px] md:mt-7 md:mb-9 md:h-[122px]" />
+      {player.data ? (
+        <PlayerHead player={player.data} game={current ?? hurt} rosteredPct={hurt?.rosteredPct ?? null} odds={odds} />
+      ) : (
+        <Skeleton className="mt-3 h-[88px] md:mt-0 md:h-[112px]" />
+      )}
+
+      {!ranked && player.data && (
+        <p className="mt-6 max-w-[44em] text-soft">
+          We score quarterbacks, running backs, wide receivers and tight ends. His numbers are here as recorded,
+          without points or places.
+        </p>
+      )}
+
+      {weekLoading ? (
+        <Skeleton className="mt-8 h-[340px] md:mt-16" />
+      ) : ranked && out && (row || hurt) ? (
+        <div className={COLUMNS}>
+          <InHisPlace hurt={hurt} next={inHisPlace.data} listed={injuries.data} loading={inHisPlace.isLoading} stale={inHisPlace.isPlaceholderData}>
+            {scoring}
+          </InHisPlace>
+          <div className="mt-11 lg:mt-0">
+            <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={out.words} />
+          </div>
+        </div>
+      ) : ranked && (row || hurt) ? (
+        <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
+          <div className="lg:col-start-2 lg:row-start-1">
+            <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={null} />
+          </div>
+          <div className="mt-11 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
+            {row ? (
+              <WhyPoints
+                row={row}
+                counted={projection.data?.signalsAsOf != null}
+                total={current && (unsettled || current.starter) ? "If he plays" : `Week ${row.week}`}
+                stale={projection.isPlaceholderData}
+              >
+                {projection.data?.state === "STALE" && `These are his Week ${row.week} points. This week’s aren’t out yet. `}
+                {scoring}
+              </WhyPoints>
+            ) : (
+              <p className="text-soft">{noNumber ?? "His number for this week didn’t load."}</p>
+            )}
+          </div>
+          {hurt && unsettled && (
+            <div className="mt-8 lg:col-start-2 lg:row-start-2 lg:mt-[26px] lg:border-t lg:border-line lg:pt-[22px]">
+              <IfHeSits player={hurt} />
+            </div>
           )}
         </div>
-
-        <SectionNav
-          id={sectionsId}
-          sections={sections}
-          active={active}
-          onPick={pick}
-          name={pastName && player.data ? player.data.name : null}
-          choices={
-            pastPanel && profiles.data ? (
-              <Choices
-                profiles={profiles.data}
-                profileId={profileId}
-                onProfile={onProfile}
-                seasons={played}
-                season={season}
-                onSeason={onSeason}
-              />
-            ) : null
-          }
-        />
-
-        {!ranked && player.data && (
+      ) : (
+        ranked && (
           <p className="mt-6 max-w-[44em] text-soft">
-            We score quarterbacks, running backs, wide receivers and tight ends. His numbers are here as recorded,
-            without points or places.
+            {noNumber ?? "This week’s number didn’t load."} {scoring}
           </p>
+        )
+      )}
+
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-11 md:mt-[76px] md:gap-[72px]">
+        {ranked && (
+          <Section
+            title={season === null || season === now ? "His season" : `His ${season} season`}
+            note={selected && "Points each week, and his share of the snaps"}
+            action={played.length > 1 && season !== null && <SeasonSelect value={season} options={played} onChange={onSeason} />}
+          >
+            {career.error && !career.data ? (
+              <CareerError error={career.error} onRetry={() => void career.refetch()} />
+            ) : !career.data ? (
+              <Skeleton className="mt-[18px] h-[230px]" />
+            ) : selected ? (
+              <Season
+                line={selected}
+                log={gamelog.isPlaceholderData ? undefined : gamelog.data?.weeks}
+                through={through}
+                position={position}
+                overall={overall}
+                stale={careerStale}
+              />
+            ) : (
+              <p className="py-5 text-soft">
+                {season === null ? "No regular-season games on record." : `No regular-season games in ${season}.`}
+              </p>
+            )}
+          </Section>
         )}
 
-        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-12 md:mt-11 md:gap-16">
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-            <SeasonFigures position={position} answer={answer} scored={ranked} overall={overall} />
-            <div ref={panelRef}>
-              <ScoringPanel
-                profiles={profiles.data}
-                profileId={profileId}
-                onProfile={onProfile}
-                seasons={played}
-                season={season}
-                onSeason={onSeason}
-              />
-            </div>
+        {hurt && <Reports player={hurt} />}
+
+        <section aria-labelledby="numbers" ref={tabsRef} className="min-w-0 scroll-mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-7 border-b border-line">
+            <h2 id="numbers" className="sr-only">
+              All his numbers
+            </h2>
+            <Tabs id={tabsId} label="All his numbers" items={tabs} value={shownTab} onChange={setTab} />
+            {/* A position we don't score has no season above to choose one in. */}
+            {!ranked && played.length > 1 && season !== null && <SeasonSelect value={season} options={played} onChange={onSeason} />}
           </div>
-
-          {ranked && selected && (
-            <Section title="Week by week" note={`Points each week, and where they ranked among ${positionPlural(position)}`}>
-              <div className={`pt-4 transition-opacity ${careerStale ? "opacity-60" : ""}`}>
-                <WeekLamps
-                  weeks={seasonLamps(selected, position)}
-                  hue={positionHue(position)}
-                  label={`Points by week, ${selected.season} regular season`}
+          <TabPanel tabsId={tabsId} tab={shownTab} className="focus-visible:-outline-offset-2">
+            {shownTab === "log" ? (
+              <>
+                <p className="pt-4 type-small text-soft">{season === null ? "" : `${season}, every game, playoffs included.`}</p>
+                {ranked && <HeatLegend position={position} per="game" />}
+                <GameLog
+                  position={position}
+                  scored={ranked}
+                  // No season to show once the career is back means no games at all:
+                  // an empty log, not a skeleton waiting on a request never sent.
+                  weeks={season === null && career.data ? [] : gamelog.data?.weeks}
+                  loading={gamelog.isLoading}
+                  error={gamelog.error}
+                  onRetry={() => void gamelog.refetch()}
+                  season={selected}
+                  stale={gamelog.isPlaceholderData}
                 />
-              </div>
-            </Section>
-          )}
-
-          <div id={`${sectionsId}-log`} className="scroll-mt-20">
-            <Section title="Game log" note={season === null ? undefined : `${season}, every game, playoffs included`}>
-              {ranked && <HeatLegend position={position} per="game" />}
-              <GameLog
-                position={position}
-                scored={ranked}
-                // No season to show once the career is back means no games at all:
-                // an empty log, not a skeleton waiting on a request never sent.
-                weeks={season === null && career.data ? [] : gamelog.data?.weeks}
-                loading={gamelog.isLoading}
-                error={gamelog.error}
-                onRetry={() => void gamelog.refetch()}
-                season={selected}
-                stale={gamelog.isPlaceholderData}
-              />
-            </Section>
-          </div>
-
-          {ranked && (
-            <div id={`${sectionsId}-performance`} className="scroll-mt-20">
-              <Section title="Performance" note={`Fantasy points by game, ${scoringLabel}`}>
-                {career.error ? (
-                  <CareerError error={career.error} onRetry={() => void career.refetch()} />
-                ) : !career.data ? (
-                  <Skeleton className="mt-5 h-[380px]" />
-                ) : (
-                  <PerformanceChart
-                    key={`${playerId}-${profileId}`}
-                    seasons={seasons}
-                    position={position}
-                    scoringLabel={scoringLabel}
-                    stale={careerStale}
-                  />
-                )}
-              </Section>
-            </div>
-          )}
-
-          <div id={`${sectionsId}-career`} className="scroll-mt-20">
-            <Section
-              title="Career"
-              note="Regular season, newest first"
-              action={
-                <Segmented
-                  legend="Career figures"
-                  options={[
-                    { value: "game", label: "Per game" },
-                    { value: "total", label: "Totals" },
-                  ]}
-                  value={careerMode}
-                  onChange={(v) => setCareerMode(v as CareerMode)}
+              </>
+            ) : career.error && shownTab !== "scoring" ? (
+              <CareerError error={career.error} onRetry={() => void career.refetch()} />
+            ) : shownTab === "performance" ? (
+              career.data ? (
+                <PerformanceChart
+                  key={`${playerId}-${profileId}`}
+                  seasons={seasons}
+                  position={position}
+                  scoringLabel={scoringLabel}
+                  stale={careerStale}
                 />
-              }
-            >
-              {career.error ? (
-                <CareerError error={career.error} onRetry={() => void career.refetch()} />
-              ) : !career.data ? (
+              ) : (
+                <Skeleton className="mt-5 h-[380px]" />
+              )
+            ) : shownTab === "career" ? (
+              !career.data ? (
                 <TableSkeleton rows={4} />
               ) : seasons.length === 0 ? (
                 <p className="py-5 text-soft">No regular-season games on record.</p>
               ) : (
                 <>
+                  <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3 pt-4">
+                    <p className="type-small text-soft">
+                      {age !== null && `He is ${age}. `}Regular season, newest first.
+                    </p>
+                    <Segmented
+                      legend="Career figures"
+                      options={[
+                        { value: "game", label: "Per game" },
+                        { value: "total", label: "Totals" },
+                      ]}
+                      value={careerMode}
+                      onChange={(v) => setCareerMode(v as CareerMode)}
+                    />
+                  </div>
                   {ranked && <HeatLegend position={position} per="season" />}
                   <CareerTable
                     position={position}
@@ -478,125 +480,53 @@ export function PlayerWorkspace({
                     mode={careerMode}
                   />
                 </>
-              )}
-            </Section>
-          </div>
-
-          {ranked && season !== null && (
-            <div id={`${sectionsId}-scoring`} className="scroll-mt-20">
-              <ScoringCompare
-                season={season}
-                position={position}
-                scored={allProfiles.map((p, i) => ({
-                  profile: p,
-                  data: careers[i]?.data,
-                  loading: careers[i]?.isLoading ?? true,
-                  error: !!careers[i]?.error,
-                }))}
-                selectedId={profileId}
-                onSelect={onProfile}
-              />
-            </div>
-          )}
-        </div>
+              )
+            ) : season !== null ? (
+              <div className="pt-6">
+                <ScoringCompare
+                  season={season}
+                  position={position}
+                  scored={allProfiles.map((p, i) => ({
+                    profile: p,
+                    data: careers[i]?.data,
+                    loading: careers[i]?.isLoading ?? true,
+                    error: !!careers[i]?.error,
+                  }))}
+                  selectedId={profileId}
+                  onSelect={onProfile}
+                />
+              </div>
+            ) : (
+              <p className="py-5 text-soft">No regular-season games on record.</p>
+            )}
+          </TabPanel>
+        </section>
       </div>
     </Frame>
   );
 }
 
-/**
- * The bar of section links: links, not tabs -- everything is on the page, and
- * a link goes to its part and names it in the URL. It stays at the top of the
- * screen, and picks up what has scrolled away: his name, so a long scroll never
- * loses whose page it is, and on a wide screen the two choices from the panel.
- */
-function SectionNav({
-  id,
-  sections,
-  active,
-  onPick,
-  name,
-  choices,
+/** His season with every week in it: the ones he has no game in are looked up in that week's schedule. */
+function Season({
+  line,
+  log,
+  through,
+  ...rest
 }: {
-  id: string;
-  sections: { key: PlayerTab; label: string }[];
-  active: PlayerTab;
-  onPick: (key: PlayerTab) => void;
-  name: string | null;
-  choices: React.ReactNode;
-}) {
-  return (
-    <div className="sticky top-0 z-20 -mx-5 flex h-14 items-center gap-4 border-b border-bar bg-night px-5 md:mx-0 md:gap-7 md:px-0">
-      {name && (
-        <span title={name} className="max-w-[38%] shrink-0 truncate font-semibold md:max-w-[20rem]">
-          <span className="md:hidden">{lastName(name)}</span>
-          <span className="max-md:hidden">{name}</span>
-        </span>
-      )}
-      <nav aria-label="Player sections" className="flex min-w-0 gap-5 self-stretch overflow-x-auto [scrollbar-width:none] max-md:-mr-5 max-md:pr-5 md:gap-7">
-        {sections.map((sec) => {
-          const current = sec.key === active;
-          return (
-            // No colour transition: the current one changes as the page scrolls, and nothing animates on a scroll.
-            <a
-              key={sec.key}
-              href={sec.key === "overview" ? "#player-name" : `#${id}-${sec.key}`}
-              aria-current={current ? "location" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                onPick(sec.key);
-              }}
-              className={`relative flex shrink-0 items-center text-[15.5px] whitespace-nowrap hover:text-lit focus-visible:-outline-offset-2 ${
-                current ? "font-semibold" : "text-soft"
-              }`}
-            >
-              {sec.label}
-              {current && <span aria-hidden className="absolute bottom-1.5 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
-            </a>
-          );
-        })}
-      </nav>
-      {choices}
-    </div>
-  );
-}
-
-/** The panel's two choices, at the size of the bar. */
-function Choices({
-  profiles,
-  profileId,
-  onProfile,
-  seasons,
-  season,
-  onSeason,
-}: {
-  profiles: ScoringProfile[];
-  profileId: number | null;
-  onProfile: (id: number) => void;
-  seasons: number[];
-  season: number | null;
-  onSeason: (season: number) => void;
-}) {
-  return (
-    <div className="ml-auto flex shrink-0 gap-2.5 max-lg:hidden">
-      <Select label="Scoring" className="w-44" value={profileId ?? ""} onChange={(e) => onProfile(Number(e.target.value))}>
-        {profiles.map((p) => (
-          <option key={p.id} value={p.id}>
-            {profileLabel(p)}
-          </option>
-        ))}
-      </Select>
-      {season !== null && seasons.length > 0 && <SeasonSelect value={season} options={seasons} onChange={onSeason} />}
-    </div>
-  );
+  line: CareerSeason;
+  log: readonly GamelogWeek[] | undefined;
+  through: number | null;
+} & Pick<Parameters<typeof HisSeason>[0], "position" | "overall" | "stale">) {
+  const teams = useTeamsByWeek(line.season, quietWeeks(line, through));
+  return <HisSeason line={line} weeks={seasonLamps(line, log ?? [], teams, through)} {...rest} />;
 }
 
 /** A quiet way back, tall enough for a thumb, its mark in line with the page's edge. */
 const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft hover:transition-colors hover:text-lit";
 
-/** The page's own width, in both shapes: the overlay is a page over the page. */
+/** The page's own width, in both shapes: the overlay is a page over the page. Clipped for the bulb, whose glow is wider than a phone. */
 function Frame({ variant, children }: { variant: "page" | "overlay"; children: React.ReactNode }) {
-  return <div className={variant === "page" ? "page-width md:pt-4" : "page-width pt-1.5 pb-14 md:pt-3"}>{children}</div>;
+  return <div className={variant === "page" ? "page-width overflow-x-clip md:pt-4" : "page-width overflow-x-clip pt-1.5 pb-14 md:pt-3"}>{children}</div>;
 }
 
 /**
@@ -687,7 +617,8 @@ function StepButton({
  * Back to the board. When the board is the page this one was opened from --
  * it noted itself on the way out -- this is the browser's back, so the board
  * comes back exactly as it was left. Otherwise (a shared link, a new tab) it
- * is a plain link to the board for this season and scoring.
+ * is a plain link under this scoring: to an older season's board, or to this
+ * week's.
  */
 function BackToBoard({
   season,

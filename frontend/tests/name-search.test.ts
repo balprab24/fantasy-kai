@@ -1,7 +1,7 @@
 /**
- * The name search both boards share (lib/nameSearch.ts), moved out of components/RankingsBoard.tsx
- * unchanged so /week finds players exactly as the season board does. The last case reads the
- * season board's source to prove it uses this module and has not grown a second copy.
+ * The name search both boards share (lib/nameSearch.ts), one rule so /week finds
+ * players exactly as Rankings does. The last case reads the source of both Rankings lists to prove
+ * they use this module and have not grown a second copy.
  */
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
@@ -32,10 +32,12 @@ describe("name search", () => {
     assert.equal(finds("A.J. Brown", "aj browning"), false);
   });
 
-  it("is the only copy: the season board imports it", () => {
-    const board = readFileSync(new URL("../src/components/RankingsBoard.tsx", import.meta.url), "utf8");
-    assert.match(board, /from "@\/lib\/nameSearch"/);
-    assert.doesNotMatch(board, /function normalize\(/);
-    assert.doesNotMatch(board, /function matches\(/);
+  it("is the only copy: both Rankings lists import it", () => {
+    for (const file of ["SeasonBoard", "WeekChanges"]) {
+      const board = readFileSync(new URL(`../src/components/rankings/${file}.tsx`, import.meta.url), "utf8");
+      assert.match(board, /from "@\/lib\/nameSearch"/);
+      assert.doesNotMatch(board, /function normalize\(/);
+      assert.doesNotMatch(board, /function matches\(/);
+    }
   });
 });

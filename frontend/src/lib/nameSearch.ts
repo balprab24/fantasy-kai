@@ -1,5 +1,5 @@
 /**
- * The name search both boards share: the season board (`components/RankingsBoard.tsx`) and the
+ * The name search both boards share: Rankings (`components/rankings`) and the
  * week's projections (`/week`). One rule in one place, so the two searches cannot drift apart,
  * pure and import-free so `node --test` loads it directly.
  *

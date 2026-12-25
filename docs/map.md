@@ -233,8 +233,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together
-  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games and /injuries
-                                   score by too
+  src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
+                                   back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
@@ -258,8 +258,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/app/(app)/@modal/            the overlay slot: (.)players/[id] shows a player over the board
                                    (an intercepted route on his own URL); rankings/, profiles/,
                                    injuries/ and more/ clear it when the bar's links are followed; default.tsx for loads
-  src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
-                                   Movement, Attribution, AuthForm
+  src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm,
+                                   quality.ts (how bright a season is, and the words for it)
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
                                    tab bar), TopNav (brand, the pages, AccountButton), TabBar (the
                                    first four and More under the thumb, below md), Brand (five
@@ -283,29 +283,34 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
                                    and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
                                    page's one panel). Around them: PageHead, Section, Figure,
-                                   PosLabel, FormatBar (the scoring switch, each ruleset saying
-                                   what it pays a catch), Select + SeasonSelect, Tabs + TabPanel,
+                                   PosLabel, ScoringLink ("Change scoring": the browser's own menu
+                                   of rulesets under a link in a line of text), Select + SeasonSelect, Tabs + TabPanel,
                                    StatusMessage + Skeleton, FormError, Icon (inline SVG),
                                    buttons.ts (button, field and link looks)
     week/                          WeekWorkspace (the /week page), WeekList (the week's rows as
                                    CompactRows), WeekControls, AvailabilityChip
-    rankings/                      RankingsWorkspace (the /rankings page; its filters write the
-                                   URL through router.replace -- a bare replaceState broke the
-                                   overlay's interception, measured 2026-10-20),
-                                   FilterBar, PlayerRow, TierHeader, BoardColumns; below md the
-                                   board is CompactList (tiers as headings over ordered lists, a
-                                   sticky label band) of CompactRow (two lines and a beam, the
-                                   whole row one link; presentational, no board types: /week
-                                   reuses it)
+    rankings/                      RankingsWorkspace (the /rankings page, two boards on one route:
+                                   this week's, and a season's under any address that names a
+                                   season, a window or a view; its filters write the URL through
+                                   router.replace -- a bare replaceState broke the overlay's
+                                   interception, measured 2026-10-20), BoardControls, BoardRow (the
+                                   row, labels and skeleton both boards share: a table's columns
+                                   from lg, two lines and a beam below, the whole row one link),
+                                   WeekChanges (usual, line, weather, injuries, total),
+                                   SeasonBoard (tiers, usage, the movers strip), ShowMore,
+                                   CompactRow (/week's row; no board types)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
-                                   the board -- one column under a pinned bar of section links
-                                   that follows the scroll and picks up his name and the two
-                                   choices), PlayerOverlay (the <dialog>, closed through
-                                   history), PlayerOverview (his name and season, the four
-                                   figures, the scoring panel), PlayerTables + StatTable (the game
-                                   log and career, every figure on a tile as bright as it was
-                                   good; career per game or totals), PerformanceChart (last 17
-                                   games across seasons, or one season; dependency-free columns),
+                                   the list), PlayerOverlay (the <dialog>, closed through
+                                   history), PlayerHead (his name, his game, the chance he plays
+                                   and its bulb), WhyPoints (his number as a list that adds up),
+                                   WillHePlay (practice, the odds fork, who plays if he sits, the
+                                   report; and for a man ruled out, InHisPlace: the page leads
+                                   with who is in for him and that man's own number),
+                                   HisSeason (a lamp a week, byes told from missed games by
+                                   each week's schedule), and a tab each for PlayerTables +
+                                   StatTable (the game log and career, every figure on a tile as
+                                   bright as it was good), PerformanceChart (last 17 games across
+                                   seasons, or one season; dependency-free columns) and
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / /login /register -- the site header
                                    (app): /week /injuries /games /rankings /players/[id] /teams
@@ -519,7 +524,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | Every page renders per request | The nonce has to be minted per request, so no page is static HTML any more and none is cached at Vercel's edge. Measured locally (`next start`, 30 requests): p50 **0.7–1.1 ms static → 2.3–3.8 ms** per request. Production's baseline before the change: p50 **338–401 ms**, cache HITs, handshakes included. Production after the change is measured once it deploys |
-| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`PlayerRow`, `WeeklyChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
+| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`Beam`, `PerformanceChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
 | A script that runs can still navigate away | CSP limits where `fetch`, images and forms may go; it has no say over `location = …` with a token in the URL. The nonce is what stops a script from running in the first place |
 | The Vercel toolbar is gone from previews | It injects a script without the nonce. Accepted |
 | SRI is not a static alternative | Tried once, 2026-09-29: `experimental.sri` with `script-src 'self'` keeps pages static, but App Router pages carry inline RSC payload scripts (`self.__next_f.push`) that no integrity hash covers. On a page with no redirect the app did not hydrate. One page (`/`) still ran its client redirect with no violation reported — not explained |
