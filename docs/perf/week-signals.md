@@ -193,6 +193,11 @@ still lists him first. Only the healthy man behind him is. How many of them play
 - **Any status but Questionable does the same,** in the official report or from Sleeper, when the chart has a healthy
   man to rank. So one only Sleeper has Out comes off too.
 - **"Not ranked" counts him** (`excluded.backups`). His line is kept, and the API says who starts instead (`starter`).
+- **The man behind him can show far too few points.** He gets a raised number once the official report has the starter
+  Doubtful or Out, or Sleeper has him Out on game day. He also needs three games and a usual point of his own. On week
+  15's charts, with week 16's rosters and projections, that was 20 of the 30 teams still to play. On 9 he would show what
+  he usually scores as a backup (0.3 for Kyle Allen). On one he has no line, so nobody would be ranked. It was already
+  like this behind a starter who is Out.
 - **The 2026 result does not change.** The test only ever counted the healthy man, so no Doubtful quarterback was in it.
   The site ranked them anyway, and now the two agree. One of the 36 is from 2026: Tua Tagovailoa, in week 2.
 
