@@ -1,6 +1,7 @@
 package com.fantasykai.api;
 
 import com.fantasykai.projections.Availability;
+import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
 import com.fantasykai.scoring.ExplainedScore;
@@ -24,10 +25,11 @@ import java.util.List;
  * @param rank        1-based place in the week's whole ranked set under the member's ruleset, in
  *                    the board's order: before the position filter and the name search, so it does
  *                    not restart under either. Null for a line the board does not rank (Out, on a
- *                    reserve list, off the roster, or see {@code starter}), on the player's own page
- *                    too: his line is shown and he has no place. The unrounded total decides, so two
- *                    lines whose displayed points are equal can differ by a place (10.004 and 10.000
- *                    both read 10.0): a screen must not infer a tie from equal points
+ *                    reserve list, off the roster, a Doubtful quarterback, or see {@code starter}),
+ *                    on the player's own page too: his line is shown and he has no place. The
+ *                    unrounded total decides, so two lines whose displayed points are equal can differ
+ *                    by a place (10.004 and 10.000 both read 10.0): a screen must not infer a tie from
+ *                    equal points
  * @param positionRank likewise among his own position's ranked lines; null when {@code rank} is
  * @param usage       the volume that goes with the line, never scored
  * @param usual       what his usual line scores, before any signal, rounded
@@ -39,11 +41,11 @@ import java.util.List;
  * @param other       what the rounding left over: {@code usual}, the reasons and this add up to
  *                    {@code points} exactly, to two decimals. A screen that shows fewer has its own
  *                    leftover to show
- * @param starter     who the depth chart has starting instead of him, for a quarterback listed below that
- *                    man or not at all. He is not ranked then. Null for everybody else: for one who is Out
- *                    or on a reserve list, which is why he is not ranked, and for a team's regular
- *                    quarterback who is healthy again with no game status, who is ranked beside the one the
- *                    chart has first
+ * @param starter     who starts instead of him, for a quarterback who is not the healthy one highest on the
+ *                    depth chart. He is not ranked then, even if he is Doubtful and listed first. Null when the
+ *                    chart names nobody, and for everybody else: for one who is Out or on a reserve list, which
+ *                    is why he is not ranked, and for a team's regular quarterback who is healthy again with no
+ *                    game status, who is ranked beside the one the chart has first
  * @param rawPoints   the unrounded total the board sorts on; never serialized
  * @param dataThrough the newest game this line was built from; never serialized on a row, only
  *                    summarised on the board's envelope
@@ -69,9 +71,9 @@ public record ProjectionRow(long playerId, String name, String position, String 
      */
     public record Usage(double passAtt, double rushAtt, double targets) {}
 
-    /** Whether the board ranks him: he can play, and nobody is starting instead of him. */
+    /** Whether the board ranks him: his status allows it, and nobody is starting instead of him. */
     boolean ranked() {
-        return availability.ranked() && starter == null;
+        return AvailabilityRules.ranked(position, availability.status()) && starter == null;
     }
 
     /** The same line with its place in the ranked week; the line itself is untouched. */

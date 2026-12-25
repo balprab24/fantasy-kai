@@ -186,15 +186,21 @@ class StartingQuarterbacksTests {
         assertThat(insteadOf()).containsOnlyKeys(mckee, payton);
     }
 
-    /** Doubtful on the official report, and Sleeper still has him first or level. It says so beside his name. */
+    /**
+     * Doubtful, or Out on Sleeper before the official report says so, and still first or level on its chart. From
+     * 2015 to 2026 none of the 36 Doubtful quarterbacks listed above a healthy one played.
+     */
     @ParameterizedTest
-    @ValueSource(ints = {1, 2})
-    void aDoubtfulStarterSleeperHasNotMovedDownIsLeftAlone(int place) {
-        db.injury(2026, 16, hurts, phi, "Doubtful");
-        db.charted(hurts, THURSDAY, 1, null);
-        db.charted(mckee, THURSDAY, place, null);
+    @CsvSource(value = {"Doubtful, null, 2", "Doubtful, null, 1", "null, Doubtful, 2", "Questionable, Doubtful, 2",
+            "null, Out, 2"}, nullValues = "null")
+    void norIsOneTheChartStillHasFirst(String report, String sleeper, int placeOfTheStandIn) {
+        db.injury(2026, 16, hurts, phi, report);
+        db.charted(hurts, THURSDAY, 1, sleeper);
+        db.charted(mckee, THURSDAY, placeOfTheStandIn, null);
         db.charted(payton, THURSDAY, 4, null);
-        assertThat(insteadOf()).containsOnly(Map.entry(payton, new Quarterback(mckee, "Tanner McKee")));
+        Quarterback standIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(starting.forWeek(2026, 16)).containsOnly(Map.entry("PHI", new Starters(standIn, null)));
+        assertThat(insteadOf()).containsOnly(Map.entry(hurts, standIn), Map.entry(payton, standIn));
     }
 
     /** Two level at the top: nobody is guessed to start, so nobody is said to sit. */

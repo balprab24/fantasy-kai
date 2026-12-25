@@ -1692,6 +1692,54 @@ class ProjectionApiTests {
         }
     }
 
+    /**
+     * Doubtful, and still first on Sleeper's chart: only the healthy man behind him is ranked, and he is counted.
+     * With no chart he is not ranked either. Anybody else who is Doubtful keeps his place, with his status.
+     */
+    @Test
+    void aDoubtfulQuarterbackIsNotRankedEvenWhenTheChartHasHimFirst() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long starter = player("Doubtful Starter", "QB", buf);
+        long behind = player("Healthy Backup", "QB", buf);
+        List<Long> others = List.of(player("Doubtful Back", "RB", buf), player("Doubtful Receiver", "WR", buf),
+                player("Doubtful End", "TE", buf));
+        store(WEEK, new Proj(starter, game, buf, Map.of(StatKey.PASS_YD, 300.0)),
+                new Proj(behind, game, buf, Map.of(StatKey.PASS_YD, 200.0)),
+                new Proj(others.get(0), game, buf, Map.of(StatKey.RUSH_YD, 70.0)),
+                new Proj(others.get(1), game, buf, Map.of(StatKey.REC_YD, 60.0)),
+                new Proj(others.get(2), game, buf, Map.of(StatKey.REC_YD, 50.0)));
+        roster(behind, buf, "ACT");
+        for (long id : List.of(starter, others.get(0), others.get(1), others.get(2))) {
+            roster(id, buf, "ACT");
+            injury(id, buf, "Doubtful");
+        }
+
+        for (boolean chart : new boolean[] {false, true}) {
+            if (chart) {
+                charted(starter, 1);
+                charted(behind, 2);
+            }
+            JsonNode board = getJson(rest, BOARD + "?profileId=1");
+            assertThat(ids(board)).as("chart: " + chart)
+                    .containsExactly(behind, others.get(0), others.get(1), others.get(2));
+            for (long id : others) {
+                assertThat(rowOf(board, id).get("availability").get("status").asString()).isEqualTo("DOUBTFUL");
+                assertThat(rowOf(board, id).get("positionRank").asInt()).isEqualTo(1);
+            }
+            assertThat(rowOf(board, behind).get("positionRank").asInt()).isEqualTo(1);
+            assertThat(board.get("excluded").get("backups").asInt()).as("he is counted").isEqualTo(1);
+            assertThat(board.get("excluded").get("unavailable").asInt()).as("and only once").isZero();
+
+            JsonNode page = getJson(rest, detailPath(starter, 1)).get("projection");
+            assertThat(page.get("points").asDouble()).as("his line is kept").isEqualTo(12.0);
+            assertThat(page.get("rank").isNull()).isTrue();
+            assertThat(page.get("positionRank").isNull()).isTrue();
+            assertThat(page.get("availability").get("status").asString()).isEqualTo("DOUBTFUL");
+            assertThat(page.get("starter").toString()).as("chart: " + chart)
+                    .isEqualTo(chart ? "{\"playerId\":" + behind + ",\"name\":\"Healthy Backup\"}" : "null");
+        }
+    }
+
     // ------------------------------------------------------------------ shape
 
     /**
