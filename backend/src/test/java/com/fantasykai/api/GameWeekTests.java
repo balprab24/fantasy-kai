@@ -3,7 +3,6 @@ package com.fantasykai.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fantasykai.api.GameWeek.Game;
-import com.fantasykai.api.GameWeek.Roof;
 import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.CurrentTargetWeek;
@@ -12,6 +11,7 @@ import com.fantasykai.projections.StartingQuarterbacks;
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.query.GameQueryRepository;
+import com.fantasykai.query.GameRow.Roof;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;

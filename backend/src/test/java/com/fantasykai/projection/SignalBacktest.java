@@ -46,9 +46,6 @@ final class SignalBacktest {
     /** Prompt 7: drop any signal worth less than a tenth of a point. */
     private static final double SMALLEST = 0.1;
 
-    /** Where {@code InjuryCallJob} gives the next man a number. */
-    private static final Set<String> NEXT_MAN_NUMBERED = Set.of("QB", "RB");
-
     private static final int SHUFFLES = 40;
     private static final long SEED = 7;
 
@@ -202,7 +199,8 @@ final class SignalBacktest {
     }
 
     private static double nextMan(InjuryRates injuries, Case c) {
-        OptionalDouble multiplier = c.starterUsual() == null || !NEXT_MAN_NUMBERED.contains(c.position())
+        OptionalDouble multiplier = c.starterUsual() == null
+                || !InjuryOdds.NEXT_MAN_NUMBERED.contains(c.position())
                 ? OptionalDouble.empty()
                 : InjuryOdds.nextManMultiplier(injuries, c.position(), c.usual(), c.starterUsual());
         return multiplier.orElse(1);
@@ -302,8 +300,10 @@ final class SignalBacktest {
         return new Miss(of.size(),
                 of.stream().mapToDouble(s -> Math.abs(s.c().points() - s.c().usual())).average().orElse(0),
                 of.stream().mapToDouble(s -> Math.abs(s.c().points() - s.points())).average().orElse(0),
-                Math.sqrt(of.stream().mapToDouble(s -> Math.pow(s.c().points() - s.c().usual(), 2)).average().orElse(0)),
-                Math.sqrt(of.stream().mapToDouble(s -> Math.pow(s.c().points() - s.points(), 2)).average().orElse(0)));
+                Math.sqrt(of.stream().mapToDouble(s -> Math.pow(s.c().points() - s.c().usual(), 2))
+                        .average().orElse(0)),
+                Math.sqrt(of.stream().mapToDouble(s -> Math.pow(s.c().points() - s.points(), 2))
+                        .average().orElse(0)));
     }
 
     private static final String HEAD = "| | Players' games | Miss, usual points | Miss, with signals | Smaller by |"
@@ -456,7 +456,8 @@ final class SignalBacktest {
 
     private static String table(SignalRates rates) {
         StringBuilder md = new StringBuilder(
-                "As a percent of his usual stat line. A dash is an effect that was dropped.\n\n| | Each point the line adds | Wind 10-14 | Wind 15+ | Under 25° | Rain or snow | First game back"
+                "As a percent of his usual stat line. A dash is an effect that was dropped.\n\n"
+                + "| | Each point the line adds | Wind 10-14 | Wind 15+ | Under 25° | Rain or snow | First game back"
                 + " | Quarterback out |\n|---|---:|---:|---:|---:|---:|---:|---:|\n");
         rates.positions().forEach((position, e) -> md.append("| ").append(position).append(" | ")
                 .append(String.join(" | ", percent(e.line()), percent(e.wind10()), percent(e.wind15()),

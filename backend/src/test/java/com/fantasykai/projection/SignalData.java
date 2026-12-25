@@ -8,6 +8,7 @@ import com.fantasykai.projection.InjuryData.When;
 import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.query.ScoringPosition;
+import com.fantasykai.signals.WeekSignals;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -17,8 +18,8 @@ import java.util.Map;
 import java.util.NavigableMap;
 import java.util.NavigableSet;
 import java.util.Objects;
+import java.util.OptionalDouble;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,10 +33,6 @@ final class SignalData {
 
     /** The effects are fitted on, and graded on, players with this many usual points. */
     static final double MIN_USUAL = 5;
-    private static final int MIN_GAMES = 3;
-
-    /** How many of his team's last games say who its regular quarterback is. */
-    private static final int REGULAR_FROM_GAMES = 8;
 
     /** A chance of rain is not rain, and neither is a dome's "zero". */
     private static final Pattern WET = Pattern.compile(
@@ -133,7 +130,7 @@ final class SignalData {
         Map<PlayerWeek, Double> starters = new HashMap<>();
         for (Behind behind : injuries.behind) {
             var starter = behind.starter();
-            if (out(starter.player(), starter.team(), new When(starter.season(), starter.week()))) {
+            if (WeekSignals.out(status(starter.player(), starter.team(), new When(starter.season(), starter.week())))) {
                 starters.merge(new PlayerWeek(behind.player(), starter.season(), starter.week()), starter.usual(),
                         Math::max);
             }
@@ -146,7 +143,7 @@ final class SignalData {
                     String team = injuries.teams.get(key);
                     Day day = days.get(new TeamWeek(when.season(), when.week(), team));
                     NavigableMap<When, Double> before = games.headMap(when, false);
-                    if (day == null || before.size() < MIN_GAMES
+                    if (day == null || before.size() < WeekSignals.MIN_GAMES
                             || "QB".equals(position) && !expectedToStart(player, team, when)) {
                         return;
                     }
@@ -155,7 +152,7 @@ final class SignalData {
                     cases.add(new Case(player, when.season(), when.week(), position, injuries.usual(player, when),
                             points, day.teamPoints(), recentTeamPoints(player, before),
                             day.indoors() ? null : day.weather(), missedLast,
-                            missedLast && hurt(player, team, last),
+                            missedLast && WeekSignals.hurt(status(player, team, last)),
                             !"QB".equals(position) && regularQuarterbackOut(team, when), starters.get(key)));
                 });
             }
@@ -163,41 +160,20 @@ final class SignalData {
     }
 
     private Double recentTeamPoints(String player, NavigableMap<When, Double> before) {
-        double sum = 0;
-        double total = 0;
-        int age = 0;
+        List<Double> newestFirst = new ArrayList<>();
         for (When when : before.descendingKeySet()) {
-            double weight = Math.pow(0.5, age++ / InjuryData.HALF_LIFE_GAMES);
             String team = injuries.teams.get(new PlayerWeek(player, when.season(), when.week()));
             Day day = days.get(new TeamWeek(when.season(), when.week(), team));
-            if (day != null && day.teamPoints() != null) {
-                sum += weight * day.teamPoints();
-                total += weight;
-            }
+            newestFirst.add(day == null ? null : day.teamPoints());
         }
-        return total == 0 ? null : sum / total;
+        OptionalDouble points = WeekSignals.recentTeamPoints(newestFirst);
+        return points.isPresent() ? points.getAsDouble() : null;
     }
 
     /** His team's last game this season; null in its first. */
     private When lastGame(String team, When when) {
         When last = teamGames.get(team).lower(when);
         return last != null && last.season() == when.season() ? last : null;
-    }
-
-    /** With this team that week, and on its injury report or a reserve list. */
-    private boolean hurt(String player, String team, When when) {
-        AvailabilityStatus status = status(player, team, when);
-        return switch (status) {
-            case RESERVE, OUT, DOUBTFUL, QUESTIONABLE -> true;
-            case AVAILABLE, NOT_ON_ROSTER, UNKNOWN -> false;
-        };
-    }
-
-    /** With this team, and known before the game not to be playing in it. */
-    private boolean out(String player, String team, When when) {
-        AvailabilityStatus status = status(player, team, when);
-        return status == AvailabilityStatus.RESERVE || status == AvailabilityStatus.OUT
-                || status == AvailabilityStatus.DOUBTFUL;
     }
 
     /** UNKNOWN for a player who was not on this team's roster. */
@@ -225,21 +201,18 @@ final class SignalData {
         return top.size() != 1 || top.getFirst().equals(player);
     }
 
-    /** The one who threw most in the most of its last games, the newest counting most. */
     private boolean regularQuarterbackOut(String team, When when) {
-        Map<String, Double> starts = new TreeMap<>();
-        int age = 0;
-        for (When game : teamGames.get(team).headSet(when, false).descendingSet()) {
-            if (age == REGULAR_FROM_GAMES) {
-                break;
-            }
-            double weight = Math.pow(0.5, age++ / InjuryData.HALF_LIFE_GAMES);
-            injuries.passes.getOrDefault(new TeamWeek(game.season(), game.week(), team), Map.of()).entrySet().stream()
-                    .filter(e -> "QB".equals(injuries.positions.get(e.getKey())))
-                    .max(Map.Entry.<String, Double>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
-                    .ifPresent(e -> starts.merge(e.getKey(), weight, Double::sum));
-        }
-        return starts.entrySet().stream().max(Map.Entry.comparingByValue())
-                .filter(regular -> out(regular.getKey(), team, when)).isPresent();
+        List<String> newestFirst = teamGames.get(team).headSet(when, false).descendingSet().stream()
+                .limit(WeekSignals.REGULAR_FROM_GAMES)
+                .map(game -> threwMost(new TeamWeek(game.season(), game.week(), team))).toList();
+        return WeekSignals.regularQuarterback(newestFirst)
+                .filter(regular -> WeekSignals.out(status(regular, team, when))).isPresent();
+    }
+
+    private String threwMost(TeamWeek game) {
+        return injuries.passes.getOrDefault(game, Map.of()).entrySet().stream()
+                .filter(e -> "QB".equals(injuries.positions.get(e.getKey())))
+                .max(Map.Entry.<String, Double>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+                .map(Map.Entry::getKey).orElse(null);
     }
 }

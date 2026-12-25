@@ -11,7 +11,6 @@ import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.StatLine;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -105,12 +104,10 @@ public record InjuryWeek(int season, Integer week, Instant updatedAt, List<Hurt>
         return new Odds(rate.rate(), rate.cases());
     }
 
-    /** The multiplier is on every stat, before scoring, so a yardage bonus is earned or missed on the new line. */
     private static Double points(StatLine line, Double multiplier, ResolvedRuleset rules) {
         if (line == null || multiplier == null) {
             return null;
         }
-        double[] stats = Arrays.stream(line.values()).map(value -> value * multiplier).toArray();
-        return ScoringEngine.roundForDisplay(ScoringEngine.score(new StatLine(line.position(), stats), rules));
+        return ScoringEngine.roundForDisplay(ScoringEngine.score(line.times(multiplier), rules));
     }
 }

@@ -18,5 +18,19 @@ public enum WeekSignal {
     /** His first game since missing his team's last one hurt. */
     BACK,
     /** His quarterback is out, or the man whose work he gets is. */
-    TEAMMATE
+    TEAMMATE;
+
+    /** Why a signal could not be worked out. Stored by name in {@code player_week_signal.skipped}. */
+    public enum Skipped {
+        /** No betting line is out for the game. */
+        NO_LINE,
+        /** weather.gov has no forecast for it: too far off, or not in the United States. */
+        NO_FORECAST,
+        /** The roof moves, and nobody has said it will be open. */
+        ROOF_UNKNOWN,
+        /** His team's last game is not all stored, so nobody can say whether he missed it hurt. */
+        LAST_GAME_UNKNOWN,
+        /** No injury calls have been made for the week, so nobody can say who is out. */
+        INJURIES_UNKNOWN
+    }
 }

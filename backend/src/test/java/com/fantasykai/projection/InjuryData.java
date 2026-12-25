@@ -53,7 +53,7 @@ final class InjuryData {
 
     static final double MIN_USUAL = 7;
     private static final int MIN_GAMES = 3;
-    static final double HALF_LIFE_GAMES = 4.0;
+    private static final double HALF_LIFE_GAMES = 4.0;
 
     /** Source column of each scorable stat: {@code StatIngestor}'s. */
     private static final Map<StatKey, String> COLUMNS = new EnumMap<>(Map.ofEntries(
