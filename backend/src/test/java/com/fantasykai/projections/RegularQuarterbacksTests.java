@@ -46,6 +46,7 @@ class RegularQuarterbacksTests {
     @Test
     void aBenchedStarterIsNotReturning() {
         assertThat(returning("McKee", games(1, game("McKee"), 7, game("Hurts")))).isNull();
+        assertThat(returning("McKee", games(0, game("McKee"), 8, game("Hurts")))).as("benched since the last one").isNull();
     }
 
     /** Healthy for the last game and the other man played it. Before that he was out, and before that he started. */
@@ -99,9 +100,9 @@ class RegularQuarterbacksTests {
         back.addAll(games(3, game("McKee", "Hurts"), 4, game("Hurts")));
         assertThat(returning("McKee", back)).isEqualTo("Hurts");
 
-        List<PastGame<String>> benched = new ArrayList<>(List.of(new PastGame<>(null, Set.of("Hurts"))));
-        benched.addAll(games(1, game("McKee"), 6, game("Hurts")));
-        assertThat(returning("McKee", benched)).as("hurt for a game with no stats yet is not a game he missed").isNull();
+        List<PastGame<String>> hurt = new ArrayList<>(List.of(new PastGame<>(null, Set.of("Hurts"))));
+        hurt.addAll(games(0, game("McKee"), 7, game("Hurts")));
+        assertThat(returning("McKee", hurt)).as("nobody can say yet that he missed it").isNull();
         assertThat(returning("McKee", List.of(new PastGame<>(null, Set.of("Hurts"))))).isNull();
         assertThat(returning("McKee", List.of())).isNull();
     }
@@ -133,6 +134,10 @@ class RegularQuarterbacksTests {
         db.injury(2026, 10, hurts, phi, "Questionable");
         db.appearance(hurts, game[10], phi, 1);
         db.injury(2026, 8, hurts, phi, null);
+        // Neither is a game he missed: one was somebody else's, and the other came off the schedule.
+        int dal = db.team("DAL");
+        db.game(2026, 11, hou, dal, SUNDAY.minus(Duration.ofDays(35)));
+        db.delist(db.game(2026, 10, phi, dal, SUNDAY.minus(Duration.ofDays(42))));
 
         assertThat(eagles()).extracting(PastGame::missedHurt).containsExactly(Set.of(hurts), Set.of(hurts),
                 Set.of(hurts), Set.of(hurts), Set.of(), Set.of(), Set.of(), Set.of());
@@ -151,8 +156,10 @@ class RegularQuarterbacksTests {
         db.roster(2026, 15, smith, phi, "RES");
         long stroud = db.player("C.J. Stroud", "QB", hou);
         db.stats(stroud, fourteen, hou, new double[StatKey.COUNT], 40, 0, 0);
+        threw(mckee, db.game(2026, 13, phi, db.team("DAL"), SUNDAY.minus(Duration.ofDays(21))), 0);
 
-        assertThat(eagles()).containsExactly(new PastGame<>(mckee, Set.of(hurts)), new PastGame<>(mckee, Set.of()));
+        assertThat(eagles()).as("and in the oldest he only ran").containsExactly(new PastGame<>(mckee, Set.of(hurts)),
+                new PastGame<>(mckee, Set.of()), new PastGame<>(null, Set.of()));
         assertThat(db.regularQuarterbacks().read(WEEK_16).get(hou))
                 .containsExactly(new PastGame<>(null, Set.of()), new PastGame<>(stroud, Set.of(hurts)));
     }
@@ -203,9 +210,12 @@ class RegularQuarterbacksTests {
         assertThat(regulars.lastGames(WEEK_16)).isEmpty();
         assertThat(regulars.lastGames(new SeasonWeek(2026, 17))).isNotEmpty();
         assertThat(regulars.lastGames(WEEK_16)).as("asking for another week costs this one nothing").isEmpty();
-        now[0] = SUNDAY.plusSeconds(120);
-        assertThat(regulars.lastGames(WEEK_16)).isNotEmpty();
-        assertThat(regulars.read(WEEK_16)).isEqualTo(regulars.lastGames(WEEK_16));
+        now[0] = SUNDAY.plusSeconds(60);
+        assertThat(regulars.lastGames(WEEK_16)).isNotEmpty().isEqualTo(regulars.read(WEEK_16));
+
+        played(2026, 14, mckee);
+        now[0] = SUNDAY.minusSeconds(3600);
+        assertThat(regulars.lastGames(WEEK_16).get(phi)).as("a clock put back does not make it newer").hasSize(2);
     }
 
     private static PastGame<String> game(String threwMost, String... missedHurt) {
