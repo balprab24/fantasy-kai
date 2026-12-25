@@ -115,7 +115,7 @@ describe("why his number is what it is", () => {
     assert.deepEqual(rows.map((r) => [r.label, r.reason, r.figure]), [
       ["What he usually scores", "Recent games count most", "9.8"],
       ["Betting line", "The Eagles should score 14, against 20 lately", "−1.2"],
-      ["Weather", "99% chance of rain or snow, 50°, 15 mph wind", "−0.1"],
+      ["Weather", "99% chance of rain, 50°, 15 mph wind", "−0.1"],
       ["Backup quarterback", "Joe Milton III is on injured reserve", "−0.1"],
       ["Rounding", "Each part is rounded to a tenth", "−0.1"],
     ]);

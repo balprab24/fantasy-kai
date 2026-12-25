@@ -136,10 +136,13 @@ function lineWords(team: string, due: number, recent: number): string {
   return `${who} ${now}, a little ${due > recent ? "more" : "less"} than lately`;
 }
 
-/** "Rain likely, 50°, 15 mph wind": rain and wind are named when they are enough to matter. */
+/**
+ * "99% chance of rain, 50°, 15 mph wind": rain and wind are named when they are enough to matter. The
+ * chance is of anything falling, so near freezing it is of rain or snow.
+ */
 function weatherWords({ temp, wind, rainChance }: { temp: number | null; wind: number | null; rainChance: number | null }): string {
   const parts = [
-    rainChance !== null && rainChance >= LOUD_RAIN ? `${rainChance}% chance of rain or snow` : null,
+    rainChance !== null && rainChance >= LOUD_RAIN ? `${rainChance}% chance of rain${temp !== null && temp > 40 ? "" : " or snow"}` : null,
     temp === null ? null : `${temp}°`,
     wind !== null && wind >= LOUD_WIND ? `${wind} mph wind` : null,
   ].filter(Boolean);

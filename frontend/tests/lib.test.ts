@@ -24,7 +24,7 @@ import {
   routeFor,
 } from "../src/lib/memberHint.ts";
 import { ageOn, lastName, pickSeason, playoffRound } from "../src/lib/player.ts";
-import { finishStep, lastGames, lastWeekPlayed, parseTab, recentGames, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
+import { finishStep, lastGames, lastWeekPlayed, parseTab, quietWeeks, recentGames, seasonLamps, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
 import { HEAT_INVERTED, HEAT_PER_GAME, HEAT_RELEVANT, HEAT_WEEK } from "../src/lib/heatBands.ts";
 import { COLUMNS, columnsFor, formatCount, printedCount, type StatSource } from "../src/lib/playerStats.ts";
 import { profileCaption, profileLabel, profilesView } from "../src/lib/profiles.ts";
@@ -307,6 +307,38 @@ describe("the player view's derived facts", () => {
     assert.deepEqual(weekSlots({ weeks: [] }), []);
     assert.equal(lastWeekPlayed({ weeks: [wk(3), wk(9)] }), 9);
     assert.equal(lastWeekPlayed({ weeks: [] }), null);
+  });
+
+  it("tells a bye from a game he missed by who played that week", () => {
+    const season = { weeks: [wk(1), wk(4)] };
+    const log = [
+      { week: 1, seasonType: "REG" as const, snapPct: 70.6, team: "PHI" },
+      { week: 4, seasonType: "REG" as const, snapPct: null, team: "PHI" },
+      { week: 19, seasonType: "WC" as const, snapPct: 10, team: "PHI" },
+    ];
+    assert.deepEqual(quietWeeks(season, null), [2, 3]);
+    assert.deepEqual(quietWeeks(season, 5), [2, 3, 5], "hurt since his last game");
+    assert.deepEqual(quietWeeks(season, 3), [2, 3], "an older week than his last game adds none");
+    const teams = new Map([[2, new Set(["PHI", "DAL"])], [3, new Set(["DAL", "NYG"])]]);
+    assert.deepEqual(seasonLamps(season, log, teams, 5), [
+      { week: 1, state: "played", points: 10, note: "71%" },
+      { week: 2, state: "out" },
+      { week: 3, state: "bye" },
+      { week: 4, state: "played", points: 10, note: undefined },
+      { week: 5, state: "none" },
+    ], "week 5's games haven't loaded, so it says no more than that");
+  });
+
+  it("doesn't guess which team a traded player was on", () => {
+    const season = { weeks: [wk(1), wk(3)] };
+    const log = [
+      { week: 1, seasonType: "REG" as const, snapPct: 50, team: "PHI" },
+      { week: 3, seasonType: "REG" as const, snapPct: 50, team: "DAL" },
+    ];
+    const between = (...playing: string[]) => seasonLamps(season, log, new Map([[2, new Set(playing)]]), null)[1].state;
+    assert.equal(between("PHI", "DAL"), "out");
+    assert.equal(between("NYG", "SEA"), "bye");
+    assert.equal(between("PHI", "NYG"), "none");
   });
 
   it("charts his last games across seasons, oldest first, games only", () => {

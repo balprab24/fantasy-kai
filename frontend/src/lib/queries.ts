@@ -189,7 +189,9 @@ export function usePlayerProjection(id: number, profileId: number | null, enable
 
 /**
  * The teams that played in each of these weeks, to tell a bye from a game somebody missed. The API has no
- * list of byes, so each week is its schedule. Weeks already played: the answers don't change.
+ * list of byes, so each week is its schedule. Weeks already played, so the answers don't change, and they
+ * are the same for every player: kept as long as the board is, a season costs at most a request a week
+ * however many players are opened. A member has 120 reads a minute (`MemberRateLimitFilter`).
  */
 export function useTeamsByWeek(season: number | null, weeks: readonly number[]) {
   const answers = useQueries({
@@ -198,6 +200,7 @@ export function useTeamsByWeek(season: number | null, weeks: readonly number[]) 
       queryFn: () => api<GameWeek>(`/api/v1/games?season=${season}&week=${week}`),
       enabled: season !== null,
       staleTime: Infinity,
+      gcTime: 30 * 60_000,
     })),
   });
   return new Map(
