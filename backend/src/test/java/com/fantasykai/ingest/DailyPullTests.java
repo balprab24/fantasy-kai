@@ -16,6 +16,7 @@ import com.fantasykai.projections.ProjectionJob;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionRun;
 import com.fantasykai.projections.SeasonWeek;
+import com.fantasykai.streamers.StreamerJob;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,11 +44,13 @@ class DailyPullTests {
     private final IngestService ingest = mock(IngestService.class);
     private final ProjectionJob job = mock(ProjectionJob.class);
     private final InjuryCallJob calls = mock(InjuryCallJob.class);
+    private final StreamerJob streamers = mock(StreamerJob.class);
 
     @BeforeEach
     void clear() {
         db.reset();
         when(calls.run(anyInt())).thenReturn(new InjuryCallJob.Run(2026, 6, 700, 40, 0));
+        when(streamers.run(anyInt())).thenReturn(new StreamerJob.Run(2026, 6, 400, 390, 400, 0));
     }
 
     @Test
@@ -213,6 +216,35 @@ class DailyPullTests {
         verify(calls).run(2026);
     }
 
+    /** Every pull can move a line, a kicker or the wind, so kickers and defenses come last after each of them. */
+    @Test
+    void everyPullEndsWithKickersAndDefenses() {
+        DailyPull pull = pull(true, OCTOBER);
+        when(job.run(2026)).thenReturn(new ProjectionRun(2026, Optional.empty(), 0, 0, 0, 0));
+        List<Runnable> pulls = List.of(pull::run, pull::evening, pull::sunday, pull::forecasts, pull::once);
+        for (Runnable each : pulls) {
+            org.mockito.Mockito.clearInvocations(ingest, calls, streamers);
+            each.run();
+            InOrder order = inOrder(ingest, calls, streamers);
+            order.verify(streamers).run(2026);
+            order.verifyNoMoreInteractions();
+        }
+        assertThat(runs(StreamerJob.SOURCE)).hasSize(5).first().satisfies(run -> assertThat(run)
+                .containsEntry("status", "SUCCESS").containsEntry("rows_read", 800).containsEntry("rows_upserted", 790));
+    }
+
+    @Test
+    void aFailedStreamerRunIsRecordedAndCostsNothingElse() {
+        when(streamers.run(2026)).thenThrow(new IllegalStateException("no such team"));
+        assertThatThrownBy(() -> pull(true, OCTOBER).forecasts()).hasMessage("no such team");
+        verify(ingest).ingestForecasts();
+        assertThat(runs(StreamerJob.SOURCE)).singleElement()
+                .satisfies(run -> assertThat(run).containsEntry("status", "FAILED"));
+
+        pull(false, OCTOBER).forecasts();
+        assertThat(runs(StreamerJob.SOURCE)).as("the switch is off").hasSize(1);
+    }
+
     /** A one-shot is a whole day by hand, and neither failure before them costs it the forecasts. */
     @Test
     void aOneShotPullsSleeperAndForecastsEvenAfterFailures() {
@@ -227,7 +259,7 @@ class DailyPullTests {
     }
 
     private DailyPull pull(boolean jobEnabled, Clock clock) {
-        return new DailyPull(ingest, job, calls, new ProjectionProperties("weighted-average-v1", jobEnabled),
+        return new DailyPull(ingest, job, calls, streamers, new ProjectionProperties("weighted-average-v1", jobEnabled),
                 new IngestRunRecorder(db.jdbc),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),

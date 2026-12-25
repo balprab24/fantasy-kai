@@ -2,13 +2,18 @@ package com.fantasykai.streamers;
 
 import static com.fantasykai.scoring.StreamerStat.*;
 
+import com.fantasykai.scoring.StreamerRules;
+import com.fantasykai.scoring.StreamerScore;
 import com.fantasykai.scoring.StreamerStat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -46,6 +51,28 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
 
     public static final List<String> KICKER_INPUTS =
             List.of("teamPoints", "total", "indoors", "wind", "home", "tries", "points");
+
+    /** What moves a projection off the average, in the order it is told. */
+    public enum Reason {
+        /** What the betting line says each side scores, and playing at home. */
+        LINE,
+        /** The sacks and interceptions the offense across from a defense gives up, and how well it passes. */
+        OPPONENT,
+        /** A kicker's roof and wind. */
+        WEATHER,
+        /** His, or its, own recent games. */
+        FORM
+    }
+
+    /** Which inputs each reason is, by place. Every input is in one. */
+    private static final Map<Reason, int[]> DEFENSE_REASONS = new EnumMap<>(Map.of(
+            Reason.LINE, new int[] {0, 1, 2}, Reason.OPPONENT, new int[] {3, 4, 5}, Reason.FORM, new int[] {6, 7, 8}));
+    private static final Map<Reason, int[]> KICKER_REASONS = new EnumMap<>(Map.of(
+            Reason.LINE, new int[] {0, 1, 4}, Reason.WEATHER, new int[] {2, 3}, Reason.FORM, new int[] {5, 6}));
+
+    /** Where {@link #KICKER_INPUTS} has them. */
+    private static final int INDOORS = 2;
+    private static final int WIND = 3;
 
     /** How many past games recent form looks at. */
     public static final int FORM_GAMES = 34;
@@ -114,6 +141,40 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
         line[PAT_MADE.ordinal()] = extra * patMade;
         line[PAT_MISSED.ordinal()] = extra * (1 - patMade);
         return line;
+    }
+
+    /** A projected defense under a league's rules, its tables averaged over this model's own spread. Unrounded. */
+    public StreamerScore scoreDefense(StreamerRules rules, double[] line) {
+        return rules.defense(line, pointsMisses, yardsMisses);
+    }
+
+    /** What this line would be with only the reasons up to and including {@code reason}: the average first. */
+    public record Step(Reason reason, double[] line) {}
+
+    /** The average defense's line, under no reason, then the line after each one. The last is the projection. */
+    public List<Step> defenseSteps(double[] inputs) {
+        return steps(defenseTypical, known(inputs, defenseTypical), DEFENSE_REASONS, this::defenseLine);
+    }
+
+    public List<Step> kickerSteps(double[] inputs) {
+        double[] average = kickerTypical.clone();
+        // The typical wind is the average outdoors, and an average game is partly indoors.
+        average[WIND] *= 1 - average[INDOORS];
+        return steps(average, known(inputs, kickerTypical), KICKER_REASONS, this::kickerLine);
+    }
+
+    private static List<Step> steps(double[] average, double[] inputs, Map<Reason, int[]> reasons,
+            UnaryOperator<double[]> line) {
+        List<Step> steps = new ArrayList<>();
+        double[] so = average.clone();
+        steps.add(new Step(null, line.apply(so)));
+        reasons.forEach((reason, places) -> {
+            for (int place : places) {
+                so[place] = inputs[place];
+            }
+            steps.add(new Step(reason, line.apply(so)));
+        });
+        return steps;
     }
 
     /** The inputs with the typical value wherever one is not known. */
