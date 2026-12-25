@@ -82,6 +82,17 @@ public final class Backtest {
             InjuryBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
         }
+        if (stage.startsWith("streamers-")) {
+            Path cache = Path.of(env("NFLVERSE_CACHE"));
+            switch (stage) {
+                case "streamers-choose" -> StreamerBacktest.choose(cache);
+                case "streamers-validate" -> StreamerBacktest.validate(cache);
+                case "streamers-test" -> StreamerBacktest.test(cache, frozenCommit);
+                case "streamers-refit" -> StreamerBacktest.refit(cache);
+                default -> throw new IllegalArgumentException("unknown stage " + stage);
+            }
+            return;
+        }
         if ("signals-validate".equals(stage)) {
             SignalBacktest.validate(Path.of(env("NFLVERSE_CACHE")));
             return;

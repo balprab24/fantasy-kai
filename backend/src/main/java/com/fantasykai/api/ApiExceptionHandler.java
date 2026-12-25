@@ -2,6 +2,7 @@ package com.fantasykai.api;
 
 import com.fantasykai.auth.EmailAlreadyRegisteredException;
 import com.fantasykai.auth.InvalidTokenException;
+import com.fantasykai.leagues.LeagueNotFoundException;
 import com.fantasykai.query.DuplicateProfileNameException;
 import com.fantasykai.query.InvalidQueryParameterException;
 import com.fantasykai.scoring.InvalidRulesetException;
@@ -38,6 +39,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NoSuchProfileException.class)
     ProblemDetail profileNotFound(NoSuchProfileException e) {
         return problem(HttpStatus.NOT_FOUND, "Scoring profile not found", e.getMessage());
+    }
+
+    /** For an endpoint that takes a league's id. {@code LeagueController} has a handler of its own. */
+    @ExceptionHandler(LeagueNotFoundException.class)
+    ProblemDetail leagueNotFound(LeagueNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "League not found", e.getMessage());
     }
 
     /** The rules exist but do not validate -- the request was understood and refused. */

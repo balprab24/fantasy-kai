@@ -295,6 +295,19 @@ never in the repository.
 
 **3. Tag the running image:** `docker tag fantasykai-backend:latest fantasykai-backend:<running-sha>`.
 
+**`V16` (PR #136) goes before `V17` (PR #138), or in the same release.** #138 is built on #136, so nothing that has
+`V17` lacks `V16`. Merge #136 first. Flyway refuses a migration numbered below one already applied: with `V17` alone in
+production, a backend with a new `V16` does not start. Do not turn on `out-of-order`.
+
+The upgrade from `V15` was run on December 25, 2026 on a copy of the local database, filled by one real pull at `V15`.
+`V16` and `V17` applied, every table that was there came out identical, and one pull then ran the projections, the
+injury calls, the signals, and the kickers and defenses. The `V15` build also started on the upgraded database, so
+rolling back the image works.
+
+**`V17` (kickers and defenses) makes aggregate health DOWN until its first morning pull**, because a source that has never run
+counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
+pull once.
+
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`
@@ -431,6 +444,10 @@ $C exec -T postgres psql -U fantasykai fantasykai -c \
 ```
 
 `WeekSignalSchemaTests` checks it on every build.
+
+**A kicker or defense projection** (`kicker_week_projection`, `defense_week_projection`, `V17`) works the same way. The setting
+is `fantasykai.streamer_repair_reason`, and both tables share one log, `streamer_projection_repairs`, whose `table_name`
+says which. A kicker's row is found by `player_id` and a defense's by `team_id`. `StreamerJobTests` checks it on every build.
 
 ## 9. Switching the projection job on (and off)
 

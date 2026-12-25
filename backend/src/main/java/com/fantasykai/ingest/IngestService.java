@@ -37,6 +37,7 @@ public class IngestService {
     private final PlayerIngestor players;
     private final GameIngestor games;
     private final StatIngestor stats;
+    private final KickingDefenseIngestor kickingDefense;
     private final SnapCountIngestor snaps;
     private final RosterWeekIngestor rosters;
     private final InjuryReportIngestor injuries;
@@ -50,7 +51,8 @@ public class IngestService {
     private final Clock clock;
 
     public IngestService(TeamIngestor teams, PlayerIngestor players, GameIngestor games,
-            StatIngestor stats, SnapCountIngestor snaps, RosterWeekIngestor rosters,
+            StatIngestor stats, KickingDefenseIngestor kickingDefense, SnapCountIngestor snaps,
+            RosterWeekIngestor rosters,
             InjuryReportIngestor injuries, InjuryDayIngestor injuryDay, LineDayIngestor lineDay,
             SleeperIngestor sleeper, ForecastIngestor forecasts, IntegrityChecks integrity,
             IngestRunRecorder recorder, IngestProperties props, Clock clock) {
@@ -58,6 +60,7 @@ public class IngestService {
         this.players = players;
         this.games = games;
         this.stats = stats;
+        this.kickingDefense = kickingDefense;
         this.snaps = snaps;
         this.rosters = rosters;
         this.injuries = injuries;
@@ -82,6 +85,7 @@ public class IngestService {
         pull.run(games, () -> games.ingest(seasons)); // one file holds every season
         for (int season : seasons) {
             pull.run(stats, season);
+            pull.run(kickingDefense, season);
             pull.run(snaps, season);
         }
         // Availability is current information: who is on which roster, and this week's injury
@@ -97,7 +101,8 @@ public class IngestService {
 
     /** 6:00 AM: everything nflverse has for the current season. Not Sleeper, whose one call is later. */
     public List<IngestResult> ingestCurrentSeason() {
-        Pull pull = pull(teams, players, games, stats, snaps, rosters, injuries, injuryDay, lineDay);
+        Pull pull = pull(teams, players, games, stats, kickingDefense, snaps, rosters, injuries, injuryDay,
+                lineDay);
         integrity.verifyAfterIngest();
         return pull.finish();
     }

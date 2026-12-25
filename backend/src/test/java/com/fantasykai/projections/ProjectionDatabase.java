@@ -61,7 +61,8 @@ public final class ProjectionDatabase {
     public void reset() {
         jdbc.execute("""
                 TRUNCATE player_week_projection, player_week_projection_repairs, player_week_call_repairs,
-                         player_week_signal_repairs, player_game_appearances, player_game_stats, roster_week, injury_report,
+                         player_week_signal_repairs, streamer_projection_repairs, player_game_appearances,
+                         player_game_stats, roster_week, injury_report,
                          games, players, teams, ingest_runs RESTART IDENTITY CASCADE
                 """);
     }

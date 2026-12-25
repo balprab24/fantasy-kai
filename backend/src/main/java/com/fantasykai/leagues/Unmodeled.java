@@ -7,7 +7,8 @@ import java.util.Set;
 
 /**
  * What a league scores that Fantasy Kai does not, grouped and named so the
- * member reads "kicking isn't modelled yet", not forty raw keys.
+ * member reads one sentence, not forty raw keys. Kicking and defense settings that
+ * {@code StreamerRules} counts are taken out before they get here.
  *
  * <p>Sleeper's names, measured on a captured league's 81 settings (2026-10-28).
  * An unknown key is still reported -- under its own name -- never dropped.

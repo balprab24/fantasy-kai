@@ -32,6 +32,7 @@ class IngestServiceAvailabilityTests {
     private final PlayerIngestor players = mock(PlayerIngestor.class);
     private final GameIngestor games = mock(GameIngestor.class);
     private final StatIngestor stats = mock(StatIngestor.class);
+    private final KickingDefenseIngestor kickingDefense = mock(KickingDefenseIngestor.class);
     private final SnapCountIngestor snaps = mock(SnapCountIngestor.class);
     private final RosterWeekIngestor rosters = mock(RosterWeekIngestor.class);
     private final InjuryReportIngestor injuries = mock(InjuryReportIngestor.class);
@@ -45,14 +46,14 @@ class IngestServiceAvailabilityTests {
     @BeforeEach
     void wire() {
         IngestResult nothing = new IngestResult("test", 0, 0, 0);
-        for (Ingestor source : List.of(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
+        for (Ingestor source : List.of(teams, players, games, stats, kickingDefense, snaps, rosters, injuries, injuryDay,
                 lineDay, sleeper, forecasts)) {
             when(source.source()).thenReturn("test");
             when(source.copiesFrom()).thenReturn(Optional.empty());
             when(source.ingest(anyInt())).thenReturn(nothing);
         }
         when(games.ingest(anyList())).thenReturn(nothing);
-        service = new IngestService(teams, players, games, stats, snaps, rosters, injuries, injuryDay,
+        service = new IngestService(teams, players, games, stats, kickingDefense, snaps, rosters, injuries, injuryDay,
                 lineDay, sleeper, forecasts,
                 mock(IntegrityChecks.class), mock(IngestRunRecorder.class),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
