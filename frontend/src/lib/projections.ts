@@ -9,7 +9,7 @@
  * (D6.7); the error figures are PPR and the second is worded "counting every player who then sat
  * as a zero" (D6.1). And from the 2026-12-06 decision: Doubtful is loud, because in 2025 none of
  * the 11 Doubtful players the backtest followed played (docs/projections-v1-architecture.md §6),
- * while the approved rule still ranks them.
+ * while the approved rule still ranks them. All but a quarterback, since 2026-12-25.
  */
 import type {
   AvailabilityStatus,
@@ -165,19 +165,24 @@ export function typicalMiss(
 /**
  * What the points take in after the method's own summary, and what they don't, said in the popover so
  * nobody assumes either (§5.4). Until the week has been counted every line is a usual one, and the
- * betting line and the weather are still among the things it ignores.
+ * betting line and the weather are still among the things it ignores. `statuses` is what a mark
+ * beside a name means. The API that counts the week also keeps a Doubtful quarterback off the board.
  */
-export function methodNotes(weekCounted: boolean): { counts: string | null; ignores: string } {
+export function methodNotes(weekCounted: boolean): { counts: string | null; ignores: string; statuses: string } {
+  const statuses =
+    "Questionable (Q) and Doubtful (D) players are projected as if they play. In 2025, none of the 11 Doubtful players our backtest followed played.";
   return weekCounted
     ? {
         counts:
           "That average is his usual points. Once he has played three games, the week counts too: what the betting line expects his team to score, the weather, a first game back from an injury, and a teammate who is out.",
         ignores:
           "It doesn't look at how the opponent defends his position or at game script, and it knows only the injuries in the reports we read.",
+        statuses: `${statuses} A Doubtful quarterback isn't ranked. The healthy one behind him is.`,
       }
     : {
         counts: null,
         ignores:
           "It doesn't look at matchups, betting lines, weather or game script, or at injuries beyond the official report.",
+        statuses,
       };
 }

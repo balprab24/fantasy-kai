@@ -213,10 +213,7 @@ export function WeekWorkspace() {
             </>
           )}
           <p className="mt-3">{method.ignores}</p>
-          <p className="mt-3">
-            Questionable (Q) and Doubtful (D) players are projected as if they play. In 2025, none of the 11
-            Doubtful players our backtest followed played.
-          </p>
+          <p className="mt-3">{method.statuses}</p>
           {data.dataThrough && (
             <p className="mt-3">
               Built from games through Week {data.dataThrough.week}, {data.dataThrough.season}.

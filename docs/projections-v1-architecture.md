@@ -620,7 +620,8 @@ official report), and its typical miss, **both figures, labelled PPR** (decided 
 with the population the API states. The numbers are in the popover, not on rows. The copy comes from
 the API's `source.summary` and `source.typicalError.figures`, so a provider swap updates it. Once the week's
 signals are in the points (`signalsAsOf` is set), the popover names the four things they count, stops saying it
-ignores two of them, and says both figures are for his usual points, which is what they were measured on.
+ignores two of them, and says both figures are for his usual points, which is what they were measured on. It also
+says a Doubtful quarterback isn't ranked, which the same API does.
 
 ## 12. Files likely to change
 

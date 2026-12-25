@@ -187,6 +187,13 @@ describe("what the method counts", () => {
     assert.doesNotMatch(ignores, /betting|weather|official report/);
     for (const word of [/opponent/, /game script/, /reports we read/]) assert.match(ignores, word);
   });
+
+  it("says a Doubtful quarterback isn't ranked only where he isn't, and what a mark means either way", () => {
+    const marks = /^Questionable \(Q\) and Doubtful \(D\) players are projected as if they play\. In 2025, none of the 11 Doubtful players our backtest followed played\./;
+    for (const counted of [false, true]) assert.match(methodNotes(counted).statuses, marks);
+    assert.doesNotMatch(methodNotes(false).statuses, /quarterback/);
+    assert.match(methodNotes(true).statuses, / A Doubtful quarterback isn't ranked\. The healthy one behind him is\.$/);
+  });
 });
 
 describe("a /week row's words", () => {
