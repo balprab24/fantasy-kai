@@ -208,7 +208,8 @@ On 2025's 406 player-weeks that were projected before kickoff and then absent:
 - **DOUBTFUL** and **QUESTIONABLE** are ranked unchanged and carry a badge. We don't predict.
   A Doubtful **quarterback** is not ranked (owner decision, 2026-12-25): none of the 36 listed above
   a healthy one from 2015 to 2026 played, and only one man plays there
-  ([`perf/week-signals.md`](perf/week-signals.md)). `excluded.backups` counts him.
+  ([`perf/week-signals.md`](perf/week-signals.md)). `excluded.backups` counts him. One who is Out only on
+  Sleeper can keep his place for a while, with a label (§9, `outOnSleeper`).
 - **UNKNOWN** applies when roster or injury data is missing or stale. The player is ranked, and
   the caption says what we don't know. Degrade, never 500.
 
@@ -593,10 +594,14 @@ sketch above and the code differ, this is the code:
     or he has fewer than three games.
   - `starter` is the healthy man highest on Sleeper's depth chart, on every other quarterback his team has: a backup,
     or a hurt starter, even one it still lists first. He has no place, `excluded.backups` counts him, and his own
-    page still shows his line. Two kinds have none. One is Out or on a reserve list, which is why he isn't ranked.
-    The other is the team's regular quarterback once he is healthy with no game status: he is ranked beside the one
-    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)). When the chart
-    names nobody, nobody has one. A Doubtful quarterback isn't ranked then either.
+    page still shows his line. Three kinds have none. One is Out or on a reserve list, which is why he isn't ranked.
+    Another is the team's regular quarterback once he is healthy with no game status: he is ranked beside the one
+    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)). The third is
+    the next bullet's, while he keeps his place. When the chart names nobody, nobody has one. A Doubtful quarterback
+    isn't ranked then either.
+  - `outOnSleeper` is true for a quarterback Sleeper lists first and has Out, when nothing official rules him out. That
+    can be last week's Out, so he keeps his place until this week's official report covers his team, and a screen that
+    ranks him says so beside his name. After that he isn't ranked, and it stays true: it is why.
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)

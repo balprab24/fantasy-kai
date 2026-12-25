@@ -44,8 +44,9 @@ import java.util.List;
  * @param starter     who starts instead of him, for a quarterback who is not the healthy one highest on the
  *                    depth chart. He is not ranked then, even if he is Doubtful and listed first. Null when the
  *                    chart names nobody, and for everybody else: for one who is Out or on a reserve list, which
- *                    is why he is not ranked, and for a team's regular quarterback who is healthy again with no
- *                    game status, who is ranked beside the one the chart has first
+ *                    is why he is not ranked, for a team's regular quarterback who is healthy again with no
+ *                    game status, who is ranked beside the one the chart has first, and for one who keeps his
+ *                    place with {@code outOnSleeper}
  * @param outOnSleeper Sleeper lists him first and has him Out, and the official report and the roster do not rule
  *                    him out. That Out can be left over from last week, so he keeps his place until this week's
  *                    report covers his team, and loses it then. A screen that ranks him says it beside his name

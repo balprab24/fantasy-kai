@@ -303,9 +303,10 @@ command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONT
 
 **`V16` and the website have to change together.** With it, the points on `/week` take in the line and the weather,
 and quarterbacks who aren't expected to start come off the board. The page still says it doesn't look at either
-(`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), and its "Not ranked" line doesn't count those quarterbacks
-(`excluded.backups`). PR #137 changes that text, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge
-#137, then #130, which deploys the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
+(`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), its "Not ranked" line doesn't count those quarterbacks
+(`excluded.backups`), and it has no label for one who keeps his place while only Sleeper has him Out (`outOnSleeper`).
+PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge #137, then #130, which deploys
+the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
 **5. Build and swap the backend:**
 

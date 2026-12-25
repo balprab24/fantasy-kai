@@ -225,7 +225,8 @@ and Phase 11 re-captures before it compares anything.
   team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
   hurt are left out. After three missed games the first one names his stand-in.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
-  from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` takes it
+  from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
+  Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
   from any day: at worst, a regular quarterback who is healthy again is ranked a few days late.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)

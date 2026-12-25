@@ -163,7 +163,8 @@ charts and the week's last injury report:
 - **He is worth his usual points when he plays.** 30 of them had missed the last game, had 5 or more usual points and
   played: they scored 15.9 against a usual 15.0. The site still takes off the 12% it takes off any quarterback's first
   game back. With so few, the average miss doesn't say whether it should.
-- **Nobody else is ranked, hurt or not,** wherever the chart has him. The next section says why.
+- **Nobody else is ranked, hurt or not,** wherever the chart has him, but for [one man who can
+  wait](#out-only-on-sleeper). The next section says why.
 - **Early in the week, no status can mean not yet.** The official report gives them on the last day of practice, Friday
   for a Sunday game, so a man ranked on Wednesday can come off before the game. It goes the other way with Sleeper: its
   status carries no week, so last week's Out keeps him off until Sleeper clears it.
@@ -191,17 +192,33 @@ still lists him first. Only the healthy man behind him is. How many of them play
 
 - **Quarterbacks only.** Anybody else who is Doubtful keeps his place and his label, though he rarely plays either.
 - **Any status but Questionable does the same,** in the official report or from Sleeper, when the chart has a healthy
-  man to rank. So one only Sleeper has Out comes off too.
+  man to rank. Only [an Out from Sleeper alone](#out-only-on-sleeper) can wait.
 - **"Not ranked" counts him** (`excluded.backups`). His line is kept, and the API says who starts instead (`starter`).
 - **The man behind him can show far too few points.** He gets a raised number once the official report has the starter
   Doubtful or Out, or Sleeper has him Out on game day. He also needs three games and a usual point of his own. On week
-  15's charts, with week 16's rosters and projections, that was 20 of the 30 teams still to play. On 9 he would show what
-  he usually scores as a backup (0.3 for Kyle Allen). On one he has no line, so nobody would be ranked. It was already
-  like this behind a starter who is Out.
+  15's charts, with week 16's rosters and projections, that was 20 of the 30 teams still to play. On 9 he would show
+  what he usually scores as a backup (0.3 for Kyle Allen). On one he has no line, so nobody would be ranked. It was
+  already like this behind a starter who is Out.
 - **The 2026 result does not change.** The test only ever counted the healthy man, so no Doubtful quarterback was in it.
   The site ranked them anyway, and now the two agree. One of the 36 is from 2026: Tua Tagovailoa, in week 2.
 
 (A one-off count of nflverse's last injury report of each week, for players on a team's 53.)
+
+## Out only on Sleeper
+
+Also added on December 25, 2026, at the owner's request. Sleeper's Out carries no week, so early in a week it can still
+be about the last game. If Sleeper lists a quarterback first and nothing official rules him out, the board waits:
+
+- **Until this week's official report covers his team, he keeps his place,** with a label (`outOnSleeper` in the API).
+  The healthy man behind him is ranked too.
+- **After that he comes off** if the report has him Out or Doubtful, or if Sleeper still has him Out.
+- **The report covers a team once anybody on it has a row,** with a game status or without. That starts with the week's
+  first practices, not with Friday's statuses: on Thursday, December 24, 2026, 30 teams had a row and two had given
+  anybody a status. From 2015 through week 15 of 2026, 7 of 6,238 team weeks never had a row (a one-off count of the
+  same files). In a week like that he would keep his place until the game.
+- **Nothing else waits.** Not Sleeper's other words (Doubtful, IR, suspended), and not an Out on a man it lists lower.
+- **An old Out can still take him off** if a Sleeper pull fails once the report is in, until the next one works.
+- **The 2026 result does not change.** The test has no Sleeper statuses to read.
 
 ## The job against the test
 
