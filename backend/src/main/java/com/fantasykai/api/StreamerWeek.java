@@ -63,7 +63,11 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
             double points, Double teamPoints, boolean indoors, Double wind, Why why, List<StreamerScore.Part> parts,
             Owner owner) {}
 
-    /** @param lockedAt the kickoff once it has passed. The projection is then what we said before the game */
+    /**
+     * @param kickoff  what says whether the game has started
+     * @param lockedAt the kickoff, set by the first pull after it, so it can be null for hours after the game began. A
+     *                 locked projection is what we said before the game and never changes
+     */
     public record Game(String opponent, boolean home, Instant kickoff, Instant lockedAt) {}
 
     /**

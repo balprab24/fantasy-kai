@@ -94,7 +94,10 @@ public record StreamerModel(String id, List<Integer> seasons, double halfLife, d
         }
     }
 
-    /** Read once and kept: an old projection is still explained by the model it came from. */
+    /**
+     * A frozen file by its id. Reads ask for {@link #CURRENT} only, so the change that adds a v3 also has to say how a
+     * week locked under this one is still read.
+     */
     public static StreamerModel load(String id) {
         return LOADED.computeIfAbsent(id, StreamerModel::read);
     }

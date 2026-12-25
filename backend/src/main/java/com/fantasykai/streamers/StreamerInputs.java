@@ -159,7 +159,7 @@ class StreamerInputs {
 
     /**
      * What nflverse says about the day, or else the building. It is blank at a moving roof until the game is played,
-     * and closed in 408 of 471 games, so that is what it counts as.
+     * and closed in 407 of 469 regular-season games there since 2015, so that is what it counts as.
      */
     private static boolean indoors(GameRow game) {
         String roof = game.roof() != null ? game.roof() : game.venueRoof();
@@ -174,9 +174,14 @@ class StreamerInputs {
      * Who kicks for each team: the healthy one highest on Sleeper's chart, else the last man to kick for them if he is
      * still there. A team is absent when neither says, or nobody there is healthy.
      *
-     * @param now  the week being played. After it, a man who is only out for the week is back
+     * <p>Sleeper's word carries no week, so on a Tuesday "Out" is still about last week's game. It counts only from the
+     * day of the game, as in {@code InjuryCallJob}; a reserve list counts from any day. Before that the report decides.
+     *
+     * @param now     the week being played. After it, a man who is only out for the week is back
+     * @param gameDay each team's day in that week, Eastern; a team on its bye has none
      */
-    Map<Integer, Kickers> kickers(SeasonWeek now, StreamerForm<Long> form, Map<Integer, String> teams) {
+    Map<Integer, Kickers> kickers(SeasonWeek now, StreamerForm<Long> form, Map<Integer, String> teams,
+            Map<Integer, LocalDate> gameDay) {
         Map<Long, RosterEntry> roster = availability.roster(now);
         Map<Long, Availability> known = availability.forWeek(now, roster);
         List<RosterEntry> kickers = roster.values().stream().filter(p -> "K".equals(p.position())).toList();
@@ -185,20 +190,22 @@ class StreamerInputs {
         kickers.stream().collect(Collectors.groupingBy(RosterEntry::teamId)).forEach((team, men) -> {
             Long last = form.lastKicker(teams.get(team));
             List<RosterEntry> healthy = men.stream().filter(p -> AvailabilityRules.expectedToPlay(
-                    known.get(p.playerId()).status(), injury(charts, p))).toList();
+                    known.get(p.playerId()).status(), injury(charts, p, gameDay.get(team)))).toList();
             List<RosterEntry> back = men.stream().filter(p -> {
                 AvailabilityStatus status = known.get(p.playerId()).status();
                 return status != AvailabilityStatus.RESERVE && status != AvailabilityStatus.NOT_ON_ROSTER
-                        && !AvailabilityRules.onReserve(injury(charts, p));
+                        && injury(charts, p, null) == null;
             }).toList();
             picked.put(team, new Kickers(first(healthy, charts, last), first(back, charts, last)));
         });
         return picked;
     }
 
-    private static String injury(Map<Long, Charted> charts, RosterEntry player) {
+    /** What Sleeper says of him that is about this game: said on its day, or a list he is on for weeks. */
+    private static String injury(Map<Long, Charted> charts, RosterEntry player, LocalDate gameDay) {
         Charted day = charts.get(player.playerId());
-        return day == null ? null : day.injury();
+        return day != null && (day.seenOn().equals(gameDay) || AvailabilityRules.onReserve(day.injury()))
+                ? day.injury() : null;
     }
 
     /** Null when two are level and neither was the last to kick: a coin toss is not an answer. */

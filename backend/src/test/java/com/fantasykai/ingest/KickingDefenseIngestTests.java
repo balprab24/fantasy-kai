@@ -94,6 +94,13 @@ class KickingDefenseIngestTests {
         verify(client, never()).read(anyString(), eq("stats_team_week_2025.csv"), any(), any());
     }
 
+    @Test
+    void aPastSeasonWithNoFileDoesNotCostTheOneBeingPlayed() {
+        when(client.read(eq("stats_team"), eq("stats_team_week_2025.csv"), any(), any()))
+                .thenThrow(new AssetNotPublishedException("not published yet"));
+        assertThat(ingestor.ingest(2026).rowsUpserted()).isEqualTo(3);
+    }
+
     private Map<String, Object> defense(String team) {
         return db.jdbc.queryForMap("SELECT d.* FROM defense_game_stats d JOIN teams t ON t.id = d.team_id"
                 + " JOIN games g ON g.id = d.game_id WHERE t.abbr = ? AND g.season = 2026", team);

@@ -91,9 +91,14 @@ public class KickingDefenseIngestor implements Ingestor {
         int stored = 0;
         for (int missing : jdbc.queryForList(SEASONS_WITH_NOTHING, Integer.class, season)) {
             log.info("{}: nothing stored for {}, reading it too", SOURCE, missing);
-            IngestResult result = season(missing);
-            read += result.rowsRead();
-            stored += result.rowsUpserted();
+            try {
+                IngestResult result = season(missing);
+                read += result.rowsRead();
+                stored += result.rowsUpserted();
+            } catch (AssetNotPublishedException e) {
+                // Left to fail the run, it would cost the season being played every day.
+                log.error("{}: {} has no file, so its games count for nothing: {}", SOURCE, missing, e.getMessage());
+            }
         }
         IngestResult result = season(season);
         return IngestResult.of(SOURCE, read + result.rowsRead(), stored + result.rowsUpserted());

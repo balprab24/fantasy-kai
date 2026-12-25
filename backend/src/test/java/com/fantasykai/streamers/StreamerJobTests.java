@@ -179,6 +179,23 @@ class StreamerJobTests {
         assertThat(kickers(phi)).containsExactly(backup, backup);
     }
 
+    /** On a Tuesday Sleeper's "Out" is still last week's. On the day of the game it is this one's. */
+    @Test
+    void lastWeeksOutDoesNotNameTheBackup() {
+        long backup = db.player("Backup Kicker", "K", phi);
+        db.roster(2026, 15, backup, phi, "ACT");
+        db.charted(elliott, THURSDAY, "K", 1, "Out");
+        db.charted(backup, THURSDAY, "K", 2, null);
+        run(THURSDAY);
+        assertThat(kickers(phi)).containsExactly(elliott, elliott);
+
+        Instant inactives = WEEK_16.minusSeconds(4500);
+        db.charted(elliott, inactives, "K", 1, "Out");
+        db.charted(backup, inactives, "K", 2, null);
+        run(inactives);
+        assertThat(kickers(phi)).containsExactly(backup, elliott);
+    }
+
     /** Two on the roster and no chart: the one who kicked last. When neither did, nobody is named. */
     @Test
     void withoutAChartItIsTheLastManToKick() {

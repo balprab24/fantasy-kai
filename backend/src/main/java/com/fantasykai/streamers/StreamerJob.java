@@ -1,5 +1,6 @@
 package com.fantasykai.streamers;
 
+import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.projections.TargetWeek;
 import com.fantasykai.projections.TargetWeekResolver;
@@ -12,6 +13,7 @@ import com.fantasykai.streamers.StreamerRepository.KickerRow;
 import com.fantasykai.streamers.StreamerRepository.Locked;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -94,7 +96,15 @@ public class StreamerJob {
             ids.put(rs.getString("abbr"), rs.getInt("id"));
         });
         StreamerForm<Long> form = inputs.form(model.halfLife());
-        Map<Integer, Kickers> kickers = inputs.kickers(new SeasonWeek(season, first), form, teams);
+        Map<Integer, LocalDate> gameDay = new HashMap<>();
+        for (GameRow game : schedule.week(season, first)) {
+            if (game.kickoff() != null) {
+                LocalDate day = game.kickoff().atZone(IngestProperties.EASTERN).toLocalDate();
+                gameDay.put(ids.get(game.homeTeam()), day);
+                gameDay.put(ids.get(game.awayTeam()), day);
+            }
+        }
+        Map<Integer, Kickers> kickers = inputs.kickers(new SeasonWeek(season, first), form, teams, gameDay);
         Locked done = repository.locked(season, model.id());
 
         int sides = 0;
