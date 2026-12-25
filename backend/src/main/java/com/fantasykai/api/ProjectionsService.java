@@ -13,17 +13,24 @@ import com.fantasykai.projections.JdbcProjectionInputs;
 import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionProvider;
 import com.fantasykai.projections.SeasonWeek;
+import com.fantasykai.projections.StartingQuarterbacks;
+import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
 import com.fantasykai.projections.TargetWeek;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.query.ScoringProfileQueryRepository;
 import com.fantasykai.query.ScoringProfileQueryRepository.ProfileRow;
+import com.fantasykai.query.StatColumns;
 import com.fantasykai.scoring.ExplainedScore;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
-import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
+import com.fantasykai.signals.PlayerSignal;
+import com.fantasykai.signals.ThisWeek;
+import com.fantasykai.signals.ThisWeek.Reason;
+import com.fantasykai.signals.WeekSignalRepository;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -49,14 +56,19 @@ import org.springframework.stereotype.Service;
 
 /**
  * Read-only projections: the stored raw lines of the week being played (or, failing that, the
- * newest earlier week of the same season), scored on request under the caller's ruleset by the
- * unmodified {@link ScoringEngine}.
- * Nothing here writes, and generation never runs inside a request -- the job does that, and is
- * off.
+ * newest earlier week of the same season), each with the week's signals on it, scored on request
+ * under the caller's ruleset by the unmodified {@link ScoringEngine}.
+ * Nothing here writes, and generation never runs inside a request -- the jobs do that.
+ *
+ * <p><strong>The number and its reasons.</strong> A stored line is his usual one. The week's stored
+ * multipliers ({@link WeekSignalRepository}) turn it into this week's, and {@link ThisWeek} says what
+ * each is worth under the caller's rules. A signal that could not be worked out moves nothing and says
+ * why. With none stored for the week, every line is the usual one: that is never an error.
  *
  * <p>Availability is read at request time and decides only whether the board ranks a line
- * ({@code Availability.ranked()}); the line itself is kept whatever the status. "Availability
- * decides the board, never the raw line".
+ * ({@link ProjectionRow#ranked()}); the line itself is kept whatever the status. "Availability
+ * decides the board, never the raw line". So does the depth chart, for a healthy quarterback it has
+ * somebody else starting ahead of ({@link StartingQuarterbacks#startingInsteadOf}).
  *
  * <p><strong>Which week, and what state.</strong> The week is the resolver's
  * ({@link CurrentTargetWeek}, decision D1(a) of {@code docs/projections-slice-5-plan.md}): the
@@ -74,9 +86,9 @@ import org.springframework.stereotype.Service;
  *       {@code UNAVAILABLE} even if an earlier week has readable rows.</li>
  * </ul>
  *
- * <p><strong>Who the board left out.</strong> {@link ProjectionBoard.Excluded} counts four
- * kinds, so nobody disappears unexplained. {@code unavailable} is read off the served rows
- * (a stored line the board does not rank). The other three are the players the job's own
+ * <p><strong>Who the board left out.</strong> {@link ProjectionBoard.Excluded} counts five
+ * kinds, so nobody disappears unexplained. {@code unavailable} and {@code backups} are read off the
+ * served rows (a stored line the board does not rank). The other three are the players the job's own
  * candidate rule would have projected -- a roster status in
  * {@link AvailabilityRules#PROJECTED_ROSTER_STATUSES}, a skill position -- who have no row, split
  * by the same two questions the player route asks: does his team play in the target week
@@ -95,7 +107,7 @@ import org.springframework.stereotype.Service;
  * bonus that bears on it with whether the line reached it.
  *
  * <p>A player's page also carries his line under the three scoring formats ({@link #presets}),
- * and the source it was made by with the baseline's measured error. That completes the contract
+ * and the source his usual line was made by, with that line's measured error. That completes the contract
  * of {@code docs/projections-v1-architecture.md} section 9 that Slice 5 owes ("as built" there);
  * what remains is the UI (Slice 6) and the live-accuracy report (Slice 7).
  */
@@ -161,12 +173,15 @@ public class ProjectionsService {
     private final CurrentTargetWeek targets;
     private final JdbcProjectionInputs inputs;
     private final ScoringProfileQueryRepository profileQueries;
+    private final WeekSignalRepository signals;
+    private final StartingQuarterbacks quarterbacks;
     private final AtomicReference<LoggedFault> lastFault = new AtomicReference<>();
 
     public ProjectionsService(JdbcTemplate jdbc, ScoringProfiles profiles,
             AvailabilityService availability, ProjectionProperties config,
             ProjectionProvider provider, Clock clock, CurrentTargetWeek targets,
-            JdbcProjectionInputs inputs, ScoringProfileQueryRepository profileQueries) {
+            JdbcProjectionInputs inputs, ScoringProfileQueryRepository profileQueries,
+            WeekSignalRepository signals, StartingQuarterbacks quarterbacks) {
         this.jdbc = jdbc;
         this.profiles = profiles;
         this.availability = availability;
@@ -176,6 +191,8 @@ public class ProjectionsService {
         this.targets = targets;
         this.inputs = inputs;
         this.profileQueries = profileQueries;
+        this.signals = signals;
+        this.quarterbacks = quarterbacks;
     }
 
     /**
@@ -187,12 +204,13 @@ public class ProjectionsService {
      * @param rows   every readable stored line of that week, scored, whoever may see it
      * @param roster that week's roster, read once and shared by the availability classification
      *               and the answers about players with no row; empty when no week is stored
+     * @param signalsAsOf when that week's signals were worked out; null when they have not been
      */
     private record View(String state, TargetWeek target, SeasonWeek week, List<ProjectionRow> rows,
-            Map<Long, RosterEntry> roster) {
+            Map<Long, RosterEntry> roster, Instant signalsAsOf) {
 
         static View empty(String state, TargetWeek target) {
-            return new View(state, target, null, List.of(), Map.of());
+            return new View(state, target, null, List.of(), Map.of(), null);
         }
 
         /** The newest game any row was built from; null with no rows. */
@@ -216,7 +234,7 @@ public class ProjectionsService {
                 .filter(row -> positions.contains(row.position()))
                 .toList();
         List<ProjectionRow> ranked = inPosition.stream()
-                .filter(row -> row.availability().ranked())
+                .filter(ProjectionRow::ranked)
                 .filter(row -> normalize(row.name()).contains(needle))
                 .sorted(BOARD_ORDER)
                 .toList();
@@ -227,7 +245,7 @@ public class ProjectionsService {
         return new ProjectionBoard(view.state(),
                 goal == null ? null : goal.season(), goal == null ? null : goal.week(), rowsWeek,
                 provider.source(), view.dataThrough(), view.generatedAt(), availabilityAsOf(),
-                excluded(view, inPosition, positions),
+                view.signalsAsOf(), excluded(view, inPosition, positions),
                 PageResponse.of(ranked.subList(start, end), page, size, ranked.size()));
     }
 
@@ -240,8 +258,9 @@ public class ProjectionsService {
     private ProjectionBoard.Excluded excluded(View view, List<ProjectionRow> inPosition,
             List<String> positions) {
         int unavailable = (int) inPosition.stream().filter(row -> !row.availability().ranked()).count();
+        int backups = (int) inPosition.stream().filter(row -> !row.ranked()).count() - unavailable;
         if (!"READY".equals(view.state())) {
-            return new ProjectionBoard.Excluded(unavailable, null, null, null);
+            return new ProjectionBoard.Excluded(unavailable, backups, null, null, null);
         }
         Set<Long> projected = view.rows().stream().map(ProjectionRow::playerId).collect(Collectors.toSet());
         Set<Integer> playing = teamsPlaying(view.target());
@@ -255,7 +274,7 @@ public class ProjectionsService {
                 .filter(entry -> playing.contains(entry.teamId())).map(RosterEntry::playerId).toList();
         Optional<Set<Long>> none = withoutHistory(view.target().week(), onPlayingTeams);
         // The difference is only known when "no history" is: a corrupt history makes both unknown.
-        return new ProjectionBoard.Excluded(unavailable, none.map(Set::size).orElse(null), bye,
+        return new ProjectionBoard.Excluded(unavailable, backups, none.map(Set::size).orElse(null), bye,
                 none.map(noHistory -> onPlayingTeams.size() - noHistory.size()).orElse(null));
     }
 
@@ -288,7 +307,7 @@ public class ProjectionsService {
         ProjectionRow row = view.rows().stream().filter(r -> r.playerId() == id).findFirst().orElse(null);
         if (row != null) {
             return new PlayerProjectionResponse("STALE".equals(view.state()) ? "STALE" : "PROJECTED",
-                    provider.source(), row, presets(row, userId));
+                    provider.source(), view.signalsAsOf(), row, presets(row, userId));
         }
         if (jdbc.queryForObject("SELECT count(*) FROM players WHERE id = ?", Long.class, id) == 0) {
             throw new PlayerNotFoundException(id);
@@ -300,7 +319,7 @@ public class ProjectionsService {
             case "READY" -> missingReason(id, view);
             default -> "UNAVAILABLE";
         };
-        return new PlayerProjectionResponse(missing, provider.source(), null, null);
+        return new PlayerProjectionResponse(missing, provider.source(), null, null, null);
     }
 
     /**
@@ -313,7 +332,7 @@ public class ProjectionsService {
     private static final List<String> STRIP_PRESETS = List.of("Standard", "Half PPR", "Full PPR");
 
     /**
-     * The row's stored line scored under each of the {@link #STRIP_PRESETS}, in id order: "same
+     * The row's line scored under each of the {@link #STRIP_PRESETS}, in id order: "same
      * line, different value" without a second scoring path in the browser. Each is the unmodified
      * engine on the line the member was shown, rounded once, so it is the number the board would
      * print for that preset (a test compares them). A system preset only -- a member's own ruleset
@@ -446,41 +465,61 @@ public class ProjectionsService {
         SeasonWeek week = stored.getFirst();
         Map<Long, RosterEntry> roster = availability.roster(week);
         Map<Long, Availability> statuses = availability.forWeek(week, roster);
+        Map<Long, Quarterback> startingInstead = quarterbacks.startingInsteadOf(week, roster, statuses);
+        WeekSignalRepository.Week moves = signals.forWeek(week, config.provider());
         List<ProjectionRow> rows = withRanks(jdbc.query(WEEK_LINES,
-                (rs, n) -> scored(rs, rules, week, statuses, now), config.provider(), week.season(), week.week()));
+                (rs, n) -> scored(rs, rules, week, statuses, startingInstead, moves.byPlayer(), now),
+                config.provider(), week.season(), week.week()));
         if (rows.isEmpty()) {
-            return new View("UNAVAILABLE", target, week, rows, roster);
+            return new View("UNAVAILABLE", target, week, rows, roster, null);
         }
-        return new View(week.equals(goal) ? readyOrStale(rows, now) : "STALE", target, week, rows, roster);
+        return new View(week.equals(goal) ? readyOrStale(rows, now) : "STALE", target, week, rows, roster,
+                moves.asOf());
     }
 
     private ProjectionRow scored(ResultSet rs, ResolvedRuleset rules, SeasonWeek week,
-            Map<Long, Availability> statuses, Instant now) throws SQLException {
+            Map<Long, Availability> statuses, Map<Long, Quarterback> startingInstead,
+            Map<Long, List<PlayerSignal>> signals, Instant now) throws SQLException {
         String position = rs.getString("position");
-        double[] stats = new double[StatKey.COUNT];
-        for (StatKey key : StatKey.values()) {
-            stats[key.index()] = rs.getDouble(key.json());
-        }
-        ExplainedScore explained = ExplainedScore.of(new StatLine(position, stats), rules);
-        double points = explained.total();
-
         long id = rs.getLong("player_id");
+        long game = rs.getLong("game_id");
+        ThisWeek thisWeek = ThisWeek.of(new StatLine(position, StatColumns.readValues(rs)),
+                signals.getOrDefault(id, List.of()).stream().filter(signal -> signal.gameId() == game).toList(),
+                rules);
+        ExplainedScore explained = ExplainedScore.of(thisWeek.line(), rules);
+        double points = explained.total();
+        double shown = ScoringEngine.roundForDisplay(points);
+        double usual = ScoringEngine.roundForDisplay(thisWeek.usual());
+        List<Reason> reasons = thisWeek.reasons().stream().map(Reason::rounded).toList();
+
         Timestamp kickoffAt = rs.getTimestamp("kickoff_at");
         Instant kickoff = kickoffAt == null ? null : kickoffAt.toInstant();
         boolean locked = rs.getTimestamp("locked_at") != null
                 || kickoff != null && !kickoff.isAfter(now);
         int gamesUsed = rs.getInt("games_used");
         return new ProjectionRow(id, rs.getString("full_name"), position, rs.getString("team"),
-                rs.getString("opponent"), rs.getBoolean("home"), kickoff, locked,
-                ScoringEngine.roundForDisplay(points), gamesUsed,
+                rs.getString("opponent"), rs.getBoolean("home"), kickoff, locked, shown, gamesUsed,
                 gamesUsed < ESTABLISHED_GAMES ? "LIMITED" : "ESTABLISHED",
                 statuses.getOrDefault(id, Availability.unknown(week)), rs.getString("espn_id"),
                 rs.getTimestamp("generated_at").toInstant(), explained.parts(), explained.bonuses(),
                 week.season(), week.week(), null, null,
-                new ProjectionRow.Usage(rs.getDouble("pass_att"), rs.getDouble("rush_att"),
-                        rs.getDouble("targets")),
-                points, new SeasonWeek(rs.getInt("data_through_season"), rs.getInt("data_through_week")),
-                stats);
+                new ProjectionRow.Usage(rs.getDouble("pass_att") * thisWeek.multiplier(),
+                        rs.getDouble("rush_att") * thisWeek.multiplier(),
+                        rs.getDouble("targets") * thisWeek.multiplier()),
+                usual, reasons, leftOver(shown, usual, reasons), startingInstead.get(id), points,
+                new SeasonWeek(rs.getInt("data_through_season"), rs.getInt("data_through_week")),
+                thisWeek.line().values());
+    }
+
+    /** What the usual points and the reasons, each rounded, are short of the rounded total. In decimal. */
+    private static double leftOver(double points, double usual, List<Reason> reasons) {
+        BigDecimal left = BigDecimal.valueOf(points).subtract(BigDecimal.valueOf(usual));
+        for (Reason reason : reasons) {
+            if (reason.points() != null) {
+                left = left.subtract(BigDecimal.valueOf(reason.points()));
+            }
+        }
+        return left.doubleValue();
     }
 
     /**
@@ -491,7 +530,7 @@ public class ProjectionsService {
      * points are broken by player id, as the board's order does, so two lines never share a place.
      */
     static List<ProjectionRow> withRanks(List<ProjectionRow> rows) {
-        List<ProjectionRow> order = rows.stream().filter(row -> row.availability().ranked())
+        List<ProjectionRow> order = rows.stream().filter(ProjectionRow::ranked)
                 .sorted(BOARD_ORDER).toList();
         Map<Long, ProjectionRow> placed = new HashMap<>();
         Map<String, Integer> perPosition = new HashMap<>();

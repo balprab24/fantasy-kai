@@ -61,7 +61,7 @@ public class WeekSignalRepository {
 
     private final JdbcTemplate jdbc;
 
-    WeekSignalRepository(JdbcTemplate jdbc) {
+    public WeekSignalRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

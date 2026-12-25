@@ -17,9 +17,11 @@ import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1444,6 +1446,205 @@ class ProjectionApiTests {
         assertThat(second.get("parts")).as("and no part of the explanation mentions it").isEqualTo(first.get("parts"));
     }
 
+    // ------------------------------------------------------------------ this week, and why
+
+    /**
+     * The usual points, what each signal is worth and what rounding left over add up to the points shown, to
+     * the cent, under every preset and a member's own rules with two bonuses. The bonuses are placed to be lost
+     * and won on the way: 104 rushing yards is 98.8 after the line, and 116.2 after a teammate's work.
+     */
+    @Test
+    void theReasonsAddUpToThePointsUnderEveryPresetAndACustomRulesetWithBonuses() {
+        long bonuses = ownedProfile(memberId, "Bonuses", """
+                {"version":1,"base":{"rush_yd":0.1,"rush_td":6,"rec":0.33,"rec_yd":0.1,"fum_lost":-2},
+                 "bonuses":[{"stat":"rush_yd","gte":100,"points":3},{"stat":"rec_yd","gte":25,"points":1.5}]}
+                """);
+        long game = game(WEEK, buf, bal, inDays(2));
+        long runner = player("Every Signal", "RB", buf);
+        long starter = player("The Man Ahead", "RB", buf);
+        store(WEEK, new Proj(runner, game, buf, Map.of(StatKey.RUSH_YD, 104.0, StatKey.RUSH_TD, 0.7,
+                StatKey.REC, 3.3, StatKey.REC_YD, 24.9, StatKey.FUM_LOST, 0.1)));
+        signal(runner, game, "TEAMMATE", 1.2, "teammate_id = " + starter + ", listed = 'OUT'");
+        signal(runner, game, "BACK", 0.99, "missed_week = 2, listed = 'DOUBTFUL'");
+        signal(runner, game, "WEATHER", 0.99, "issued_at = '2030-11-20T11:00:00Z', temp = 31, wind = 18");
+        signal(runner, game, "LINE", 0.95, "team_points = 14.75, recent_team_points = 23.1");
+        double[] steps = {1, 0.95, 0.95 * 0.99, 0.95 * 0.99 * 0.99, 0.95 * 0.99 * 0.99 * 1.2};
+
+        for (long profile : List.of(ApiFixture.Seeded.STANDARD, ApiFixture.Seeded.HALF_PPR,
+                ApiFixture.Seeded.FULL_PPR, ApiFixture.Seeded.TE_PREMIUM, seeded.centuryProfile(), bonuses)) {
+            JsonNode row = rowOf(getJson(rest, BOARD + "?profileId=" + profile), runner);
+            assertThat(getJson(rest, detailPath(runner, profile)).get("projection")).as("one row on both routes")
+                    .isEqualTo(row);
+            double[] scores = Arrays.stream(steps).map(times -> unroundedPoints(runner, profile, times)).toArray();
+
+            assertThat(row.get("points").asDouble()).as("profile %d", profile)
+                    .isEqualTo(ScoringEngine.roundForDisplay(scores[4]));
+            assertThat(row.get("usual").asDouble()).isEqualTo(ScoringEngine.roundForDisplay(scores[0]));
+            JsonNode reasons = row.get("reasons");
+            assertThat(reasons.valueStream().map(reason -> reason.get("signal").asString()))
+                    .as("the order they are applied in, whatever order they were stored in")
+                    .containsExactly("LINE", "WEATHER", "BACK", "TEAMMATE");
+            BigDecimal sum = row.get("usual").decimalValue().add(row.get("other").decimalValue());
+            for (int i = 0; i < 4; i++) {
+                assertThat(reasons.get(i).get("points").asDouble()).as("profile %d, reason %d", profile, i)
+                        .isEqualTo(ScoringEngine.roundForDisplay(scores[i + 1] - scores[i]));
+                sum = sum.add(reasons.get(i).get("points").decimalValue());
+            }
+            assertThat(sum).as("profile %d: %s", profile, row).isEqualByComparingTo(row.get("points").decimalValue());
+            assertThat(Math.abs(row.get("other").asDouble())).as("only rounding").isLessThan(0.03);
+            assertThat(ScoringEngine.roundForDisplay(partsPlusReachedBonuses(row)))
+                    .as("the stats shown are this week's too").isEqualTo(row.get("points").asDouble());
+        }
+        JsonNode paid = rowOf(getJson(rest, BOARD + "?profileId=" + bonuses), runner).get("reasons");
+        assertThat(paid.get(0).get("points").asDouble()).as("the line loses him the 3").isLessThan(-3);
+        assertThat(paid.get(3).get("points").asDouble()).as("and the extra work wins back both").isGreaterThan(4.5);
+    }
+
+    /** What each number was made from, so a screen can say it in words. */
+    @Test
+    void aReasonCarriesWhatItWasMadeFrom() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long wr = player("Wet Receiver", "WR", buf);
+        long qb = player("Absent Quarterback", "QB", buf);
+        store(WEEK, new Proj(wr, game, buf, Map.of(StatKey.REC_YD, 100.0)));
+        signal(wr, game, "LINE", 0.9, "team_points = 14.75, recent_team_points = 23.1");
+        signal(wr, game, "WEATHER", 0.9, "issued_at = '2030-11-20T11:00:00Z', temp = 31, rain_chance = 40");
+        signal(wr, game, "BACK", 0.9, "missed_week = 2, listed = 'DOUBTFUL'");
+        signal(wr, game, "TEAMMATE", 0.9, "teammate_id = " + qb + ", listed = 'OUT'");
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1");
+        assertThat(Instant.parse(board.get("signalsAsOf").asString())).isEqualTo(NOW);
+        assertThat(getJson(rest, detailPath(wr, 1)).get("signalsAsOf")).isEqualTo(board.get("signalsAsOf"));
+        assertThat(rowOf(board, wr).get("reasons").valueStream().map(reason -> reason.get("inputs").toString()))
+                .containsExactly("{\"teamPoints\":14.75,\"recentTeamPoints\":23.1}",
+                        "{\"temp\":31,\"wind\":null,\"rainChance\":40,\"issuedAt\":\"2030-11-20T11:00:00Z\"}",
+                        "{\"missedWeek\":2,\"status\":\"DOUBTFUL\"}",
+                        "{\"playerId\":" + qb + ",\"name\":\"Absent Quarterback\",\"position\":\"QB\","
+                                + "\"status\":\"OUT\"}");
+        assertThat(names(rowOf(board, wr).get("reasons").get(0)))
+                .containsExactly("signal", "points", "skipped", "inputs");
+    }
+
+    /** No line and no forecast: said, worth nothing, and nobody else's number is touched. */
+    @Test
+    void aSignalThatCouldNotBeWorkedOutSaysSoAndMovesNothing() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long wr = player("Unknown Weather", "WR", buf);
+        store(WEEK, new Proj(wr, game, buf, Map.of(StatKey.REC_YD, 84.3)));
+        for (var skipped : Map.of("LINE", "NO_LINE", "WEATHER", "NO_FORECAST").entrySet()) {
+            jdbc.update("""
+                    INSERT INTO player_week_signal (season, week, provider, player_id, signal, game_id, rates, skipped,
+                                                    generated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, 'week-signals-v1', ?, now())
+                    """, SEASON, WEEK, provider.source().id(), wr, skipped.getKey(), game, skipped.getValue());
+        }
+
+        JsonNode row = rowOf(getJson(rest, BOARD + "?profileId=1"), wr);
+        assertThat(row.get("reasons").toString()).isEqualTo("""
+                [{"signal":"LINE","points":null,"skipped":"NO_LINE","inputs":null},\
+                {"signal":"WEATHER","points":null,"skipped":"NO_FORECAST","inputs":null}]""");
+        assertThat(row.get("points").asDouble()).isEqualTo(8.43).isEqualTo(row.get("usual").asDouble());
+        assertThat(row.get("other").asDouble()).isZero();
+    }
+
+    /** The job has not run, or is off: his usual week, and the envelope says nobody has looked. */
+    @Test
+    void withNoSignalsStoredTheBoardIsTheUsualWeekAndSaysTheyWereNotWorkedOut() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long wr = player("Usual Receiver", "WR", buf);
+        store(WEEK, new Proj(wr, game, buf, Map.of(StatKey.REC_YD, 84.3)));
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1");
+        assertThat(board.get("signalsAsOf").isNull()).isTrue();
+        assertThat(rowOf(board, wr).get("reasons")).isEmpty();
+        assertThat(rowOf(board, wr).get("usual").asDouble()).isEqualTo(8.43)
+                .isEqualTo(rowOf(board, wr).get("points").asDouble());
+        assertThat(getJson(rest, detailPath(wr, 1)).get("signalsAsOf").isNull()).isTrue();
+    }
+
+    /** The board is ordered and placed by this week's points, and the strip and the volume follow the line. */
+    @Test
+    void theOrderTheStripAndTheVolumeAreThisWeeks() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long usuallyFirst = player("Usually First", "WR", buf);
+        long firstThisWeek = player("First This Week", "WR", bal);
+        store(WEEK, new Proj(usuallyFirst, game, buf, Map.of(StatKey.REC, 6.0, StatKey.REC_YD, 100.0)),
+                new Proj(firstThisWeek, game, bal, Map.of(StatKey.REC, 6.0, StatKey.REC_YD, 96.0)));
+        jdbc.update("UPDATE player_week_projection SET targets = 10");
+        signal(usuallyFirst, game, "WEATHER", 0.9, "issued_at = '2030-11-20T11:00:00Z', wind = 18");
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1");
+        assertThat(ids(board)).containsExactly(firstThisWeek, usuallyFirst);
+        assertThat(rowOf(board, usuallyFirst).get("rank").asInt()).isEqualTo(2);
+        assertThat(rowOf(board, usuallyFirst).get("usage").get("targets").asDouble()).isEqualTo(9.0);
+        JsonNode page = getJson(rest, detailPath(usuallyFirst, 1));
+        assertThat(presetPoints(page, ApiFixture.Seeded.STANDARD)).isEqualTo(9.0)
+                .isEqualTo(page.get("projection").get("points").asDouble());
+        assertThat(presetPoints(page, ApiFixture.Seeded.FULL_PPR)).isEqualTo(14.4);
+    }
+
+    /** Traded, or the game was replaced: what was worked out for one game says nothing about another. */
+    @Test
+    void aSignalForAnotherGameOrAnotherMethodIsNotHis() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long other = game(WEEK, mia, bal, inDays(2));
+        long wr = player("Moved Receiver", "WR", buf);
+        store(WEEK, new Proj(wr, game, buf, Map.of(StatKey.REC_YD, 100.0)));
+        signal(wr, other, "WEATHER", 0.5, "issued_at = '2030-11-20T11:00:00Z', wind = 18");
+        assertThat(rowOf(getJson(rest, BOARD + "?profileId=1"), wr).get("points").asDouble()).isEqualTo(10.0);
+
+        jdbc.update("UPDATE player_week_signal SET game_id = ?, provider = 'other-method-v1'", game);
+        assertThat(rowOf(getJson(rest, BOARD + "?profileId=1"), wr).get("points").asDouble()).isEqualTo(10.0);
+
+        jdbc.update("UPDATE player_week_signal SET provider = ?", provider.source().id());
+        assertThat(rowOf(getJson(rest, BOARD + "?profileId=1"), wr).get("points").asDouble()).isEqualTo(5.0);
+    }
+
+    /**
+     * Three quarterbacks with a projection and one job. The healthy ones behind the starter are off the board,
+     * hold no place, are counted, and say on their own page who starts. A hurt one is counted once, as hurt.
+     */
+    @Test
+    void aHealthyBackupQuarterbackIsNotRankedAndSaysWhoStarts() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long starter = player("Starting Quarterback", "QB", buf);
+        long backup = player("Better Usual Backup", "QB", buf);
+        long third = player("Hurt Third", "QB", buf);
+        long opponent = player("No Chart Quarterback", "QB", bal);
+        store(WEEK, new Proj(starter, game, buf, Map.of(StatKey.PASS_YD, 200.0)),
+                new Proj(backup, game, buf, Map.of(StatKey.PASS_YD, 300.0)),
+                new Proj(third, game, buf, Map.of(StatKey.PASS_YD, 100.0)),
+                new Proj(opponent, game, bal, Map.of(StatKey.PASS_YD, 150.0)));
+        for (long id : List.of(starter, backup, third)) {
+            roster(id, buf, "ACT");
+        }
+        roster(opponent, bal, "ACT");
+        injury(third, buf, "Out");
+
+        assertThat(ids(getJson(rest, BOARD + "?profileId=1&position=QB"))).as("no chart yet, so nobody is a backup")
+                .containsExactly(backup, starter, opponent);
+
+        charted(starter, 1);
+        charted(backup, 2);
+        charted(third, 3);
+        JsonNode board = getJson(rest, BOARD + "?profileId=1&position=QB");
+        assertThat(ids(board)).containsExactly(starter, opponent);
+        assertThat(rowOf(board, starter).get("positionRank").asInt()).as("his backup held no place").isEqualTo(1);
+        assertThat(rowOf(board, starter).get("starter").isNull()).isTrue();
+        assertThat(board.get("excluded").get("backups").asInt()).isEqualTo(1);
+        assertThat(board.get("excluded").get("unavailable").asInt()).isEqualTo(1);
+        assertThat(getJson(rest, BOARD + "?profileId=1&position=WR").get("excluded").get("backups").asInt()).isZero();
+
+        JsonNode page = getJson(rest, detailPath(backup, 1));
+        assertThat(page.get("state").asString()).as("his line is kept").isEqualTo("PROJECTED");
+        assertThat(page.get("projection").get("points").asDouble()).isEqualTo(12.0);
+        assertThat(page.get("projection").get("rank").isNull()).isTrue();
+        assertThat(page.get("projection").get("starter").toString())
+                .isEqualTo("{\"playerId\":" + starter + ",\"name\":\"Starting Quarterback\"}");
+        assertThat(getJson(rest, detailPath(third, 1)).get("projection").get("starter").isNull())
+                .as("he is out, which is why he is not ranked").isTrue();
+    }
+
     // ------------------------------------------------------------------ shape
 
     /**
@@ -1460,9 +1661,10 @@ class ProjectionApiTests {
 
         JsonNode board = getJson(rest, BOARD + "?profileId=1");
         assertThat(names(board)).containsExactly("state", "season", "week", "rowsWeek", "source", "dataThrough",
-                "generatedAt", "availabilityAsOf", "excluded", "page");
+                "generatedAt", "availabilityAsOf", "signalsAsOf", "excluded", "page");
         assertThat(names(board.get("dataThrough"))).containsExactly("season", "week");
-        assertThat(names(board.get("excluded"))).containsExactly("unavailable", "noHistory", "bye", "notProjected");
+        assertThat(names(board.get("excluded")))
+                .containsExactly("unavailable", "backups", "noHistory", "bye", "notProjected");
         assertThat(names(board.get("source"))).containsExactly("id", "label", "summary", "typicalError");
         assertThat(board.get("source").get("summary").asString()).isEqualTo(provider.source().summary());
         JsonNode typical = board.get("source").get("typicalError");
@@ -1477,7 +1679,8 @@ class ProjectionApiTests {
         assertThat(names(board.get("page"))).containsExactly("content", "page", "size", "total", "totalPages");
         assertThat(names(rowOf(board, wr))).containsExactly("playerId", "name", "position", "team", "opponent",
                 "home", "kickoff", "locked", "points", "gamesUsed", "history", "availability", "espnId",
-                "generatedAt", "parts", "bonuses", "season", "week", "rank", "positionRank", "usage");
+                "generatedAt", "parts", "bonuses", "season", "week", "rank", "positionRank", "usage", "usual",
+                "reasons", "other", "starter");
         assertThat(names(rowOf(board, wr).get("usage"))).containsExactly("passAtt", "rushAtt", "targets");
         assertThat(names(rowOf(board, wr).get("parts").get(0))).containsExactly("stat", "value", "rate", "points");
         assertThat(rowOf(board, wr).get("bonuses")).as("no bonus in this ruleset").isEmpty();
@@ -1486,7 +1689,7 @@ class ProjectionApiTests {
                 .containsExactly("stat", "gte", "value", "points", "triggered");
 
         JsonNode detail = getJson(rest, detailPath(wr, 1));
-        assertThat(names(detail)).containsExactly("state", "source", "projection", "presets");
+        assertThat(names(detail)).containsExactly("state", "source", "signalsAsOf", "projection", "presets");
         assertThat(detail.get("source")).as("the same source on both routes").isEqualTo(board.get("source"));
         assertThat(names(detail.get("presets").get(0))).containsExactly("profileId", "name", "points");
     }
@@ -1528,7 +1731,7 @@ class ProjectionApiTests {
      * at them.
      */
     private void clear() {
-        jdbc.execute("TRUNCATE player_week_projection, player_week_projection_repairs");
+        jdbc.execute("TRUNCATE player_week_projection, player_week_projection_repairs, player_week_signal, player_day");
         jdbc.update("DELETE FROM roster_week");
         jdbc.update("DELETE FROM injury_report");
         jdbc.update("DELETE FROM ingest_runs WHERE source IN (?, ?)", RosterWeekIngestor.SOURCE,
@@ -1636,6 +1839,25 @@ class ProjectionApiTests {
                 """, SEASON, WEEK, player, team, reportStatus);
     }
 
+    /** One of the week's signals, worked out {@code NOW}. @param inputs what it was made from, as SQL */
+    private void signal(long player, long game, String signal, double multiplier, String inputs) {
+        jdbc.update("""
+                INSERT INTO player_week_signal (season, week, provider, player_id, signal, game_id, rates, skipped,
+                                                generated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 'week-signals-v1', 'NO_LINE', ?)
+                """, SEASON, WEEK, provider.source().id(), player, signal, game, NOW.atOffset(ZoneOffset.UTC));
+        jdbc.update("UPDATE player_week_signal SET skipped = NULL, multiplier = ?, " + inputs
+                + " WHERE player_id = ? AND signal = ?", multiplier, player, signal);
+    }
+
+    /** Healthy, at this place on Sleeper's quarterback chart this morning. */
+    private void charted(long player, int order) {
+        jdbc.update("""
+                INSERT INTO player_day (player_id, seen_on, seen_at, depth_chart_position, depth_chart_order)
+                VALUES (?, ?, ?, 'QB', ?)
+                """, player, LocalDate.of(2030, 11, 20), NOW.minusSeconds(3600).atOffset(ZoneOffset.UTC), order);
+    }
+
     private long ownedProfile(long owner, String name) {
         return ownedProfile(owner, name, "{\"version\":1,\"base\":{\"rec_yd\":0.1}}");
     }
@@ -1649,18 +1871,23 @@ class ProjectionApiTests {
 
     /** What {@code ScoringEngine} says for the stored line, read back from the table, rounded once. */
     private double expectedPoints(long playerId, long profileId) {
+        return ScoringEngine.roundForDisplay(unroundedPoints(playerId, profileId, 1));
+    }
+
+    /** The same, unrounded, with every stat multiplied. */
+    private double unroundedPoints(long playerId, long profileId, double times) {
         String columns = Arrays.stream(StatKey.values()).map(StatKey::json).collect(Collectors.joining(","));
         double[] stats = jdbc.queryForObject("SELECT " + columns + " FROM player_week_projection WHERE player_id = ?",
                 (rs, n) -> {
                     double[] values = new double[StatKey.COUNT];
                     for (StatKey key : StatKey.values()) {
-                        values[key.index()] = rs.getDouble(key.json());
+                        values[key.index()] = rs.getDouble(key.json()) * times;
                     }
                     return values;
                 }, playerId);
         String position = jdbc.queryForObject("SELECT position FROM players WHERE id = ?", String.class, playerId);
         ResolvedRuleset rules = profiles.byId(profileId, memberId);
-        return ScoringEngine.roundForDisplay(ScoringEngine.score(new StatLine(position, stats), rules));
+        return ScoringEngine.score(new StatLine(position, stats), rules);
     }
 
     private long count(String table) {

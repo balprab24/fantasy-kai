@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Read-only projections: routing and parameter validation only. What a response contains, and
  * why, is {@link ProjectionsService}'s; nothing here writes, and generation never runs inside a
- * request -- the job does that, and is off.
+ * request -- the jobs do that.
  *
  * <p>The contract is {@code docs/projections-v1-architecture.md} section 9, "as built", and the
  * plan that built it is {@code docs/projections-slice-5-plan.md}.

@@ -16,6 +16,7 @@ import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionRepository;
 import com.fantasykai.projections.RawProjection;
 import com.fantasykai.projections.SeasonWeek;
+import com.fantasykai.projections.StartingQuarterbacks;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.projections.WeightedAverageProjectionProvider;
 import com.fantasykai.query.ScoringProfileQueryRepository;
@@ -26,6 +27,7 @@ import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
+import com.fantasykai.signals.WeekSignalRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -74,7 +76,8 @@ class ProjectionOrderingTests {
         when(availability.forWeek(eq(week), any())).thenReturn(Map.of());
         var controller = new ProjectionController(new ProjectionsService(db.jdbc, profiles, availability,
                 new ProjectionProperties(provider.source().id(), false), provider,
-                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc), new ScoringProfileQueryRepository(db.jdbc)));
+                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc),
+                new ScoringProfileQueryRepository(db.jdbc), new WeekSignalRepository(db.jdbc), charts(db)));
         var first = controller.board(1, null, "", 0, 1, 7L).page().content().getFirst();
         var second = controller.board(1, null, "", 1, 1, 7L).page().content().getFirst();
         assertThat(first.playerId()).isEqualTo(high);
@@ -143,7 +146,9 @@ class ProjectionOrderingTests {
 
         var service = new ProjectionsService(backwards, profilesFor(1L, 7L,
                 new Ruleset(1, Map.of(StatKey.REC_YD, 0.1), Map.of(), List.of())), noAvailability(week),
-                new ProjectionProperties(provider.source().id(), false), provider, Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc), new ScoringProfileQueryRepository(db.jdbc));
+                new ProjectionProperties(provider.source().id(), false), provider,
+                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc),
+                new ScoringProfileQueryRepository(db.jdbc), new WeekSignalRepository(db.jdbc), charts(db));
         assertThat(ids(service.board(1, null, "", 0, 200, 7L))).containsExactly(top, a, b, c);
         for (int page = 0; page < 4; page++) {
             assertThat(ids(service.board(1, null, "", page, 1, 7L))).as("page %d of size 1", page)
@@ -196,7 +201,9 @@ class ProjectionOrderingTests {
                 Map.of("TE", Map.of(StatKey.REC, 1.5)), List.of(new Bonus(StatKey.REC_YD, 50, 1.5)));
         ResolvedRuleset rules = ResolvedRuleset.compile(ruleset);
         var service = new ProjectionsService(db.jdbc, profilesFor(1L, 7L, ruleset), noAvailability(week),
-                new ProjectionProperties(provider.source().id(), false), provider, Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc), new ScoringProfileQueryRepository(db.jdbc));
+                new ProjectionProperties(provider.source().id(), false), provider,
+                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc),
+                new ScoringProfileQueryRepository(db.jdbc), new WeekSignalRepository(db.jdbc), charts(db));
 
         var board = service.board(1, null, "", 0, 200, 7L).page().content();
         assertThat(board).hasSize(40);
@@ -262,7 +269,8 @@ class ProjectionOrderingTests {
         var service = new ProjectionsService(db.jdbc, profilesFor(1L, 7L,
                 new Ruleset(1, Map.of(StatKey.REC_YD, 0.1), Map.of(), List.of())), noAvailability(week),
                 new ProjectionProperties(provider.source().id(), false), provider,
-                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc), new ScoringProfileQueryRepository(db.jdbc));
+                Clock.fixed(now, ZoneOffset.UTC), noCache(db), new JdbcProjectionInputs(db.jdbc),
+                new ScoringProfileQueryRepository(db.jdbc), new WeekSignalRepository(db.jdbc), charts(db));
 
         var board = service.board(1, null, "", 0, 50, 7L);
         assertThat(board.state()).as("2031-01-10 is in the 2030 season").isEqualTo("READY");
@@ -298,7 +306,7 @@ class ProjectionOrderingTests {
                 new ProjectionsService(db.jdbc, profilesFor(1L, 7L, ruleset), noAvailability(week1),
                         new ProjectionProperties(provider.source().id(), false), provider,
                         Clock.fixed(now, ZoneOffset.UTC), targets, new JdbcProjectionInputs(db.jdbc),
-                        new ScoringProfileQueryRepository(db.jdbc));
+                        new ScoringProfileQueryRepository(db.jdbc), new WeekSignalRepository(db.jdbc), charts(db));
 
         assertThat(serviceAt.apply(cache, t0).board(1, null, "", 0, 50, 7L).state()).isEqualTo("READY");
 
@@ -316,8 +324,8 @@ class ProjectionOrderingTests {
     /** The stored line a row carries for the preset strip is read, never changed, by whoever asks. */
     @Test void aRowsStoredLineCannotBeChangedThroughItsAccessor() {
         var row = new ProjectionRow(1L, "P1", "WR", "BUF", "NYJ", true, null, false, 0.0, 4, "ESTABLISHED",
-                null, null, Instant.EPOCH, List.of(), List.of(), 2030, 1, null, null, null, 0.0, null,
-                new double[] {1, 2, 3});
+                null, null, Instant.EPOCH, List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null, 0.0,
+                null, new double[] {1, 2, 3});
 
         row.stats()[0] = 99;
 
@@ -383,6 +391,11 @@ class ProjectionOrderingTests {
         return availability;
     }
 
+    /** Nobody is on a depth chart in these tests. */
+    private static StartingQuarterbacks charts(ProjectionDatabase db) {
+        return new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc));
+    }
+
     private static List<Long> ids(ProjectionBoard board) {
         return board.page().content().stream().map(ProjectionRow::playerId).toList();
     }
@@ -390,7 +403,7 @@ class ProjectionOrderingTests {
     private static ProjectionRow row(long playerId, double rawPoints) {
         return new ProjectionRow(playerId, "P" + playerId, "WR", "BUF", "NYJ", true, null, false,
                 ScoringEngine.roundForDisplay(rawPoints), 4, "ESTABLISHED", null, null, Instant.EPOCH,
-                List.of(), List.of(), 2030, 1, null, null, null, rawPoints, null, new double[0]);
+                List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null, rawPoints, null, new double[0]);
     }
 
     /** A line of a given position and total that the board ranks (nothing known about him: ranked). */
@@ -409,7 +422,7 @@ class ProjectionOrderingTests {
         return new ProjectionRow(playerId, "P" + playerId, position, "BUF", "NYJ", true, null, false,
                 ScoringEngine.roundForDisplay(rawPoints), 4, "ESTABLISHED",
                 new Availability(week, status, null, null, null, null, null, null, null), null, Instant.EPOCH,
-                List.of(), List.of(), 2030, 1, null, null, new ProjectionRow.Usage(0, 0, 0), rawPoints, week,
-                new double[] {1, 2, 3});
+                List.of(), List.of(), 2030, 1, null, null, new ProjectionRow.Usage(0, 0, 0), 0, List.of(), 0, null,
+                rawPoints, week, new double[] {1, 2, 3});
     }
 }

@@ -26,7 +26,14 @@ public record ThisWeek(StatLine line, double multiplier, double usual, double po
      * @param points  null for one that was skipped
      * @param skipped null for one that was not
      */
-    public record Reason(WeekSignal signal, Double points, Skipped skipped, SignalInputs inputs) {}
+    public record Reason(WeekSignal signal, Double points, Skipped skipped, SignalInputs inputs) {
+
+        /** As the API shows it. */
+        public Reason rounded() {
+            return points == null ? this
+                    : new Reason(signal, ScoringEngine.roundForDisplay(points), null, inputs);
+        }
+    }
 
     public static ThisWeek of(StatLine usual, List<PlayerSignal> signals, ResolvedRuleset rules) {
         double usualPoints = ScoringEngine.score(usual, rules);

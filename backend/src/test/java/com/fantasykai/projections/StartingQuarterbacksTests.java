@@ -142,6 +142,55 @@ class StartingQuarterbacksTests {
         assertThat(starting.forWeek(2026, 19)).isEmpty();
     }
 
+    // ---- the backups -----------------------------------------------------------------
+
+    /** Not on the chart, or not in Sleeper's list at all, is still not starting. */
+    @Test
+    void everyHealthyQuarterbackButTheStarterHasSomebodyStartingInsteadOfHim() {
+        chart(THURSDAY, null, null, null);
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = NULL WHERE player_id = ?", payton);
+        long signedToday = quarterback("Signed Today", phi);
+        long stroud = quarterback("C.J. Stroud", hou);
+
+        Quarterback starter = new Quarterback(hurts, "Jalen Hurts");
+        assertThat(insteadOf()).as("and Houston has no chart, so nobody there is a backup")
+                .containsOnly(Map.entry(mckee, starter), Map.entry(payton, starter), Map.entry(signedToday, starter))
+                .doesNotContainKey(stroud);
+    }
+
+    /** Drake Maye on 2026-12-24: out, and third, behind the man starting for him. Puka Nacua was off his chart. */
+    @ParameterizedTest
+    @ValueSource(strings = {"3", "NULL"})
+    void aHurtStarterSleeperHasMovedDownIsNotABackup(String place) {
+        chart(THURSDAY, "Out", null, null);
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = " + place + " WHERE player_id = ?", hurts);
+        assertThat(insteadOf()).containsOnly(Map.entry(payton, new Quarterback(mckee, "Tanner McKee")));
+    }
+
+    /** Doubtful on the official report alone. It says so beside his name, and he may yet start. */
+    @Test
+    void aDoubtfulStarterAndTheManBehindHimAreBothLeftAlone() {
+        db.injury(2026, 16, hurts, phi, "Doubtful");
+        chart(THURSDAY, null, null, null);
+        assertThat(insteadOf()).containsOnly(Map.entry(payton, new Quarterback(mckee, "Tanner McKee")));
+    }
+
+    /** Two level at the top: nobody is guessed to start, so nobody is said to sit. */
+    @Test
+    void whereTheChartDoesNotSayNobodyIsABackup() {
+        assertThat(insteadOf()).as("no chart").isEmpty();
+        chart(THURSDAY, null, null, null);
+        db.jdbc.update("UPDATE player_day SET depth_chart_order = 1");
+        assertThat(insteadOf()).isEmpty();
+    }
+
+    private Map<Long, Quarterback> insteadOf() {
+        AvailabilityService availability = new AvailabilityService(db.jdbc);
+        SeasonWeek week = new SeasonWeek(2026, 16);
+        var roster = availability.roster(week);
+        return starting.startingInsteadOf(week, roster, availability.forWeek(week, roster));
+    }
+
     private Long philadelphia() {
         Quarterback quarterback = starting.forWeek(2026, 16).get("PHI");
         return quarterback == null ? null : quarterback.playerId();
