@@ -301,6 +301,11 @@ A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env
 command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONTACT`: put it in
 `deploy/.env` before this pull.
 
+**`V16` and the website have to change together.** With it, the points on `/week` take in the line and the weather,
+and healthy backup quarterbacks come off the board. The page still says it doesn't look at either
+(`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), and its "Not ranked" line doesn't count those backups
+(`excluded.backups`). Merging to `main` deploys the website, so have that change ready for the same sitting.
+
 **5. Build and swap the backend:**
 
 ```bash
@@ -528,7 +533,9 @@ SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT N
 
 **And the week's signals** (since `V16`), at the end of every pull, the weather ones included. Their row is
 `fantasykai.week-signals`, and a `FAILED` one turns health DOWN too. `skipped` says what was missing: a few
-`NO_LINE` early in the week are normal, and `INJURIES_UNKNOWN` on everyone means the injury calls haven't run.
+`NO_LINE` early in the week are normal. So is `ROOF_UNKNOWN` for both teams in every game at the five stadiums
+with a moving roof (101 rows on December 25, 2026): nobody says open or closed until the game is played.
+`INJURIES_UNKNOWN` on everyone means the injury calls haven't run.
 
 ```sql
 SELECT season, week, signal, skipped, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked,

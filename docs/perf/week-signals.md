@@ -107,6 +107,9 @@ Read beside it, and not part of the bar:
 - **First game back is the weak one.** On 106 games the average miss was 1.1% smaller and the squared error 1.3%
   bigger. In 2025 it was 5.0% and 2.4% smaller. Keep grading it.
 - Receivers gained least, and their squared error barely moved (0.25%).
+- **A stronger wind can cost less.** Wind of 10 to 14 mph and wind of 15 or more have an effect each. A back loses
+  2.4% in the first and nothing in the second, a receiver 6.2% and then 5.8%. So a forecast that goes from 14 to
+  15 mph can lift a number a little.
 - Under 5 usual points, where nothing was fitted, touched players improved by 4.7% (387 games). The site uses the
   signals there too.
 
@@ -115,10 +118,37 @@ Read beside it, and not part of the bar:
 - **The test knows the weather that happened and the last line before kickoff.** The site has a forecast and the
   line as it stands, so it will do a little worse than this. `game_forecast` and `line_day` began in December
   2026 and can measure it once they hold a season.
+- **A forecast is the worst of three hours, and the test had one reading.** The site stores the lowest temperature
+  and the highest wind and rain chance from kickoff on. It hardly matters: over 198 usual kickoff times at 11
+  stadiums, in the forecasts of December 25, 2026, it moved no position's average weather effect by more than 0.1%.
+- **A game abroad has no forecast**, because weather.gov covers the United States only. The test had its weather.
 - **The site has a chance of rain, not rain.** It takes that share of the rain effect: at 35%, 35% of it.
 - **"Out" is what the injury calls say** (`player_week_call`), so the odds and the signals can't disagree about who
   is out. A regular quarterback with under 7 usual points mostly has no call, so his teammates get no signal. From
   2015 to 2025 that would have missed 6 of the 387 weeks a team was without him. (Also a one-off count.)
+- **A starter who was ruled out goes back to his old place on the chart** before the man behind him is picked
+  (`InjuryCallJob.nextMan`). The test read the chart as it stood, with him already moved down or off it, so it
+  never graded some of the next men the site gives a number.
 - **A player with fewer than three games gets no signals at all.** Nobody like that was in the test.
 - **2026 had been looked at before**, by the owner's own run on December 22 and 23, which is where the bar's 2%
   comes from, and for the next man by `injury-odds-v1`. These effects were chosen without it.
+
+## The job against the test
+
+The test and the site share the effects and the arithmetic. They don't share the code that decides who is
+coming back, who is out and what a team's recent games were: the test reads nflverse's files, and
+`WeekSignalJob` reads the database. So on December 25, 2026 the three jobs were run once for every finished 2026
+week, an hour before its first kickoff, on a copy of the local database. The test's depth charts and weather stood
+in for Sleeper's and weather.gov's, which weren't stored yet. Then every multiplier was compared. No score was read.
+
+| The test's 5,216 players' games | The same | Not the same |
+|---|---:|---|
+| Ranked by the site | 5,216 | 0. The site also ranks 192 with under three games, whom the test leaves out |
+| Usual points | 5,199 | 17: Cody White and Nate Carter, see below |
+| Line | 2,789 | 6: the same two |
+| Weather | 882 | 33, in two games abroad: Houston and Jacksonville in London, Minnesota and San Francisco in Mexico City |
+| First game back | 166 | 0 |
+| Teammate | 247 | 22: 18 are next men, all from a starter put back in his place (16 only the site numbers, 2 only the test). 4 are Kansas City in week 1, whose regular quarterback had under 7 usual points |
+
+Cody White and Nate Carter have games from before 2026 where they played and did nothing worth a stat. The local
+database is missing those, so their usual points come out as much as a point high. That is older than the signals.

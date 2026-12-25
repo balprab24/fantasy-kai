@@ -516,7 +516,8 @@ sketch above and the code differ, this is the code:
   the member asked for; `availabilityAsOf` is the older of the last *successful* roster pull and
   the last successful injury pull, and null if either never succeeded. It is when a pull ran, not
   which week it covered.
-- **`excluded`.** `unavailable` counts stored lines the board does not rank. `noHistory`, `bye` and
+- **`excluded`.** `unavailable` counts stored lines whose player is out or inactive, and `backups` (since
+  2026-12-24) healthy quarterbacks who aren't starting. `noHistory`, `bye` and
   (from Slice 6.0) `notProjected` count the job's candidates (a `PROJECTED_ROSTER_STATUSES` status,
   a skill position) with no line, and are known only for `READY`: `null` otherwise, and `null` when
   a stored history is corrupt (logged by name; the job fails its whole run on that, a request must
