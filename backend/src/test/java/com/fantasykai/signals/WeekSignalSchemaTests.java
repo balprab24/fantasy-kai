@@ -83,8 +83,9 @@ class WeekSignalSchemaTests {
     /** One wrong column at a time, on a row of the signal it belongs to. */
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "LINE | week = 19", "LINE | week = 0", "LINE | signal = 'MATCHUP'", "LINE | multiplier = 0",
-            "LINE | multiplier = -0.5", "LINE | multiplier = 'NaN'", "LINE | multiplier = 'infinity'",
+            "LINE | week = 19", "LINE | week = 0", "LINE | multiplier = 0", "LINE | multiplier = -0.5",
+            "LINE | signal = 'MATCHUP', team_points = NULL, recent_team_points = NULL",
+            "LINE | multiplier = 'NaN'", "LINE | multiplier = 'infinity'",
             "LINE | team_points = NULL", "LINE | recent_team_points = NULL", "LINE | listed = 'OUT'",
             "WEATHER | issued_at = NULL", "WEATHER | temp = NULL, wind = NULL",
             "BACK | missed_week = NULL", "BACK | missed_week = 16", "BACK | missed_week = 0", "BACK | listed = NULL",

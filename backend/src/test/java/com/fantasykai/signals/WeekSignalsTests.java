@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.signals.SignalRates.Effects;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -36,12 +37,24 @@ class WeekSignalsTests {
         assertThat(WeekSignals.weather(EFFECTS, temp, wind, rainChance)).isEqualTo(multiplier, within(1e-12));
     }
 
+    /** The newer two of five outweigh the older three. Nobody looks past eight, or knows who threw in a null. */
+    @Test
+    void theRegularQuarterbackHasTheMostOfTheNewestGames() {
+        assertThat(WeekSignals.regularQuarterback(List.of("new", "new", "old", "old", "old"))).contains("new");
+        assertThat(WeekSignals.regularQuarterback(List.of("new", "old", "old", "old", "old"))).contains("old");
+        assertThat(WeekSignals.regularQuarterback(Arrays.asList("new", "new", "new", "old", "old", "old", "old", "old",
+                "old", "old", "old", "old"))).contains("new");
+        assertThat(WeekSignals.regularQuarterback(Arrays.asList(null, "old", null))).contains("old");
+        assertThat(WeekSignals.regularQuarterback(Arrays.asList(null, null))).isEmpty();
+    }
+
     /** At 10 points a tenth is 1%. A dropped one is not applied, so the next is judged on what is left. */
     @Test
     void aSignalWorthLessThanATenthOfAPointIsDropped() {
         assertThat(kept(10, 1.0101, 0.989, 0.9905, 1.011)).containsExactly(Map.entry(WeekSignal.LINE, 1.0101),
                 Map.entry(WeekSignal.WEATHER, 0.989), Map.entry(WeekSignal.TEAMMATE, 1.011));
         assertThat(kept(9, 1.0101, 0.989, 0.9905, 1.011)).isEmpty();
+        assertThat(kept(10, 0.5, 0.985, 1, 1)).as("1.5% of the 5 the line leaves").containsOnlyKeys(WeekSignal.LINE);
         // 2.0 usual points: the line alone is worth 0.08, but on the next man's bigger number it is not asked again.
         assertThat(kept(2, 1.04, 1, 1, 3)).containsExactly(Map.entry(WeekSignal.TEAMMATE, 3.0));
         assertThat(WeekSignals.kept(RATES, 10, Map.of())).isEmpty();

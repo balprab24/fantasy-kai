@@ -131,6 +131,32 @@ class WeekSignalJobTests {
         assertThat(signal(smith, BACK)).isNull();
     }
 
+    /** Week 18 of last season is older than week 13 of this one. His usual numbers have no playoff games in them. */
+    @Test
+    void lastSeasonsGamesAreHisOldestAndItsPlayoffsCountForNothing() {
+        for (String[] old : new String[][] {{"18", "REG", "10.0", "50.0"}, {"19", "WC", "20.0", "60.0"}}) {
+            long last = db.game(2025, Integer.parseInt(old[0]), old[1], phi, hou, SUNDAY.minus(Duration.ofDays(350)));
+            line(last, old[2], old[3]);
+            db.played(smith, last, phi);
+        }
+        line(game, "-7.0", "36.5");
+        run();
+
+        double newer = 1 + Math.pow(0.5, 1 / 4.0) + Math.pow(0.5, 2 / 4.0);
+        double oldest = Math.pow(0.5, 3 / 4.0);
+        assertThat(((Line) only(smith).inputs()).recentTeamPoints())
+                .isEqualTo((23 * newer + 30 * oldest) / (newer + oldest), within(1e-12));
+    }
+
+    /** The league sets some late kickoffs days before. Until then the game has not been played either. */
+    @Test
+    void aGameWithNoKickoffTimeYetHasItsSignals() {
+        line(game, "-7.0", "36.5");
+        db.jdbc.update("UPDATE games SET kickoff_at = NULL WHERE id = ?", game);
+        run();
+        assertThat(only(smith).inputs()).isEqualTo(new Line(14.75, 23));
+    }
+
     @ParameterizedTest
     @CsvSource(value = {"null, 43.0", "3.0, null", "null, null"}, nullValues = "null")
     void aLineThatIsNotOutIsSaidAndStopsNothingElse(String spread, String total) {
@@ -246,6 +272,7 @@ class WeekSignalJobTests {
         run();
         assertThat(signals(smith)).as("practice squad").isEmpty();
 
+        db.projected(2026, 16, db.player("Nico Collins", "WR", hou), game, hou, 14, 3);
         db.roster(2026, 15, smith, hou, "ACT");
         run();
         assertThat(signals(smith)).as("another team's").isEmpty();
@@ -262,6 +289,17 @@ class WeekSignalJobTests {
         db.delist(gameIn(15));
         run();
         assertThat(signal(smith, BACK).inputs()).isEqualTo(new Back(14, AvailabilityStatus.OUT));
+    }
+
+    /** Nobody is back from last season, and nothing is missing either. */
+    @Test
+    void inHisTeamsFirstGameOfTheSeasonNobodyIsBack() {
+        db.game(2025, 15, phi, hou, SUNDAY.minus(Duration.ofDays(371)));
+        for (int week = 13; week <= 15; week++) {
+            db.delist(gameIn(week));
+        }
+        run();
+        assertThat(signal(smith, BACK)).isNull();
     }
 
     /** Whether he missed it is not known until all of it is in, and a late file is not a healthy player. */
@@ -332,11 +370,24 @@ class WeekSignalJobTests {
         assertThat(((Teammate) only(shipley).inputs()).playerId()).as("both out").isEqualTo(barkley);
     }
 
+    /** No real back has 80 usual points. The rule is the backtest's: with nothing to gain he is a teammate again. */
+    @Test
+    void aNextManWithNothingToGainStillLosesHisQuarterback() {
+        long barkley = player("Saquon Barkley", "RB", 7);
+        long bigsby = player("Tank Bigsby", "RB", 80);
+        assertThat(InjuryOdds.nextManMultiplier(injuryRates, "RB", 80, 7)).hasValue(1);
+        call(barkley, "OUT", "NONE", bigsby);
+        call(hurts, "OUT", "NONE", null);
+        run();
+        assertThat(((Teammate) only(bigsby).inputs()).playerId()).isEqualTo(hurts);
+        assertThat(only(bigsby).multiplier()).isEqualTo(1 + effects("RB").quarterbackOut(), within(1e-12));
+    }
+
     /** Everyone he throws or hands the ball to. The man behind him gets his work instead, and he gets nothing. */
     @Test
     void aQuarterbackWhoIsOutMovesHisTeammates() {
         long mckee = player("Tanner McKee", "QB", 6);
-        long brown = player("A.J. Brown", "WR", 14);
+        long brown = player("A.J. Brown", "WR", 6);
         long texan = db.player("Nico Collins", "WR", hou);
         db.projected(2026, 16, texan, game, hou, 14, 3);
         call(hurts, "DOUBTFUL", "NONE", mckee);
@@ -365,6 +416,60 @@ class WeekSignalJobTests {
         call(hurts, "OUT", "NONE", null);
         run();
         assertThat(((Teammate) only(smith).inputs()).playerId()).isEqualTo(hurts);
+    }
+
+    /**
+     * Two starts each, and McKee's are the newer. Week 18 of last season is older than week 13 of this one, and
+     * the playoffs Hurts threw in after it don't count.
+     */
+    @Test
+    void theNewestGamesSayWhoTheRegularIs() {
+        long mckee = player("Tanner McKee", "QB", 8);
+        threw(mckee, 14, 60);
+        threw(mckee, 15, 60);
+        for (String[] old : new String[][] {{"18", "REG"}, {"19", "WC"}, {"20", "DIV"}}) {
+            long last = db.game(2025, Integer.parseInt(old[0]), old[1], phi, hou, SUNDAY.minus(Duration.ofDays(350)));
+            db.stats(hurts, last, phi, new double[StatKey.COUNT], 30, 0, 0);
+        }
+        call(hurts, "OUT", "NONE", null);
+        run();
+        assertThat(signals(smith)).isEmpty();
+
+        call(mckee, "OUT", "NONE", null);
+        run();
+        assertThat(((Teammate) only(smith).inputs()).playerId()).isEqualTo(mckee);
+    }
+
+    /** McKee threw the most in the newest of eight, and Hurts in the next one and the oldest. */
+    @Test
+    void eightGamesSayWhoTheRegularIsAndADroppedOneIsNotOneOfThem() {
+        long mckee = player("Tanner McKee", "QB", 8);
+        threw(mckee, 15, 60);
+        missed(mckee, 13);
+        missed(hurts, 13);
+        for (int week = 8; week <= 12; week++) {
+            db.game(2026, week, phi, hou, SUNDAY.minus(Duration.ofDays(7L * (16 - week))));
+        }
+        threw(hurts, 8, 30);
+        db.delist(db.game(2026, 15, hou, phi, SUNDAY.minus(Duration.ofDays(6))));
+        call(hurts, "OUT", "NONE", null);
+        run();
+        assertThat(((Teammate) only(smith).inputs()).playerId()).isEqualTo(hurts);
+    }
+
+    /** A regular quarterback with few usual points who is popular enough to be listed has a status and no odds. */
+    @Test
+    void aQuarterbackListedWithoutOddsIsOutIfHisTeamSaysSo() {
+        db.jdbc.update("UPDATE player_week_projection SET rec_yd = 50 WHERE player_id = ?", hurts);
+        call(hurts, "QUESTIONABLE", "NONE", null);
+        for (String status : new String[] {"QUESTIONABLE", null, "OUT"}) {
+            db.jdbc.update("UPDATE player_week_call SET reason = 'LOW_USUAL', odds = NULL, status = ?"
+                    + " WHERE player_id = ?", status, hurts);
+            run();
+            assertThat(signals(smith)).as("listed " + status).hasSize("OUT".equals(status) ? 1 : 0);
+        }
+        assertThat(only(smith).inputs())
+                .isEqualTo(new Teammate(hurts, "Jalen Hurts", "QB", AvailabilityStatus.OUT));
     }
 
     /** No calls at all is a job that has not run, never a week without injuries. */
@@ -419,6 +524,7 @@ class WeekSignalJobTests {
         run(SUNDAY.plusSeconds(60));
         assertThat(only(smith)).isEqualTo(before);
         assertThat(((Line) only(late).inputs()).teamPoints()).isEqualTo(31.5);
+        assertThat(repository.forWeek(WEEK_16, PROVIDER).asOf()).as("the newest").isEqualTo(SUNDAY.plusSeconds(60));
     }
 
     @Test
@@ -439,13 +545,14 @@ class WeekSignalJobTests {
         assertThat(signals(smith)).as("back to what it always is").isEmpty();
     }
 
+    /** Its week has no other game, so the job is on week 17 by then and rewrites only that. */
     @Test
     void aGameThatLeavesTheScheduleTakesItsOpenSignalsWithIt() {
         line(game, "-7.0", "36.5");
         run();
         db.delist(game);
-        db.game(2026, 16, hou, phi, SUNDAY.plus(Duration.ofDays(1)));
-        run();
+        db.game(2026, 17, hou, phi, SUNDAY.plus(Duration.ofDays(7)));
+        assertThat(run()).isEqualTo(new WeekSignalJob.Run(2026, 17, 0, 0, 0));
         assertThat(db.jdbc.queryForList("SELECT * FROM player_week_signal")).isEmpty();
     }
 
