@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 
 /**
- * The job on a real schema. Philadelphia beat Houston 24 to 17 in week 15: Houston's score is six by its defense, on a
+ * The job on a real schema. Philadelphia beat Houston 24 to 14 in week 15: Houston's score is six by its defense, on a
  * fumble, and two on a safety. They meet again in week 16 with a line, and in week 17 without one.
  */
 class StreamerJobTests {
@@ -51,7 +51,7 @@ class StreamerJobTests {
         phi = db.team("PHI");
         hou = db.team("HOU");
         played = db.game(2026, 15, phi, hou, WEEK_15);
-        db.jdbc.update("UPDATE games SET home_score = 24, away_score = 17 WHERE id = ?", played);
+        db.jdbc.update("UPDATE games SET home_score = 24, away_score = 14 WHERE id = ?", played);
         next = db.game(2026, 16, phi, hou, WEEK_16);
         db.jdbc.update("UPDATE games SET spread_line = 3, total_line = 44, roof = 'outdoors' WHERE id = ?", next);
         later = db.game(2026, 17, hou, phi, WEEK_17);
@@ -92,11 +92,11 @@ class StreamerJobTests {
         StreamerJob.Run run = run(THURSDAY);
 
         assertThat(run).isEqualTo(new StreamerJob.Run(2026, 16, 4, 4, 4, 0));
-        // Philadelphia allowed 17, less 6 for the fumble and 2 for the safety. Houston passed for 280 less 110 rushing.
+        // Philadelphia allowed 14, less 6 for the fumble and 2 for the safety: 6 pays 7, where 10 would pay 4. Houston passed for 280 less 110 rushing.
         double[] line = new double[StreamerStat.COUNT];
         line[StreamerStat.SACKS.ordinal()] = 3;
         line[StreamerStat.INTERCEPTIONS.ordinal()] = 1;
-        line[StreamerStat.POINTS_ALLOWED.ordinal()] = 9;
+        line[StreamerStat.POINTS_ALLOWED.ordinal()] = 6;
         line[StreamerStat.YARDS_ALLOWED.ordinal()] = 280;
         StreamerForm<Long> form = new StreamerForm<>(model.halfLife());
         form.played("PHI", TeamGame.of(line, 2, 0, 240, 2, 30));

@@ -521,42 +521,43 @@ class LeagueApiTests {
     }
 
     /**
-     * Once there are projections the two slots are like any other. Cleveland allows one opponent 10 points and is on
-     * its bye in week 2; the kicker kicks both weeks. The league pays 4 for 7 to 13 allowed, where 20 pays 1.
+     * Once there are projections the two slots are like any other. The Rams, LAR to Sleeper and LA here, hold one
+     * opponent to 10 points and are on their bye in week 2; the kicker kicks both weeks. The league pays 4 for 7 to 13 allowed, where 20 pays 1.
      */
     @Test
     void aKickerAndADefenseStartOnceTheyAreProjected() {
         String member = member();
+        sleeper.answer(ROSTERS, json.readTree(sleeper.fixture("rosters.json").toString().replace("\"CLE\"", "\"LAR\"")));
         long id = importFuture(member).getBody().path("id").asLong();
-        int cleveland = team("CLE");
+        int rams = team("LA");
         int home = team("FKA");
         long kicker = jdbc.queryForObject("SELECT id FROM players WHERE full_name = 'Fixture Kicker'", Long.class);
         long game = jdbc.queryForObject("SELECT id FROM games WHERE season = ? AND week = 1", Long.class, FUTURE);
         try {
-            new StreamerRows(FUTURE).defense(1, cleveland, game, 10.0).kicker(1, kicker, home, game, 30)
+            new StreamerRows(FUTURE).defense(1, rams, game, 10.0).kicker(1, kicker, home, game, 30)
                     .kicker(2, kicker, home, game, 30).save(jdbc, Instant.now());
 
             JsonNode needs = get("/api/v1/leagues/" + id + "/needs", member).getBody();
 
             JsonNode defense = slot(needs, "D/ST");
             assertThat(defense.path("modeled").asBoolean()).isTrue();
-            assertThat(defense.path("starterName").asString()).isEqualTo("CLE D/ST");
+            assertThat(defense.path("starterName").asString()).isEqualTo("LAR D/ST");
             assertThat(defense.path("starterPlayerId").isNull()).as("a team has no player page").isTrue();
             assertThat(defense.path("median").asDouble()).as("nobody else has one").isZero();
             JsonNode k = slot(needs, "K");
             assertThat(k.path("starterPlayerId").asLong()).isEqualTo(kicker);
 
             JsonNode one = get("/api/v1/streamers?season=" + FUTURE + "&week=1&leagueId=" + id, member).getBody();
-            double cle = one.path("defenses").get(0).path("points").asDouble();
-            assertThat(cle).as("one week of the fourteen").isGreaterThan(8);
-            assertThat(defense.path("mine").asDouble()).isEqualTo(cle / 14, within(0.006));
+            double allowed10 = one.path("defenses").get(0).path("points").asDouble();
+            assertThat(allowed10).as("one week of the fourteen").isGreaterThan(8);
+            assertThat(defense.path("mine").asDouble()).isEqualTo(allowed10 / 14, within(0.006));
             double his = one.path("kickers").get(0).path("points").asDouble();
             assertThat(k.path("mine").asDouble()).isEqualTo(his * 2 / 14, within(0.006));
             for (JsonNode player : needs.path("players")) {
-                if (player.path("externalPlayerId").asString().equals("CLE")) {
+                if (player.path("externalPlayerId").asString().equals("LAR")) {
                     assertThat(player.path("status").asString()).isEqualTo("PROJECTED");
                     assertThat(player.path("playerId").isNull()).isTrue();
-                    assertThat(player.path("perGame").asDouble()).isEqualTo(cle, within(0.006));
+                    assertThat(player.path("perGame").asDouble()).isEqualTo(allowed10, within(0.006));
                 }
             }
             assertThat(one.path("league").path("ownKickerScoring").asBoolean()).isTrue();
