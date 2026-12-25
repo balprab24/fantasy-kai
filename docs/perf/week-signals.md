@@ -163,10 +163,7 @@ charts and the week's last injury report:
 - **He is worth his usual points when he plays.** 30 of them had missed the last game, had 5 or more usual points and
   played: they scored 15.9 against a usual 15.0. The site still takes off the 12% it takes off any quarterback's first
   game back. With so few, the average miss doesn't say whether it should.
-- **Nobody else below the one listed first is ranked, hurt or not.** By status alone, a Doubtful quarterback would be
-  ranked beside his stand-in, and so would one only Sleeper has Out. From 2015 to 2025, 19 Doubtful ones were listed
-  below a healthy one, and none played. One the chart still has on top is ranked by his status, like anybody else,
-  though none of the 35 like that played either.
+- **Nobody else is ranked, hurt or not,** wherever the chart has him. The next section says why.
 - **Early in the week, no status can mean not yet.** The official report gives them on the last day of practice, Friday
   for a Sunday game, so a man ranked on Wednesday can come off before the game. It goes the other way with Sleeper: its
   status carries no week, so last week's Out keeps him off until Sleeper clears it.
@@ -178,8 +175,28 @@ charts and the week's last injury report:
 and Kyler Murray in week 12. Neither played, and the test only counts men who did. So it is no evidence for the rule,
 or against it. The fit still leaves these men out, and `week-signals-v1.json` comes out byte for byte the same.
 
-(The table, the 30, the 19 and the 35 are one-off counts too. The first three conditions were chosen on 2015 to 2025,
-before the rule was run on 2026. The owner added the fourth after that, and it leaves out nobody there.)
+(The table and the 30 are one-off counts too. The first three conditions were chosen on 2015 to 2025, before the rule
+was run on 2026. The owner added the fourth after that, and it leaves out nobody there.)
+
+## A Doubtful quarterback
+
+Also added on December 25, 2026, at the owner's request. A Doubtful quarterback is not ranked, even while the chart
+still lists him first. Only the healthy man behind him is. How many of them played, from 2015 through week 15 of 2026:
+
+| Listed Doubtful | Times | Played |
+|---|---:|---:|
+| **Quarterback, above the healthy one on the chart** | 36 | **0** |
+| Quarterback, below him or off the chart | 19 | 0 |
+| Running back, receiver or tight end | 498 | 6 |
+
+- **Quarterbacks only.** Anybody else who is Doubtful keeps his place and his label, though he rarely plays either.
+- **Any status but Questionable does the same,** in the official report or from Sleeper, when the chart has a healthy
+  man to rank. So one only Sleeper has Out comes off too.
+- **"Not ranked" counts him** (`excluded.backups`). His line is kept, and the API says who starts instead (`starter`).
+- **The 2026 result does not change.** The test only ever counted the healthy man, so no Doubtful quarterback was in it.
+  The site ranked them anyway, and now the two agree. One of the 36 is from 2026: Tua Tagovailoa, in week 2.
+
+(A one-off count of nflverse's last injury report of each week, for players on a team's 53.)
 
 ## The job against the test
 
@@ -202,5 +219,6 @@ and the code is in PR #136.
 Cody White and Nate Carter have games from before 2026 where they played and did nothing worth a stat. The local
 database is missing those, so their usual points come out as much as a point high. That is older than the signals.
 
-It was run again once the regular quarterback counted as well, on the test's own files. Every row came out the same.
-The two also agree on every healthy quarterback in all 448 team weeks (1,185 of them), and both find McKee and Murray.
+It was run again after each change to who is ranked at quarterback, on the test's own files. Every row came out the
+same. The two also agree on every quarterback the injury report didn't rule out, in all 448 team weeks: 1,186 of them,
+one Doubtful. Both find McKee and Murray.

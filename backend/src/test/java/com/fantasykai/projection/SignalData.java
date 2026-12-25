@@ -213,7 +213,7 @@ final class SignalData {
     /**
      * The healthy quarterback highest on the chart, or the regular one who is healthy again with no game status,
      * as {@code StartingQuarterbacks} picks them. When two are level or there is no chart it names nobody, and
-     * then the site ranks them all.
+     * then the site ranks them all but a Doubtful one. From 2015 to 2026 nobody was Doubtful when that happened.
      */
     private boolean expectedToStart(String player, String team, When when) {
         Map<String, Integer> chart = new HashMap<>(injuries.charts

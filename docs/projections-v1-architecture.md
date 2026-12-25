@@ -31,7 +31,8 @@ for the job (§7). The job stays switched off; no endpoint or UI changed.
    slightly worse for the weighted baseline (§5).
 2. **Availability uses known information only.**
    - `Out` and applicable reserve lists are excluded from the projection rankings.
-   - `Questionable` and `Doubtful` players stay projected and ranked, with a visible status.
+   - `Questionable` and `Doubtful` players stay projected and ranked, with a visible status. Since
+     2026-12-25 a Doubtful quarterback is the exception: projected, not ranked (§6).
    - Injury availability is not predicted (§6).
    - **No unexplained disappearance.** A player excluded for availability keeps his stored
      projection. His page says a projection exists and that he is unavailable, and the board
@@ -205,6 +206,9 @@ On 2025's 406 player-weeks that were projected before kickoff and then absent:
   - the board's caption counts who was left out and lists them on request
     (`excluded.unavailable` in the API).
 - **DOUBTFUL** and **QUESTIONABLE** are ranked unchanged and carry a badge. We don't predict.
+  A Doubtful **quarterback** is not ranked (owner decision, 2026-12-25): none of the 36 listed above
+  a healthy one from 2015 to 2026 played, and only one man plays there
+  ([`perf/week-signals.md`](perf/week-signals.md)). `excluded.backups` counts him.
 - **UNKNOWN** applies when roster or injury data is missing or stale. The player is ranked, and
   the caption says what we don't know. Degrade, never 500.
 
@@ -249,7 +253,8 @@ timestamp.
 2. roster DEV, CUT or RET &rarr; `NOT_ON_ROSTER`, not ranked, and not projected;
 3. report Out &rarr; `OUT`, not ranked. Roster ACT with Out is not a conflict: ACT is membership
    of the 53, Out is this week's game;
-4. Doubtful &rarr; `DOUBTFUL`, then Questionable &rarr; `QUESTIONABLE`, both ranked with a badge;
+4. Doubtful &rarr; `DOUBTFUL`, then Questionable &rarr; `QUESTIONABLE`, both ranked with a badge,
+   except a Doubtful quarterback (`AvailabilityRules.ranked`);
 5. roster ACT or INA &rarr; `AVAILABLE`;
 6. otherwise &rarr; `UNKNOWN`, ranked.
 
@@ -306,7 +311,7 @@ absences reproduced.
 - **Not projected at all** (not rostered that week): 45 absent, 0 who played.
 - **Game-day inactives with no designation:** 37, which cannot be known in time.
 - **Doubtful sat 11 times out of 11** in 2025. It stays ranked: that is the approved rule, and
-  this check does not tune it.
+  this check does not tune it. (Quarterbacks came off on 2026-12-25, on a longer count.)
 - **The leak this cannot see.** The roster file is each week's *final* snapshot, so a player
   activated from reserve, or elevated from the practice squad, after a Saturday 06:00 pull shows
   ACT here.
@@ -586,11 +591,12 @@ sketch above and the code differ, this is the code:
   - The envelope and the player route carry `signalsAsOf`. Null means nobody has worked them out for that week,
     so every line is the usual one. Empty `reasons` under a date means nothing is moving him by a tenth of a point,
     or he has fewer than three games.
-  - `starter` is who Sleeper's depth chart has starting instead of him, on a quarterback it lists below that man or
-    not at all, Questionable and Doubtful ones included. He has no place, `excluded.backups` counts him, and his own
+  - `starter` is the healthy man highest on Sleeper's depth chart, on every other quarterback his team has: a backup,
+    or a hurt starter, even one it still lists first. He has no place, `excluded.backups` counts him, and his own
     page still shows his line. Two kinds have none. One is Out or on a reserve list, which is why he isn't ranked.
     The other is the team's regular quarterback once he is healthy with no game status: he is ranked beside the one
-    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)).
+    the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)). When the chart
+    names nobody, nobody has one. A Doubtful quarterback isn't ranked then either.
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)
