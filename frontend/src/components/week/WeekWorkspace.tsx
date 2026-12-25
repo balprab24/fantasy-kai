@@ -190,7 +190,11 @@ export function WeekWorkspace() {
         <div
           id="week-method"
           popover="auto"
-          className="m-auto max-w-[min(30rem,calc(100vw-2.5rem))] rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
+          // Close is at the end of it, so without this it would open there the next time.
+          onBeforeToggle={(e) => {
+            if (e.newState === "closed") e.currentTarget.scrollTop = 0;
+          }}
+          className="m-auto max-h-[calc(100dvh-2.5rem)] max-w-[min(30rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
         >
           <p className="type-row text-text">{data.source.label}</p>
           <p className="mt-2">{data.source.summary}</p>

@@ -228,6 +228,11 @@ describe("the players under an open game", () => {
     assert.deepEqual(names({ playerId: 4, name: "Aaron Rodgers" }, low), ["Back", "One", "Two", "End", "Aaron Rodgers"]);
   });
 
+  it("counts a quarterback filed at another position once, and still shows five", () => {
+    // The chart can start a man the player list has as a tight end, as New Orleans did with Taysom Hill.
+    assert.deepEqual(names({ playerId: 7, name: "End" }), ["Back", "One", "Two", "End", "Three"]);
+  });
+
   it("names a starter nobody projected, rather than the backup who has a number", () => {
     const shown = teamPlayers(board, { team: "PIT", expected: 20, score: null, quarterback: { playerId: 99, name: "Will Howard" } }, 5);
     assert.deepEqual(shown.map((p) => p.name), ["Back", "One", "Two", "End", "Will Howard"]);

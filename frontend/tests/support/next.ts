@@ -13,6 +13,9 @@ export const pushed: string[] = [];
 
 export const usePathname = () => path;
 
+/** No page under test is opened with a query. */
+export const useSearchParams = () => new URLSearchParams();
+
 export const useRouter = () => ({ push: (href: string) => void pushed.push(href) });
 
 export default function Link({ href, children, ...rest }: { href: string; children?: ReactNode }) {
