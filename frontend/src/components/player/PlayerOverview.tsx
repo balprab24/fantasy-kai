@@ -7,7 +7,7 @@ import { lastWeekPlayed, starterShare } from "@/lib/playerView";
 import { ordinal, positionName, positionPlural } from "@/lib/positions";
 import { teamNickname } from "@/lib/teams";
 import type { CareerSeason, PlayerDetail, ScoringProfile } from "@/lib/types";
-import { QUALITY_TEXT, QUALITY_WORDS } from "../rankings/PlayerRow";
+import { QUALITY_TEXT, QUALITY_WORDS } from "../quality";
 import { DetailPanel } from "../ui/DetailPanel";
 import { FormatBar } from "../ui/FormatBar";
 import { SeasonSelect } from "../ui/SeasonSelect";

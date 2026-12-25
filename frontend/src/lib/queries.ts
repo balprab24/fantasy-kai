@@ -12,6 +12,7 @@ import type {
   LeagueSummary,
   Page,
   PlayerDetail,
+  PlayerProjection,
   Position,
   MemberBoardRow,
   ProjectionBoard,
@@ -174,6 +175,37 @@ export function usePlayer(id: number) {
     // about it would only be a 400 dressed up as a request.
     enabled: id > 0,
   });
+}
+
+/** His line for the week being played, with what moved it, or why there is none. */
+export function usePlayerProjection(id: number, profileId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ["projection", id, profileId],
+    queryFn: () => api<PlayerProjection>(`/api/v1/players/${id}/projection?profileId=${profileId}`),
+    enabled: enabled && id > 0 && profileId !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The teams that played in each of these weeks, to tell a bye from a game somebody missed. The API has no
+ * list of byes, so each week is its schedule. Weeks already played: the answers don't change.
+ */
+export function useTeamsByWeek(season: number | null, weeks: readonly number[]) {
+  const answers = useQueries({
+    queries: weeks.map((week) => ({
+      queryKey: ["games", season, week],
+      queryFn: () => api<GameWeek>(`/api/v1/games?season=${season}&week=${week}`),
+      enabled: season !== null,
+      staleTime: Infinity,
+    })),
+  });
+  return new Map(
+    weeks.flatMap((week, i) => {
+      const games = answers[i].data?.games;
+      return games?.length ? [[week, new Set(games.flatMap((g) => [g.away.team, g.home.team]))] as const] : [];
+    }),
+  );
 }
 
 export function useGamelog(id: number, profileId: number | null, season: number | null) {

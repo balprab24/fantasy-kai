@@ -413,6 +413,43 @@ export interface ProjectionRow {
    * last week, so he is ranked until his team is on this week's injury report. An older API doesn't send it.
    */
   outOnSleeper?: boolean;
+  /**
+   * What the line was worth before the week was counted. An API from before that sends neither it nor
+   * the reasons, and then `points` is the usual figure. `usual`, every reason and `other` make `points`.
+   */
+  usual?: number;
+  /** Empty when nothing about the week moved him, or when he has played too little for us to say. */
+  reasons?: Reason[];
+  /** What rounding each part to a hundredth left over. */
+  other?: number;
+  /** For a quarterback who isn't expected to start: the one who is. */
+  starter?: { playerId: number; name: string } | null;
+}
+
+/** Why a reason could not be worked out: `WeekSignal.Skipped`. */
+export type ReasonSkipped = "NO_LINE" | "NO_FORECAST" | "ROOF_UNKNOWN" | "LAST_GAME_UNKNOWN" | "INJURIES_UNKNOWN";
+
+/**
+ * One thing about the week that moved him, and what it was worth: `WeekSignal`. Either `points` or
+ * `skipped` is set. `inputs` is what it was made from, and is null for one that was skipped.
+ */
+export type Reason = { points: number | null; skipped: ReasonSkipped | null } & (
+  | { signal: "LINE"; inputs: { teamPoints: number; recentTeamPoints: number } | null }
+  | { signal: "WEATHER"; inputs: { temp: number | null; wind: number | null; rainChance: number | null; issuedAt: string } | null }
+  | { signal: "BACK"; inputs: { missedWeek: number; status: AvailabilityStatus } | null }
+  | { signal: "TEAMMATE"; inputs: { playerId: number; name: string; position: string; status: AvailabilityStatus } | null }
+);
+
+/**
+ * `GET /api/v1/players/{id}/projection`. `projection` comes with PROJECTED and STALE; every other state
+ * is a reason there is none.
+ */
+export interface PlayerProjection {
+  state: "PROJECTED" | "STALE" | "UNAVAILABLE" | "NO_UPCOMING_WEEK" | "BYE" | "NO_HISTORY" | "NOT_ROSTERED";
+  source: ProjectionSource;
+  /** As on the board. */
+  signalsAsOf?: string | null;
+  projection: ProjectionRow | null;
 }
 
 /**

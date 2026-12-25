@@ -219,22 +219,32 @@ describe("board URL state", () => {
       new URLSearchParams("season=2024&pos=RB&scope=per_game&profileId=3&q=gibbs"),
       seasons,
     );
-    assert.deepEqual(s, { season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs" });
+    assert.deepEqual(s, { board: "season", sort: "points", season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs" });
   });
   it("drops anything off its whitelist back to the default", () => {
     const s = parseBoardParams(
       new URLSearchParams("season=1999&pos=K&scope=DROP+TABLE&profileId=-1"),
       seasons,
     );
-    assert.deepEqual(s, { season: 2026, position: null, scope: "season", profileId: null, q: "" });
+    assert.deepEqual(s, { board: "season", sort: "points", season: 2026, position: null, scope: "season", profileId: null, q: "" });
   });
   it("round-trips, and writes nothing for an untouched board", () => {
-    const state = { season: 2024, position: "WR" as const, scope: "last4" as const, profileId: 2, q: "a" };
-    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state, 2026)), seasons), state);
-    assert.equal(
-      boardSearch({ season: 2026, position: null, scope: "season", profileId: null, q: "" }, 2026),
-      "",
-    );
+    const state = {
+      board: "season" as const, sort: "points" as const,
+      season: 2024, position: "WR" as const, scope: "last4" as const, profileId: 2, q: "a",
+    };
+    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state)), seasons), state);
+    const week = { ...state, board: "week" as const, sort: "down" as const, season: 2026, scope: "season" as const };
+    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(week)), seasons), week);
+    assert.equal(boardSearch({ ...week, sort: "points", position: null, profileId: null, q: "" }), "");
+  });
+  it("is this week's unless the address asks for something only a season has", () => {
+    const board = (query: string) => parseBoardParams(new URLSearchParams(query), seasons).board;
+    for (const query of ["", "pos=RB", "profileId=3&q=gibbs", "sort=up", "sort=DROP+TABLE"]) assert.equal(board(query), "week", query);
+    for (const query of ["season=2026", "season=2024", "scope=last4", "view=usage"]) assert.equal(board(query), "season", query);
+    // This season's board says so in its address, or a refresh would open this week.
+    const now = parseBoardParams(new URLSearchParams("scope=last4"), seasons);
+    assert.equal(boardSearch({ ...now, scope: "season" }), "?season=2026");
   });
 });
 
