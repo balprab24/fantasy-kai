@@ -31,9 +31,15 @@ const ID = real.player.id;
 const HALF_PPR = 2;
 const SEASON = 2026;
 
-function open(over: Partial<Answers> & { next?: PlayerProjection } = {}, query = ""): string {
-  const { player, projection, career, gamelog, injuries, next } = { next: undefined, ...real, ...over };
-  const client = new QueryClient();
+/** A question the API answered with an error. */
+function failed(client: QueryClient, queryKey: unknown[]) {
+  const query = client.getQueryCache().build(client, { queryKey });
+  query.setState({ status: "error", error: new Error("500"), fetchStatus: "idle" });
+}
+
+function open(over: Partial<Answers> & { next?: PlayerProjection; listFailed?: boolean } = {}, query = ""): string {
+  const { player, projection, career, gamelog, injuries, next, listFailed } = { next: undefined, listFailed: false, ...real, ...over };
+  const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
   client.setQueryData(["player", ID], player);
   client.setQueryData(["projection", ID, HALF_PPR], projection);
@@ -41,9 +47,10 @@ function open(over: Partial<Answers> & { next?: PlayerProjection } = {}, query =
   if (next && after) client.setQueryData(["projection", after.player.id, HALF_PPR], next);
   client.setQueryData(["career", ID, HALF_PPR], career);
   client.setQueryData(["gamelog", ID, HALF_PPR, SEASON], gamelog);
-  client.setQueryData(["injuries", HALF_PPR], injuries);
+  if (!listFailed) client.setQueryData(["injuries", HALF_PPR], injuries);
+  else failed(client, ["injuries", HALF_PPR]);
   // Green Bay had Week 11 off; every other week it played.
-  for (let week = 1; week < 16; week++) {
+  for (let week = 1; week < 20; week++) {
     const team = (name: string) => ({ team: name });
     const games = [{ away: team(week === 11 ? "DAL" : "GB"), home: team("CHI") }];
     client.setQueryData(["games", SEASON, week], { season: SEASON, week, games } as unknown as GameWeek);
@@ -172,6 +179,37 @@ describe("a healthy player's page", () => {
     const page = text(open({ injuries: healthy, projection: withRow({ rank: null, starter: { playerId: 1, name: "The Starter" } }) }));
     assert.match(page, /He isn’t expected to start\. The Starter is, for the Packers\./);
     assert.match(page, /If he plays 12\.3/);
+  });
+});
+
+describe("what the page doesn't know", () => {
+  it("isn't that he is healthy: the injury list didn't load, or isn't made yet", () => {
+    const lost = text(open({ listFailed: true }));
+    assert.match(lost, /Will he play\? This week’s injuries didn’t load, so we can’t say\./);
+    const early = text(open({ injuries: { ...healthy, updatedAt: null } }));
+    assert.match(early, /Will he play\? This week’s injuries aren’t in yet\./);
+    for (const page of [lost, early]) assert.doesNotMatch(page, /Nothing new\. He isn’t/);
+  });
+
+  it("isn't last week's game or status, when his line is still last week's", () => {
+    const old = withRow({ week: 15, opponent: "MIA", home: true, availability: { ...row.availability, status: "QUESTIONABLE" } });
+    const page = text(open({ injuries: healthy, projection: { ...old, state: "STALE" } }));
+    assert.match(page, /Running back , Packers\. .*Will he play\? Nothing new\./);
+    assert.match(page, /Week 15 12\.3 These are his Week 15 points\. This week’s aren’t out yet\./);
+    assert.doesNotMatch(page, /Dolphins, |Home to|Listed as questionable|If he plays/);
+  });
+});
+
+describe("the season's lamps in the playoffs", () => {
+  it("stop at Week 18", () => {
+    const page = text(open({ injuries: { ...healthy, week: 21 } }));
+    assert.match(page, /Week 18 Out/);
+    assert.doesNotMatch(page, /Week (19|20) (Out|Bye|No game)/);
+  });
+
+  it("stop at his last game for a player who has moved since", () => {
+    assert.doesNotMatch(text(open({ player: { ...real.player, team: "DAL" }, injuries: { ...healthy, week: 18 } })), /Week 1[67] (Out|Bye|No game)/);
+    assert.match(text(open({ injuries: { ...healthy, week: 18 } })), /Week 17 Out/);
   });
 });
 

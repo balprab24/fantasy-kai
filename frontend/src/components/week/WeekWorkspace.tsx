@@ -9,7 +9,7 @@ import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { formatPoints } from "@/lib/board";
 import { weekHeadline } from "@/lib/headlines";
 import { availabilityStamp } from "@/lib/kickoff";
-import { rememberedProfile, rememberProfile } from "@/lib/weekProfile";
+import { rememberProfile } from "@/lib/weekProfile";
 import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { profileLabel } from "@/lib/profiles";
 import { boardNotice, excludedLine, methodNotes, typicalMiss } from "@/lib/projections";
@@ -25,9 +25,8 @@ import { WeekList, type RankedRow } from "./WeekList";
  * league's scoring. The week's projection board under a ruleset, every row loaded so the name
  * search is instant, the position tabs the API's (its "not ranked" counts follow them).
  *
- * Which ruleset: the one a link names, else the one last chosen here, else the member's own first
- * ruleset, else Half PPR (`useSelectedProfile`'s fallback) -- a member who made a ruleset made it
- * to use it, and the page exists to answer under it.
+ * Which ruleset: the one chosen here, else the one a link names, else every page's default
+ * (`useSelectedProfile`).
  *
  * Position and search live in this component, not the URL. A player opened from a row shows over
  * the page on its own URL (the intercepted `/players/[id]`) while this stays mounted underneath, so
@@ -40,14 +39,12 @@ export function WeekWorkspace() {
     const id = Number(params.get("profileId"));
     return Number.isInteger(id) && id > 0 ? id : null;
   });
-  const [stored] = useState(() => (typeof window === "undefined" ? null : rememberedProfile()));
   const [chosen, setChosen] = useState<number | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
   const [find, setFind] = useState("");
 
   const profilesQuery = useProfiles();
-  const ownRuleset = profilesQuery.data?.find((p) => !p.preset)?.id ?? null;
-  const { profiles, profileId } = useSelectedProfile(chosen ?? linked ?? stored ?? ownRuleset);
+  const { profiles, profileId } = useSelectedProfile(chosen ?? linked);
   const board = useWeekBoard(profileId, position);
 
   const needle = searchKey(find);

@@ -17,6 +17,7 @@ import { useInjuryWeek, useRankingsBoard, useSelectedProfile, useWeekBoard } fro
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
 import { useSettled } from "@/lib/useSettled";
 import { sortWeek } from "@/lib/weekChanges";
+import { rememberProfile } from "@/lib/weekProfile";
 import { BoardControls } from "./BoardControls";
 import { BoardSkeleton } from "./BoardRow";
 import { SeasonBoard } from "./SeasonBoard";
@@ -248,7 +249,11 @@ export function RankingsWorkspace() {
     write({ position: null, q: "" });
   };
   const shared = { find, shown, onMore: () => setShown(shown + STEP), onClear: clear, hrefFor, onOpen: onOpenPlayer, openPlayerId };
-  const scoring = <ScoringLink profiles={profiles.data} profileId={profileId} onProfile={(id) => write({ profileId: id })} />;
+  const onProfile = (id: number) => {
+    rememberProfile(id);
+    write({ profileId: id });
+  };
+  const scoring = <ScoringLink profiles={profiles.data} profileId={profileId} onProfile={onProfile} />;
 
   let body: React.ReactNode;
   if (failure && !(onWeek ? weekRows : seasonRows)) {

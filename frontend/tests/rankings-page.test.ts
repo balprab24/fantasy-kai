@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { attribute, render, tags, text } from "./support/components.ts";
 import { visit } from "./support/next.ts";
-import type { MemberBoardRow, ProjectionBoard } from "../src/lib/types.ts";
+import type { InjuredPlayer, InjuryWeek, MemberBoardRow, ProjectionBoard } from "../src/lib/types.ts";
 
 const { AuthProvider } = await import("../src/lib/auth.tsx");
 const { RankingsWorkspace } = await import("../src/components/rankings/RankingsWorkspace.tsx");
@@ -30,10 +30,11 @@ const seasonRow: MemberBoardRow = {
 };
 const seasonRows = [seasonRow, { ...seasonRow, rank: 2, playerId: 8, name: "Second", posRank: 2, points: 200, form: 3 }];
 
-function open(query = "", board = counted): string {
+function open(query = "", board = counted, injuries?: Partial<InjuryWeek>): string {
   const client = new QueryClient();
   const { page, ...envelope } = board;
   client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
+  if (injuries) client.setQueryData(["injuries", HALF_PPR], injuries);
   client.setQueryData(["week-board", HALF_PPR, null], { ...envelope, rows: page.content, total: page.content.length });
   for (const scope of ["season", "per_game"]) {
     client.setQueryData(["rankings-board", HALF_PPR, SEASON, null, scope], {
@@ -66,6 +67,13 @@ describe("Rankings, this week", () => {
     const links = tags(gibbs, "a");
     assert.equal(links.length, 1);
     assert.equal(attribute(links[0], "href"), `/players/${counted.page.content[0].playerId}?season=2026&amp;profileId=2`);
+  });
+
+  it("gives a hurt player's odds, and only this week's", () => {
+    const { season, page: { content: [gibbs] } } = counted;
+    const players = [{ player: { id: gibbs.playerId }, reason: "PRACTICE", status: null, odds: 0.65, lockedAt: null }] as InjuredPlayer[];
+    assert.match(text(open("", counted, { season: season!, week: 16, players })), /vs Giants \. 65% to play/);
+    assert.doesNotMatch(text(open("", counted, { season: season!, week: 15, players })), /to play/);
   });
 
   it("claims no changes on an API that hasn't counted the week", () => {

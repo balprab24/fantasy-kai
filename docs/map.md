@@ -233,8 +233,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together
-  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games and /injuries
-                                   score by too
+  src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
+                                   back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
@@ -305,8 +305,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    and its bulb), WhyPoints (his number as a list that adds up),
                                    WillHePlay (practice, the odds fork, who plays if he sits, the
                                    report; and for a man ruled out, InHisPlace: the page leads
-                                   with who is in for him and that man's own number), HisSeason (a lamp a week, byes told from missed games
-                                   by each week's schedule), and a tab each for PlayerTables +
+                                   with who is in for him and that man's own number),
+                                   HisSeason (a lamp a week, byes told from missed games by
+                                   each week's schedule), and a tab each for PlayerTables +
                                    StatTable (the game log and career, every figure on a tile as
                                    bright as it was good), PerformanceChart (last 17 games across
                                    seasons, or one season; dependency-free columns) and

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { LINK_QUIET } from "@/components/ui/buttons";
 import { PageHead } from "@/components/ui/PageHead";
 import { Segmented } from "@/components/ui/Segmented";
@@ -17,13 +17,12 @@ import { ALL_CASES, MIN_USUAL } from "@/lib/injuryRates";
 import { leagueListUnavailable, syncedAgo } from "@/lib/leagues";
 import { profileLabel } from "@/lib/profiles";
 import {
-  useInjuryWeek, useLeague, useLeagues, usePlayerProjection, useProfiles, useSelectedProfile, useWeekBoard,
+  useInjuryWeek, useLeague, useLeagues, usePlayerProjection, useSelectedProfile, useWeekBoard,
 } from "@/lib/queries";
 import { teamNickname } from "@/lib/teams";
 import type { InjuredPlayer, InjuryWeek } from "@/lib/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { settleNextMen } from "@/lib/weekChanges";
-import { rememberedProfile } from "@/lib/weekProfile";
 import { InjuryDetail, type HisWeek } from "./InjuryDetail";
 import { INJURY_COLUMNS, InjuryRow } from "./InjuryRow";
 
@@ -62,10 +61,7 @@ export function InjuriesWorkspace() {
     if (search !== window.location.search) window.history.replaceState(null, "", pathname + search);
   };
 
-  // Points by the ruleset /week was last set to, so the two pages agree.
-  const [stored] = useState(() => (typeof window === "undefined" ? null : rememberedProfile()));
-  const own = useProfiles().data?.find((p) => !p.preset)?.id ?? null;
-  const { profiles, profileId } = useSelectedProfile(stored ?? own);
+  const { profiles, profileId } = useSelectedProfile(null);
   const week = useInjuryWeek(profileId, profiles.data !== undefined || profiles.isError);
   const data = week.data;
   const ruleset = profiles.data?.find((p) => p.id === profileId);
@@ -136,7 +132,7 @@ function Week({ data, state, write, profileId, scoring }: {
       ))}
     </Select>
   );
-  let note: React.ReactNode = null;
+  let note: string | null = null;
   let empty = "Nobody is hurt this week.";
   let matchup: Matchup | null = null;
 
@@ -187,10 +183,12 @@ function Week({ data, state, write, profileId, scoring }: {
     } else {
       if (board.isLoading) return <InjuriesSkeleton />;
       const rows = board.data?.season === data.season && board.data.rowsWeek === data.week ? board.data.rows : null;
-      list = backupsToAdd(rows ? settleNextMen(list, rows) : list, league.data ?? null);
+      // Without the board they have no number, rather than the injury list's, which is another one.
+      list = backupsToAdd(settleNextMen(list, rows ?? []), league.data ?? null);
       note = league.data
         ? `Nobody in ${league.data.name} has these backups, and each scores more if the starter sits. Rosters synced ${syncedAgo(league.data.syncedAt)}.`
         : `Backups on fewer than half of Sleeper’s teams who score more if the starter sits.${failed ? " Your own league didn’t load." : unavailable ? "" : " Connect your league to see who is free in it."}`;
+      if (rows === null) note += " This week’s numbers didn’t load, so a backup whose starter is already out isn’t here.";
       empty = "No backup to add this week.";
     }
   }

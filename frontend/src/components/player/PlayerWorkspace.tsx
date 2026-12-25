@@ -13,9 +13,10 @@ import { profileLabel, profileSentence } from "@/lib/profiles";
 import {
   useCareer, useCareers, useGamelog, useInjuryWeek, useOverallRank, usePlayer, usePlayerProjection, useSelectedProfile, useTeamsByWeek,
 } from "@/lib/queries";
-import { FIRST_SEASON, currentSeason } from "@/lib/season";
+import { FIRST_SEASON, LAST_REGULAR_WEEK, currentSeason } from "@/lib/season";
 import type { CareerSeason, GamelogWeek, PlayerProjection } from "@/lib/types";
 import { mayNotPlay, ruledOut } from "@/lib/weekChanges";
+import { rememberProfile } from "@/lib/weekProfile";
 import { BUTTON_ICON } from "../ui/buttons";
 import { Icon } from "../ui/Icon";
 import { ScoringLink } from "../ui/ScoringLink";
@@ -124,8 +125,10 @@ export function PlayerWorkspace({
   const injuries = useInjuryWeek(profileId, ranked && profileId !== null);
   const hurt = injuries.data?.players.find((p) => p.player.id === playerId) ?? null;
   const row = projection.data?.projection ?? null;
+  // His line can still be last week's, and then so are its game and his status in it.
+  const current = projection.data?.state === "PROJECTED" ? row : null;
   // Ruled out, he has no "if he plays": the page leads with the man who is in for him.
-  const out = ruledOut(projection.data?.state === "PROJECTED" ? row : null, hurt ?? undefined);
+  const out = ruledOut(current, hurt ?? undefined);
   const inHisPlace = usePlayerProjection(hurt?.nextMan?.player.id ?? 0, profileId, out !== null);
   const overall = useOverallRank(playerId, profileId, season, ranked && !!player.data);
   const allProfiles = profiles.data ?? [];
@@ -281,7 +284,7 @@ export function PlayerWorkspace({
     );
   }
 
-  const unsettled = mayNotPlay(row, hurt ?? undefined);
+  const unsettled = mayNotPlay(current, hurt ?? undefined);
   const odds = out ?? (hurt && unsettled ? oddsOf(hurt) : null);
   const weekLoading = ranked && (projection.isLoading || injuries.isLoading || profileId === null);
   const noNumber = projection.data && !row ? NO_NUMBER[projection.data.state] : undefined;
@@ -290,10 +293,13 @@ export function PlayerWorkspace({
   // as long as he is still where he last played. Any other season stops at his last game.
   const lastTeam = gamelog.data?.weeks.filter((w) => w.seasonType === "REG").sort((a, b) => b.week - a.week)[0]?.team;
   const thisWeek = injuries.data?.season === season ? injuries.data.week : null;
-  const through = thisWeek !== null && lastTeam !== undefined && lastTeam === player.data?.team ? thisWeek - 1 : null;
+  const through = thisWeek !== null && lastTeam !== undefined && lastTeam === player.data?.team ? Math.min(thisWeek - 1, LAST_REGULAR_WEEK) : null;
 
   const age = ageOn(player.data?.birthDate ?? null, today);
-  const onProfile = (id: number) => write({ profileId: String(id) });
+  const onProfile = (id: number) => {
+    rememberProfile(id);
+    write({ profileId: String(id) });
+  };
   const onSeason = (s: number) => write({ season: String(s) });
   const scoring = (
     <>
@@ -314,7 +320,7 @@ export function PlayerWorkspace({
       {chrome}
 
       {player.data ? (
-        <PlayerHead player={player.data} game={row ?? hurt} rosteredPct={hurt?.rosteredPct ?? null} odds={odds} />
+        <PlayerHead player={player.data} game={current ?? hurt} rosteredPct={hurt?.rosteredPct ?? null} odds={odds} />
       ) : (
         <Skeleton className="mt-3 h-[88px] md:mt-0 md:h-[112px]" />
       )}
@@ -334,20 +340,20 @@ export function PlayerWorkspace({
             {scoring}
           </InHisPlace>
           <div className="mt-11 lg:mt-0">
-            <WillHePlay hurt={hurt} row={row} out={out.words} />
+            <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={out.words} />
           </div>
         </div>
       ) : ranked && (row || hurt) ? (
         <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
           <div className="lg:col-start-2 lg:row-start-1">
-            <WillHePlay hurt={hurt} row={row} out={null} />
+            <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={null} />
           </div>
           <div className="mt-11 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
             {row ? (
               <WhyPoints
                 row={row}
                 counted={projection.data?.signalsAsOf != null}
-                total={unsettled || row.starter ? "If he plays" : `Week ${row.week}`}
+                total={current && (unsettled || current.starter) ? "If he plays" : `Week ${row.week}`}
                 stale={projection.isPlaceholderData}
               >
                 {projection.data?.state === "STALE" && `These are his Week ${row.week} points. This week’s aren’t out yet. `}
@@ -611,7 +617,8 @@ function StepButton({
  * Back to the board. When the board is the page this one was opened from --
  * it noted itself on the way out -- this is the browser's back, so the board
  * comes back exactly as it was left. Otherwise (a shared link, a new tab) it
- * is a plain link to the board for this season and scoring.
+ * is a plain link under this scoring: to an older season's board, or to this
+ * week's.
  */
 function BackToBoard({
   season,

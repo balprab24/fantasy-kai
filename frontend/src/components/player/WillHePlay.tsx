@@ -21,10 +21,13 @@ const LINE = "text-[16px] leading-[23px] text-soft";
  * him. For a healthy player it is a sentence, and for one who is ruled out it is no. On a phone it follows
  * straight on from the chance under his name, so its heading is there for a screen reader alone.
  */
-export function WillHePlay({ hurt, row, out }: {
+export function WillHePlay({ hurt, row, listed, out }: {
   /** Null when he isn't on this week's list. */
   hurt: InjuredPlayer | null;
+  /** His line for this week, not an earlier one. */
   row: ProjectionRow | null;
+  /** This week's list. Without one, not being on it says nothing about him. */
+  listed: InjuryWeek | undefined;
   /** Why he is ruled out; null while he may play. */
   out: string | null;
 }) {
@@ -52,18 +55,24 @@ export function WillHePlay({ hurt, row, out }: {
               <b className="font-[560] text-text">Sleeper has him Out.</b> It isn’t official yet, and it can be last week’s news.
             </p>
           )}
-          {hurt ? <Hurt player={hurt} /> : <p className={LINE}>{healthyWords(row)}</p>}
+          {hurt ? <Hurt player={hurt} /> : <p className={LINE}>{healthyWords(row, listed)}</p>}
         </>
       )}
     </section>
   );
 }
 
+/** Why there is no injury list to go by; null when there is one. */
+function noList(listed: InjuryWeek | undefined): string | null {
+  if (!listed) return "This week’s injuries didn’t load, so we can’t say.";
+  return listed.updatedAt === null ? "This week’s injuries aren’t in yet." : null;
+}
+
 /** Not on the injury list: his game status if he has one, or that there is nothing to report. */
-function healthyWords(row: ProjectionRow | null): string {
+function healthyWords(row: ProjectionRow | null, listed: InjuryWeek | undefined): string {
   const badge = row && availabilityBadge(row.availability.status);
   if (badge) return `Listed as ${badge.label.toLowerCase()}. We have no odds for him yet.`;
-  return "Nothing new. He isn’t on this week’s injury list.";
+  return noList(listed) ?? "Nothing new. He isn’t on this week’s injury list.";
 }
 
 function Practice({ player }: { player: InjuredPlayer }) {
@@ -133,11 +142,10 @@ export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
           In his place
         </h2>
         <p className={LINE}>
-          {!listed?.updatedAt
-            ? "This week’s injuries didn’t load, so we can’t say who is next."
-            : hurt && hurt.reason !== "LOW_USUAL"
+          {noList(listed) ??
+            (hurt && hurt.reason !== "LOW_USUAL"
               ? "His team’s depth chart doesn’t say who is next."
-              : `We only look up who is next for players who usually score ${MIN_USUAL} or more points in Half PPR.`}
+              : `We only look up who is next for players who usually score ${MIN_USUAL} or more points in Half PPR.`)}
         </p>
         <p className="mt-2 type-small text-mute">{children}</p>
       </section>
