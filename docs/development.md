@@ -81,6 +81,8 @@ tail -f logs/ingest.log
 # Roadmap P7 week signals, the same split and the same .cache/. validate writes
 # resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
 ./scripts/backtest.sh signals-validate | signals-test
+# The second version (docs/perf/week-signals-v2.md): choose writes week-signals-v2.json, and 2026 is read once.
+./scripts/backtest.sh signals-v2-choose | signals-v2-test
 
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site

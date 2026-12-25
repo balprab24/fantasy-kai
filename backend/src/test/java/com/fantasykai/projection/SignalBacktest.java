@@ -59,7 +59,7 @@ final class SignalBacktest {
     // ---- fitting ---------------------------------------------------------------------
 
     /** One column of the regression, and the signal it is part of. */
-    private enum Column {
+    enum Column {
         LINE(WeekSignal.LINE), WIND10(WeekSignal.WEATHER), WIND15(WeekSignal.WEATHER), COLD(WeekSignal.WEATHER),
         WET(WeekSignal.WEATHER), INDOORS(WeekSignal.WEATHER), BACK(WeekSignal.BACK),
         QUARTERBACK_OUT(WeekSignal.TEAMMATE);
@@ -82,13 +82,13 @@ final class SignalBacktest {
      * @param drop     effects under a tenth of a point go, and so do any that help where they can only hurt.
      *                 Indoors can do either
      */
-    private record Way(boolean share, boolean ownGames, boolean hurtOnly, boolean indoors, boolean drop) {}
+    record Way(boolean share, boolean ownGames, boolean hurtOnly, boolean indoors, boolean drop) {}
 
-    private static final Way CHOSEN = new Way(true, true, true, false, true);
+    static final Way CHOSEN = new Way(true, true, true, false, true);
 
-    private record Fit(Way way, double averageTeam, Map<String, Map<Column, Double>> effects) {}
+    record Fit(Way way, double averageTeam, Map<String, Map<Column, Double>> effects) {}
 
-    private static double input(Column column, Case c, Way way, double averageTeam) {
+    static double input(Column column, Case c, Way way, double averageTeam) {
         SignalData.Weather w = c.weather();
         return switch (column) {
             case LINE -> c.teamPoints() == null || c.recentTeamPoints() == null ? 0
@@ -108,7 +108,7 @@ final class SignalBacktest {
         return on ? 1 : 0;
     }
 
-    private static Fit fit(List<Case> cases, Way way) {
+    static Fit fit(List<Case> cases, Way way) {
         double averageTeam = cases.stream().filter(c -> c.teamPoints() != null).mapToDouble(Case::teamPoints)
                 .average().orElseThrow();
         Map<String, Map<Column, Double>> effects = new TreeMap<>();
@@ -174,7 +174,7 @@ final class SignalBacktest {
         return effects;
     }
 
-    private static SignalRates rates(Fit fit, int from, int to) {
+    static SignalRates rates(Fit fit, int from, int to) {
         Map<String, Effects> positions = new TreeMap<>();
         fit.effects().forEach((position, e) -> positions.put(position, new Effects(e.get(Column.LINE),
                 e.getOrDefault(Column.WIND10, 0.0), e.getOrDefault(Column.WIND15, 0.0),
@@ -190,7 +190,7 @@ final class SignalBacktest {
      * @param nextMan he was given the next man's number
      * @param touched he has a weather, first-game-back or teammate signal
      */
-    private record Said(Case c, double points, Set<WeekSignal> signals, boolean nextMan) {
+    record Said(Case c, double points, Set<WeekSignal> signals, boolean nextMan) {
 
         boolean touched() {
             return signals.contains(WeekSignal.WEATHER) || signals.contains(WeekSignal.BACK)
@@ -198,7 +198,7 @@ final class SignalBacktest {
         }
     }
 
-    private static double nextMan(InjuryRates injuries, Case c) {
+    static double nextMan(InjuryRates injuries, Case c) {
         OptionalDouble multiplier = c.starterUsual() == null
                 || !InjuryOdds.NEXT_MAN_NUMBERED.contains(c.position())
                 ? OptionalDouble.empty()
@@ -236,7 +236,7 @@ final class SignalBacktest {
         return new Said(c, points, kept.keySet(), nextMan && kept.containsKey(WeekSignal.TEAMMATE));
     }
 
-    private static List<Said> served(SignalRates rates, InjuryRates injuries, List<Case> cases) {
+    static List<Said> served(SignalRates rates, InjuryRates injuries, List<Case> cases) {
         return cases.stream().map(c -> said(rates, c, multipliers(rates, injuries, c), nextMan(injuries, c) > 1))
                 .toList();
     }
@@ -357,7 +357,7 @@ final class SignalBacktest {
                 + " anybody's number gives. Below zero is a bigger miss.", SHUFFLES)).toString();
     }
 
-    private static List<Case> counted(SignalData data, int from, int to) {
+    static List<Case> counted(SignalData data, int from, int to) {
         return data.cases.stream().filter(c -> c.season() >= from && c.season() <= to)
                 .filter(c -> c.usual() >= SignalData.MIN_USUAL).toList();
     }
@@ -470,7 +470,7 @@ final class SignalBacktest {
         return share == 0 ? "–" : String.format(Locale.ROOT, "%+.1f%%", 100 * share);
     }
 
-    private static StringBuilder header(String stage, SignalData data) {
+    static StringBuilder header(String stage, SignalData data) {
         StringBuilder md = new StringBuilder("# Week signals, " + stage + "\n\nRun at " + System.getenv("BACKTEST_HEAD")
                 + ". Outdoor games with no weather note, so nobody can say whether it rained: " + data.noNote
                 + ".\n\n<details><summary>Files</summary>\n\n");
@@ -478,7 +478,7 @@ final class SignalBacktest {
         return md.append("\n</details>\n\n");
     }
 
-    private static void finish(String stage, StringBuilder md) throws IOException {
+    static void finish(String stage, StringBuilder md) throws IOException {
         Files.createDirectories(Backtest.OUT);
         Files.writeString(Backtest.OUT.resolve(stage + "-results.md"), md);
         System.out.println(md);
