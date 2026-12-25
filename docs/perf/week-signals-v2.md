@@ -113,3 +113,16 @@ quarterbacks 0.66%, backs 2.30%, receivers 2.22%, tight ends 3.45%.
 
 **His own EPA is in because the rule says so, and it is tiny**: about 0.003 points a game. Of 200 copies dealt to the wrong
 players, 3.5% passed the rule and none did as well as the real one.
+
+## 2026, read once: it passed
+
+"Before" is `week-signals-v1`. The whole report is in
+[`week-signals/v2-test-2026.md`](week-signals/v2-test-2026.md).
+
+| | Players' games | Average miss before | Now | Smaller by | RMSE smaller by |
+|---|---:|---:|---:|---:|---:|
+| QB | 429 | 6.3768 | 6.3502 | 0.42% | 0.58% |
+| RB | 687 | 5.5597 | 5.5237 | 0.65% | 0.20% |
+| WR | 935 | 5.1974 | 5.0986 | 1.90% | 0.88% |
+| TE | 411 | 4.4587 | 4.3445 | 2.56% | 0.77% |
+| **Everyone** | 2,462 | 5.3807 | 5.3094 | 1.32% | 0.59% |
