@@ -6,7 +6,7 @@ import "./support/components.ts";
 import type { Game, GameForecast, GameSide, ProjectionRow } from "../src/lib/types.ts";
 
 const {
-  favorite, favoriteText, gameAt, gameSentence, gameTitle, gameWords, gamesHead, groupGames, lightLevel, stadiumLights, teamPlayers, weatherOf, wholePoints,
+  favorite, favoriteText, gameAt, gameSentence, gameTitle, gameWords, gamesHead, groupGames, lightLevel, pointsCount, stadiumLights, teamPlayers, weatherOf, wholePoints,
 } = await import("../src/lib/games.ts");
 const { clockTime, kickoffDay } = await import("../src/lib/kickoff.ts");
 
@@ -231,12 +231,40 @@ describe("the players under an open game", () => {
   it("names a starter nobody projected, rather than the backup who has a number", () => {
     const shown = teamPlayers(board, { team: "PIT", expected: 20, score: null, quarterback: { playerId: 99, name: "Will Howard" } }, 5);
     assert.deepEqual(shown.map((p) => p.name), ["Back", "One", "Two", "End", "Will Howard"]);
-    assert.deepEqual(shown.at(-1), { playerId: 99, name: "Will Howard", position: "QB", row: null });
+    assert.deepEqual(shown.at(-1), { playerId: 99, name: "Will Howard", position: "QB", row: null, returning: false });
+  });
+
+  it("has the regular quarterback too while he is healthy again and the chart hasn't caught up", () => {
+    const side = { team: "PIT", expected: 20, score: null, quarterback: { playerId: 2, name: "Mason Rudolph" } };
+    const rodgers = { playerId: 4, name: "Aaron Rodgers" };
+    const shown = teamPlayers(board, { ...side, returningQuarterback: rodgers }, 5);
+    assert.deepEqual(shown.map((p) => p.name), ["Mason Rudolph", "Back", "Aaron Rodgers", "One", "Two"]);
+    assert.deepEqual(shown.filter((p) => p.returning).map((p) => p.name), ["Aaron Rodgers"]);
+    assert.deepEqual(teamPlayers(board, { ...side, returningQuarterback: null }, 5), teamPlayers(board, side, 5));
+
+    const unprojected = teamPlayers(board, { ...side, quarterback: { playerId: 99, name: "Will Howard" }, returningQuarterback: rodgers }, 5);
+    assert.deepEqual(unprojected.map((p) => [p.name, p.returning]), [["Back", false], ["Aaron Rodgers", true], ["One", false], ["Two", false], ["Will Howard", false]]);
   });
 
   it("does not repeat a quarterback our own list files under another position", () => {
     const hybrid = [row(5, "Hybrid", "TE", 10), row(2, "Mason Rudolph", "QB", 8), row(3, "Back", "RB", 6)];
     assert.deepEqual(names({ playerId: 5, name: "Hybrid" }, hybrid), ["Hybrid", "Back"]);
+  });
+
+  it("says whether their points take in this game's line and forecast", () => {
+    assert.equal(pointsCount(game(), false), "They don’t count the betting line or the weather yet.");
+    assert.equal(pointsCount(game(), true), "They already count the betting line and the forecast.");
+    assert.equal(pointsCount(game({ forecast: null }), true), "They already count the betting line.");
+
+    // A total without a spread is no line to the signals: neither says what one team should score.
+    const unpriced = { home: { team: "PHI", expected: null, score: null, quarterback: null } };
+    assert.equal(pointsCount(game(unpriced), true), "They already count the forecast.");
+    assert.equal(pointsCount(game({ ...unpriced, forecast: null }), true), null);
+
+    // Zero is a reading. Nothing at all isn't, and the row above it says "No forecast yet".
+    const empty = { temp: null, wind: null, rainChance: null };
+    assert.equal(pointsCount(game({ forecast: forecast({ ...empty, wind: 0 }) }), true), "They already count the betting line and the forecast.");
+    assert.equal(pointsCount(game({ forecast: forecast(empty) }), true), "They already count the betting line.");
   });
 
   it("shows five of the others for a team with no quarterback at all", () => {

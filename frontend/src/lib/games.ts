@@ -114,12 +114,16 @@ export function wholePoints(side: GameSide): number | null {
 /** The points that fill a team's beam. The most a line gives one team is a little over 30. */
 export const FULL_TEAM = 32;
 
-/** A player under an open game. `row` is null for a quarterback who starts and has no projection. */
+/**
+ * A player under an open game. `row` is null for a quarterback who starts and has no projection.
+ * `returning` is the team's regular quarterback, shown beside the one the depth chart has first.
+ */
 export interface TeamPlayer {
   playerId: number;
   name: string;
   position: string;
   row: ProjectionRow | null;
+  returning: boolean;
 }
 
 /**
@@ -127,18 +131,38 @@ export interface TeamPlayer {
  *
  * One quarterback, because one plays: a projection comes from a player's own past games, so his
  * backup has one too. He is the one the depth chart names, projected or not, and only when it names
- * nobody the highest projected. `rows` is the week's board, most points first, and stays so; a
- * quarterback without a projection comes last.
+ * nobody the highest projected. Two while the team's regular one is healthy again and the chart
+ * hasn't caught up, because either could play. `rows` is the week's board, most points first, and
+ * stays so; a quarterback without a projection comes last.
  */
 export function teamPlayers(rows: readonly ProjectionRow[], side: GameSide, limit: number): TeamPlayer[] {
   const team = rows.filter((r) => r.team === side.team);
-  const named = side.quarterback;
-  const passer = named ? team.find((r) => r.playerId === named.playerId) : team.find((r) => r.position === "QB");
-  const others = team.filter((r) => r.position !== "QB" && r !== passer).slice(0, named || passer ? limit - 1 : limit);
-  const shown: TeamPlayer[] = team
-    .filter((r) => r === passer || others.includes(r))
-    .map((row) => ({ playerId: row.playerId, name: row.name, position: row.position, row }));
-  return named && !passer ? [...shown, { ...named, position: "QB", row: null }] : shown;
+  const named = [side.quarterback, side.returningQuarterback].filter((q) => q != null);
+  const passers = named.length
+    ? team.filter((r) => named.some((q) => q.playerId === r.playerId))
+    : team.filter((r) => r.position === "QB").slice(0, 1);
+  const unprojected = named.filter((q) => !passers.some((r) => r.playerId === q.playerId));
+  const others = team
+    .filter((r) => r.position !== "QB" && !passers.includes(r))
+    .slice(0, limit - passers.length - unprojected.length);
+  const player = (playerId: number, name: string, position: string, row: ProjectionRow | null): TeamPlayer =>
+    ({ playerId, name, position, row, returning: playerId === side.returningQuarterback?.playerId });
+  return [
+    ...team.filter((r) => passers.includes(r) || others.includes(r)).map((r) => player(r.playerId, r.name, r.position, r)),
+    ...unprojected.map((q) => player(q.playerId, q.name, "QB", null)),
+  ];
+}
+
+/**
+ * Whether an open game's points already take in its line and its forecast, so nobody counts them twice.
+ * The rules are the API's own: a line counts once it says what each team should score, and a forecast is
+ * only sent where it counts. Null for a game with neither.
+ */
+export function pointsCount({ home, forecast }: Pick<Game, "home" | "forecast">, weekCounted: boolean): string | null {
+  if (!weekCounted) return "They don’t count the betting line or the weather yet.";
+  const reading = forecast && (forecast.temp ?? forecast.wind ?? forecast.rainChance);
+  const counted = [home.expected !== null && "the betting line", reading !== null && "the forecast"].filter(Boolean);
+  return counted.length ? `They already count ${counted.join(" and ")}.` : null;
 }
 
 export type GameSort = "kickoff" | "points";

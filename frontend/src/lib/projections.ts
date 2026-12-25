@@ -106,7 +106,7 @@ export function weekRowWords(
 }
 
 /**
- * Who the board left out, as one line: "Not ranked: 82 out or inactive · 74 on bye". Only counts
+ * Who the board left out, as one line: "Not ranked: 82 out or inactive · 40 backup quarterbacks". Only counts
  * the API knows and that are above zero; a null is left out, never printed as 0 (D6.7). Null when
  * there is nothing to say.
  */
@@ -116,6 +116,7 @@ export function excludedLine(excluded: ProjectionExcluded): string | null {
     if (n !== null && n > 0) parts.push(`${n} ${words}`);
   };
   add(excluded.unavailable, "out or inactive");
+  add(excluded.backups, excluded.backups === 1 ? "backup quarterback" : "backup quarterbacks");
   add(excluded.bye, "on bye");
   // noHistory: no regular-season game since 2020 to average (a rookie, almost always).
   add(excluded.noHistory, "with no games to project from");
@@ -132,8 +133,14 @@ export interface MissFigure {
 /**
  * The typical-miss figures from the API, never from a constant here: the caption's short form and
  * the popover's two lines (D6.1). A figure the API does not send is left out, not invented.
+ *
+ * They were measured on a player's usual points, so once the points on the page count the week too
+ * (`weekCounted`), they say so. The API has no figure for those, so the page gives none.
  */
-export function typicalMiss(source: ProjectionSource): { caption: string | null; figures: MissFigure[] } {
+export function typicalMiss(
+  source: ProjectionSource,
+  weekCounted: boolean,
+): { caption: string | null; heading: string; figures: MissFigure[] } {
   const find = (kind: ErrorFigure["kind"]) => source.typicalError.figures.find((f) => f.kind === kind);
   const plays = find("IF_HE_PLAYS");
   const sat = find("BEFORE_KICKOFF");
@@ -147,9 +154,29 @@ export function typicalMiss(source: ProjectionSource): { caption: string | null;
       population: sat.population,
     });
   }
-  return { caption: plays ? `typical miss about ${plays.value.toFixed(1)} pts (PPR)` : null, figures };
+  return {
+    caption: plays ? `typical miss about ${plays.value.toFixed(1)} pts (PPR)${weekCounted ? " on usual points" : ""}` : null,
+    heading: weekCounted ? "How far off his usual points have been" : "How far off it has been",
+    figures,
+  };
 }
 
-/** What the method does not look at, said in the popover so nobody assumes it does (§5.4). */
-export const METHOD_IGNORES =
-  "It doesn't look at matchups, betting lines, weather or game script, or at injuries beyond the official report.";
+/**
+ * What the points take in after the method's own summary, and what they don't, said in the popover so
+ * nobody assumes either (§5.4). Until the week has been counted every line is a usual one, and the
+ * betting line and the weather are still among the things it ignores.
+ */
+export function methodNotes(weekCounted: boolean): { counts: string | null; ignores: string } {
+  return weekCounted
+    ? {
+        counts:
+          "That average is his usual points. Once he has played three games, the week counts too: what the betting line expects his team to score, the weather, a first game back from an injury, and a teammate who is out.",
+        ignores:
+          "It doesn't look at how the opponent defends his position or at game script, and it knows only the injuries in the reports we read.",
+      }
+    : {
+        counts: null,
+        ignores:
+          "It doesn't look at matchups, betting lines, weather or game script, or at injuries beyond the official report.",
+      };
+}

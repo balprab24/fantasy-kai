@@ -12,7 +12,7 @@ import { availabilityStamp } from "@/lib/kickoff";
 import { rememberedProfile, rememberProfile } from "@/lib/weekProfile";
 import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { profileLabel } from "@/lib/profiles";
-import { boardNotice, excludedLine, METHOD_IGNORES, typicalMiss } from "@/lib/projections";
+import { boardNotice, excludedLine, methodNotes, typicalMiss } from "@/lib/projections";
 import { useProfiles, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import { currentSeason } from "@/lib/season";
 import type { Position } from "@/lib/types";
@@ -65,7 +65,9 @@ export function WeekWorkspace() {
   const profile = profiles.data?.find((p) => p.id === profileId);
   const season = data?.season ?? currentSeason();
   const hrefFor = (playerId: number) => `/players/${playerId}?season=${season}&profileId=${profileId ?? ""}`;
-  const miss = data ? typicalMiss(data.source) : null;
+  const weekCounted = data?.signalsAsOf != null;
+  const miss = data ? typicalMiss(data.source, weekCounted) : null;
+  const method = methodNotes(weekCounted);
   const notice = data ? boardNotice(data.state, data.week, data.rowsWeek) : null;
   const left = data ? excludedLine(data.excluded) : null;
   const failed = profilesQuery.isError || (board.isError && (!data || board.isPlaceholderData));
@@ -192,9 +194,10 @@ export function WeekWorkspace() {
         >
           <p className="type-row text-text">{data.source.label}</p>
           <p className="mt-2">{data.source.summary}</p>
+          {method.counts && <p className="mt-3">{method.counts}</p>}
           {miss.figures.length > 0 && (
             <>
-              <p className="mt-4 font-semibold text-text">How far off it has been</p>
+              <p className="mt-4 font-semibold text-text">{miss.heading}</p>
               <ul className="mt-1.5 space-y-2">
                 {miss.figures.map((f) => (
                   <li key={f.text}>
@@ -205,7 +208,7 @@ export function WeekWorkspace() {
               </ul>
             </>
           )}
-          <p className="mt-3">{METHOD_IGNORES}</p>
+          <p className="mt-3">{method.ignores}</p>
           <p className="mt-3">
             Questionable (Q) and Doubtful (D) players are projected as if they play. In 2025, none of the 11
             Doubtful players our backtest followed played.

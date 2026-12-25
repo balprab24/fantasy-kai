@@ -618,7 +618,9 @@ The ⓘ popover holds the method, what it ignores (matchups, game script, injuri
 official report), and its typical miss, **both figures, labelled PPR** (decided 2026-11-27): about
 5.5 points per player-week if he plays, about 5.9 counting every player who then sat as a zero, each
 with the population the API states. The numbers are in the popover, not on rows. The copy comes from
-the API's `source.summary` and `source.typicalError.figures`, so a provider swap updates it.
+the API's `source.summary` and `source.typicalError.figures`, so a provider swap updates it. Once the week's
+signals are in the points (`signalsAsOf` is set), it also names the four, and both figures say they are for his
+usual points, which is what they were measured on.
 
 ## 12. Files likely to change
 

@@ -411,11 +411,13 @@ export interface ProjectionRow {
 }
 
 /**
- * Who the board left out, so no player disappears uncounted. `unavailable` is always known; the
- * other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
+ * Who the board left out, so no player disappears uncounted. `unavailable` and `backups` are always
+ * known; the other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
  */
 export interface ProjectionExcluded {
   unavailable: number;
+  /** Healthy quarterbacks who aren't expected to start. */
+  backups: number;
   noHistory: number | null;
   bye: number | null;
   notProjected: number | null;
@@ -431,6 +433,11 @@ export interface ProjectionBoard {
   dataThrough: SeasonWeek | null;
   generatedAt: string | null;
   availabilityAsOf: string | null;
+  /**
+   * When the week was last counted: the betting line, the weather, a first game back and a missing
+   * teammate. Null until it has been, and then every line is the player's usual one.
+   */
+  signalsAsOf: string | null;
   excluded: ProjectionExcluded;
   page: Page<ProjectionRow>;
 }
@@ -449,6 +456,11 @@ export interface GameSide {
    * say. He may have no projection: a first start has no games to project from.
    */
   quarterback: { playerId: number; name: string } | null;
+  /**
+   * The team's regular one, healthy again, while the chart still has `quarterback` above him: either
+   * could play. Null for nobody, which is nearly always. Missing from the landing page's saved games.
+   */
+  returningQuarterback?: { playerId: number; name: string } | null;
 }
 
 export interface GameForecast {
