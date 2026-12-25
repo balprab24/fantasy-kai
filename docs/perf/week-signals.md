@@ -139,7 +139,8 @@ The test and the site share the effects and the arithmetic. They don't share the
 coming back, who is out and what a team's recent games were: the test reads nflverse's files, and
 `WeekSignalJob` reads the database. So on December 25, 2026 the three jobs were run once for every finished 2026
 week, an hour before its first kickoff, on a copy of the local database. The test's depth charts and weather stood
-in for Sleeper's and weather.gov's, which weren't stored yet. Then every multiplier was compared. No score was read.
+in for Sleeper's and weather.gov's, which weren't stored yet. Then every multiplier was compared. No score was read,
+and the code is in PR #136.
 
 | The test's 5,216 players' games | The same | Not the same |
 |---|---:|---|
