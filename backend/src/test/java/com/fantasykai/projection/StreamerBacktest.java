@@ -243,6 +243,7 @@ final class StreamerBacktest {
         List<Week> kicker = new ArrayList<>();
         List<Row> graded = new ArrayList<>();
         Map<Row, Double> said = new java.util.IdentityHashMap<>();
+        List<Row> gradedKickers = new ArrayList<>();
         StringBuilder seasons = new StringBuilder(
                 "| Season | Weeks | Our pick | Drafted | Lead | Kicker | Drafted kickers | Lead |\n"
                 + "|---|---:|---:|---:|---:|---:|---:|---:|\n");
@@ -264,6 +265,10 @@ final class StreamerBacktest {
             defenses.stream().filter(r -> r.slot().season() == of && r.slot().week() <= last).forEach(r -> {
                 graded.add(r);
                 said.put(r, projectedDefense(model, r, DEFAULT));
+            });
+            kickers.stream().filter(r -> r.slot().season() == of && r.slot().week() <= last).forEach(r -> {
+                gradedKickers.add(r);
+                said.put(r, DEFAULT.kicker(model.kickerLine(r.inputs())));
             });
             seasons.append(line("| %d | %d | %.2f | %.2f | %+.2f | %.2f | %.2f | %+.2f |", season, d.size(),
                     mean(d, Week::scored), mean(d, Week::drafted), mean(d, Week::lead), mean(k, Week::scored),
@@ -291,6 +296,11 @@ final class StreamerBacktest {
                 correlation(graded, said::get, r -> DEFAULT.defense(r.line())),
                 correlation(graded, r -> r.inputs()[8], r -> DEFAULT.defense(r.line())),
                 correlation(graded, r -> -r.inputs()[0], r -> DEFAULT.defense(r.line()))));
+        md.append("## Does the order predict better than recent points?\n\n| | Games | Our order | Recent points |"
+                + " Better by | 95% range |\n|---|---:|---:|---:|---:|---:|\n");
+        md.append(order("Defenses", graded, said, r -> r.inputs()[8], r -> DEFAULT.defense(r.line())));
+        md.append(order("Kickers", gradedKickers, said, r -> r.inputs()[6], r -> DEFAULT.kicker(r.line())));
+        md.append("\n");
         md.append("Not part of the bar:\n\n");
         md.append(line("- Drafted read as the 12 taken in the most drafts: %.2f against %.2f, a lead of %+.2f.",
                 mean(byCount, Week::scored), mean(byCount, Week::drafted), mean(byCount, Week::lead)));
@@ -306,6 +316,26 @@ final class StreamerBacktest {
                     d.projected(), d.scored(), d.drafted(), k.pick(), k.scored(), k.drafted()));
         }
         return new Report(defense, md.toString());
+    }
+
+    /** Correlation with what happened, ours against recent points, over weeks drawn again and again. */
+    private static String order(String who, List<Row> rows, Map<Row, Double> said, ToDoubleFunction<Row> recent,
+            ToDoubleFunction<Row> actual) {
+        double ours = correlation(rows, said::get, actual);
+        double theirs = correlation(rows, recent, actual);
+        List<List<Row>> weeks = new ArrayList<>(rows.stream()
+                .collect(java.util.stream.Collectors.groupingBy(r -> r.slot().season() * 100 + r.slot().week(),
+                        java.util.TreeMap::new, java.util.stream.Collectors.toList())).values());
+        Random random = new Random(20261225L);
+        double[] better = IntStream.range(0, 2000).mapToDouble(rep -> {
+            List<Row> drawn = new ArrayList<>();
+            for (int i = 0; i < weeks.size(); i++) {
+                drawn.addAll(weeks.get(random.nextInt(weeks.size())));
+            }
+            return correlation(drawn, said::get, actual) - correlation(drawn, recent, actual);
+        }).sorted().toArray();
+        return line("| %s | %,d | %.3f | %.3f | %+.3f | %+.3f to %+.3f |", who, rows.size(), ours, theirs,
+                ours - theirs, better[50], better[1949]);
     }
 
     private static StreamerRules withoutFourteenToTwenty() {

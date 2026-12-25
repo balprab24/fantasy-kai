@@ -108,6 +108,31 @@ a fix, because every season has now been read.
   default kicking points against Sleeper's (459 of 459 lines). Both used weeks 1 to 8 of 2025, from Sleeper's public
   weekly stats.
 
+## Decided after seeing 2026: build it, and claim less
+
+Decided by the owner on December 25, 2026, **after** the result above was read. **The bar is still missed.** Kickers
+and defenses are built anyway, on a smaller claim.
+
+**What the site may say:** our defense order predicted scores better than recent points did, both in 2018 to 2025 and
+in 2026. **What it may never say:** that our picks beat drafted ones. They did not in 2026, and 2018 to 2025 may not be
+quoted alone.
+
+The claim is the correlation, over every team and week, between an order and the points that followed. Recent points
+are the same weighted average of past games the model uses. The range is the middle 95% over weeks drawn again and
+again.
+
+| | Games | Our order | Recent points | Better by | 95% range |
+|---|---:|---:|---:|---:|---:|
+| Defenses, 2018 to 2025 | 3,998 | .279 | .116 | **+.162** | +.128 to +.200 |
+| Defenses, 2026 | 448 | .285 | .086 | **+.199** | +.115 to +.277 |
+| Kickers, 2018 to 2025 | 3,998 | .166 | .096 | +.070 | +.044 to +.096 |
+| Kickers, 2026 | 448 | .090 | .082 | +.009 | −.101 to +.120 |
+
+**Kickers are close to a coin flip, and the site says so.** Their order was better through 2025, but in 2026 it was
+level with recent points, and .09 predicts almost nothing.
+
+These are the numbers of the model that was graded, `streamers-v1`, mistakes included.
+
 ## If this is tried again
 
 2026 has now been read, so it cannot grade a second version. That takes 2027's games, a bar that says which

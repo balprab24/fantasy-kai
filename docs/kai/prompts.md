@@ -169,7 +169,7 @@ Show me 1440 and 390 each time.
 
 ## 9. Kickers and defenses
 
-**Stopped December 25, 2026.** The backtest missed its bar, so the rest of this prompt was not built. Don't run the page half. See `docs/perf/streamers.md`.
+**The backtest missed its bar on December 25, 2026, and the owner decided that day to build it anyway with a smaller claim** (`docs/perf/streamers.md`). For the page: nothing may say our picks beat drafted ones, so the design's week-by-week chart of our kicker against drafted kickers, and its "9.9 against 9.4", don't ship. It may say our defense order predicted scores better than recent points, in 2018 to 2025 and in 2026. Kickers are close to a coin flip.
 
 ```
 Read docs/kai/findings.md: "Defenses" and "Kickers".
@@ -209,8 +209,6 @@ Run /review-pass on each, show me the page at 1440 and 390, then stop.
 ```
 
 ## 11. Moves, waivers and This week
-
-**Prompt 9 stopped, so there are no kicker or defense projections.** Decide what to do about them before running this.
 
 ```
 Read docs/kai/plan.md: "Backend". Read docs/kai/findings.md: "Waivers".
