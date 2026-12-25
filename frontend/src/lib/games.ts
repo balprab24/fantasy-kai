@@ -131,9 +131,9 @@ export interface TeamPlayer {
  *
  * One quarterback, because one plays: a projection comes from a player's own past games, so his
  * backup has one too. He is the one the depth chart names, projected or not, and only when it names
- * nobody the highest projected. Two while the team's regular one is healthy again and the chart
- * hasn't caught up, because either could play. `rows` is the week's board, most points first, and
- * stays so; a quarterback without a projection comes last.
+ * nobody the highest projected. Two while the team's regular one is healthy again with no game status
+ * and the chart hasn't caught up, because either could play. `rows` is the week's board, most points
+ * first, and stays so; a quarterback without a projection comes last.
  */
 export function teamPlayers(rows: readonly ProjectionRow[], side: GameSide, limit: number): TeamPlayer[] {
   const team = rows.filter((r) => r.team === side.team);

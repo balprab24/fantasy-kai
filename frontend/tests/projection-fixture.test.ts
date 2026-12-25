@@ -84,7 +84,7 @@ describe("a captured board that counts the week", () => {
   it("says when it was counted, and how many quarterbacks are behind another", () => {
     assert.ok(!Number.isNaN(Date.parse(counted.signalsAsOf ?? "")), String(counted.signalsAsOf));
     assert.equal(typeof counted.excluded.backups, "number");
-    assert.match(excludedLine(counted.excluded) ?? "", / · 40 backup quarterbacks · /);
+    assert.match(excludedLine(counted.excluded) ?? "", / · 40 quarterbacks not expected to start · /);
   });
 
   it("is described as what it is, and the one before it as what it was", () => {

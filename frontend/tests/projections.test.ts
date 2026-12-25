@@ -84,13 +84,13 @@ describe("excludedLine", () => {
   it("lists every count it knows that is above zero", () => {
     assert.equal(
       excludedLine({ unavailable: 82, backups: 40, noHistory: 25, bye: 74, notProjected: 0 }),
-      "Not ranked: 82 out or inactive · 40 backup quarterbacks · 74 on bye · 25 with no games to project from",
+      "Not ranked: 82 out or inactive · 40 quarterbacks not expected to start · 74 on bye · 25 with no games to project from",
     );
   });
 
-  it("counts one backup as one, and none at a position that has none", () => {
+  it("counts one quarterback as one, and none at a position that has none", () => {
     const at = (backups: number) => excludedLine({ unavailable: 3, backups, noHistory: 0, bye: 0, notProjected: 0 });
-    assert.equal(at(1), "Not ranked: 3 out or inactive · 1 backup quarterback");
+    assert.equal(at(1), "Not ranked: 3 out or inactive · 1 quarterback not expected to start");
     assert.equal(at(0), "Not ranked: 3 out or inactive");
   });
 

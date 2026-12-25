@@ -40,7 +40,7 @@ describe("/week", () => {
     assert.match(page, /the week counts too: what the betting line expects his team to score, the weather,/);
     assert.match(page, /How far off his usual points have been About 5\.5 points \(PPR\) if he plays\./);
     assert.match(page, /It doesn.t look at how the opponent defends his position/);
-    assert.match(page, /Not ranked: 97 out or inactive · 40 backup quarterbacks · /);
+    assert.match(page, /Not ranked: 97 out or inactive · 40 quarterbacks not expected to start · /);
     assert.doesNotMatch(page, /doesn.t look at matchups, betting lines, weather/);
   });
 
@@ -49,7 +49,7 @@ describe("/week", () => {
     assert.match(page, /Typical miss about 5\.5 pts \(PPR\), availability checked/);
     assert.match(page, /How far off it has been About 5\.5 points/);
     assert.match(page, /doesn.t look at matchups, betting lines, weather/);
-    assert.doesNotMatch(page, /usual points|the week counts|backup|undefined/);
+    assert.doesNotMatch(page, /usual points|the week counts|expected to start|undefined/);
   });
 });
 

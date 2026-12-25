@@ -416,7 +416,7 @@ export interface ProjectionRow {
  */
 export interface ProjectionExcluded {
   unavailable: number;
-  /** Healthy quarterbacks who aren't expected to start. */
+  /** Quarterbacks who aren't expected to start, hurt or not. One who is Out is in `unavailable`. */
   backups: number;
   noHistory: number | null;
   bye: number | null;
@@ -457,8 +457,9 @@ export interface GameSide {
    */
   quarterback: { playerId: number; name: string } | null;
   /**
-   * The team's regular one, healthy again, while the chart still has `quarterback` above him: either
-   * could play. Null for nobody, which is nearly always. Missing from the landing page's saved games.
+   * The team's regular one, healthy again with no game status, while the chart still has `quarterback`
+   * above him: either could play. Null for nobody, which is nearly always. Missing from the landing
+   * page's saved games.
    */
   returningQuarterback?: { playerId: number; name: string } | null;
 }

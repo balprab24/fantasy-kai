@@ -106,9 +106,10 @@ export function weekRowWords(
 }
 
 /**
- * Who the board left out, as one line: "Not ranked: 82 out or inactive · 40 backup quarterbacks". Only counts
- * the API knows and that are above zero; a null is left out, never printed as 0 (D6.7). Null when
- * there is nothing to say.
+ * Who the board left out, as one line: "Not ranked: 82 out or inactive · 74 on bye". Only counts the API
+ * knows and that are above zero; a null is left out, never printed as 0 (D6.7). Null when there is
+ * nothing to say. Not "backup" quarterbacks: a starter who is hurt and listed below his stand-in is
+ * one of them.
  */
 export function excludedLine(excluded: ProjectionExcluded): string | null {
   const parts: string[] = [];
@@ -116,7 +117,7 @@ export function excludedLine(excluded: ProjectionExcluded): string | null {
     if (n !== null && n > 0) parts.push(`${n} ${words}`);
   };
   add(excluded.unavailable, "out or inactive");
-  add(excluded.backups, excluded.backups === 1 ? "backup quarterback" : "backup quarterbacks");
+  add(excluded.backups, `${excluded.backups === 1 ? "quarterback" : "quarterbacks"} not expected to start`);
   add(excluded.bye, "on bye");
   // noHistory: no regular-season game since 2020 to average (a rookie, almost always).
   add(excluded.noHistory, "with no games to project from");
