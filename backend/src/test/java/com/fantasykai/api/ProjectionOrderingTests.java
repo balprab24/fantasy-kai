@@ -324,8 +324,8 @@ class ProjectionOrderingTests {
     /** The stored line a row carries for the preset strip is read, never changed, by whoever asks. */
     @Test void aRowsStoredLineCannotBeChangedThroughItsAccessor() {
         var row = new ProjectionRow(1L, "P1", "WR", "BUF", "NYJ", true, null, false, 0.0, 4, "ESTABLISHED",
-                null, null, Instant.EPOCH, List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null, 0.0,
-                null, new double[] {1, 2, 3});
+                null, null, Instant.EPOCH, List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null,
+                false, false, 0.0, null, new double[] {1, 2, 3});
 
         row.stats()[0] = 99;
 
@@ -403,7 +403,8 @@ class ProjectionOrderingTests {
     private static ProjectionRow row(long playerId, double rawPoints) {
         return new ProjectionRow(playerId, "P" + playerId, "WR", "BUF", "NYJ", true, null, false,
                 ScoringEngine.roundForDisplay(rawPoints), 4, "ESTABLISHED", null, null, Instant.EPOCH,
-                List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null, rawPoints, null, new double[0]);
+                List.of(), List.of(), 2030, 1, null, null, null, 0, List.of(), 0, null, false, false, rawPoints, null,
+                new double[0]);
     }
 
     /** A line of a given position and total that the board ranks (nothing known about him: ranked). */
@@ -423,6 +424,6 @@ class ProjectionOrderingTests {
                 ScoringEngine.roundForDisplay(rawPoints), 4, "ESTABLISHED",
                 new Availability(week, status, null, null, null, null, null, null, null), null, Instant.EPOCH,
                 List.of(), List.of(), 2030, 1, null, null, new ProjectionRow.Usage(0, 0, 0), 0, List.of(), 0, null,
-                rawPoints, week, new double[] {1, 2, 3});
+                false, false, rawPoints, week, new double[] {1, 2, 3});
     }
 }

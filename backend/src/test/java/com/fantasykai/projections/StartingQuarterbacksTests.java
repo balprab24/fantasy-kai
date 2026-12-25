@@ -2,6 +2,7 @@ package com.fantasykai.projections;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fantasykai.projections.StartingQuarterbacks.ForBoard;
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
 import com.fantasykai.projections.StartingQuarterbacks.Starters;
 import com.fantasykai.scoring.StatKey;
@@ -9,6 +10,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,6 +22,8 @@ class StartingQuarterbacksTests {
 
     /** 8:15 PM Eastern on the 24th, so already the 25th in UTC. */
     private static final Instant KICKOFF = Instant.parse("2026-12-25T01:15:00Z");
+    /** 8:00 PM Eastern, Sleeper's evening pull, two days before the game. */
+    private static final Instant TUESDAY = Instant.parse("2026-12-23T01:00:00Z");
     private static final Instant WEDNESDAY = Instant.parse("2026-12-24T01:00:00Z");
     private static final Instant THURSDAY = KICKOFF.minus(Duration.ofMinutes(15));
 
@@ -187,12 +191,12 @@ class StartingQuarterbacksTests {
     }
 
     /**
-     * Doubtful, or Out on Sleeper before the official report says so, and still first or level on its chart. From
+     * Doubtful, or Out on Sleeper with this week's official report in, and still first or level on its chart. From
      * 2015 to 2026 none of the 36 Doubtful quarterbacks listed above a healthy one played.
      */
     @ParameterizedTest
     @CsvSource(value = {"Doubtful, null, 2", "Doubtful, null, 1", "null, Doubtful, 2", "Questionable, Doubtful, 2",
-            "null, Out, 2"}, nullValues = "null")
+            "null, Out, 2", "null, Out, 1", "Questionable, Out, 2"}, nullValues = "null")
     void norIsOneTheChartStillHasFirst(String report, String sleeper, int placeOfTheStandIn) {
         db.injury(2026, 16, hurts, phi, report);
         db.charted(hurts, THURSDAY, 1, sleeper);
@@ -210,6 +214,87 @@ class StartingQuarterbacksTests {
         chart(THURSDAY, null, null, null);
         db.jdbc.update("UPDATE player_day SET depth_chart_order = 1");
         assertThat(insteadOf()).isEmpty();
+    }
+
+    // ---- Sleeper's Out, before this week's official report -------------------------------
+
+    /**
+     * He missed last week, and on Tuesday Sleeper still has him Out. That says nothing about this week yet, so he and
+     * the man behind him are both ranked. Neither last week's report nor Houston's changes that. The first of his own
+     * team on this week's does, even a teammate with no game status: he is off, unless Sleeper has cleared him.
+     */
+    @Test
+    void anOutLeftOverFromLastWeekWaitsForThisWeeksReport() {
+        db.injury(2026, 15, hurts, phi, "Out");
+        db.injury(2026, 16, quarterback("C.J. Stroud", hou), hou, "Questionable");
+        chart(TUESDAY, "Out", null, null);
+
+        Quarterback standIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(payton, standIn), Set.of(hurts)));
+        assertThat(starting.forWeek(2026, 16).get("PHI")).as("Games names the healthy one, as before")
+                .isEqualTo(new Starters(standIn, null));
+
+        db.injury(2026, 16, db.player("A.J. Brown", "WR", phi), phi, null);
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(hurts, standIn, payton, standIn), Set.of(hurts)));
+
+        chart(WEDNESDAY, null, null, null);
+        Quarterback starter = new Quarterback(hurts, "Jalen Hurts");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(mckee, starter, payton, starter), Set.of()));
+    }
+
+    /** Only an Out can wait. Every other word Sleeper has takes him off before the report too. */
+    @ParameterizedTest
+    @ValueSource(strings = {"IR", "PUP", "NA", "Doubtful", "Sus", "COV"})
+    void noOtherWordFromSleeperWaits(String injury) {
+        chart(TUESDAY, injury, null, null);
+        Quarterback standIn = new Quarterback(mckee, "Tanner McKee");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(hurts, standIn, payton, standIn), Set.of()));
+    }
+
+    /**
+     * Only the one listed first waits. Level with a healthy man is still first. Below a hurt one is not, and neither is
+     * a place on no chart, even when nobody has one.
+     */
+    @Test
+    void norDoesAnybodyBelowTheTopOfTheChart() {
+        db.charted(hurts, TUESDAY.minus(Duration.ofDays(1)), null, "Out");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(), Set.of()));
+
+        chart(TUESDAY, "Out", "Out", null);
+        Quarterback third = new Quarterback(payton, "Cole Payton");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(mckee, third), Set.of(hurts)));
+
+        db.charted(hurts, WEDNESDAY, 1, "Out");
+        db.charted(mckee, WEDNESDAY, 1, null);
+        db.charted(payton, WEDNESDAY, 2, "Out");
+        Quarterback level = new Quarterback(mckee, "Tanner McKee");
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(payton, level), Set.of(hurts)));
+    }
+
+    /** Nobody to name behind him: the two there are level. He still goes once the report is in, and they both stay. */
+    @Test
+    void heGoesOnceTheReportIsInEvenWithNobodyToNameInstead() {
+        db.charted(hurts, TUESDAY, 1, "Out");
+        db.charted(mckee, TUESDAY, 2, null);
+        db.charted(payton, TUESDAY, 2, null);
+        assertThat(board()).isEqualTo(new ForBoard(Map.of(), Set.of(hurts)));
+
+        db.injury(2026, 16, hurts, phi, null);
+        assertThat(insteadOf()).containsOnlyKeys(hurts).containsEntry(hurts, null);
+        assertThat(starting.forWeek(2026, 16)).isEmpty();
+    }
+
+    /** The report or the roster has him out as well, so it is not only Sleeper, and that is why he is not ranked. */
+    @Test
+    void oneTheOfficialSourcesHaveOutIsNotOnlyOutOnSleeper() {
+        chart(TUESDAY, "Out", null, null);
+        ForBoard notHim = new ForBoard(Map.of(payton, new Quarterback(mckee, "Tanner McKee")), Set.of());
+        db.roster(2026, 16, hurts, phi, "RES");
+        assertThat(board()).isEqualTo(notHim);
+
+        db.roster(2026, 16, hurts, phi, "ACT");
+        db.injury(2026, 16, hurts, phi, "Out");
+        assertThat(board()).isEqualTo(notHim);
     }
 
     // ---- the regular one, healthy again ------------------------------------------------
@@ -300,10 +385,14 @@ class StartingQuarterbacksTests {
     }
 
     private Map<Long, Quarterback> insteadOf() {
+        return board().startingInstead();
+    }
+
+    private ForBoard board() {
         AvailabilityService availability = new AvailabilityService(db.jdbc);
         SeasonWeek week = new SeasonWeek(2026, 16);
         var roster = availability.roster(week);
-        return starting.startingInsteadOf(week, roster, availability.forWeek(week, roster));
+        return starting.forBoard(week, roster, availability.forWeek(week, roster));
     }
 
     private Long philadelphia() {

@@ -14,7 +14,7 @@ import com.fantasykai.projections.ProjectionProperties;
 import com.fantasykai.projections.ProjectionProvider;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.projections.StartingQuarterbacks;
-import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
+import com.fantasykai.projections.StartingQuarterbacks.ForBoard;
 import com.fantasykai.projections.TargetWeek;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.query.ScoringPosition;
@@ -68,7 +68,7 @@ import org.springframework.stereotype.Service;
  * <p>Availability is read at request time and decides only whether the board ranks a line
  * ({@link ProjectionRow#ranked()}); the line itself is kept whatever the status. "Availability
  * decides the board, never the raw line". So does the depth chart, for a quarterback it has somebody
- * else starting ahead of ({@link StartingQuarterbacks#startingInsteadOf}).
+ * else starting ahead of ({@link StartingQuarterbacks#forBoard}).
  *
  * <p><strong>Which week, and what state.</strong> The week is the resolver's
  * ({@link CurrentTargetWeek}, decision D1(a) of {@code docs/projections-slice-5-plan.md}): the
@@ -465,10 +465,10 @@ public class ProjectionsService {
         SeasonWeek week = stored.getFirst();
         Map<Long, RosterEntry> roster = availability.roster(week);
         Map<Long, Availability> statuses = availability.forWeek(week, roster);
-        Map<Long, Quarterback> startingInstead = quarterbacks.startingInsteadOf(week, roster, statuses);
+        ForBoard chart = quarterbacks.forBoard(week, roster, statuses);
         WeekSignalRepository.Week moves = signals.forWeek(week, config.provider());
         List<ProjectionRow> rows = withRanks(jdbc.query(WEEK_LINES,
-                (rs, n) -> scored(rs, rules, week, statuses, startingInstead, moves.byPlayer(), now),
+                (rs, n) -> scored(rs, rules, week, statuses, chart, moves.byPlayer(), now),
                 config.provider(), week.season(), week.week()));
         if (rows.isEmpty()) {
             return new View("UNAVAILABLE", target, week, rows, roster, null);
@@ -478,8 +478,8 @@ public class ProjectionsService {
     }
 
     private ProjectionRow scored(ResultSet rs, ResolvedRuleset rules, SeasonWeek week,
-            Map<Long, Availability> statuses, Map<Long, Quarterback> startingInstead,
-            Map<Long, List<PlayerSignal>> signals, Instant now) throws SQLException {
+            Map<Long, Availability> statuses, ForBoard chart, Map<Long, List<PlayerSignal>> signals,
+            Instant now) throws SQLException {
         String position = rs.getString("position");
         long id = rs.getLong("player_id");
         long game = rs.getLong("game_id");
@@ -506,7 +506,8 @@ public class ProjectionsService {
                 new ProjectionRow.Usage(rs.getDouble("pass_att") * thisWeek.multiplier(),
                         rs.getDouble("rush_att") * thisWeek.multiplier(),
                         rs.getDouble("targets") * thisWeek.multiplier()),
-                usual, reasons, leftOver(shown, usual, reasons), startingInstead.get(id), points,
+                usual, reasons, leftOver(shown, usual, reasons), chart.startingInstead().get(id),
+                chart.outOnSleeper().contains(id), chart.startingInstead().containsKey(id), points,
                 new SeasonWeek(rs.getInt("data_through_season"), rs.getInt("data_through_week")),
                 thisWeek.line().values());
     }

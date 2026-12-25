@@ -1740,6 +1740,57 @@ class ProjectionApiTests {
         }
     }
 
+    /**
+     * Out on Sleeper and nowhere else, and still first on its chart. Until anybody on his team is on this week's
+     * official report that can be last week's Out, so he is ranked, says so, and is not counted as left out.
+     */
+    @Test
+    void aStarterOnlySleeperHasOutIsRankedUntilTheReportCoversHisTeam() {
+        long game = game(WEEK, buf, bal, inDays(2));
+        long starter = player("Out On Sleeper", "QB", buf);
+        long behind = player("Healthy Backup", "QB", buf);
+        long third = player("Third Quarterback", "QB", buf);
+        long opponent = player("Reported Opponent", "WR", bal);
+        store(WEEK, new Proj(starter, game, buf, Map.of(StatKey.PASS_YD, 300.0)),
+                new Proj(behind, game, buf, Map.of(StatKey.PASS_YD, 200.0)),
+                new Proj(third, game, buf, Map.of(StatKey.PASS_YD, 100.0)));
+        for (long id : List.of(starter, behind, third)) {
+            roster(id, buf, "ACT");
+        }
+        charted(starter, 1);
+        charted(behind, 2);
+        charted(third, 3);
+        jdbc.update("UPDATE player_day SET injury_status = 'Out' WHERE player_id = ?", starter);
+        injury(opponent, bal, "Out");
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1&position=QB");
+        assertThat(ids(board)).containsExactly(starter, behind);
+        assertThat(rowOf(board, starter).get("outOnSleeper").asBoolean()).isTrue();
+        assertThat(rowOf(board, starter).get("starter").isNull()).isTrue();
+        assertThat(rowOf(board, behind).get("outOnSleeper").asBoolean()).isFalse();
+        assertThat(board.get("excluded").get("backups").asInt()).as("the third man").isEqualTo(1);
+
+        injury(player("Practiced Teammate", "WR", buf), buf, null);
+        board = getJson(rest, BOARD + "?profileId=1&position=QB");
+        assertThat(ids(board)).containsExactly(behind);
+        assertThat(rowOf(board, behind).get("positionRank").asInt()).isEqualTo(1);
+        assertThat(board.get("excluded").get("backups").asInt()).as("and now him").isEqualTo(2);
+        assertThat(board.get("excluded").get("unavailable").asInt()).isZero();
+        JsonNode page = getJson(rest, detailPath(starter, 1)).get("projection");
+        assertThat(page.get("points").asDouble()).as("his line is kept").isEqualTo(12.0);
+        assertThat(page.get("rank").isNull()).isTrue();
+        assertThat(page.get("outOnSleeper").asBoolean()).isTrue();
+        assertThat(page.get("starter").get("playerId").asLong()).isEqualTo(behind);
+
+        jdbc.update("UPDATE player_day SET depth_chart_order = 2 WHERE player_id = ?", third);
+        board = getJson(rest, BOARD + "?profileId=1&position=QB");
+        assertThat(ids(board)).as("the two behind him are level: neither is a backup").containsExactly(behind, third);
+        assertThat(board.get("excluded").get("backups").asInt()).as("he is still off").isEqualTo(1);
+        page = getJson(rest, detailPath(starter, 1)).get("projection");
+        assertThat(page.get("rank").isNull()).isTrue();
+        assertThat(page.get("starter").isNull()).as("nobody to name").isTrue();
+    }
+
     // ------------------------------------------------------------------ shape
 
     /**
@@ -1775,7 +1826,7 @@ class ProjectionApiTests {
         assertThat(names(rowOf(board, wr))).containsExactly("playerId", "name", "position", "team", "opponent",
                 "home", "kickoff", "locked", "points", "gamesUsed", "history", "availability", "espnId",
                 "generatedAt", "parts", "bonuses", "season", "week", "rank", "positionRank", "usage", "usual",
-                "reasons", "other", "starter");
+                "reasons", "other", "starter", "outOnSleeper");
         assertThat(names(rowOf(board, wr).get("usage"))).containsExactly("passAtt", "rushAtt", "targets");
         assertThat(names(rowOf(board, wr).get("parts").get(0))).containsExactly("stat", "value", "rate", "points");
         assertThat(rowOf(board, wr).get("bonuses")).as("no bonus in this ruleset").isEmpty();

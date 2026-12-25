@@ -46,6 +46,10 @@ import java.util.List;
  *                    chart names nobody, and for everybody else: for one who is Out or on a reserve list, which
  *                    is why he is not ranked, and for a team's regular quarterback who is healthy again with no
  *                    game status, who is ranked beside the one the chart has first
+ * @param outOnSleeper Sleeper lists him first and has him Out, and the official report and the roster do not rule
+ *                    him out. That Out can be left over from last week, so he keeps his place until this week's
+ *                    report covers his team, and loses it then. A screen that ranks him says it beside his name
+ * @param benched     whether the depth chart keeps him off the board; never serialized
  * @param rawPoints   the unrounded total the board sorts on; never serialized
  * @param dataThrough the newest game this line was built from; never serialized on a row, only
  *                    summarised on the board's envelope
@@ -58,8 +62,8 @@ public record ProjectionRow(long playerId, String name, String position, String 
         String history, Availability availability, String espnId, Instant generatedAt,
         List<ExplainedScore.Part> parts, List<ExplainedScore.BonusLine> bonuses, int season, int week,
         Integer rank, Integer positionRank, Usage usage, double usual, List<Reason> reasons, double other,
-        Quarterback starter, @JsonIgnore double rawPoints, @JsonIgnore SeasonWeek dataThrough,
-        @JsonIgnore double[] stats) {
+        Quarterback starter, boolean outOnSleeper, @JsonIgnore boolean benched, @JsonIgnore double rawPoints,
+        @JsonIgnore SeasonWeek dataThrough, @JsonIgnore double[] stats) {
 
     /**
      * Projected volume, display only: the stored {@code pass_att}, {@code rush_att} and
@@ -71,16 +75,17 @@ public record ProjectionRow(long playerId, String name, String position, String 
      */
     public record Usage(double passAtt, double rushAtt, double targets) {}
 
-    /** Whether the board ranks him: his status allows it, and nobody is starting instead of him. */
+    /** Whether the board ranks him: his status and the depth chart both allow it. */
     boolean ranked() {
-        return AvailabilityRules.ranked(position, availability.status()) && starter == null;
+        return AvailabilityRules.ranked(position, availability.status()) && !benched;
     }
 
     /** The same line with its place in the ranked week; the line itself is untouched. */
     ProjectionRow withRanks(int rank, int positionRank) {
         return new ProjectionRow(playerId, name, position, team, opponent, home, kickoff, locked, points,
                 gamesUsed, history, availability, espnId, generatedAt, parts, bonuses, season, week,
-                rank, positionRank, usage, usual, reasons, other, starter, rawPoints, dataThrough, stats);
+                rank, positionRank, usage, usual, reasons, other, starter, outOnSleeper, benched, rawPoints,
+                dataThrough, stats);
     }
 
     /** A copy: the row's line is read, never modified, by whoever asks. */
