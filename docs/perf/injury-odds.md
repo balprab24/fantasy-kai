@@ -101,6 +101,58 @@ The gaps are small and so are the counts (15 tight ends a year, 82 and 48 receiv
 not worth showing, not that a receiver's absence helps nobody. Because the choice was made on 2026, 2026 cannot
 also prove it right: `injury-odds-v2` has to choose this on seasons it is not then graded on.
 
+## One number behind two hurt men
+
+The number for a backup leans on the usual points of the man ahead of him. With two hurt men ahead of him he
+had two numbers: on December 24, 2026 Tanner McKee was worth 11.8 behind Jalen Hurts and 10.0 behind Joe
+Milton. He now has one, on every row that names him. `InjuryCallJob` picks whose:
+
+1. **A man whose practice is on this week's injury report comes first.** The fit was made and tested on nobody
+   else (see "A case" above). Milton was on the report. Hurts was on injured reserve and on no report, so 11.8
+   was never tested. Next comes a man hurt too lately to be on it, because he will be.
+2. **Two on the report:** the one with more usual points.
+3. **Nobody but men on reserve and on no report:** no number at all. See the next section.
+
+Compared on 2015 to 2025, the seasons the fit was made on, so this shows which man to use and not how good the
+number is. 2026 was not read for it. It was a one-off through the backtest's own loader; the code is in PR #134.
+The error is RMSE, in Half PPR points:
+
+| Backups who played behind | Weeks | The one used | The other | His usual points |
+|---|---:|---:|---:|---:|
+| QB: one on the report, one on reserve | 25 | **6.79** | 7.19 | 7.66 |
+| RB: one on the report, one on reserve | 85 | 7.36 | **7.34** | 7.90 |
+| RB: two on the report (QB: none) | 8 | **3.85** | 4.05 | 4.89 |
+
+Rule 1 rests on how the test was built, and the quarterbacks agree with it. Rule 2 rests on 8 weeks.
+
+## Not tested: a starter who is only on injured reserve
+
+**No test here covers a backup whose starter is on injured reserve with no practice on that week's report.** A
+case in this file is a man on the report. So `GET /api/v1/injuries` names that backup and gives his usual points,
+with no number for what he scores in the starter's place, at quarterback and running back alike. Decided by the
+owner on December 24, 2026. The rates and the fit are unchanged.
+
+What the one-off above showed for these weeks, 2015 to 2025. The fit was not made on them, but it was made on the
+same seasons, so this is a reason to test it and not a test. Behind two such starters it uses the one with more
+usual points:
+
+| Backups who played behind a starter only on reserve | Weeks | The fit said | He scored | Error of the fit | Error of his usual |
+|---|---:|---:|---:|---:|---:|
+| QB | 325 | 14.30 | 13.42 | **7.32** | 7.60 |
+| QB, starter's first week out | 28 | 12.22 | 10.65 | **6.90** | 7.28 |
+| QB, weeks 2 to 4 | 110 | 13.86 | 13.91 | **7.12** | 7.93 |
+| QB, week 5 on | 187 | 14.88 | 13.55 | 7.50 | **7.45** |
+| RB | 503 | 9.60 | 7.22 | 6.58 | **6.19** |
+| RB, starter's first week out | 46 | 7.81 | 9.57 | **7.69** | 9.19 |
+| RB, weeks 2 to 4 | 180 | 9.36 | 7.07 | 6.22 | **5.82** |
+| RB, week 5 on | 277 | 10.06 | 6.94 | 6.61 | **5.79** |
+
+The likely reason: once a backup has had the job a while, his usual points already have it in them, and the fit adds
+it again.
+
+**To do in `injury-odds-v2`:** test this case as its own group, at both positions, by how many weeks the starter has
+been out. Choose on seasons it is not then graded on. Until it passes, no number.
+
 ## What this does not say
 
 - **Wednesday's practice is read as if it were the last.** The files hold only each week's final report, so the

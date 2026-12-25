@@ -26,7 +26,12 @@ class InjuryCallRepository {
      * @param nextMan null when the chart does not say, or there are no odds for want of usual points
      */
     record PlayerCall(long playerId, long gameId, int teamId, String injury, BodyPart part, Practice last,
-            Call call, Reason status, double playsMultiplier, NextMan nextMan) {}
+            Call call, Reason status, double playsMultiplier, NextMan nextMan) {
+
+        PlayerCall withNextMan(NextMan other) {
+            return new PlayerCall(playerId, gameId, teamId, injury, part, last, call, status, playsMultiplier, other);
+        }
+    }
 
     /** At its kickoff, whatever week it is: a call is locked however late the job next runs. */
     private static final String LOCK_KICKED_OFF = """

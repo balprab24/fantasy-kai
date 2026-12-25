@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.BinaryOperator;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import org.slf4j.Logger;
@@ -162,6 +163,7 @@ public class InjuryCallJob {
                 .filter(Objects::nonNull)
                 .sorted(Comparator.comparingLong(PlayerCall::playerId))
                 .toList();
+        calls = oneNumberEach(data, calls);
         repository.replaceOpen(season, week, rates.id(), calls, now);
         return new Run(season, week, data.roster.size(), calls.size(), locked);
     }
@@ -210,7 +212,7 @@ public class InjuryCallJob {
                     new Call(Reason.LOW_USUAL, null, 0), call.reason().status(), 1, null);
         }
         return new PlayerCall(id, game.id(), player.teamId(), injury, part, last, call, null,
-                InjuryOdds.playsMultiplier(rates, status), nextMan(data, player, usual));
+                InjuryOdds.playsMultiplier(rates, status), nextMan(data, player, usual, onlyOnReserve(last, call)));
     }
 
     /**
@@ -221,8 +223,10 @@ public class InjuryCallJob {
      * <p>Sleeper moves a man down the chart, or off it, once he is ruled out: on 2026-12-24 Drake Maye was
      * New England's third quarterback, behind the one starting for him. So he is put back where he was,
      * above the first man without more usual points. Only one quarterback plays, so he goes back on top.
+     *
+     * @param onlyOnReserve then he is named without a number: see {@link #onlyOnReserve}
      */
-    private NextMan nextMan(Week data, RosterEntry starter, Usual starterUsual) {
+    private NextMan nextMan(Week data, RosterEntry starter, Usual starterUsual, boolean onlyOnReserve) {
         Integer his = data.order(starter);
         boolean ruledOut = !data.expectedToPlay(starter);
         if (his == null && !ruledOut) {
@@ -247,13 +251,48 @@ public class InjuryCallJob {
                 .map(chart::get)
                 .map(next -> {
                     Usual usual = data.usual.get(next.playerId());
-                    OptionalDouble multiplier = usual == null || usual.games() < MIN_GAMES
+                    OptionalDouble multiplier = onlyOnReserve || usual == null || usual.games() < MIN_GAMES
                             || !NEXT_MAN_NUMBERED.contains(position) ? OptionalDouble.empty()
                             : InjuryOdds.nextManMultiplier(rates, next.position(), usual.points(), starterUsual.points());
                     return new NextMan(next.playerId(), data.hurt(next),
                             multiplier.isPresent() ? multiplier.getAsDouble() : null);
                 })
                 .orElse(null);
+    }
+
+    /**
+     * On a reserve list, with no practice of his on this week's report. The fit was never tested behind such a
+     * man, so his backup gets no number (owner decision 2026-12-24, docs/perf/injury-odds.md, "Not tested: a
+     * starter who is only on injured reserve"). One hurt too lately to be on the report is not among them: he
+     * will be on it.
+     */
+    private static boolean onlyOnReserve(Practice last, Call call) {
+        return last == null && call.reason() == Reason.RESERVE;
+    }
+
+    /**
+     * A backup behind two hurt men gets one number, not one for each: on 2026-12-24 Tanner McKee was worth
+     * 11.8 behind Jalen Hurts and 10.0 behind Joe Milton. Every row that names him carries the multiplier of
+     * the man it was tested for (docs/perf/injury-odds.md, "One number behind two hurt men").
+     */
+    private static List<PlayerCall> oneNumberEach(Week data, List<PlayerCall> calls) {
+        Map<Long, PlayerCall> counted = new HashMap<>();
+        calls.stream().filter(call -> call.nextMan() != null).forEach(call ->
+                counted.merge(call.nextMan().playerId(), call, BinaryOperator.minBy(testedFirst(data))));
+        return calls.stream().map(call -> call.nextMan() == null ? call
+                : call.withNextMan(counted.get(call.nextMan().playerId()).nextMan())).toList();
+    }
+
+    /**
+     * First the man whose practice is on this week's report: the fit was made and tested on nobody else. Then
+     * one hurt too lately to be on it. A man who is only on reserve comes last, and has no number to give.
+     * Between two of a kind it is the one with more usual points.
+     */
+    private static Comparator<PlayerCall> testedFirst(Week data) {
+        return Comparator.comparingInt((PlayerCall call) -> call.last() != null ? 0
+                        : onlyOnReserve(call.last(), call.call()) ? 2 : 1)
+                .thenComparingDouble(call -> -data.usualPoints(call.playerId()))
+                .thenComparingLong(PlayerCall::playerId);
     }
 
     // ---- everything one week needs ---------------------------------------------------
