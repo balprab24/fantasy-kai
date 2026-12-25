@@ -268,6 +268,18 @@ class StartingQuarterbacksTests {
                 : Map.of(hurts, stoodIn, payton, stoodIn));
     }
 
+    /** Hurt, and with another team since. What he threw for Philadelphia does not make him one of its quarterbacks. */
+    @Test
+    void aRegularStarterWhoHasLeftDoesNotCount() {
+        mckeeHasStartedSinceHurtsWas("RES");
+        db.roster(2026, 16, hurts, hou, "ACT");
+        db.charted(mckee, THURSDAY, 1, null);
+
+        Quarterback starter = new Quarterback(mckee, "Tanner McKee");
+        assertThat(starting.forWeek(2026, 16)).containsOnly(Map.entry("PHI", new Starters(starter, null)));
+        assertThat(insteadOf()).containsOnly(Map.entry(payton, starter));
+    }
+
     /** The same games without an injury: he was benched, and the chart is right. */
     @Test
     void aBenchedStarterIsABackup() {
