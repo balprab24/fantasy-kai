@@ -78,3 +78,38 @@ any of it.
   better in 2 of the 3.
 - **ffopportunity's model was trained on 2006 to 2020**, so it had seen those plays when it priced them. The report shows
   the seasons after that on their own.
+
+## Settled after the rule was committed, before 2026 was read
+
+- **An input outside what the effects were fitted on counts as the nearest one that was**, so nobody is moved further than
+  the games behind the effect could show.
+- **A game he only played on special teams is 0% of the snaps**, not a game without a count.
+- **Everything that is in was taken out once more at the end**, one piece at a time, and had to pass again. All of it did.
+- **His EPA is a signal of its own, after his role.** Like the role, it needs one usual point and skips the next man up.
+- The test's code was run on 2025 first, only to see that it works. The effects were fitted on that season, so its numbers
+  say nothing.
+
+## What was chosen, on 2015 to 2025
+
+Every table is in [`week-signals/v2-choose-2025.md`](week-signals/v2-choose-2025.md). Over 23,453 players' games from 2018 to
+2025 the average miss goes from 5.4485 points to 5.3344, **2.09% smaller**, and it is smaller in all eight seasons:
+quarterbacks 0.66%, backs 2.30%, receivers 2.22%, tight ends 3.45%.
+
+| | Miss smaller by | Seasons smaller | |
+|---|---:|---:|---|
+| Line, cuts: QB, RB, WR, TE | 0.94%, 1.83%, 0.75%, 1.90% | 8 of 8 each | in |
+| Line, raises: QB | 0.26% | 6 of 8 | in |
+| Line, raises: RB, WR, TE | -1.31%, -0.36%, -0.54% | 0 of 8 each | **out** |
+| Snap share | 0.14% | 5 of 8 | in, but dropped for quarterbacks |
+| Its change | 0.15% | 6 of 8 | in, but dropped for quarterbacks |
+| Expected points | 0.53% | 8 of 8 | in |
+| Target share | -0.06% | 3 of 8 | **out**: it helps alone, and the others don't need it |
+| Air yards share | -0.01% | 2 of 8 | **out**, the same way |
+| His own EPA | 0.06% | 7 of 8 | in |
+| Opponent EPA | -0.07% | 2 of 8 | **out** |
+| Points the opponent allows | -0.12% | 0 of 8 | **out** |
+| Points the opponent allows his position | -0.02% | 4 of 8 | **out** |
+| First-read share, 2023 to 2025 | -0.04% | 0 of 3 | **out** |
+
+**His own EPA is in because the rule says so, and it is tiny**: about 0.003 points a game. Of 200 copies dealt to the wrong
+players, 3.5% passed the rule and none did as well as the real one.
