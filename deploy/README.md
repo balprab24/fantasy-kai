@@ -304,7 +304,8 @@ command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONT
 **`V16` and the website have to change together.** With it, the points on `/week` take in the line and the weather,
 and healthy backup quarterbacks come off the board. The page still says it doesn't look at either
 (`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), and its "Not ranked" line doesn't count those backups
-(`excluded.backups`). Merging to `main` deploys the website, so have that change ready for the same sitting.
+(`excluded.backups`). PR #137 changes that text, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge
+#137, then #130, which deploys the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
 **5. Build and swap the backend:**
 
