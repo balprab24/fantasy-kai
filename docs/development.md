@@ -215,10 +215,14 @@ and Phase 11 re-captures before it compares anything.
 - **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
   2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
-- **A starting quarterback who is healthy again isn't ranked until Sleeper moves him back up its chart.** The
-  board takes a healthy quarterback the chart doesn't have starting for a backup (`StartingQuarterbacks`), and
-  nobody has measured how late Sleeper is. `player_day` began about 2026-12-23. Once it holds a few weeks,
-  compare the man it had starting before kickoff with the one who threw the most.
+- **Nobody has measured how late Sleeper moves a healthy starter back up its chart.** Until it does, the board ranks
+  a team's regular quarterback beside the one listed first (`RegularQuarterbacks`). On nflverse's charts for the
+  week, 2015 to 2024, that man threw the most 60 times in 98. On its charts for the day, since 2025, never in 6.
+  `player_day` began about 2026-12-23. Once it holds a few weeks, compare the man it had first before kickoff with
+  the one who threw the most, and drop the rule if Sleeper is that prompt ([`perf/week-signals.md`](perf/week-signals.md)).
+- **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
+  team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
+  hurt are left out. After three missed games the first one names his stand-in.
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon

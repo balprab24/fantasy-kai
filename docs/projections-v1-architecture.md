@@ -587,7 +587,9 @@ sketch above and the code differ, this is the code:
     or he has fewer than three games.
   - `starter` is who Sleeper's depth chart has starting instead of him, on a healthy quarterback it doesn't. He
     has no place, `excluded.backups` counts him, and his own page still shows his line. A hurt quarterback is
-    decided by his injury status alone, because Sleeper moves a starter down its chart once he is ruled out.
+    decided by his injury status alone, because Sleeper moves a starter down its chart once he is ruled out. The
+    team's regular quarterback, healthy again before Sleeper has moved him back, is ranked beside the one it has
+    first, and his `starter` is null ([`perf/week-signals.md`](perf/week-signals.md)).
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)
