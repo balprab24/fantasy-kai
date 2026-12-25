@@ -308,6 +308,12 @@ rolling back the image works.
 counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
 pull once.
 
+**`V18` (what `streamers-v3` knows about a defense) does the same with one more source, `nflverse.play_by_play`,** and goes after
+`V17`. Its first pull reads three seasons of play-by-play, about 60 MB, and took 5.5 seconds. Upgraded on
+December 25, 2026 on a copy that a real `V17` pull had filled: every existing table and column came out identical. **Rolling the image
+back past `V18` was not tried.** Until that image's next pull, `/streamers` would have only games already played, because it reads just the
+`streamers-v2` rows, and `V18`'s first pull replaces the open ones.
+
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`

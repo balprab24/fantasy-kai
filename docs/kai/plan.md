@@ -65,8 +65,10 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 | V16 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
 | V17 | `kicker_game_stats`, `defense_game_stats` | player or team, game | only what `player_game_stats` lacks: missed kicks by distance and yards of made ones; fumble touchdowns, safeties and yards allowed |
 | V17 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats, and the line after each reason. Locks at kickoff |
-| V18 | `player_draft` | player | season, round, pick, team |
-| V18 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
+| V18 | `team_game_plays`, `defense_game_snaps` | team or player, game | an offense's dropbacks, pressures and clock between snaps; each defender's share of the snaps. This season and the two before |
+| V18 | `defense_week_projection` | season, week, provider, team | adds what the new reasons name: pressure, pace, weather, starters out |
+| V19 | `player_draft` | player | season, round, pick, team |
+| V19 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
 
 `player_game_stats` doesn't change.
 

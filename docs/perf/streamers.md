@@ -2,7 +2,8 @@
 
 Roadmap P9. Measured by `scripts/backtest.sh streamers-*`.
 
-Trying to improve the model, with the rule committed first: [`streamers-factors.md`](streamers-factors.md).
+**The application uses `streamers-v3`** since December 25, 2026: `streamers-v2` with four more things known about a defense's game.
+The rule, committed first, and what passed and missed: [`streamers-factors.md`](streamers-factors.md).
 
 ## The bar, committed before any model was built
 
@@ -135,7 +136,9 @@ level with recent points, and .09 predicts almost nothing.
 
 These are the numbers of the model that was graded, `streamers-v1`, mistakes included.
 
-## The model the application uses: `streamers-v2`
+## The model before this one: `streamers-v2`
+
+`streamers-v3` keeps its method, its settings and its fixes. A game that kicked off under it keeps the projection it made.
 
 **It has not been graded on a season it had not seen, and none is left before 2027.** It is the same method and the same
 two settings, with the mistakes above put right, fitted on 2015 to 2025 only. Nothing was chosen again. The report is
@@ -178,7 +181,7 @@ first kickoff.
 - **How:** the correlation of each with the points that followed, as in the table above.
 - **The decision:** if ours is higher, we keep the model. Level to three decimals or lower, we switch. There is no
   margin, and the 95% range is reported but does not decide.
-- **The model:** `streamers-v2`, as committed in `30aea67`. If a new fit replaces it before the season, its id goes here
+- **The model:** `streamers-v3`, as committed in `e1f4acf` (it was `streamers-v2`, `30aea67`, until later the same day). If a new fit replaces it before the season, its id goes here
   before the first kickoff. If one replaces it during the season, the test still grades the model in use at that
   kickoff, on the same games.
 - **If fewer than 90% of the team games are stored with a line,** both orders are worked out from nflverse's files and
@@ -189,7 +192,8 @@ first kickoff.
   order.
 - **Kickers** have no bar. The same comparison, with their own team's expected points, is reported next to it.
 
-**What to expect.** This is a closer race than the one against recent points, and one season can go either way by luck.
+**What to expect.** The table is the method before `streamers-v3`. With `streamers-v3`'s four factors, 2018 to 2025 together is
+.285, against .274 for the line fitted the same way. This is a closer race than the one against recent points, and one season can go either way by luck.
 Measured once on December 25, 2026, with no code kept, each season projected from the ones before it:
 
 | | Our order | The line alone | |

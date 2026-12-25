@@ -65,3 +65,92 @@ Rain, cold and altitude can change how many tries he gets, and also how many of 
 **What was known before kickoff, and what was only nearly known.** The weather is what was measured at the game, because
 nobody has kept the forecasts back to 2015. The line is the closing one. A live projection has a forecast and an earlier line, so
 it will do a little worse. A quarterback who is benched, and not hurt, is not counted as out.
+
+## Result: four of the five for defenses, none of the six for kickers
+
+Read on December 25, 2026. The full report, with every season, is [`factors-2025.md`](streamers/factors-2025.md). The average
+miss is in Sleeper's default points, and lower is better.
+
+| Defenses, 3,998 games | Average miss | Change | Seasons lower | | Random copies that do as well |
+|---|---:|---:|---:|---|---:|
+| Current model, `streamers-v2`'s method | 4.7299 | | | | |
+| The betting line alone | 4.7378 | +.0078 | 3 of 8 | | |
+| Backup quarterback | 4.7277 | −.0023 | 4 of 8 | **misses** | 1% |
+| Pressure allowed | 4.7281 | −.0018 | 5 of 8 | passes | 14.5% |
+| Pace | 4.7255 | −.0045 | 7 of 8 | passes | 30.5% |
+| Weather | 4.7244 | −.0056 | 6 of 8 | passes | 2.5% |
+| Its own starters out | 4.7218 | −.0081 | 7 of 8 | passes | 0% |
+| All five together | 4.7101 | −.0198 | 8 of 8 | | |
+| **The four that passed, together** | **4.7112** | **−.0187** | **7 of 8** | **passes** | 0% |
+
+| Kickers, 3,990 games | Average miss | Change | Seasons lower | | Random copies that do as well |
+|---|---:|---:|---:|---|---:|
+| Current model, wind still missing | 3.6114 | +.0010 | | | |
+| Current model | 3.6104 | | | | |
+| The betting line alone | 3.6277 | +.0172 | 0 of 8 | | |
+| Goes for it | 3.6096 | −.0008 | 4 of 8 | **misses** | 9% |
+| Drives that stall | 3.6121 | +.0017 | 2 of 8 | **misses** | 89.5% |
+| His accuracy | 3.6100 | −.0005 | 4 of 8 | **misses** | 17% |
+| Rain | 3.6088 | −.0016 | 4 of 8 | **misses** | 3.5% |
+| Cold | 3.6068 | −.0037 | 4 of 8 | **misses** | 0% |
+| Altitude | 3.6100 | −.0004 | 4 of 8 | **misses** | 11% |
+| All six together | 3.6054 | −.0051 | 5 of 8 | not judged | |
+
+"Random copies that do as well" was added after the first run was read. It decides nothing. The report also has the share that
+pass the rule.
+
+**So `streamers-v3` is the current model with four more things known about a defense's game.** The kicker half gets no new
+input. It is fitted again only because the wind is filled in: 168 of the 178 outdoor games without one have it now.
+
+## How much to believe
+
+- **It is a small gain.** The four together take 0.02 points off an average miss of 4.7, which is 0.4%. The correlation
+  with what was scored goes from .279 to .285, against .274 for the line alone.
+- **The rule proves little about one factor.** Dealt out at random, the defense factors still pass it 21% to 49% of the time.
+  The four together do better than all 200 random copies of themselves, so there is something in them.
+- **Pace could be luck.** Three random copies in ten did as well. Pace changes from season to season, and the copies keep that.
+- **Weather is mixed.** It lowers the average miss, but alone it raises the squared error a little (6.0051 to 6.0063) and
+  lowers the correlation (.279 to .278).
+- **Its own starters out is the strongest.** No random copy did as well. The 95% range on the change only just reaches zero.
+- **The backup quarterback missed by one season.** The line has already moved by kickoff when a starter is out.
+  That is the likely reason, and it was not tested.
+- **All six kicker factors together would have met the same test.** The rule judges each one alone, so none is added.
+- **2027 is the real test.** The model these are added to had been through all eight seasons already.
+  `streamers-v3` has not been graded on a season nobody had seen. The test is in
+  [`streamers.md`](streamers.md#the-test-for-2027-written-december-25-2026), and it now grades this model.
+
+What each is worth in default points, from the low end of the middle 90% of games to the high end:
+
+| | From | To | Points |
+|---|---:|---:|---:|
+| Opponent's dropbacks under pressure | 9.9% | 19.0% | +0.70 |
+| Its own starters out | 0 | 2 | −0.63 |
+| Wind | 0 | 16 mph | +0.51 |
+| Rain or snow | no | yes | +0.38 |
+| Seconds between its own offense's snaps | 28.7 | 33.0 | −0.34 |
+| Cold | 40° or warmer | 34° | +0.15 |
+| Seconds between the opponent's snaps | 28.7 | 33.0 | −0.09 |
+| Indoors, apart from having no wind, cold or rain | no | yes | −0.07 |
+
+These are what the model learned, not proof of a cause.
+
+## What was checked
+
+- **What is served is what was graded.** Pressure, pace and who counts as a starter are worked out by the application's own
+  classes, in the harness too. `streamers-refit-v3` writes the model only if all 17 inputs of all 5,790 games match.
+- **One mistake was found that way.** In the first run a man who averaged exactly half of the snaps came out just under half,
+  from adding fractions. That changed 24 team games since 2014. The numbers above are after the fix. The first run's were 4.7113
+  for the four together, and every factor passed or missed the same.
+- **Pressure and drives that stall** were counted a second time in Python for all of 2023, and matched.
+
+**2026 was not read for any of this.** Afterwards, the finished code was run once on a scratch copy of the database, to see that
+a real pull works. That pull reads 2026's files, as production's does. Nothing was graded on it or changed because of it.
+
+**Where the live number differs from the test's:**
+
+- The live forecast has a chance of rain, where the fit had rain or no rain. A 40% chance counts as 0.4 of a wet game.
+- More than about six days out there is no forecast, and a later week counts only starters on a reserve list. Outdoors with no
+  forecast, a defense's wind is the average over all games, 5.8 mph with domes at 0, where outdoor games average about 8. That is worth
+  under 0.1 points.
+- 2015's average number of starters out is higher than any later season's (1.06, against .5 to .9), and nobody has found out why. It
+  is only ever a season the model is fitted on.
