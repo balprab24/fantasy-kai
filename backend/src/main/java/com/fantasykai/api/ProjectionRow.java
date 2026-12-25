@@ -24,7 +24,7 @@ import java.util.List;
  * @param rank        1-based place in the week's whole ranked set under the member's ruleset, in
  *                    the board's order: before the position filter and the name search, so it does
  *                    not restart under either. Null for a line the board does not rank (Out, on a
- *                    reserve list, off the roster, a backup quarterback), on the player's own page
+ *                    reserve list, off the roster, or see {@code starter}), on the player's own page
  *                    too: his line is shown and he has no place. The unrounded total decides, so two
  *                    lines whose displayed points are equal can differ by a place (10.004 and 10.000
  *                    both read 10.0): a screen must not infer a tie from equal points
