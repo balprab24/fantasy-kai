@@ -1,6 +1,5 @@
 package com.fantasykai.ingest;
 
-import com.fantasykai.query.ScoringPosition;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,9 +15,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Each skill player's snap share, plays and EPA in each game, into {@code player_game_role} (V17). It reads the files
+ * Every player's snap share, plays and EPA in each game, into {@code player_game_role} (V17). It reads the files
  * {@link StatIngestor} and {@link SnapCountIngestor} read, and is apart from them so that a column renamed here cannot
- * cost anybody his stat line.
+ * cost anybody his stat line. Every position, because a cornerback can be a receiver by the time it is asked for.
  */
 @Component
 public class PlayerRoleIngestor implements Ingestor {
@@ -32,8 +31,15 @@ public class PlayerRoleIngestor implements Ingestor {
             .flatMap(List::stream).collect(Collectors.toUnmodifiableSet());
     static final Set<String> SNAP_COLUMNS = Set.of("pfr_player_id", "game_id", "offense_pct");
 
-    private static final String SEASONS_STORED =
-            "SELECT DISTINCT g.season FROM player_game_role r JOIN games g ON g.id = r.game_id";
+    /** Earlier seasons with a game whose snaps or plays are not stored. */
+    private static final String MISSING = """
+            SELECT DISTINCT g.season FROM games g
+              LEFT JOIN (SELECT game_id, count(snap_pct) AS snaps, sum(plays) AS plays
+                           FROM player_game_role GROUP BY game_id) r ON r.game_id = g.id
+             WHERE g.season < ? AND g.season_type = 'REG' AND g.home_score IS NOT NULL AND g.delisted_at IS NULL
+               AND (r.snaps > 0 AND r.plays > 0) IS NOT TRUE
+             ORDER BY g.season
+            """;
 
     private static final String UPSERT = """
             INSERT INTO player_game_role (player_id, game_id, snap_pct, plays, epa)
@@ -68,22 +74,12 @@ public class PlayerRoleIngestor implements Ingestor {
 
     @Override
     public IngestResult ingest(int season) {
-        return PastSeasons.ingest(jdbc, SOURCE, SEASONS_STORED, season, this::season);
+        return PastSeasons.ingest(jdbc, SOURCE, MISSING, season, this::season);
     }
 
     private IngestResult season(int season) {
-        Map<String, Long> byGsis = new HashMap<>();
-        Map<String, Long> byPfr = new HashMap<>();
-        jdbc.query("SELECT id, position, gsis_id, external_ids ->> 'pfr' AS pfr_id FROM players", rs -> {
-            if (ScoringPosition.ALL.contains(rs.getString("position"))) {
-                byGsis.put(rs.getString("gsis_id"), rs.getLong("id"));
-                byPfr.put(rs.getString("pfr_id"), rs.getLong("id"));
-            }
-        });
-        // A row with no id names nobody.
-        byGsis.remove(null);
-        byPfr.remove(null);
-
+        Map<String, Long> byGsis = Lookups.players(jdbc);
+        Map<String, Long> byPfr = Lookups.playersByPfr(jdbc);
         Map<PlayerGame, Role> roles = new HashMap<>();
         client.read("stats_player", "stats_player_week_%d.csv".formatted(season), STAT_COLUMNS, row -> {
             Role role = role(roles, byGsis.get(CsvValues.text(row, "player_id")), row);
@@ -114,7 +110,7 @@ public class PlayerRoleIngestor implements Ingestor {
         return IngestResult.of(SOURCE, roles.size(), rows.size());
     }
 
-    /** Null for a row that is not a skill player's. */
+    /** Null for a row that names nobody we have. */
     private static Role role(Map<PlayerGame, Role> roles, Long player, CSVRecord row) {
         return player == null ? null
                 : roles.computeIfAbsent(new PlayerGame(player, CsvValues.text(row, "game_id")), his -> new Role());

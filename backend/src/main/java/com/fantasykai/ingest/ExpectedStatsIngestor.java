@@ -41,8 +41,13 @@ public class ExpectedStatsIngestor implements Ingestor {
             Map.entry(StatKey.REC_YD, "rec_yards_gained_exp"), Map.entry(StatKey.REC_TD, "rec_touchdown_exp"),
             Map.entry(StatKey.REC_2PT, "rec_two_point_conv_exp"))));
 
-    private static final String SEASONS_STORED =
-            "SELECT DISTINCT g.season FROM player_game_expected_stats e JOIN games g ON g.id = e.game_id";
+    /** Earlier seasons with a game that has nothing stored. */
+    private static final String MISSING = """
+            SELECT DISTINCT g.season FROM games g
+             WHERE g.season < ? AND g.season_type = 'REG' AND g.home_score IS NOT NULL AND g.delisted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM player_game_expected_stats e WHERE e.game_id = g.id)
+             ORDER BY g.season
+            """;
 
     /** Built from {@link StatKey}'s names, which are the columns', and nothing else. */
     private static final String UPSERT = "INSERT INTO player_game_expected_stats (player_id, game_id, "
@@ -73,7 +78,7 @@ public class ExpectedStatsIngestor implements Ingestor {
 
     @Override
     public IngestResult ingest(int season) {
-        return PastSeasons.ingest(jdbc, SOURCE, SEASONS_STORED, season, this::season);
+        return PastSeasons.ingest(jdbc, SOURCE, MISSING, season, this::season);
     }
 
     private IngestResult season(int season) {

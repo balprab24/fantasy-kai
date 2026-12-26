@@ -251,15 +251,16 @@ class IngestionTests {
 
     /**
      * V17, from the same real rows. Chase was thrown at 17 times. Sample blocked: a share of the snaps and no plays.
-     * Walker played on special teams only, which is a share of 0 and not an unknown one. The other three have no role.
+     * Walker played on special teams only, which is a share of 0 and not an unknown one. Karras is a center.
      */
     @Test
-    void storesTheSnapsPlaysAndEpaOfEverySkillPlayerInEitherFile() {
+    void storesTheSnapsPlaysAndEpaOfEveryPlayerInEitherFile() {
         assertThat(jdbc.queryForList("""
                 SELECT p.full_name || ' ' || r.snap_pct || ' ' || r.plays || ' ' || r.epa
                   FROM player_game_role r JOIN players p ON p.id = r.player_id ORDER BY p.full_name
                 """, String.class))
-                .containsExactly("Devontez Walker 0.00 0 0", "Drew Sample 56.00 0 0", "Ja'Marr Chase 94.00 17 20.3861960099894");
+                .containsExactly("Aidan Hutchinson 0.00 0 0", "Austin Seibert 0.00 0 0", "Devontez Walker 0.00 0 0",
+                        "Drew Sample 56.00 0 0", "Ja'Marr Chase 94.00 17 20.3861960099894", "Ted Karras 100.00 0 0");
     }
 
     /** An average receiver makes 10.26 catches, 171.2 yards and 1.37 touchdowns of what Chase had that night. */

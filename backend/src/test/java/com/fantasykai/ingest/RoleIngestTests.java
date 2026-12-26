@@ -23,6 +23,7 @@ import org.apache.commons.csv.CSVRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** V17's two sources: which seasons they read, and what stops them. {@link IngestionTests} has the real rows. */
@@ -58,18 +59,21 @@ class RoleIngestTests {
 
     private final PlayerRoleIngestor roles = new PlayerRoleIngestor(client, db.jdbc, db.transaction);
     private final ExpectedStatsIngestor expected = new ExpectedStatsIngestor(client, db.jdbc, db.transaction, PROPS);
+    private int phi;
+    private int hou;
     private long smith;
+    private long elliott;
 
     @BeforeEach
     void seed() {
         db.reset();
-        int phi = db.team("PHI");
-        int hou = db.team("HOU");
+        phi = db.team("PHI");
+        hou = db.team("HOU");
         smith = db.player("00-01", "DeVonta Smith", "WR", phi);
-        db.player("00-02", "Jake Elliott", "K", phi);
+        elliott = db.player("00-02", "Jake Elliott", "K", phi);
         db.jdbc.update("UPDATE players SET external_ids = jsonb_build_object('pfr', 'pfr-' || gsis_id)");
         for (int season = 2024; season <= 2026; season++) {
-            db.jdbc.update("UPDATE games SET nflverse_game_id = 'game-' || season WHERE id = ?",
+            db.jdbc.update("UPDATE games SET nflverse_game_id = 'game-' || season, home_score = 20 WHERE id = ?",
                     db.game(season, 1, phi, hou, Instant.parse(season + "-09-10T17:00:00Z")));
             plays(season, "game-" + season + ",00-01,0,0,1,7,,0.25,-1.5\n");
             snaps(season, "game-" + season + ",pfr-00-01,0.8" + (season - 2020) + "\n");
@@ -89,25 +93,74 @@ class RoleIngestTests {
         chances(2026, "game-2026,00-01,60");
         roles.ingest(2026);
         expected.ingest(2026);
-        assertThat(asked).containsExactly(NFLVERSE + "/stats_player/stats_player_week_2026.csv",
+        assertThat(asked).as("an earlier season is read once").containsExactly(NFLVERSE + "/stats_player/stats_player_week_2026.csv",
                 NFLVERSE + "/snap_counts/snap_counts_2026.csv", FFOPPORTUNITY + "/v1.0.0-data/ep_weekly_2026.csv");
         assertThat(role()).last().as("corrected, not doubled").isEqualTo("2026 90.00 8 -1.25");
         assertThat(yards()).containsExactly("2024 4", "2025 5", "2026 60");
     }
 
-    /** It is asked for again every day, and the season being played is read all the same. */
-    @Test
-    void aPastSeasonWithNoFileDoesNotStopThisOne() {
-        served.remove(NFLVERSE + "/snap_counts/snap_counts_2025.csv");
-        served.remove(FFOPPORTUNITY + "/v1.0.0-data/ep_weekly_2025.csv");
+    /** No file, or one that cannot be read: every other season is stored, the run says which one failed, and it is read again. */
+    @ParameterizedTest
+    @CsvSource({"2024, false", "2025, false", "2024, true", "2025, true"})
+    void aPastSeasonThatFailsCostsTheOthersNothing(int bad, boolean broken) {
+        String snapFile = NFLVERSE + "/snap_counts/snap_counts_" + bad + ".csv";
+        String chanceFile = FFOPPORTUNITY + "/v1.0.0-data/ep_weekly_" + bad + ".csv";
+        String snaps = broken ? served.put(snapFile, "not a snap file\n") : served.remove(snapFile);
+        String chances = broken ? served.put(chanceFile, "not that either\n") : served.remove(chanceFile);
+
+        for (Ingestor one : List.of(roles, expected)) {
+            assertThatThrownBy(() -> one.ingest(2026)).as("a season that is over has a file, so this is not SKIPPED")
+                    .isExactlyInstanceOf(IngestException.class).hasMessageContaining("could not read {" + bad + "=");
+        }
+        String other = bad == 2024 ? "2025" : "2024";
+        assertThat(role()).extracting(row -> row.substring(0, 4)).containsExactly(other, "2026");
+        assertThat(yards()).extracting(row -> row.substring(0, 4)).containsExactly(other, "2026");
+
+        served.put(snapFile, snaps);
+        served.put(chanceFile, chances);
         roles.ingest(2026);
         expected.ingest(2026);
-        assertThat(role()).extracting(row -> row.substring(0, 4)).containsExactly("2024", "2026");
-        assertThat(yards()).extracting(row -> row.substring(0, 4)).containsExactly("2024", "2026");
+        assertThat(role()).hasSize(3);
+        assertThat(yards()).hasSize(3);
+    }
 
-        snaps(2025, "game-2025,pfr-00-01,0.5\n");
+    /** The source was down when the season ended, or one of its two files was. The rest being there does not hide it. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aSeasonWithAGameMissingIsReadAgainUntilItIsThere(boolean snapsFirst) {
         roles.ingest(2026);
-        assertThat(role()).contains("2025 50.00 8 -1.25");
+        expected.ingest(2026);
+        db.jdbc.update("UPDATE games SET nflverse_game_id = 'last-2025', home_score = 24 WHERE id = ?",
+                db.game(2025, 18, phi, hou, Instant.parse("2026-01-04T18:00:00Z")));
+        // None of these three is a hole: one nobody played, one taken off the schedule, and a playoff game.
+        db.game(2025, 17, phi, hou, Instant.parse("2025-12-28T18:00:00Z"));
+        db.jdbc.update("UPDATE games SET home_score = 3, delisted_at = now() WHERE id = ?",
+                db.game(2025, 16, phi, hou, Instant.parse("2025-12-21T18:00:00Z")));
+        db.jdbc.update("UPDATE games SET home_score = 31 WHERE id = ?",
+                db.game(2025, 19, "WC", phi, hou, Instant.parse("2026-01-11T18:00:00Z")));
+
+        String snaps = "game-2025,pfr-00-01,0.85\nlast-2025,pfr-00-01,0.5\n";
+        String plays = "game-2025,00-01,0,0,1,7,,0.25,-1.5\nlast-2025,00-01,0,0,0,4,,,2\n";
+        if (snapsFirst) {
+            snaps(2025, snaps);
+        } else {
+            plays(2025, plays);
+        }
+        roles.ingest(2026);
+        assertThat(db.jdbc.queryForObject("SELECT count(*) FROM player_game_role", Integer.class)).as("half of it").isEqualTo(4);
+
+        snaps(2025, snaps);
+        plays(2025, plays);
+        chances(2025, "game-2025,00-01,5", "last-2025,00-01,55");
+        roles.ingest(2026);
+        expected.ingest(2026);
+        assertThat(role()).contains("2025 50.00 4 2").hasSize(4);
+        assertThat(yards()).contains("2025 55").hasSize(4);
+
+        asked.clear();
+        roles.ingest(2026);
+        expected.ingest(2026);
+        assertThat(asked).hasSize(3).allMatch(address -> address.contains("2026"));
     }
 
     /** Before week 1 the season has no file yet, which is not a failure. The seasons before it are in by then. */
@@ -118,9 +171,14 @@ class RoleIngestTests {
         assertThatThrownBy(() -> expected.ingest(2026)).isInstanceOf(AssetNotPublishedException.class);
         assertThat(role()).hasSize(2);
         assertThat(yards()).hasSize(2);
+
+        db.jdbc.update("DELETE FROM player_game_role");
+        served.keySet().removeIf(address -> address.contains("2025"));
+        assertThatThrownBy(() -> roles.ingest(2026)).as("nothing yet does not hide a failure")
+                .isExactlyInstanceOf(IngestException.class).hasMessageContainingAll("2025=", "2026=");
     }
 
-    /** One with no snap row has an unknown share, one with no stat row had no plays, and a kicker has no role. */
+    /** One with no snap row has an unknown share, and one with no stat row had no plays. Whatever their position. */
     @Test
     void whatOneFileDoesNotHaveIsUnknownInSnapsAndNothingInPlays() {
         long brown = db.player("00-03", "A.J. Brown", "WR", null);
@@ -134,7 +192,7 @@ class RoleIngestTests {
         assertThat(db.jdbc.queryForList("SELECT player_id || ' ' || COALESCE(snap_pct::text, 'unknown') || ' ' || plays"
                 + " || ' ' || epa FROM player_game_role r JOIN games g ON g.id = r.game_id WHERE g.season = 2026"
                 + " ORDER BY player_id", String.class))
-                .containsExactly(smith + " unknown 10 0.75", brown + " 31.00 0 0");
+                .containsExactly(smith + " unknown 10 0.75", elliott + " 0.00 1 1", brown + " 31.00 0 0");
     }
 
     /** As a 0 it would say he had no chances. "NA" for the player is a play nobody is credited with. */

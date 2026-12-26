@@ -3,7 +3,7 @@
 -- Two tables of what they are made from, game by game, and their columns on player_week_signal. Nothing here is a
 -- point value. Both tables are read by player, which their key starts with, and have no other index.
 
--- From nflverse's stat and snap files: every quarterback, running back, receiver and tight end who is in either.
+-- From nflverse's stat and snap files: everybody who is in either, at every position, as in player_game_stats.
 CREATE TABLE player_game_role (
     player_id BIGINT           NOT NULL,
     game_id   BIGINT           NOT NULL,

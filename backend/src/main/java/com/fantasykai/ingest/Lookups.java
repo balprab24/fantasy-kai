@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** The id lookups the ingestors share: gsis id to player, abbreviation to team, nflverse's game id to game. */
+/** The id lookups the ingestors share: gsis or pfr id to player, abbreviation to team, nflverse's game id to game. */
 final class Lookups {
 
     private Lookups() {}
@@ -16,6 +16,16 @@ final class Lookups {
                 rs -> {
                     players.put(rs.getString(1), rs.getLong(2));
                 });
+        return players;
+    }
+
+    /** The snap counts name players by Pro Football Reference's id. */
+    static Map<String, Long> playersByPfr(JdbcTemplate jdbc) {
+        Map<String, Long> players = new HashMap<>();
+        // JdbcTemplate reads the ? of jsonb's own "has this key" as a parameter.
+        jdbc.query("SELECT external_ids ->> 'pfr', id FROM players WHERE external_ids ->> 'pfr' IS NOT NULL", rs -> {
+            players.put(rs.getString(1), rs.getLong(2));
+        });
         return players;
     }
 
