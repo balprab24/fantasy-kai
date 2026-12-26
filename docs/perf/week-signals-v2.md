@@ -165,8 +165,11 @@ players, 3.5% passed the rule and none did as well as the real one.
 - **Quarterbacks and backs gain little** (0.42% and 0.65%). Receivers and tight ends carry it.
 
 So the [bar for 2027](week-signals-limits.md#the-bar-for-2027-written-december-25-2026), the first season nobody has looked at,
-is all three: RMSE, how often two close players are in the right order, and the average miss. The numbers for 2018 to 2025 are in
-[`week-signals/v2-worth-2018-2025.md`](week-signals/v2-worth-2018-2025.md), made after 2026 was read, from no 2026 file.
+is all three: RMSE, how often two close players are in the right order, and the average miss. By each of them, the numbers
+have to beat his usual points and the line alone, and themselves with his role and EPA off.
+
+The numbers above for 2018 to 2025 are in [`week-signals/v2-worth-2018-2025.md`](week-signals/v2-worth-2018-2025.md), made
+after 2026 was read, from no 2026 file.
 
 ## What the site does with it
 

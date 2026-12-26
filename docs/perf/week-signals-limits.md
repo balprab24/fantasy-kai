@@ -78,6 +78,7 @@ What his role gets wrong, from the games where it alone goes past that best limi
 - **The big raises for top players are wrong.** In 192 games it adds more than 1.5 points to a player with 15 or more. The
   numbers were 0.24 too high without it and are 2.27 too high with it, and luck gives 0.55. Stopping at 1.5 points leaves 1.66,
   so a limit isn't the cure. Below 15 usual points such a raise is right: 1.68 too low without it, and 0.23 too high with it.
+  Switching them off for top players is [to be tested in summer 2027](../north-star.md#to-test-in-summer-2027).
 - **What counts as typical looks wrong near the top, and nothing here shows that it matters.** It is a straight line on usual
   points, and real snap shares level off. Backs with 25 or more usual points played 82% of the snaps, and the line calls 95%
   typical. For receivers with 20 to 25 it is 90% against 101%, which nobody can play. But at 20 to 25 usual points the big
@@ -85,6 +86,12 @@ What his role gets wrong, from the games where it alone goes past that best limi
   share that levels off would make the raises for top players bigger, which are too big already.
 
 ## The bar for 2027, written December 25, 2026
+
+**It has two parts, and both have to pass.** The numbers have to beat his usual points and the line alone, and they have to
+beat themselves with his role and EPA off. The first was committed before any limit was measured, and is word for word what
+it was. The owner added the second later that day.
+
+### The first part: against his usual points and the line alone
 
 2026 has been read for `week-signals-v2`, so 2027 is the first season left that nobody has looked at.
 
@@ -120,14 +127,24 @@ a position's numbers lower by the same share leaves every pair in the order it w
 - The files are downloaded once, on one day after week 18's last game, and the report names the day and every file's sha256.
   That reading is the one that counts.
 
-**It can't say whether his role helps.** With his role and his EPA off, the same file would have passed this bar in all eight
-seasons from 2018 to 2025. So the same three are also taken against that file with the two off, and reported beside it. On
-those seasons, having them was better by all three in all eight: the RMSE 0.6% to 1.7% smaller, 0.6 to 2.9 more of a hundred
-close pairs in the right order, and the average miss 0.7% to 1.7% smaller. Whether that has to pass as well is the owner's
-call, until the first kickoff.
+### The second part: against itself, with his role and EPA off
 
-**What to expect.** `week-signals-v2` would have passed the bar in all eight seasons, each with effects fitted on the ones
-before it: the RMSE 0.8% to 1.9% smaller, 1.4 to 3.7 more of a hundred close pairs in the right order, and the average miss
-1.4% to 2.5% smaller. Which pieces are in it was chosen on those same seasons, so 2027 can come out lower.
+**On 2027, the same numbers also have to beat the same file with its `ROLE` and `EPA` signals off, in all three.** The other
+signals stay as they are, and nothing is fitted again. Everything else is as in the first part: the same games, the same
+close pairs, the same reading, and no margin. A miss in either part is a miss.
 
-No command reads 2027 yet. `signals-v2-limits` works out the same three for the seasons there are.
+That is because with his role and his EPA off, the same file would have passed the first part in all eight seasons from 2018
+to 2025. So the first part can't say whether they help. This one tests the two together, so it can't say which of them did.
+
+### What to expect
+
+`week-signals-v2` would have passed both parts in all eight seasons, each with effects fitted on the ones before it:
+
+| | RMSE smaller by | More of a hundred close pairs in order | Average miss smaller by |
+|---|---:|---:|---:|
+| The first part | 0.8% to 1.9% | 1.4 to 3.7 | 1.4% to 2.5% |
+| The second part | 0.6% to 1.7% | 0.6 to 2.9 | 0.7% to 1.7% |
+
+Which pieces are in it was chosen on those same seasons, so 2027 can come out lower.
+
+No command reads 2027 yet. `signals-v2-limits` works out both parts for the seasons there are.
