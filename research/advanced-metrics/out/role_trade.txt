@@ -1,0 +1,6 @@
+trade     Snap share and its last two games    +0.46% (-0.08 to +1.02) 5 of 7, 2025 +1.00%
+trade     Target share                         +0.43% (-0.10 to +0.94) 6 of 7, 2025 +0.51%
+trade     Air yards share                      -0.09% (-0.33 to +0.12) 2 of 7, 2025 +0.00%
+trade     Carry share                          +0.10% (-0.44 to +0.67) 4 of 7, 2025 +0.02%
+trade     Expected points                      -0.23% (-0.71 to +0.25) 1 of 7, 2025 +0.83%
+trade     Role, all together                   +0.22% (-0.75 to +1.21) 4 of 7, 2025 +0.97%

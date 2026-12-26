@@ -1,0 +1,28 @@
+##### 2026, weeks 1 to 15, fitted on 2015-2024
+
+1. START THIS WEEK. 2528 player games. Typical miss 6.911 -> 6.874: +0.53% (+0.30 to +0.78)
+   two within 2 usual points, right order 57.9% -> 58.3%: +0.40 points (-0.20 to +0.97) of 18765 pairs
+   by position: QB +0.52% (-0.15 to +1.18) | RB +0.79% (-0.10 to +1.86) | WR +0.51% (+0.16 to +0.83) | TE -0.15% (-0.89 to +0.46)
+   teammates alone: +0.25% (+0.06 to +0.46) | age and pick on the rest: +0.05% (-0.10 to +0.22) | role and EPA over the line: +0.81% (+0.17 to +1.57)
+   average miss: 5.416 -> 5.376; average of number less points: -0.03 -> +0.00
+   MARK 1: PASS
+
+2. PICK UP. 2581 free player weeks (under half of Sleeper leagues before that week's games), weeks 2-12
+   typical miss, role over points: +2.68% (+0.77 to +4.43) | teammates, age and pick over role: +1.11% (+0.37 to +1.79) | teammates alone: +0.35% (-0.15 to +0.83) | age and pick on that: +0.76% (+0.19 to +1.29)
+   top five a week, points a week over the next three: last_points 4.88 | crowd 5.53 | usual_points 5.16 | m_points 5.91 | m_role 6.22 | m_set 6.25
+   the set less last week's points: +1.37 a week (+0.07 to +2.72) | less the crowd: +0.72 a week (-0.39 to +1.88) | less usual: +1.09 a week (+0.10 to +2.22) | less role alone: +0.03 a week (-0.32 to +0.33)
+   MARK 2a (role): PASS  MARK 2b (teammates, age, pick): PASS
+
+3. TRADE. 762 player weeks, 142 players. Rest of season, role over points so far and last season's: +2.30% (-0.33 to +4.84) | touchdown luck on that: -0.92% (-2.22 to +0.39)
+   two within 1.5 points a game so far, right order 57.2% -> 57.5%: +0.28 points (-2.19 to +3.22)
+   buy low, WR: +2.54 a game (+1.31 to +3.87), 55 players
+   buy low, TE: -0.17 a game (-2.44 to +2.05), 19 players
+   buy low, RB: +0.36 a game (-2.13 to +2.76), 38 players
+   buy low, QB: +2.46 a game (-0.12 to +4.98), 30 players
+   buy low, WR on 80%+ of teams: +1.67 a game (+0.13 to +3.23), 37 players
+   buy low, RB on 80%+ of teams: -0.70 a game (-3.38 to +1.89), 34 players
+   MARK 3a (role): MISS  MARK 3b (touchdown luck): MISS  MARK 3c (buy low, receivers): PASS
+
+4. RISK. 1218 player games, 23.6% under 5. Brier, role over usual points and the line: +1.51% (-0.27 to +3.49) | teammates and first downs on that: +0.57% (-0.27 to +1.56)
+   said / happened by fifth: 10/11  16/17  22/22  29/30  42/39 | of two within a point of usual, the riskier one busted 57.8% -> 60.3%: +2.51 points (-0.91 to +5.63)
+   MARK 4a (role): MISS  MARK 4b (the rest): MISS

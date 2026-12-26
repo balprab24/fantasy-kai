@@ -1,0 +1,7 @@
+risk      Betting line                         +0.22% (+0.08 to +0.36) 5 of 7, 2025 +0.83%
+risk      Snap share and its last two games    +0.77% (+0.55 to +1.00) 7 of 7, 2025 +0.90%
+risk      Target share                         +0.27% (+0.14 to +0.40) 6 of 7, 2025 +0.39%
+risk      Air yards share                      +0.01% (-0.05 to +0.07) 5 of 7, 2025 +0.12%
+risk      Carry share                          +0.05% (-0.01 to +0.10) 4 of 7, 2025 +0.11%
+risk      Expected points                      +0.35% (+0.24 to +0.45) 5 of 7, 2025 +0.71%
+risk      Role, all together                   +0.86% (+0.61 to +1.13) 7 of 7, 2025 +1.07%

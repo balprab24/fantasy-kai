@@ -1,0 +1,7 @@
+metric,gain,lo,hi,won,g2025,passed
+Snap share and its last two games,0.4567,-0.0813,1.0196,5/7,1.0006,True
+Target share,0.4347,-0.1006,0.9376,6/7,0.5085,True
+Air yards share,-0.0905,-0.3289,0.1160,2/7,0.0038,False
+Carry share,0.1027,-0.4441,0.6740,4/7,0.0229,True
+Expected points,-0.2326,-0.7062,0.2452,1/7,0.8319,False
+"Role, all together",0.2185,-0.7468,1.2142,4/7,0.9659,True

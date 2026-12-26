@@ -1,0 +1,8 @@
+metric,gain,lo,hi,won,g2025,passed
+Betting line,0.2245,0.0847,0.3620,5/7,0.8318,True
+Snap share and its last two games,0.7747,0.5495,0.9983,7/7,0.8978,True
+Target share,0.2658,0.1409,0.3999,6/7,0.3861,True
+Air yards share,0.0149,-0.0479,0.0707,5/7,0.1247,False
+Carry share,0.0488,-0.0089,0.1016,4/7,0.1137,True
+Expected points,0.3476,0.2426,0.4535,5/7,0.7115,True
+"Role, all together",0.8644,0.6137,1.1320,7/7,1.0738,True
