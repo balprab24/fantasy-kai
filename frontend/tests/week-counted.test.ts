@@ -22,7 +22,8 @@ const before = captured("projection-board");
 const counted = captured("projection-board-week-counted");
 
 const HALF_PPR = 2;
-const [gibbs, burrow] = counted.page.content;
+const [burrow, gibbs] = counted.page.content;
+const rowsOf = (html: string): string[] => html.match(/<li data-player-row[^]*?<\/li>/g) ?? [];
 
 /** The same board on a day Sleeper has him Out and his team's injury report isn't in yet. */
 function outOnSleeper({ playerId }: { playerId: number }): ProjectionBoard {
@@ -44,22 +45,38 @@ describe("/week", () => {
   it("says what the week changes, and whose miss its figures are, once the week counts", () => {
     const page = text(open(WeekWorkspace, counted));
     assert.match(page, /Typical miss about 5\.5 pts \(PPR\) on usual points, availability checked/);
-    assert.match(page, /the week counts too: what the betting line expects his team to score, the weather,/);
+    assert.match(page, /the week counts too: what the betting line expects his team to score, the weather, .* how he.s being used, and how well he.s playing\./);
+    assert.match(page, /How he.s being used is his share of the snaps, whether it changed in his last two games,/);
     assert.match(page, /How far off his usual points have been About 5\.5 points \(PPR\) if he plays\./);
     assert.match(page, /It doesn.t look at how the opponent defends his position/);
-    assert.match(page, /Not ranked: 97 out or inactive · 40 quarterbacks not expected to start · /);
+    assert.match(page, /Not ranked: 111 out or inactive · 43 quarterbacks not expected to start · /);
     assert.match(page, /our backtest followed played\. A Doubtful quarterback isn.t ranked\. The healthy one behind him is\./);
     assert.match(page, /“Out on Sleeper” can be last week.s news, so he stays ranked until his team.s injury report is in\./);
     assert.doesNotMatch(page, /doesn.t look at matchups, betting lines, weather/);
   });
 
+  it("says under each beam what moved him, and says it out loud", () => {
+    const [first, second] = rowsOf(open(WeekWorkspace, counted));
+    assert.match(text(first), /23\.0 Betting line \+2\.5, how he’s being used \+0\.2 \(chances high for his points\)$/);
+    assert.match(text(second), /21\.5 How he’s being used −5\.8 \(chances low for his points\), how well he’s playing \+0\.1$/);
+    assert.match(second, /aria-label="[^"]*kicks off Mon 8:15 PM ET, How he’s being used −5\.8 [^"]*"/);
+  });
+
+  it("says when nothing did, but not of a game that has started, nor before the week counts", () => {
+    const quiet = (locked: boolean) => ({
+      ...counted, page: { ...counted.page, content: [{ ...gibbs, locked, reasons: [], usual: gibbs.points, other: 0 }] },
+    });
+    assert.match(text(rowsOf(open(WeekWorkspace, quiet(false)))[0]), /21\.5 Nothing new$/);
+    assert.match(text(rowsOf(open(WeekWorkspace, quiet(true)))[0]), /21\.5$/);
+    for (const row of rowsOf(open(WeekWorkspace, before))) assert.doesNotMatch(text(row), /Nothing new|Betting line/);
+  });
+
   it("marks a quarterback only Sleeper has Out, and nobody else", () => {
     // Each row alone: the note under them says "Out on Sleeper" too.
-    const marked = (board: ProjectionBoard) =>
-      (open(WeekWorkspace, board).match(/<li data-player-row[^]*?<\/li>/g) ?? []).filter((row) => row.includes("Sleeper"));
+    const marked = (board: ProjectionBoard) => rowsOf(open(WeekWorkspace, board)).filter((row) => row.includes("Sleeper"));
     const rows = marked(outOnSleeper(burrow));
     assert.equal(rows.length, 1);
-    assert.match(rows[0], new RegExp(`aria-label="[^"]*${burrow.name}[^"]*, Out on Sleeper, not official yet"`));
+    assert.match(rows[0], new RegExp(`aria-label="[^"]*${burrow.name}[^"]*, Out on Sleeper, not official yet, Betting line `));
     assert.match(rows[0], /title="Out on Sleeper: not official yet"[^>]*>Out on Sleeper</);
     assert.deepEqual(marked(counted), []);
   });

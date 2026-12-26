@@ -16,7 +16,7 @@ import { boardNotice, excludedLine } from "@/lib/projections";
 import { useInjuryWeek, useRankingsBoard, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
 import { useSettled } from "@/lib/useSettled";
-import { sortWeek } from "@/lib/weekChanges";
+import { COUNTED, COUNTED_FIRST, sortWeek } from "@/lib/weekChanges";
 import { rememberProfile } from "@/lib/weekProfile";
 import { BoardControls } from "./BoardControls";
 import { BoardSkeleton } from "./BoardRow";
@@ -29,8 +29,7 @@ const FIND_DEBOUNCE_MS = 300;
 
 /**
  * Rankings: what `/rankings` shows, and where a member lands. It opens on this week -- what each
- * player usually scores, and what the betting line, the weather and injuries did to it -- and the same
- * page holds every season since 2020 (`BoardState.board`), on the same rows.
+ * player usually scores, and what each thing we count did to it -- and the same page holds every season since 2020 (`BoardState.board`), on the same rows.
  *
  * Every filter lives in the URL and is read back from it on each render --
  * never copied into state, which would be a second source of truth. That is
@@ -322,10 +321,10 @@ export function RankingsWorkspace() {
           {counted ? (
             <>
               <span className="max-md:hidden">What each player usually scores</span>
-              <span className="md:hidden">Usual points</span>, then the betting line, the weather and injuries, added up.{" "}
+              <span className="md:hidden">Usual points</span>, then {COUNTED}, added up.{" "}
             </>
           ) : week && week.rows.length > 0 ? (
-            "The betting line, the weather and injuries aren’t counted yet. "
+            `${COUNTED_FIRST} aren’t counted yet. `
           ) : null}
           {profile && `${profileSentence(profile)} `}
           {scoring}
@@ -383,7 +382,7 @@ export function RankingsWorkspace() {
 export function RankingsWorkspaceFallback() {
   return (
     <div className="page-width" aria-busy>
-      <PageHead title="Adding up this week.">Usual points, then the betting line, the weather and injuries.</PageHead>
+      <PageHead title="Adding up this week.">Usual points, then {COUNTED}.</PageHead>
       <Skeleton className="mt-5 h-[154px] md:mt-[30px] md:h-11" />
       <div className="mt-[18px] lg:mt-5">
         <BoardSkeleton />

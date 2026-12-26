@@ -10,7 +10,7 @@ import {
 } from "@/lib/injuries";
 import { QUESTIONABLE_COST } from "@/lib/injuryRates";
 import type { InjuredPlayer, ProjectionRow } from "@/lib/types";
-import { usualOf } from "@/lib/weekChanges";
+import { movedBy, nothingNew, usualOf } from "@/lib/weekChanges";
 
 const LABEL = "text-[14.5px] leading-6 text-mute";
 const ASIDE = "text-[14.5px] leading-5 text-soft";
@@ -149,6 +149,7 @@ function IfHePlays({ player: p, week }: { player: InjuredPlayer; week: HisWeek }
         <b className="type-big text-[28px]">{now}</b>
         <span className="text-[14.5px] text-soft">{now === usual ? "his usual" : `usually ${usual}`}</span>
       </p>
+      {!nothingNew(week) && <p className={`mt-[7px] ${ASIDE}`}>{movedBy(week)}</p>}
       {costs && (
         <p className={`mt-[7px] ${ASIDE}`}>Questionable players who play score about {QUESTIONABLE_COST}% less. His number doesn’t count that.</p>
       )}

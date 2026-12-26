@@ -52,7 +52,11 @@ export function WillHePlay({ hurt, row, listed, out }: {
           )}
           {row?.outOnSleeper && (
             <p className={`mb-3 ${LINE}`}>
-              <b className="font-[560] text-text">Sleeper has him Out.</b> It isn’t official yet, and it can be last week’s news.
+              <b className="font-[560] text-text">Sleeper has him Out.</b>{" "}
+              {/* His team's report for this week is in and doesn't have him out: Sleeper is ahead of it, not behind. */}
+              {row.rank === null && !row.starter
+                ? "It isn’t official yet, but we don’t rank him."
+                : "It isn’t official yet, and it can be last week’s news."}
             </p>
           )}
           {hurt ? <Hurt player={hurt} /> : <p className={LINE}>{healthyWords(row, listed)}</p>}

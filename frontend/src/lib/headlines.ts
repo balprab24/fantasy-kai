@@ -82,7 +82,7 @@ export function changesHeadline(board: {
   state: ProjectionBoardState;
   week: number | null;
   rowsWeek: number | null;
-  /** Whether the betting line, the weather and the injuries are in the points yet. */
+  /** Whether the week is in the points yet: everything in `COUNTED` (lib/weekChanges.ts). */
   counted: boolean;
 }): string {
   const { state, week, rowsWeek, counted } = board;

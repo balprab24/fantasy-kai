@@ -1,14 +1,15 @@
 import { formatPoints } from "./board";
 import { LOUD_RAIN, LOUD_WIND } from "./games";
 import { OUT_WORDS, gainOf, isOut, lastPractice, oddsOf, type Odds } from "./injuries";
+import { positionName } from "./positions";
 import { matchup, teamNickname } from "./teams";
 import { availabilityBadge } from "./projections";
 import type { WeekSort } from "./boardParams";
-import type { AvailabilityStatus, InjuredPlayer, ProjectionRow, Reason, ReasonSkipped } from "./types";
+import type { AvailabilityStatus, InjuredPlayer, ProjectionRow, Reason, ReasonSkipped, RoleInputs } from "./types";
 
 /**
- * What the week did to a player's points, in figures and in words, read by Rankings and by his own
- * page alike. Nothing here scores anything: every part is the API's, which sends what he usually scores,
+ * What the week did to a player's points, in figures and in words, read by every page that shows them:
+ * Rankings, his own page, This week and Injuries. Nothing here scores anything: every part is the API's, which sends what he usually scores,
  * each reason, and what rounding left, so that they add up to his points. Pure: tests/week-changes.test.ts.
  */
 
@@ -27,39 +28,55 @@ export function signed(points: number): string {
 /** Points gained or lost against his usual, off the two printed figures. */
 export const changeOf = (row: ProjectionRow) => printed(printed(row.points) - printed(usualOf(row)));
 
+/** What his role and his own play are called, wherever they are shown. */
+const USED = "How he’s being used";
+const PLAYING = "How well he’s playing";
+
+const inside = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+/** Everything the week can move, inside a sentence. Every page that lists it reads this. */
+export const COUNTED = `the betting line, the weather, injuries, ${inside(USED)} and ${inside(PLAYING)}`;
+/** The same to start one with. */
+export const COUNTED_FIRST = COUNTED.charAt(0).toUpperCase() + COUNTED.slice(1);
+
 const SKIPPED: Record<ReasonSkipped, string> = {
   NO_LINE: "No betting line is out yet",
   NO_FORECAST: "There is no forecast for this game",
   ROOF_UNKNOWN: "Nobody has said if the roof will be open",
   LAST_GAME_UNKNOWN: "We don’t know if he missed the last game hurt",
   INJURIES_UNKNOWN: "This week’s injuries aren’t in yet",
+  GAMES_UNKNOWN: "We don’t have the numbers for all of his games yet",
 };
 
 // ---- Rankings: one row a player ------------------------------------------------------------------
 
-/** One of the three reasons columns: points, a reason there are none, or null for no effect. */
-export type ChangeCell = { points: number } | { skipped: string } | null;
+/** One of the reasons columns: points and what they are made of, a reason there are none, or null for no effect. */
+export type ChangeCell = { points: number; why: string } | { skipped: string } | null;
 
 export interface Changes {
   line: ChangeCell;
   weather: ChangeCell;
   /** A first game back, and a teammate who is out. */
   injuries: ChangeCell;
+  /** How he is being used. */
+  usage: ChangeCell;
+  /** How well he is playing. */
+  play: ChangeCell;
 }
 
-function cell(reasons: readonly Reason[]): ChangeCell {
+function cell(row: ProjectionRow, reasons: readonly Reason[]): ChangeCell {
   const worked = reasons.filter((r) => r.points !== null);
   if (worked.length > 0) {
     const points = worked.reduce((sum, r) => sum + r.points!, 0);
-    return { points };
+    return { points, why: worked.map((r) => reasonRow(row, r).reason).filter(Boolean).join(". ") };
   }
   const skipped = reasons.find((r) => r.skipped !== null)?.skipped;
   return skipped ? { skipped: SKIPPED[skipped] } : null;
 }
 
 export function changesOf(row: ProjectionRow): Changes {
-  const of = (...signals: Reason["signal"][]) => cell((row.reasons ?? []).filter((r) => signals.includes(r.signal)));
-  return { line: of("LINE"), weather: of("WEATHER"), injuries: of("BACK", "TEAMMATE") };
+  const of = (...signals: Reason["signal"][]) => cell(row, (row.reasons ?? []).filter((r) => signals.includes(r.signal)));
+  return { line: of("LINE"), weather: of("WEATHER"), injuries: of("BACK", "TEAMMATE"), usage: of("ROLE"), play: of("EPA") };
 }
 
 /** The API's order is most points first. The others are by change, and a tie keeps that order. */
@@ -87,12 +104,12 @@ export function rowStatus(row: ProjectionRow, hurt: InjuredPlayer | undefined): 
 
 /** The row in words, for someone who cannot see its columns. */
 export function weekWords(row: ProjectionRow, place: number, status: string | null): string {
-  const { line, weather, injuries } = changesOf(row);
+  const { line, weather, injuries, usage, play } = changesOf(row);
   const part = (name: string, value: ChangeCell) =>
     value === null
       ? []
       : "skipped" in value
-        ? [`${name} not counted: ${value.skipped.charAt(0).toLowerCase()}${value.skipped.slice(1)}`]
+        ? [`${name} not counted: ${inside(value.skipped)}`]
         : [`${name} ${signed(value.points)}`];
   return [
     `${place}, ${row.name}, ${row.position}, ${teamNickname(row.team)} ${matchup(row.opponent, row.home)}`,
@@ -101,7 +118,27 @@ export function weekWords(row: ProjectionRow, place: number, status: string | nu
     ...part("betting line", line),
     ...part("weather", weather),
     ...part("injuries", injuries),
+    ...part(inside(USED), usage),
+    ...part(inside(PLAYING), play),
   ].join(". ");
+}
+
+/**
+ * What moved him in one line, for a page with no room for the reasons: "Betting line −1.0, how he’s being used
+ * +2.6 (snap share up)". Every change that prints as more than 0.0 is in it. "Nothing new" when there is none,
+ * and what we are waiting for when that could still change.
+ */
+export function movedBy(row: ProjectionRow): string {
+  const reasons = row.reasons ?? [];
+  const moved = reasons
+    .filter((r) => r.points !== null && printed(r.points) !== 0)
+    .map((r, i) => {
+      const { label, brief } = reasonRow(row, r);
+      return `${i === 0 ? label : inside(label)} ${signed(r.points!)}${brief ? ` (${brief})` : ""}`;
+    });
+  if (moved.length > 0) return moved.join(", ");
+  const waiting = reasons.find((r) => r.skipped !== null)?.skipped;
+  return waiting ? SKIPPED[waiting] : "Nothing new";
 }
 
 // ---- His page: every reason with its sign, and a total ---------------------------------------------
@@ -151,7 +188,67 @@ function weatherWords({ temp, wind, rainChance }: { temp: number | null; wind: n
   return parts.join(", ") || "From the forecast";
 }
 
-function reasonRow(row: ProjectionRow, reason: Reason): Pick<WhyRow, "label" | "reason"> {
+/** The average player his position and his usual points are measured against. */
+const average = (row: ProjectionRow) => `the average ${positionName(row.position)} who scores like him`;
+
+/** A second cause is named from this share up: three snaps in a hundred, or 3% of his points. */
+const WORTH_NAMING = 0.03;
+
+/**
+ * What about his role moved him: at most two of the three things it is made of, the biggest first, and only ones
+ * that point the way his points went. The API doesn't say what each was worth. By size, the first is the one that
+ * did most for nine players in ten, and the two always include it (all 278 of Week 16, 2026).
+ */
+function roleWords(row: ProjectionRow, points: number, inputs: RoleInputs): { reason: string; brief: string | null } {
+  const { snapShare, typicalSnapShare, snapChange, chancesRatio } = inputs;
+  const causes: { by: number; words: string; brief: string }[] = [];
+  const percent = (by: number) => Math.round(100 * Math.abs(by));
+  if (snapShare !== null && typicalSnapShare !== null) {
+    const by = snapShare - typicalSnapShare;
+    causes.push({
+      by,
+      words: `On the field for ${percent(snapShare)}% of the snaps lately, ${by > 0 ? "more" : "less"} than ${average(row)}`,
+      brief: `snap share ${by > 0 ? "high" : "low"} for his points`,
+    });
+  }
+  if (snapChange !== null) {
+    const change = percent(snapChange);
+    causes.push({
+      by: snapChange,
+      words: `His snap share is ${snapChange > 0 ? "up" : "down"} ${change} percentage ${change === 1 ? "point" : "points"} in his last two games`,
+      brief: `snap share ${snapChange > 0 ? "up" : "down"}`,
+    });
+  }
+  if (chancesRatio !== null) {
+    const by = chancesRatio - 1;
+    causes.push({
+      by,
+      words: `The average ${positionName(row.position)} would score ${percent(by)}% ${by > 0 ? "more" : "less"} with his chances`,
+      brief: `chances ${by > 0 ? "high" : "low"} for his points`,
+    });
+  }
+  const [first, second] = causes
+    .filter(({ by }) => (points > 0 ? by > 0 : by < 0) && percent(by) > 0)
+    .sort((a, b) => Math.abs(b.by) - Math.abs(a.by));
+  if (!first) return { reason: "From his snaps and his chances lately", brief: null };
+  return {
+    reason: second && Math.abs(second.by) >= WORTH_NAMING ? `${first.words}. ${second.words}` : first.words,
+    brief: first.brief,
+  };
+}
+
+/** What a play of his is worth to his own team, in real points on the scoreboard. */
+function playWords(row: ProjectionRow, { perPlay, typical }: { perPlay: number; typical: number }): string {
+  const points = Math.abs(perPlay).toFixed(2);
+  const does =
+    points === "0.00" ? "His plays come out even for his team"
+    : perPlay > 0 ? `He’s adding ${points} points a play to his team’s score`
+    : `He’s costing his team ${points} points a play`;
+  return `${does}, ${perPlay > typical ? "better" : "worse"} than ${average(row)}`;
+}
+
+/** `brief` is the cause in a few words, for `movedBy`, where the label doesn't say it. */
+function reasonRow(row: ProjectionRow, reason: Reason): Pick<WhyRow, "label" | "reason"> & { brief?: string | null } {
   const why = reason.skipped === null ? null : `${SKIPPED[reason.skipped]}, so it isn’t counted`;
   switch (reason.signal) {
     case "LINE":
@@ -174,6 +271,12 @@ function reasonRow(row: ProjectionRow, reason: Reason): Pick<WhyRow, "label" | "
         reason: `${name} ${STATUS_WORDS[status]}`,
       };
     }
+    case "ROLE": {
+      if (!reason.inputs || reason.points === null) return { label: USED, reason: why ?? "" };
+      return { label: USED, ...roleWords(row, reason.points, reason.inputs) };
+    }
+    case "EPA":
+      return { label: PLAYING, reason: why ?? (reason.inputs ? playWords(row, reason.inputs) : "") };
     default: {
       const unhandled: never = reason;
       return unhandled;
@@ -197,7 +300,8 @@ export function whyRows(row: ProjectionRow): WhyRow[] {
   let at = usual;
   let shown = printed(usual);
   (row.reasons ?? []).forEach((reason, i) => {
-    const words = reasonRow(row, reason);
+    const { label, reason: because } = reasonRow(row, reason);
+    const words = { label, reason: because };
     const key = `${reason.signal}-${i}`;
     if (reason.points === null) {
       rows.push({ key, ...words, figure: "–", from: null, to: null, kind: "none" });

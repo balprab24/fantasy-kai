@@ -50,6 +50,15 @@ describe("the number a hurt player has if he plays", () => {
     assert.match(open({}), /If he plays 12\.3 usually 13\.0/);
   });
 
+  it("comes with what moved it, and with nothing when nothing did", () => {
+    assert.match(open({}), /If he plays 12\.3 usually 13\.0 Betting line −0\.7/);
+    const role: ProjectionRow["reasons"] = [
+      { signal: "ROLE", points: 2.3, skipped: null, inputs: { snapShare: 0.71, typicalSnapShare: 0.58, snapChange: 0.02, chancesRatio: 1.01 } },
+    ];
+    assert.match(open({ line: { ...row, reasons: role } }), /usually 13\.0 How he’s being used \+2\.3 \(snap share high for his points\)/);
+    assert.doesNotMatch(open({ line: { ...row, reasons: [] } }), /Nothing new/, "the page has no room to say so");
+  });
+
   it("is never another week's", () => {
     const page = open({ line: { ...row, week: 15 } });
     assert.match(page, /Usually scores 13\.0 We don’t have his number for this week\./);

@@ -92,8 +92,8 @@ describe("the compact row's accessible name", () => {
       link,
       /aria-label=\{compactRowName\(\{ rank, name, position, posRank, team, primary, secondary, move, extra: extraName \}\)\}/,
     );
-    // The rank and move, the name and position line, and the figures: each hidden.
-    assert.equal(row.match(/<span aria-hidden className=/g)?.length, 3);
+    // The rank and move, the name and position line, the figures, and the beam with what moved him: each hidden.
+    assert.equal(row.match(/<span\s+aria-hidden\s+className=/g)?.length, 4);
   });
 });
 

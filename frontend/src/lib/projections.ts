@@ -168,23 +168,26 @@ export function typicalMiss(
 /**
  * What the points take in after the method's own summary, and what they don't, said in the popover so
  * nobody assumes either (§5.4). Until the week has been counted every line is a usual one, and the
- * betting line and the weather are still among the things it ignores. `statuses` is what a mark
- * beside a name means. The API that counts the week also keeps a Doubtful quarterback off the board, and
- * says when only Sleeper has one Out.
+ * betting line and the weather are still among the things it ignores. `role` says what the two reasons about
+ * his own games are made of. `statuses` is what a mark beside a name means. The API that counts the week also
+ * keeps a Doubtful quarterback off the board, and says when only Sleeper has somebody Out.
  */
-export function methodNotes(weekCounted: boolean): { counts: string | null; ignores: string; statuses: string } {
+export function methodNotes(weekCounted: boolean): { counts: string | null; role: string | null; ignores: string; statuses: string } {
   const statuses =
     "Questionable (Q) and Doubtful (D) players are projected as if they play. In 2025, none of the 11 Doubtful players our backtest followed played.";
   return weekCounted
     ? {
         counts:
-          "That average is his usual points. Once he has played three games, the week counts too: what the betting line expects his team to score, the weather, a first game back from an injury, and a teammate who is out.",
+          "That average is his usual points. Once he has played three games, the week counts too: what the betting line expects his team to score, the weather, a first game back from an injury, a teammate who is out, how he's being used, and how well he's playing. A bad betting line lowers everyone. A good one only lifts a quarterback.",
+        role:
+          "How he's being used is his share of the snaps, whether it changed in his last two games, and what the average player would score with his chances. How well he's playing is what his plays are worth to his team. Recent games count most in both.",
         ignores:
           "It doesn't look at how the opponent defends his position or at game script, and it knows only the injuries in the reports we read.",
         statuses: `${statuses} A Doubtful quarterback isn't ranked. The healthy one behind him is. “Out on Sleeper” can be last week's news, so he stays ranked until his team's injury report is in.`,
       }
     : {
         counts: null,
+        role: null,
         ignores:
           "It doesn't look at matchups, betting lines, weather or game script, or at injuries beyond the official report.",
         statuses,

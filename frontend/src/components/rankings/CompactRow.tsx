@@ -12,10 +12,11 @@ import { PosLabel } from "../ui/PosLabel";
  *
  *   rank  | name POSn                   primary
  *         | line  badge  move           secondary
+ *         | why
  *         | beam
  *
- * From md there is room beside the name, and the beam moves up into it: /week is this row at every
- * width, where the season board is a table by then.
+ * From md there is room beside the name, and the beam moves up into it with the why under it: /week is
+ * this row at every width, where the season board is a table by then.
  *
  * Presentational on purpose: it knows nothing of the board's row type, so the week's
  * projections (docs/frontend-rescope.md step 2) can feed it the same way.
@@ -49,6 +50,7 @@ export function CompactRow({
   share,
   move,
   badge,
+  why = null,
   extraName,
   open = false,
 }: {
@@ -74,6 +76,8 @@ export function CompactRow({
    * like the rest of the row, so whatever it says must also be in `extraName`.
    */
   badge?: ReactNode;
+  /** What moved his number: "Betting line −1.0". Hidden like the badge, so also in `extraName`. */
+  why?: string | null;
   /** Words for what the caller drew beyond the row's own fields, read after them. */
   extraName?: readonly string[];
   /** The player whose view is open over the board: his row stays raised. */
@@ -113,7 +117,13 @@ export function CompactRow({
             </span>
           )}
         </span>
-        <Beam value={share} max={1} hue={positionHue(position)} className="h-2.5 max-md:col-start-2 max-md:-col-end-1 max-md:mt-2" />
+        <span
+          aria-hidden
+          className={`flex min-w-0 flex-col gap-1.5 max-md:col-start-2 max-md:-col-end-1 max-md:flex-col-reverse max-md:gap-2 ${why ? "max-md:mt-0.5" : "max-md:mt-2"}`}
+        >
+          <Beam value={share} max={1} hue={positionHue(position)} className="h-2.5" />
+          {why && <span className="text-[14.5px] leading-5 text-soft">{why}</span>}
+        </span>
       </Link>
     </li>
   );

@@ -187,9 +187,15 @@ describe("what the method counts", () => {
     for (const word of [/matchups/, /betting lines/, /weather/, /official report/]) assert.match(ignores, word);
   });
 
-  it("then names the four things that count, and no longer says it ignores them", () => {
+  it("then names the six things that count, what the last two are, and no longer says it ignores them", () => {
     const { counts, ignores } = methodNotes(true);
-    for (const word of [/betting line/, /weather/, /first game back/, /teammate who is out/]) assert.match(counts ?? "", word);
+    for (const word of [/betting line/, /weather/, /first game back/, /teammate who is out/, /how he's being used/, /how well he's playing/]) {
+      assert.match(counts ?? "", word);
+    }
+    // A raise stopped counting for everyone but a quarterback in week-signals-v2.
+    assert.match(counts ?? "", /A bad betting line lowers everyone\. A good one only lifts a quarterback\.$/);
+    for (const word of [/share of the snaps/, /last two games/, /with his chances/, /worth to his team/]) assert.match(methodNotes(true).role ?? "", word);
+    assert.equal(methodNotes(false).role, null);
     assert.match(counts ?? "", /Once he has played three games/);
     assert.doesNotMatch(ignores, /betting|weather|official report/);
     for (const word of [/opponent/, /game script/, /reports we read/]) assert.match(ignores, word);

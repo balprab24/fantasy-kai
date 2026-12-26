@@ -7,10 +7,9 @@
  * run over it. If the API changes shape, this fails before a member sees a blank.
  *
  * `fixtures/projection-board-week-counted.json` is the same from an API that counts the week, captured
- * 2026-12-25 (week 16, Half PPR, with the week before's depth charts and no forecasts): the first row,
- * and the next one the betting line moves. The page has to describe both rightly, because an API that
- * counts the week still sends usual points until its first pull. `outOnSleeper` was added to its rows the same
- * day, as the API then sent it.
+ * 2026-12-26 (week 16, Half PPR, week-signals-v2) from a scratch copy of the database after one full pull: the
+ * first row, and the fourth, which his role moves most. The page has to describe both boards rightly, because an
+ * API that counts the week still sends usual points until its first pull.
  */
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
@@ -85,8 +84,23 @@ describe("a captured board that counts the week", () => {
   it("says when it was counted, and how many quarterbacks are behind another", () => {
     assert.ok(!Number.isNaN(Date.parse(counted.signalsAsOf ?? "")), String(counted.signalsAsOf));
     assert.equal(typeof counted.excluded.backups, "number");
-    assert.match(excludedLine(counted.excluded) ?? "", / · 40 quarterbacks not expected to start · /);
+    assert.match(excludedLine(counted.excluded) ?? "", / · 43 quarterbacks not expected to start · /);
     for (const row of counted.page.content) assert.equal(row.outOnSleeper, false, row.name);
+  });
+
+  it("sends each reason with what it was made from, and they add up to his points", () => {
+    const [burrow, gibbs] = counted.page.content;
+    const signals = (row: typeof burrow) => (row.reasons ?? []).map((r) => r.signal);
+    assert.deepEqual(signals(burrow), ["LINE", "WEATHER", "ROLE"]);
+    assert.deepEqual(signals(gibbs), ["ROLE", "EPA"]);
+    for (const row of [burrow, gibbs]) {
+      const total = [row.usual!, ...row.reasons!.map((r) => r.points ?? 0), row.other!].reduce((sum, p) => sum + Math.round(100 * p), 0);
+      assert.equal(total, Math.round(100 * row.points), row.name);
+    }
+    const role = gibbs.reasons!.find((r) => r.signal === "ROLE")!;
+    const epa = gibbs.reasons!.find((r) => r.signal === "EPA")!;
+    assert.deepEqual(Object.keys(role.inputs!), ["snapShare", "typicalSnapShare", "snapChange", "chancesRatio"]);
+    assert.deepEqual(Object.keys(epa.inputs!), ["perPlay", "typical"]);
   });
 
   it("is described as what it is, and the one before it as what it was", () => {

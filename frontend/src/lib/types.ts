@@ -409,8 +409,9 @@ export interface ProjectionRow {
   positionRank: number | null;
   usage: ProjectionUsage;
   /**
-   * A quarterback Sleeper lists first and has Out, when nothing official rules him out. That can be left over from
-   * last week, so he is ranked until his team is on this week's injury report. An older API doesn't send it.
+   * Sleeper has him out and nothing official does: on the day of his game, or on any day for a quarterback it
+   * lists first. That can be left over from last week, so he is ranked until his team is on this week's injury
+   * report, and has no `rank` after. An older API doesn't send it.
    */
   outOnSleeper?: boolean;
   /**
@@ -427,7 +428,23 @@ export interface ProjectionRow {
 }
 
 /** Why a reason could not be worked out: `WeekSignal.Skipped`. */
-export type ReasonSkipped = "NO_LINE" | "NO_FORECAST" | "ROOF_UNKNOWN" | "LAST_GAME_UNKNOWN" | "INJURIES_UNKNOWN";
+export type ReasonSkipped =
+  | "NO_LINE" | "NO_FORECAST" | "ROOF_UNKNOWN" | "LAST_GAME_UNKNOWN" | "INJURIES_UNKNOWN" | "GAMES_UNKNOWN";
+
+/**
+ * How he is being used, from his past games, the newest counting most: `SignalInputs.Role`. A null is one that
+ * doesn't count at his position (a quarterback has only `chancesRatio`), or that nobody knows.
+ */
+export interface RoleInputs {
+  /** His share of the offense's snaps, 0 to 1. */
+  snapShare: number | null;
+  /** What a player at his position with his usual points has. A straight line, so it can pass 1. */
+  typicalSnapShare: number | null;
+  /** His share in his last two games, less the games before them: 0.17 is up 17 percentage points. */
+  snapChange: number | null;
+  /** What an average player would have scored with his chances, over what he usually scores: 1.1 is 10% more. */
+  chancesRatio: number | null;
+}
 
 /**
  * One thing about the week that moved him, and what it was worth: `WeekSignal`. Either `points` or
@@ -438,6 +455,9 @@ export type Reason = { points: number | null; skipped: ReasonSkipped | null } & 
   | { signal: "WEATHER"; inputs: { temp: number | null; wind: number | null; rainChance: number | null; issuedAt: string } | null }
   | { signal: "BACK"; inputs: { missedWeek: number; status: AvailabilityStatus } | null }
   | { signal: "TEAMMATE"; inputs: { playerId: number; name: string; position: string; status: AvailabilityStatus } | null }
+  | { signal: "ROLE"; inputs: RoleInputs | null }
+  /** Expected points added on each play of his, and what a player at his position with his usual points has. */
+  | { signal: "EPA"; inputs: { perPlay: number; typical: number } | null }
 );
 
 /**
@@ -457,6 +477,7 @@ export interface PlayerProjection {
  * known; the other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
  */
 export interface ProjectionExcluded {
+  /** Out, on a reserve list or off the roster, and anybody but a quarterback who only Sleeper has out. */
   unavailable: number;
   /** Quarterbacks who aren't expected to start, hurt or not. One who is Out is in `unavailable`. */
   backups: number;
@@ -476,8 +497,8 @@ export interface ProjectionBoard {
   generatedAt: string | null;
   availabilityAsOf: string | null;
   /**
-   * When the week was last counted: the betting line, the weather, a first game back and a missing
-   * teammate. Null until it has been, and then every line is the player's usual one.
+   * When the week was last counted: every signal in `Reason`. Null until it has been, and then every line
+   * is the player's usual one.
    */
   signalsAsOf: string | null;
   excluded: ProjectionExcluded;

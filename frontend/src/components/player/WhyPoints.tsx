@@ -1,7 +1,7 @@
 import { formatPoints } from "@/lib/board";
 import { positionHue } from "@/lib/positions";
 import type { ProjectionRow } from "@/lib/types";
-import { nothingNew, whyRows, type WhyRow } from "@/lib/weekChanges";
+import { COUNTED_FIRST, nothingNew, whyRows, type WhyRow } from "@/lib/weekChanges";
 import { SECTION_HEADING } from "../ui/Section";
 
 const COLOUR: Record<WhyRow["kind"], string> = { usual: "", gained: "text-lit", lost: "text-soft", none: "text-soft" };
@@ -64,7 +64,7 @@ export function WhyPoints({
           <div className="border-t border-line pt-3 pb-[15px] md:py-[11px]">
             <dt className="text-[16.5px] leading-[23px] font-[560] md:text-[17px]">{counted ? "Nothing new" : "Not counted yet"}</dt>
             <dd className="type-small text-soft md:leading-6">
-              {counted ? "Nothing about this week changes his number." : "The betting line, the weather and injuries."}
+              {counted ? "Nothing about this week changes his number." : `${COUNTED_FIRST}.`}
             </dd>
           </div>
         )}

@@ -53,24 +53,31 @@ describe("Rankings, this week", () => {
   it("is what the bare address opens: usual, what moved it, and the total", () => {
     const html = open();
     assert.match(text(html), /What this week changes\./);
-    assert.match(text(html), /added up\. Half a point a catch\. Change scoring/);
-    assert.match(text(html), /Usually Line Weather Injuries Week 16/);
-    const [gibbs, burrow] = rowsOf(html);
-    assert.match(text(gibbs), /^1 Jahmyr Gibbs RB , Lions Lions vs Giants \+0\.9 27\.2 \+0\.9 28\.1$/);
+    assert.match(
+      text(html),
+      /then the betting line, the weather, injuries, how he’s being used and how well he’s playing, added up\. Half a point a catch\. Change scoring/,
+    );
+    assert.match(text(html), /Usually Line Weather Injuries Usage Play Week 16/);
+    const [burrow, gibbs] = rowsOf(html);
+    assert.match(text(burrow), /^1 Joe Burrow QB , Bengals Bengals at Colts \+2\.7 20\.3 \+2\.5 – \+0\.2 23\.0$/);
+    assert.match(text(gibbs), /^2 Jahmyr Gibbs RB , Lions Lions vs Giants −5\.7 27\.2 −5\.8 \+0\.1 21\.5$/);
+    // What each figure is made of is on it, for a pointer to ask.
+    assert.match(gibbs, /title="The average running back would score 28% less with his chances\. On the field for 74% of the snaps[^"]*"[^>]*>−5\.8</);
+    assert.match(attribute(tags(gibbs, "a")[0], "aria-label")!, /how he’s being used −5\.8\. how well he’s playing \+0\.1$/);
     // A roof nobody has spoken for is a dash, and the row says why out loud.
     assert.match(burrow, /title="Nobody has said if the roof will be open"[^>]*>–</);
     assert.match(attribute(tags(burrow, "a")[0], "aria-label")!, /weather not counted: nobody has said/);
   });
 
   it("opens each player over the board, scored the same way", () => {
-    const [gibbs] = rowsOf(open());
-    const links = tags(gibbs, "a");
+    const [first] = rowsOf(open());
+    const links = tags(first, "a");
     assert.equal(links.length, 1);
     assert.equal(attribute(links[0], "href"), `/players/${counted.page.content[0].playerId}?season=2026&amp;profileId=2`);
   });
 
   it("gives a hurt player's odds, and only this week's", () => {
-    const { season, page: { content: [gibbs] } } = counted;
+    const { season, page: { content: [, gibbs] } } = counted;
     const players = [{ player: { id: gibbs.playerId }, reason: "PRACTICE", status: null, odds: 0.65, lockedAt: null }] as InjuredPlayer[];
     assert.match(text(open("", counted, { season: season!, week: 16, players })), /vs Giants \. 65% to play/);
     assert.doesNotMatch(text(open("", counted, { season: season!, week: 15, players })), /to play/);
@@ -78,16 +85,19 @@ describe("Rankings, this week", () => {
 
   it("claims no changes on an API that hasn't counted the week", () => {
     const page = text(open("", before));
-    assert.match(page, /What they usually score\. The betting line, the weather and injuries aren.t counted yet\./);
+    assert.match(
+      page,
+      /What they usually score\. The betting line, the weather, injuries, how he’s being used and how well he’s playing aren.t counted yet\./,
+    );
     assert.doesNotMatch(page, /What this week changes|A dash is something/);
   });
 
   it("sorts by the change, and keeps a player's place while a search narrows the list", () => {
-    const up = rowsOf(open("sort=up")).map((r) => text(r));
-    assert.match(up[0], /^1 Joe Burrow/);
-    const found = rowsOf(open("q=gibbs&sort=up")).map((r) => text(r));
+    const down = rowsOf(open("sort=down")).map((r) => text(r));
+    assert.match(down[0], /^1 Jahmyr Gibbs/);
+    const found = rowsOf(open("q=burrow&sort=down")).map((r) => text(r));
     assert.equal(found.length, 1);
-    assert.match(found[0], /^2 Jahmyr Gibbs/);
+    assert.match(found[0], /^2 Joe Burrow/);
     assert.match(text(open("q=nobody")), /Nobody by that name is projected this week\./);
   });
 });

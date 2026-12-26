@@ -139,7 +139,12 @@ describe("a player who is out", () => {
   });
 
   it("doesn't take Sleeper's word alone", () => {
-    assert.match(text(open({ injuries: healthy, projection: withRow({ outOnSleeper: true }) })), /Sleeper has him Out\. .*Why 12\.3/);
+    const said = (over: Partial<ProjectionRow>) => text(open({ injuries: healthy, projection: withRow({ outOnSleeper: true, ...over }) }));
+    assert.match(said({ rank: 20 }), /Sleeper has him Out\. It isn’t official yet, and it can be last week’s news\. .*Why 12\.3/);
+    // His team's report for this week is in without him, so it can't be last week's, and it costs him his place.
+    assert.match(said({ rank: null }), /Sleeper has him Out\. It isn’t official yet, but we don’t rank him\. .*Why 12\.3 .*If he plays 12\.3/);
+    // A quarterback behind another has no place for that reason, whatever Sleeper says.
+    assert.match(said({ rank: null, starter: { playerId: 1, name: "The Starter" } }), /He isn’t expected to start\. .*it can be last week’s news\./);
   });
 
   it("names him without a number when he has none", () => {
@@ -162,6 +167,23 @@ describe("a healthy player's page", () => {
     assert.doesNotMatch(text(html), /Reports|If he sits|If he plays/);
   });
 
+  it("says how he is being used and how well he is playing, with what changed", () => {
+    // Tony Pollard's own, from the API on 2026-12-26.
+    const reasons: Reason[] = [
+      {
+        signal: "ROLE", points: 2.65, skipped: null,
+        inputs: { snapShare: 0.8012, typicalSnapShare: 0.6435, snapChange: 0.1684, chancesRatio: 0.9893 },
+      },
+      { signal: "EPA", points: -0.33, skipped: null, inputs: { perPlay: -0.0401, typical: 0.0224 } },
+    ];
+    const page = text(open({ injuries: healthy, projection: withRow({ usual: 15.66, reasons, other: 0, points: 17.98 }) }));
+    assert.match(
+      page,
+      /Why 18\.0 .* 15\.7 How he’s being used His snap share is up 17 percentage points in his last two games\. On the field for 80% of the snaps lately, more than the average running back who scores like him \+2\.6/,
+    );
+    assert.match(page, /How well he’s playing He’s costing his team 0\.04 points a play, worse than the average running back who scores like him −0\.3/);
+  });
+
   it("says nothing about the week changes his number when nothing does", () => {
     const page = text(open({ injuries: healthy, projection: withRow({ reasons: [], usual: row.points, other: 0 }) }));
     assert.match(page, /Nothing new Nothing about this week changes his number\. Week 16 12\.3/);
@@ -171,7 +193,7 @@ describe("a healthy player's page", () => {
     const { usual, reasons, other, ...old } = row;
     assert.ok(usual && reasons && other !== undefined, "the fixture has lost what this leaves out");
     const page = text(open({ injuries: healthy, projection: { ...real.projection, signalsAsOf: null, projection: old } }));
-    assert.match(page, /Not counted yet The betting line, the weather and injuries\./);
+    assert.match(page, /Not counted yet The betting line, the weather, injuries, how he’s being used and how well he’s playing\./);
     assert.doesNotMatch(page, /Nothing new Nothing about/);
   });
 

@@ -133,7 +133,13 @@ export function WeekWorkspace() {
         )}
         {notice && <p className="mb-3">{notice}</p>}
         {rows.length > 0 ? (
-          <WeekList rows={rows} best={Math.max(0, ...ranked.map((r) => r.points))} hrefFor={hrefFor} fetching={board.isFetching} />
+          <WeekList
+            rows={rows}
+            best={Math.max(0, ...ranked.map((r) => r.points))}
+            counted={weekCounted}
+            hrefFor={hrefFor}
+            fetching={board.isFetching}
+          />
         ) : (
           <StatusMessage tone="info" title={`No player matches "${find.trim()}" this week.`} />
         )}
@@ -196,6 +202,7 @@ export function WeekWorkspace() {
           <p className="type-row text-text">{data.source.label}</p>
           <p className="mt-2">{data.source.summary}</p>
           {method.counts && <p className="mt-3">{method.counts}</p>}
+          {method.role && <p className="mt-3">{method.role}</p>}
           {miss.figures.length > 0 && (
             <>
               <p className="mt-4 font-semibold text-text">{miss.heading}</p>
@@ -225,16 +232,18 @@ export function WeekWorkspace() {
   );
 }
 
+/** On a phone what moved him takes one to three lines, or none once he has played: this leaves room for one. */
 function WeekSkeleton() {
   return (
     <div role="status" aria-label="Loading this week's projections">
       <div className="h-9 border-b border-line md:h-10" />
       {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className="grid h-[85px] grid-cols-[26px_minmax(0,1fr)_48px] content-center gap-x-2.5 border-b border-line md:h-[63px] md:grid-cols-[26px_340px_minmax(0,1fr)_48px] md:items-center md:gap-x-6">
+        <div key={i} className="grid h-[107px] grid-cols-[26px_minmax(0,1fr)_48px] content-center gap-x-2.5 border-b border-line md:h-[63px] md:grid-cols-[26px_340px_minmax(0,1fr)_48px] md:items-center md:gap-x-6">
           <Skeleton className="h-4 w-3" />
           <div>
             <Skeleton className="h-4 w-40 max-w-full" />
             <Skeleton className="mt-2 h-3.5 w-52 max-w-full" />
+            <Skeleton className="mt-2 h-3.5 w-36 max-w-full md:hidden" />
           </div>
           <Skeleton className="h-2.5 max-md:hidden" />
           <Skeleton className="h-4" />
