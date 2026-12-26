@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Re-captures the public pages' evidence from a running API, and writes it to
- * src/components/landing/heroData.ts: the week's games for the landing page's map, and the top of
- * the season board for the sign-in pages. Those pages are public and every read needs an account
- * (north-star §2), so they show captures -- and this script is how they stay real and current.
+ * Re-captures the landing page's evidence from a running API, and writes it to
+ * src/components/landing/heroData.ts: the week's games for its map, and the top of the season board,
+ * which no page shows since 2026-12-26 but the tests and session-check.sh read. The page is public and
+ * every read needs an account (north-star §2), so it shows a capture -- and this script is how that
+ * stays real and current. Then draw the shared link's picture from it: scripts/link-picture.mjs.
  *
  *   FK_API=http://localhost:8080 FK_EMAIL=... FK_PASSWORD=... node scripts/capture-landing.mjs
  *

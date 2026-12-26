@@ -4,17 +4,17 @@ import { LINK_QUIET } from "./ui/buttons";
  * Owed since Phase 0, and not optional: nflverse ships under CC BY 4.0, which
  * requires attribution wherever the data is shown, and Fantasy Football
  * Calculator asks for the same. ffopportunity's CC BY-SA 4.0 also asks that
- * what is made from its data carries the same license, and says so: its line is
- * word for word what deploy/README.md §7 has. This is the licence being honoured, not a
- * courtesy -- which is why both route-group layouts carry it, the product's
- * (via AppShell) and the public pages', rather than any one page.
+ * what is made from its data carries the same license, so its line says that.
+ * This is the licence being honoured, not a courtesy -- which is why every
+ * route-group layout carries it, the product's (via AppShell), the landing
+ * page's and the sign-in pages', rather than any one page.
  *
  * Until 2026-12-24 it also said where photos and logos loaded from. The product shows neither now.
  */
-export function Attribution() {
+export function Attribution({ width = "page-width" }: { width?: "page-width" | "auth-width" }) {
   return (
     <footer className="pt-9 pb-7 text-[13.5px] leading-5 text-mute md:pt-14 md:pb-10 md:text-[14.5px] md:leading-[22px]">
-      <div className="page-width">
+      <div className={width}>
         <p className="max-w-[66em]">
         Stats, injuries and lines from{" "}
         <a href="https://github.com/nflverse/nflverse-data" className={LINK_QUIET}>

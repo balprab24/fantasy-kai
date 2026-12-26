@@ -32,9 +32,9 @@ describe("the credits in the footer", () => {
     assert.ok(links.includes("https://creativecommons.org/licenses/by/4.0/"));
   });
 
-  it("are on every page: both layouts carry them", () => {
-    for (const layout of ["components/shell/AppShell.tsx", "app/(site)/layout.tsx"]) {
-      assert.match(readFileSync(new URL(`../src/${layout}`, import.meta.url), "utf8"), /<Attribution \/>/, layout);
+  it("are on every page: every layout carries them", () => {
+    for (const layout of ["components/shell/AppShell.tsx", "app/(site)/layout.tsx", "app/(auth)/layout.tsx"]) {
+      assert.match(readFileSync(new URL(`../src/${layout}`, import.meta.url), "utf8"), /<Attribution [^>]*\/>/, layout);
     }
   });
 });
