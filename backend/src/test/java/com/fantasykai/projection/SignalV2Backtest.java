@@ -5,7 +5,12 @@ import com.fantasykai.projection.SignalBacktest.Column;
 import com.fantasykai.projection.SignalBacktest.Said;
 import com.fantasykai.projection.SignalData.Case;
 import com.fantasykai.query.ScoringPosition;
+import com.fantasykai.signals.RecentRole;
 import com.fantasykai.signals.SignalRates;
+import com.fantasykai.signals.SignalRates.Effects;
+import com.fantasykai.signals.SignalRates.Measure;
+import com.fantasykai.signals.WeekSignal;
+import com.fantasykai.signals.WeekSignals;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,8 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
  * before this was written.
  *
  * <p>choose grades every season from 2018 to 2025 with effects fitted on the seasons before it, keeps the pieces that pass,
- * fits those on 2015 to 2025 and writes the frozen file. test reads 2026 through that file, and {@code backtest.sh} refuses to
- * run it until the file is committed.
+ * fits those on 2015 to 2025, writes the file production loads ({@link SignalRates#CURRENT}) and makes sure that
+ * {@link WeekSignals} says the same from it. test reads 2026 through that file, and {@code backtest.sh} refuses to run it until
+ * the file is committed.
  */
 final class SignalV2Backtest {
 
@@ -57,8 +63,6 @@ final class SignalV2Backtest {
     private static final int UNSEEN_FROM = 2021;
 
     private static final double SMALLEST = 0.1;
-    /** With fewer usual points than this he has no role signal and no EPA signal: there is nothing to multiply. */
-    private static final double FEWEST = 1;
     private static final int COPIES = 200;
     private static final long SEED = 7;
     /** Leaves half of an eight-core machine alone. */
@@ -121,38 +125,19 @@ final class SignalV2Backtest {
 
     // ---- the frozen file -------------------------------------------------------------
 
-    record Rates(String id, List<Integer> seasons, double minUsual, double smallest, Map<String, Effects> positions) {}
+    private static final Measure NONE = new Measure(0, 0, 0, 0, 0);
 
-    /** Each is a share of his usual stat line, and 0 is one that was dropped. */
-    record Effects(double raise, double cut, double wind10, double wind15, double cold, double wet, double back,
-            double quarterbackOut, Measure snaps, Measure snapChange, Measure chances, Measure epa) {}
-
-    /**
-     * An effect, and what its input is measured against.
-     *
-     * @param start    with {@code perPoint}: what is typical, a straight line on usual points
-     * @param least    the lowest the effect was fitted on, once the typical is taken off. A lower one counts as this
-     * @param most     the highest
-     */
-    record Measure(double effect, double start, double perPoint, double least, double most) {
-
-        static final Measure NONE = new Measure(0, 0, 0, 0, 0);
-
-        static Measure plain(double effect) {
-            return new Measure(effect, 0, 0, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
-        }
-
-        /** NaN is an input nobody knows, and moves nothing. */
-        double change(double input, double usual) {
-            return Double.isNaN(input) ? 0 : effect * Math.clamp(input - (start + perPoint * usual), least, most);
-        }
-
-        Measure times(double fitted) {
-            return new Measure(effect * fitted, start, perPoint, least, most);
-        }
+    /** One with nothing typical to measure against. */
+    private static Measure plain(double effect) {
+        return new Measure(effect, 0, 0, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
     }
 
-    private static Rates rates(Map<String, Map<Input, Measure>> fitted) {
+    /** NaN is an input nobody knows, and moves nothing. */
+    private static double change(Measure measure, double input, double usual) {
+        return Double.isNaN(input) ? 0 : measure.change(input, usual);
+    }
+
+    private static SignalRates rates(Map<String, Map<Input, Measure>> fitted) {
         Map<String, Effects> positions = new TreeMap<>();
         fitted.forEach((position, of) -> {
             Set<Input> held = EnumSet.range(Input.RAISE, Input.SNAP_CHANGE);
@@ -162,11 +147,11 @@ final class SignalV2Backtest {
             }
             positions.put(position, new Effects(effect(of, Input.RAISE), effect(of, Input.CUT), effect(of, Input.WIND10),
                     effect(of, Input.WIND15), effect(of, Input.COLD), effect(of, Input.WET), effect(of, Input.BACK),
-                    effect(of, Input.QUARTERBACK_OUT), of.getOrDefault(Input.SNAPS, Measure.NONE),
-                    of.getOrDefault(Input.SNAP_CHANGE, Measure.NONE), of.getOrDefault(Input.CHANCES, Measure.NONE),
-                    of.getOrDefault(Input.EPA, Measure.NONE)));
+                    effect(of, Input.QUARTERBACK_OUT), of.getOrDefault(Input.SNAPS, NONE),
+                    of.getOrDefault(Input.SNAP_CHANGE, NONE), of.getOrDefault(Input.CHANCES, NONE),
+                    of.getOrDefault(Input.EPA, NONE)));
         });
-        return new Rates(ID, IntStream.rangeClosed(FIRST, LAST).boxed().toList(), SignalData.MIN_USUAL, SMALLEST, positions);
+        return new SignalRates(ID, IntStream.rangeClosed(FIRST, LAST).boxed().toList(), SignalData.MIN_USUAL, SMALLEST, positions);
     }
 
     private static double effect(Map<Input, Measure> of, Input input) {
@@ -177,7 +162,7 @@ final class SignalV2Backtest {
         Map<Input, Measure> all = new EnumMap<>(Input.class);
         Map.of(Input.RAISE, of.raise(), Input.CUT, of.cut(), Input.WIND10, of.wind10(), Input.WIND15, of.wind15(),
                 Input.COLD, of.cold(), Input.WET, of.wet(), Input.BACK, of.back(),
-                Input.QUARTERBACK_OUT, of.quarterbackOut()).forEach((input, effect) -> all.put(input, Measure.plain(effect)));
+                Input.QUARTERBACK_OUT, of.quarterbackOut()).forEach((input, effect) -> all.put(input, plain(effect)));
         all.putAll(Map.of(Input.SNAPS, of.snaps(), Input.SNAP_CHANGE, of.snapChange(), Input.CHANCES, of.chances(),
                 Input.EPA, of.epa()));
         all.values().removeIf(measure -> measure.effect() == 0);
@@ -246,7 +231,7 @@ final class SignalV2Backtest {
         Map.of(Input.WIND10, Column.WIND10, Input.WIND15, Column.WIND15, Input.COLD, Column.COLD, Input.WET, Column.WET,
                 Input.BACK, Column.BACK, Input.QUARTERBACK_OUT, Column.QUARTERBACK_OUT).forEach((input, column) ->
                 of.put(input, SignalBacktest.input(column, c, SignalBacktest.CHOSEN, 0)));
-        if (c.usual() >= FEWEST) {
+        if (c.usual() >= WeekSignals.MIN_USUAL_FOR_ROLE) {
             RecentRole recent = role.recent(c);
             of.put(Input.SNAPS, orNaN(recent.snapShare()));
             of.put(Input.SNAP_CHANGE, orNaN(recent.snapChange()));
@@ -280,7 +265,7 @@ final class SignalV2Backtest {
             double[] raw = games.input()[input.ordinal()];
             Measure measure = measure(input, raw, games.usual(), rows);
             double[] column = Arrays.stream(rows)
-                    .mapToDouble(i -> measure.change(raw[i], games.usual()[i]) * games.usual()[i]).toArray();
+                    .mapToDouble(i -> change(measure, raw[i], games.usual()[i]) * games.usual()[i]).toArray();
             double move = Arrays.stream(column).filter(v -> v != 0).map(Math::abs).average().orElse(0);
             if (move > 0) {
                 inputs.add(input);
@@ -314,7 +299,10 @@ final class SignalV2Backtest {
                     .min(Comparator.comparingDouble(k -> Math.abs(effects.get(k)) * moves.get(k)));
             if (weakest.isEmpty()) {
                 Map<Input, Measure> fitted = new EnumMap<>(Input.class);
-                effects.forEach((k, effect) -> fitted.put(inputs.get(k), measures.get(k).times(effect)));
+                effects.forEach((k, effect) -> {
+                    Measure of = measures.get(k);
+                    fitted.put(inputs.get(k), new Measure(of.effect() * effect, of.start(), of.perPoint(), of.least(), of.most()));
+                });
                 return fitted;
             }
             kept.remove(weakest.get());
@@ -324,7 +312,7 @@ final class SignalV2Backtest {
     /** What the input is measured against, before it has an effect. */
     private static Measure measure(Input input, double[] raw, double[] usual, int[] rows) {
         if (input.ordinal() < Input.SNAPS.ordinal()) {
-            return Measure.plain(1);
+            return plain(1);
         }
         int[] known = Arrays.stream(rows).filter(i -> !Double.isNaN(raw[i])).toArray();
         double start = 0;
@@ -355,7 +343,7 @@ final class SignalV2Backtest {
         double[] by = new double[Step.values().length];
         Arrays.fill(by, 1);
         effects.forEach((input, measure) ->
-                by[input.step.ordinal()] += measure.change(games.input()[input.ordinal()][i], games.usual()[i]));
+                by[input.step.ordinal()] += change(measure, games.input()[input.ordinal()][i], games.usual()[i]));
         if (games.next()[i] > 1) {
             by[Step.TEAMMATE.ordinal()] = games.next()[i];
             Arrays.stream(Step.values()).filter(Step::hisOldJob).forEach(step -> by[step.ordinal()] = 1);
@@ -678,8 +666,9 @@ final class SignalV2Backtest {
 
         Map<String, Map<Input, Measure>> fitted = new TreeMap<>();
         games.forEach((position, of) -> fitted.put(position, fit(of, FIRST, LAST, choice.pieces.of().get(position))));
-        Rates frozen = rates(fitted);
+        SignalRates frozen = rates(fitted);
         frozen.positions().forEach(SignalV2Backtest::refuseZero);
+        refuseOtherwiseServed(frozen, games, role, injuries);
         Files.createDirectories(RATES.getParent());
         Files.writeString(RATES, JSON.writeValueAsString(frozen) + "\n");
         md.append(line("%n## Frozen: `%s`, fitted on %d-%d, %,d games%n", ID, FIRST, LAST, cases.size())).append(table(frozen));
@@ -687,7 +676,7 @@ final class SignalV2Backtest {
     }
 
     private static boolean low(Case c) {
-        return c.usual() >= FEWEST && c.usual() < SignalData.MIN_USUAL;
+        return c.usual() >= WeekSignals.MIN_USUAL_FOR_ROLE && c.usual() < SignalData.MIN_USUAL;
     }
 
     /** No player's role, and no player's EPA, can take all of his points, whatever his inputs are. */
@@ -698,6 +687,33 @@ final class SignalV2Backtest {
         if (!(role > 0 && epa > 0)) {
             throw new IllegalStateException(position + " can be multiplied by " + role + " and " + epa);
         }
+    }
+
+    /** Production has its own code for this ({@link WeekSignals}), and has to say what was tested. */
+    private static void refuseOtherwiseServed(SignalRates rates, Map<String, Games> games, RoleData role,
+            Map<Integer, InjuryRates> injuries) {
+        games.forEach((position, of) -> {
+            Effects effects = rates.of(position);
+            Map<Input, Measure> fitted = fitted(effects);
+            for (int i : of.in(GRADED_FROM, LAST)) {
+                Case c = of.cases().get(i);
+                Map<WeekSignal, Double> multipliers = SignalBacktest.multipliers(rates, injuries.get(c.season()), c);
+                if (of.next()[i] == 1) {
+                    RecentRole recent = role.recent(c);
+                    multipliers.put(WeekSignal.ROLE, WeekSignals.role(effects, recent, c.usual()));
+                    if (recent.epaPerPlay() != null) {
+                        multipliers.put(WeekSignal.EPA, WeekSignals.epa(effects, recent.epaPerPlay(), c.usual()));
+                    }
+                }
+                double served = c.usual();
+                for (double multiplier : WeekSignals.kept(rates, c.usual(), multipliers).values()) {
+                    served *= multiplier;
+                }
+                if (Math.abs(served - said(fitted, of, i)) > 1e-9) {
+                    throw new IllegalStateException("WeekSignals does not serve what was fitted: " + c + ", " + served);
+                }
+            }
+        });
     }
 
     static void test(Path cache, String frozenCommit) throws IOException {
@@ -712,7 +728,7 @@ final class SignalV2Backtest {
 
     /** The frozen effects on one season. What is printed is all there will be: nothing here is run twice. */
     static Report read(Path cache, int season, String frozenCommit) throws IOException {
-        Rates rates = JSON.readValue(Files.readString(RATES), Rates.class);
+        SignalRates rates = JSON.readValue(Files.readString(RATES), SignalRates.class);
         InjuryRates injuries = InjuryRates.load(InjuryRates.CURRENT);
         SignalData data = SignalData.load(cache, InjuryBacktest.PRODUCTION_HISTORY, season, season, true);
         RoleData role = RoleData.load(cache, data, InjuryBacktest.PRODUCTION_HISTORY, season, false);
@@ -783,19 +799,20 @@ final class SignalV2Backtest {
     }
 
     /** {@code week-signals-v1}, by the code that serves it. */
-    private static Off served(Map<String, Games> games, InjuryRates injuries) {
+    private static Off served(Map<String, Games> games, InjuryRates injuries) throws IOException {
+        SignalRates before = SignalBacktest.frozen();
         Map<Case, Double> points = new IdentityHashMap<>();
-        games.values().forEach(of -> SignalBacktest.served(SignalRates.load("week-signals-v1"), injuries, of.cases())
+        games.values().forEach(of -> SignalBacktest.served(before, injuries, of.cases())
                 .forEach(said -> points.put(said.c(), said.points())));
         return off(games, (of, i) -> points.get(of.cases().get(i)));
     }
 
-    private static Off through(Rates rates, Map<String, Games> games, Step last) {
+    private static Off through(SignalRates rates, Map<String, Games> games, Step last) {
         return off(games, (of, i) -> said(of.usual()[i], multipliers(fitted(rates.positions().get(of.position())), of, i), last));
     }
 
     /** {@code now}, for the players one signal moves one way, and NaN for the rest. */
-    private static Off moved(Rates rates, Map<String, Games> games, Step step, boolean up, Off now) {
+    private static Off moved(SignalRates rates, Map<String, Games> games, Step step, boolean up, Off now) {
         Off after = through(rates, games, step);
         Off then = step == Step.LINE ? usual(games) : through(rates, games, Step.values()[step.ordinal() - 1]);
         Map<String, double[]> off = new HashMap<>();
@@ -807,7 +824,7 @@ final class SignalV2Backtest {
     }
 
     /** Everybody keeps his other signals and gets another player's role and EPA. Not the next men, who have neither. */
-    private static Off dealt(Rates rates, Map<String, Games> games, Random random) {
+    private static Off dealt(SignalRates rates, Map<String, Games> games, Random random) {
         Map<String, double[]> off = new HashMap<>();
         new TreeMap<>(games).forEach((position, of) -> {
             Map<Input, Measure> effects = fitted(rates.positions().get(position));
@@ -852,7 +869,7 @@ final class SignalV2Backtest {
                 100 * v.rmseCut());
     }
 
-    private static String table(Rates rates) {
+    private static String table(SignalRates rates) {
         StringBuilder md = new StringBuilder("As a percent of his usual stat line. A dash is an effect that was dropped.\n\n"
                 + "| | Each point the line adds | Each it takes | Wind 10-14 | Wind 15+ | Under 25° | Rain or snow"
                 + " | First game back | Quarterback out |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");

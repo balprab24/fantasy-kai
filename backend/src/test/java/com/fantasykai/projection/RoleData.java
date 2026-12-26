@@ -1,5 +1,6 @@
 package com.fantasykai.projection;
 
+import com.fantasykai.ingest.ExpectedStatsIngestor;
 import com.fantasykai.projection.InjuryData.PlayerWeek;
 import com.fantasykai.projection.InjuryData.TeamWeek;
 import com.fantasykai.projection.InjuryData.When;
@@ -10,6 +11,7 @@ import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.scoring.StatLine;
+import com.fantasykai.signals.RecentRole;
 import com.fantasykai.signals.WeekSignals;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -41,15 +43,6 @@ final class RoleData {
 
     /** A team that moved keeps its games. */
     private static final Map<String, String> MOVED = Map.of("STL", "LA", "SD", "LAC", "OAK", "LV");
-
-    /** ffopportunity's expected stat line. It has no lost fumbles and no return touchdowns. */
-    private static final Map<StatKey, String> EXPECTED = new EnumMap<>(Map.ofEntries(
-            Map.entry(StatKey.PASS_YD, "pass_yards_gained_exp"), Map.entry(StatKey.PASS_TD, "pass_touchdown_exp"),
-            Map.entry(StatKey.PASS_INT, "pass_interception_exp"), Map.entry(StatKey.PASS_2PT, "pass_two_point_conv_exp"),
-            Map.entry(StatKey.RUSH_YD, "rush_yards_gained_exp"), Map.entry(StatKey.RUSH_TD, "rush_touchdown_exp"),
-            Map.entry(StatKey.RUSH_2PT, "rush_two_point_conv_exp"), Map.entry(StatKey.REC, "receptions_exp"),
-            Map.entry(StatKey.REC_YD, "rec_yards_gained_exp"), Map.entry(StatKey.REC_TD, "rec_touchdown_exp"),
-            Map.entry(StatKey.REC_2PT, "rec_two_point_conv_exp")));
 
     /** One player's game, or one team's: its players' together. */
     private static final class Usage {
@@ -145,7 +138,7 @@ final class RoleData {
     }
 
     private void readChances(Path file) throws IOException {
-        Set<String> required = new HashSet<>(EXPECTED.values());
+        Set<String> required = new HashSet<>(ExpectedStatsIngestor.COLUMNS.values());
         required.addAll(Set.of("player_id", "season", "week", "posteam"));
         ResolvedRuleset halfPpr = UncertaintyFit.ruleset("Half PPR");
         injuries.each(file, required, r -> {
@@ -155,7 +148,7 @@ final class RoleData {
                 return;
             }
             double[] stats = new double[StatKey.COUNT];
-            EXPECTED.forEach((stat, column) -> stats[stat.index()] = Double.parseDouble(r.get(column)));
+            ExpectedStatsIngestor.COLUMNS.forEach((stat, column) -> stats[stat.index()] = Double.parseDouble(r.get(column)));
             Double doubled = chances.put(new PlayerWeek(r.get("player_id"), when(r).season(), when(r).week()),
                     ScoringEngine.score(new StatLine("RB", stats), halfPpr));
             if (doubled != null) {
@@ -259,8 +252,8 @@ final class RoleData {
             PlayerWeek key = new PlayerWeek(c.player(), game.season(), game.week());
             Usage team = teams.get(new TeamWeek(game.season(), game.week(), injuries.teams.get(key)));
             if (team != null && of.applyAsDouble(team) != 0) {
-                his += RecentRole.weight(age) * of.applyAsDouble(usage.getOrDefault(key, new Usage()));
-                all += RecentRole.weight(age) * of.applyAsDouble(team);
+                his += WeekSignals.weight(age) * of.applyAsDouble(usage.getOrDefault(key, new Usage()));
+                all += WeekSignals.weight(age) * of.applyAsDouble(team);
                 known++;
             }
         }

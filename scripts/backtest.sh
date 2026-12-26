@@ -54,14 +54,13 @@
 #
 # Week signals (docs/kai/prompts.md 7; docs/perf/week-signals.md): what the betting line, the weather, a
 # first game back and a missing teammate do to a usual stat line. Fitted on 2015-2024, every choice made
-# on 2025. validate writes the file production loads,
-# backend/src/main/resources/signals/week-signals-v1.json; test reads 2026 once:
+# on 2025. validate writes backend/src/main/resources/signals/week-signals-v1.json; test reads 2026 once:
 #
 #     ./scripts/backtest.sh signals-validate | signals-test
 #
 # Week signals, second version (docs/perf/week-signals-v2.md): his role, and the line's raises and cuts apart.
-# Every season from 2018 to 2025 is graded with effects fitted on the ones before it. choose writes
-# backend/src/main/resources/signals/week-signals-v2.json; test reads 2026 once:
+# Every season from 2018 to 2025 is graded with effects fitted on the ones before it. choose writes the file
+# production loads, backend/src/main/resources/signals/week-signals-v2.json; test reads 2026 once:
 #
 #     ./scripts/backtest.sh signals-v2-choose | signals-v2-test
 #
@@ -165,7 +164,7 @@ if [[ "$stage" == injuries-* || "$stage" == signals-* ]]; then
             assets+=" weekly_rosters/roster_weekly_$season.csv"
             [[ "$stage" == signals-* ]] && assets+=" pbp/play_by_play_$season.csv.gz"
         fi
-        [[ "$stage" == signals-v2-* ]] && assets+=" latest-data/ep_weekly_$season.csv"
+        [[ "$stage" == signals-v2-* ]] && assets+=" v1.0.0-data/ep_weekly_$season.csv"
         # Only tried, on 2022 to 2025.
         [[ "$stage" == signals-v2-choose && "$season" -ge 2022 ]] && assets+=" ftn_charting/ftn_charting_$season.csv"
     done
@@ -174,7 +173,7 @@ if [[ "$stage" == injuries-* || "$stage" == signals-* ]]; then
         if [[ ! -s "$file" ]]; then
             echo "downloading $(basename "$asset") into the cache" >&2
             from="$base"
-            [[ "$asset" == latest-data/* ]] && from="$ffverse"
+            [[ "$asset" == v1.0.0-data/* ]] && from="$ffverse"
             curl -fsSL --retry 3 -o "$file.part" "$from/$asset"
             mv "$file.part" "$file"
         fi

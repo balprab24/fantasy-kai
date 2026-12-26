@@ -6,6 +6,7 @@ import com.fantasykai.projection.SignalData.Case;
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.signals.SignalRates;
 import com.fantasykai.signals.SignalRates.Effects;
+import com.fantasykai.signals.SignalRates.Measure;
 import com.fantasykai.signals.WeekSignal;
 import com.fantasykai.signals.WeekSignals;
 import java.io.IOException;
@@ -34,9 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code scripts/backtest.sh signals-validate} and {@code signals-test} (roadmap P7).
  *
  * <p>validate fits 2015-2024, makes every choice on 2025, fits 2015-2025 again with those choices and
- * writes the file production loads ({@link SignalRates#CURRENT}). test reads 2026 through that file and
- * {@link WeekSignals}, the class production asks, and {@code backtest.sh} refuses to run it until the file
- * is committed. The bar is in {@code docs/perf/week-signals.md}, committed before either ran.
+ * writes {@code week-signals-v1.json}. test reads 2026 through that file and {@link WeekSignals}, the class
+ * production asks, and {@code backtest.sh} refuses to run it until the file is committed. The bar is in
+ * {@code docs/perf/week-signals.md}, committed before either ran. {@link SignalV2Backtest} is the version after it.
  */
 final class SignalBacktest {
 
@@ -49,12 +50,41 @@ final class SignalBacktest {
     private static final int SHUFFLES = 40;
     private static final long SEED = 7;
 
-    static final Path RATES = Path.of("src", "main", "resources", "signals", SignalRates.CURRENT + ".json");
+    static final String ID = "week-signals-v1";
+    static final Path RATES = Path.of("src", "main", "resources", "signals", ID + ".json");
 
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
             .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY).build();
 
     private SignalBacktest() {}
+
+    /** The frozen file, as this version wrote it: one effect for the line, and nothing about the player's own games. */
+    private record File(String id, List<Integer> seasons, double minUsual, double smallest,
+            Map<String, Position> positions) {
+
+        private record Position(double line, double wind10, double wind15, double cold, double wet, double back,
+                double quarterbackOut) {}
+    }
+
+    private static final Measure NONE = new Measure(0, 0, 0, 0, 0);
+
+    /** This version, in the shape {@link WeekSignals} asks for: the line's one effect is both its raise and its cut. */
+    static SignalRates frozen() throws IOException {
+        File file = JSON.readValue(Files.readString(RATES), File.class);
+        Map<String, Effects> positions = new TreeMap<>();
+        file.positions().forEach((position, e) -> positions.put(position, new Effects(e.line(), e.line(), e.wind10(),
+                e.wind15(), e.cold(), e.wet(), e.back(), e.quarterbackOut(), NONE, NONE, NONE, NONE)));
+        return new SignalRates(file.id(), file.seasons(), file.minUsual(), file.smallest(), positions);
+    }
+
+    private static void freeze(SignalRates rates) throws IOException {
+        Map<String, File.Position> positions = new TreeMap<>();
+        rates.positions().forEach((position, e) -> positions.put(position, new File.Position(e.raise(), e.wind10(),
+                e.wind15(), e.cold(), e.wet(), e.back(), e.quarterbackOut())));
+        Files.createDirectories(RATES.getParent());
+        Files.writeString(RATES, JSON.writeValueAsString(
+                new File(rates.id(), rates.seasons(), rates.minUsual(), rates.smallest(), positions)) + "\n");
+    }
 
     // ---- fitting ---------------------------------------------------------------------
 
@@ -177,10 +207,10 @@ final class SignalBacktest {
     static SignalRates rates(Fit fit, int from, int to) {
         Map<String, Effects> positions = new TreeMap<>();
         fit.effects().forEach((position, e) -> positions.put(position, new Effects(e.get(Column.LINE),
-                e.getOrDefault(Column.WIND10, 0.0), e.getOrDefault(Column.WIND15, 0.0),
+                e.get(Column.LINE), e.getOrDefault(Column.WIND10, 0.0), e.getOrDefault(Column.WIND15, 0.0),
                 e.getOrDefault(Column.COLD, 0.0), e.getOrDefault(Column.WET, 0.0),
-                e.getOrDefault(Column.BACK, 0.0), e.getOrDefault(Column.QUARTERBACK_OUT, 0.0))));
-        return new SignalRates(SignalRates.CURRENT, IntStream.rangeClosed(from, to).boxed().toList(),
+                e.getOrDefault(Column.BACK, 0.0), e.getOrDefault(Column.QUARTERBACK_OUT, 0.0), NONE, NONE, NONE, NONE)));
+        return new SignalRates(ID, IntStream.rangeClosed(from, to).boxed().toList(),
                 SignalData.MIN_USUAL, SMALLEST, positions);
     }
 
@@ -207,7 +237,7 @@ final class SignalBacktest {
     }
 
     /** As served: {@link WeekSignals}, from the inputs. */
-    private static Map<WeekSignal, Double> multipliers(SignalRates rates, InjuryRates injuries, Case c) {
+    static Map<WeekSignal, Double> multipliers(SignalRates rates, InjuryRates injuries, Case c) {
         Effects of = rates.of(c.position());
         Map<WeekSignal, Double> multipliers = new EnumMap<>(WeekSignal.class);
         if (c.teamPoints() != null && c.recentTeamPoints() != null) {
@@ -407,8 +437,7 @@ final class SignalBacktest {
 
         List<Case> all = counted(data, first, choose);
         SignalRates frozen = rates(fit(all, CHOSEN), first, choose);
-        Files.createDirectories(RATES.getParent());
-        Files.writeString(RATES, JSON.writeValueAsString(frozen) + "\n");
+        freeze(frozen);
         md.append(line("%n## Frozen: `%s`, fitted again on %d-%d, %,d games%n", frozen.id(), first, choose,
                 all.size()));
         md.append(table(frozen));
@@ -417,7 +446,7 @@ final class SignalBacktest {
 
     static void test(Path cache, String frozenCommit) throws IOException {
         int season = InjuryBacktest.TEST;
-        SignalRates rates = SignalRates.load(SignalRates.CURRENT);
+        SignalRates rates = frozen();
         InjuryRates injuries = InjuryRates.load(InjuryRates.CURRENT);
         SignalData data = SignalData.load(cache, InjuryBacktest.PRODUCTION_HISTORY, season, season, true);
         List<Said> said = served(rates, injuries, counted(data, season, season));
@@ -460,7 +489,7 @@ final class SignalBacktest {
                 + "| | Each point the line adds | Wind 10-14 | Wind 15+ | Under 25° | Rain or snow | First game back"
                 + " | Quarterback out |\n|---|---:|---:|---:|---:|---:|---:|---:|\n");
         rates.positions().forEach((position, e) -> md.append("| ").append(position).append(" | ")
-                .append(String.join(" | ", percent(e.line()), percent(e.wind10()), percent(e.wind15()),
+                .append(String.join(" | ", percent(e.raise()), percent(e.wind10()), percent(e.wind15()),
                         percent(e.cold()), percent(e.wet()), percent(e.back()), percent(e.quarterbackOut())))
                 .append(" |\n"));
         return md.toString();

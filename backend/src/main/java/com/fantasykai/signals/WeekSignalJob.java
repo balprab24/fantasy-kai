@@ -22,7 +22,9 @@ import com.fantasykai.scoring.ScoringEngine;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatLine;
 import com.fantasykai.signals.SignalInputs.Back;
+import com.fantasykai.signals.SignalInputs.Epa;
 import com.fantasykai.signals.SignalInputs.Line;
+import com.fantasykai.signals.SignalInputs.Role;
 import com.fantasykai.signals.SignalInputs.Teammate;
 import com.fantasykai.signals.SignalInputs.Weather;
 import com.fantasykai.signals.SignalRates.Effects;
@@ -52,8 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * kicked off. The last step of every pull ({@code ingest.DailyPull}), in one transaction and only from what is
  * stored, so running it again changes nothing.
  *
- * <p>Each signal means what it meant to the backtest that fitted it (docs/perf/week-signals.md), and
- * {@link WeekSignals} is the part they share:
+ * <p>Each signal means what it meant to the backtest that fitted it (docs/perf/week-signals.md and
+ * week-signals-v2.md), and {@link WeekSignals} is the part they share:
  * <ul>
  *   <li>{@link WeekSignal#LINE}: his team's points by the line, against the same in his own recent games.</li>
  *   <li>{@link WeekSignal#WEATHER}: the forecast for the game, where it can reach the field.</li>
@@ -62,6 +64,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>{@link WeekSignal#TEAMMATE}: the injury calls have the man ahead of him out, or else his team's
  *       regular quarterback, if he is still on it. A quarterback under {@link InjuryRates#minUsual} has no call,
  *       so he is missed: 6 of the 387 times a team was without its regular quarterback from 2015 to 2025.</li>
+ *   <li>{@link WeekSignal#ROLE} and {@link WeekSignal#EPA}: what his past games say about the job he has had
+ *       ({@link RecentRole}). Not for a man with the next man's number, which is about another job.</li>
  * </ul>
  *
  * <p>What it cannot work out it skips and says why ({@link Skipped}). That is never an error.
@@ -90,8 +94,14 @@ public class WeekSignalJob {
     private record Projected(long id, int teamId, String team, String position, int games, double usual,
             GameRow game) {}
 
-    /** @param teamPoints what the line gave his team; null without one */
-    private record Played(long gameId, Double teamPoints) {}
+    /**
+     * @param teamPoints what the line gave his team; null without one
+     * @param role       what he did in it
+     * @param roleKnown  the game's snaps and expected stats are stored
+     * @param epaKnown   the game's plays are stored
+     */
+    private record Played(long gameId, Double teamPoints, RecentRole.Game role, boolean roleKnown,
+            boolean epaKnown) {}
 
     /** @param complete everything that could say he missed it, and how he was listed, is stored */
     private record LastGame(long gameId, int week, boolean complete) {}
@@ -188,13 +198,17 @@ public class WeekSignalJob {
             return List.of();
         }
         Effects effects = rates.of(player.position());
+        OptionalDouble nextMan = nextMan(data, player);
+        boolean hisOwnJob = nextMan.isEmpty() && player.usual() >= WeekSignals.MIN_USUAL_FOR_ROLE;
         Map<WeekSignal, Found> found = new EnumMap<>(WeekSignal.class);
         for (WeekSignal signal : WeekSignal.values()) {
             Found one = switch (signal) {
                 case LINE -> line(data, player, effects);
                 case WEATHER -> weather(player.game(), effects);
                 case BACK -> back(data, player, effects);
-                case TEAMMATE -> teammate(data, player, effects);
+                case TEAMMATE -> teammate(data, player, effects, nextMan);
+                case ROLE -> hisOwnJob ? role(data.played(player), player.usual(), effects) : null;
+                case EPA -> hisOwnJob ? epa(data.played(player), player.usual(), effects) : null;
             };
             if (one != null) {
                 found.put(signal, one);
@@ -258,23 +272,51 @@ public class WeekSignalJob {
         return WeekSignals.hurt(listed) ? Found.of(WeekSignals.back(effects), new Back(last.week(), listed)) : null;
     }
 
-    private Found teammate(Week data, Projected player, Effects effects) {
+    /** What the work of the man ahead of him multiplies him by. Empty when there is none, or he gains nothing by it. */
+    private OptionalDouble nextMan(Week data, Projected player) {
+        Out ahead = data.ahead.get(player.id());
+        if (ahead == null || !InjuryOdds.NEXT_MAN_NUMBERED.contains(player.position())) {
+            return OptionalDouble.empty();
+        }
+        OptionalDouble more = InjuryOdds.nextManMultiplier(injuryRates, player.position(), player.usual(),
+                ahead.usual());
+        return more.orElse(1) > 1 ? more : OptionalDouble.empty();
+    }
+
+    private static Found teammate(Week data, Projected player, Effects effects, OptionalDouble nextMan) {
         if (!data.called) {
             return Found.skipped(Skipped.INJURIES_UNKNOWN);
         }
-        Out ahead = data.ahead.get(player.id());
-        if (ahead != null && InjuryOdds.NEXT_MAN_NUMBERED.contains(player.position())) {
-            OptionalDouble more = InjuryOdds.nextManMultiplier(injuryRates, player.position(), player.usual(),
-                    ahead.usual());
-            if (more.isPresent() && more.getAsDouble() > 1) {
-                return Found.of(more.getAsDouble(), ahead.player());
-            }
+        if (nextMan.isPresent()) {
+            return Found.of(nextMan.getAsDouble(), data.ahead.get(player.id()).player());
         }
         Out quarterback = "QB".equals(player.position()) ? null
                 : data.out.get(data.regularQuarterback.get(player.teamId()));
         // One who has left since is somebody else's.
         return quarterback == null || quarterback.teamId() != player.teamId() ? null
                 : Found.of(WeekSignals.quarterbackOut(effects), quarterback.player());
+    }
+
+    private static Found role(List<Played> games, double usual, Effects effects) {
+        if (games.isEmpty() || !games.stream().allMatch(Played::roleKnown)) {
+            return Found.skipped(Skipped.GAMES_UNKNOWN);
+        }
+        RecentRole recent = RecentRole.of(games.stream().map(Played::role).toList());
+        Double snapShare = effects.snaps().effect() == 0 ? null : recent.snapShare();
+        return Found.of(WeekSignals.role(effects, recent, usual), new Role(snapShare,
+                snapShare == null ? null : effects.snaps().typical(usual),
+                effects.snapChange().effect() == 0 ? null : recent.snapChange(),
+                effects.chances().effect() == 0 ? null : recent.chances() / usual));
+    }
+
+    /** Null when he has had no plays: there is nothing to judge him on. */
+    private static Found epa(List<Played> games, double usual, Effects effects) {
+        if (games.isEmpty() || !games.stream().allMatch(Played::epaKnown)) {
+            return Found.skipped(Skipped.GAMES_UNKNOWN);
+        }
+        Double perPlay = RecentRole.of(games.stream().map(Played::role).toList()).epaPerPlay();
+        return perPlay == null ? null
+                : Found.of(WeekSignals.epa(effects, perPlay, usual), new Epa(perPlay, effects.epa().typical(usual)));
     }
 
     // ---- everything one week needs ---------------------------------------------------
@@ -329,7 +371,7 @@ public class WeekSignalJob {
                     data.sitting.add(player);
                 }
             });
-            readPlayed(data, week, players, teams);
+            readPlayed(data, week, players, teams, halfPpr);
             regulars.read(week).forEach((team, games) -> WeekSignals.regularQuarterback(
                     games.stream().map(PastGame::threwMost).toList())
                     .ifPresent(quarterback -> data.regularQuarterback.put(team, quarterback)));
@@ -340,15 +382,19 @@ public class WeekSignalJob {
 
     /**
      * Every game each of them has played, and his team's last one. A game with a stat row or an offensive snap
-     * is one he played, as it is to the projection. Read by player, which is how both primary keys start.
+     * is one he played, as it is to the projection. Read by player, which is how the primary keys start.
+     *
+     * <p>In a game whose snaps, plays or expected stats are stored, a man with no row had none. In one where nobody has
+     * a row, they are not in yet.
      */
-    private void readPlayed(Week data, SeasonWeek week, Object[] players, Object[] teams) {
+    private void readPlayed(Week data, SeasonWeek week, Object[] players, Object[] teams, ResolvedRuleset halfPpr) {
         Set<Long> withStats = new HashSet<>();
         Set<Long> withSnaps = new HashSet<>();
         jdbc.query(con -> {
-            var ps = con.prepareStatement("""
-                    SELECT p.player_id, g.id, g.spread_line, g.total_line, p.team_id = g.home_team_id AS home,
-                           p.stats, p.snaps
+            var ps = con.prepareStatement("SELECT " + StatColumns.SELECT_LIST + """
+                    , p.player_id, g.id, g.spread_line, g.total_line, p.team_id = g.home_team_id AS home,
+                           p.stats, p.snaps, r.snap_pct, r.plays, r.epa, counted.plays AS epa_known,
+                           counted.snaps AND expected.game_id IS NOT NULL AS role_known
                       FROM (SELECT player_id, game_id, min(team_id) AS team_id, bool_or(stats) AS stats,
                                    bool_or(NOT stats) AS snaps
                               FROM (SELECT player_id, game_id, team_id, TRUE AS stats
@@ -358,6 +404,14 @@ public class WeekSignalJob {
                                       FROM player_game_appearances WHERE player_id = ANY (?)) AS either
                              GROUP BY player_id, game_id) AS p
                       JOIN games g ON g.id = p.game_id
+                      LEFT JOIN (SELECT game_id, count(snap_pct) > 0 AS snaps, sum(plays) > 0 AS plays
+                                   FROM player_game_role GROUP BY game_id) AS counted ON counted.game_id = g.id
+                      LEFT JOIN (SELECT DISTINCT game_id FROM player_game_expected_stats) AS expected
+                             ON expected.game_id = g.id
+                      LEFT JOIN player_game_role r ON r.player_id = p.player_id AND r.game_id = g.id
+                      -- ffopportunity expects no lost fumbles and no return touchdowns.
+                      LEFT JOIN (SELECT *, 0 AS fum_lost, 0 AS ret_td FROM player_game_expected_stats) AS s
+                             ON s.player_id = p.player_id AND s.game_id = g.id
                      WHERE g.season_type = 'REG' AND (g.season, g.week) < (?, ?)
                      ORDER BY g.season DESC, g.week DESC
                     """);
@@ -370,8 +424,14 @@ public class WeekSignalJob {
             long game = rs.getLong("id");
             BigDecimal teamPoints = GameRow.expected(rs.getBigDecimal("total_line"), rs.getBigDecimal("spread_line"),
                     rs.getBoolean("home"));
-            data.played.computeIfAbsent(rs.getLong("player_id"), id -> new ArrayList<>())
-                    .add(new Played(game, teamPoints == null ? null : teamPoints.doubleValue()));
+            BigDecimal snaps = rs.getBigDecimal("snap_pct");
+            Projected player = data.projected.get(rs.getLong("player_id"));
+            data.played.computeIfAbsent(player.id(), id -> new ArrayList<>())
+                    .add(new Played(game, teamPoints == null ? null : teamPoints.doubleValue(),
+                            new RecentRole.Game(snaps == null ? null : snaps.doubleValue() / 100,
+                                    ScoringEngine.score(new StatLine(player.position(), StatColumns.readValues(rs)),
+                                            halfPpr), rs.getDouble("epa"), rs.getInt("plays")),
+                            rs.getBoolean("role_known"), rs.getBoolean("epa_known")));
             if (rs.getBoolean("stats")) {
                 withStats.add(game);
             }

@@ -1,7 +1,9 @@
 package com.fantasykai.signals;
 
 import static com.fantasykai.signals.WeekSignal.BACK;
+import static com.fantasykai.signals.WeekSignal.EPA;
 import static com.fantasykai.signals.WeekSignal.LINE;
+import static com.fantasykai.signals.WeekSignal.ROLE;
 import static com.fantasykai.signals.WeekSignal.TEAMMATE;
 import static com.fantasykai.signals.WeekSignal.WEATHER;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,7 +23,9 @@ import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.ScoringProfiles;
 import com.fantasykai.scoring.StatKey;
 import com.fantasykai.signals.SignalInputs.Back;
+import com.fantasykai.signals.SignalInputs.Epa;
 import com.fantasykai.signals.SignalInputs.Line;
+import com.fantasykai.signals.SignalInputs.Role;
 import com.fantasykai.signals.SignalInputs.Teammate;
 import com.fantasykai.signals.SignalInputs.Weather;
 import com.fantasykai.signals.SignalRates.Effects;
@@ -42,7 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Who gets a signal, what it says and when it stops changing, against a real database. Philadelphia hosts
- * Houston in week 16 of 2026. It played weeks 13 to 15, and everyone here did too unless a test says not.
+ * Houston in week 16 of 2026. It played weeks 13 to 15, and everyone here did too unless a test says not, with
+ * the snaps, chances and EPA that are typical for what he scores.
  */
 class WeekSignalJobTests {
 
@@ -93,12 +98,22 @@ class WeekSignalJobTests {
         assertThat(line.signal()).isEqualTo(LINE);
         assertThat(line.gameId()).isEqualTo(game);
         assertDue(line, 14.75, 23);
-        assertThat(line.multiplier()).isEqualTo(1 + effects("WR").line() * (14.75 - 23), within(1e-12));
-        assertThat(only(hurts).multiplier()).isEqualTo(1 + effects("QB").line() * (14.75 - 23), within(1e-12));
+        assertThat(line.multiplier()).isEqualTo(1 + effects("WR").cut() * (14.75 - 23), within(1e-12));
+        assertThat(only(hurts).multiplier()).isEqualTo(1 + effects("QB").cut() * (14.75 - 23), within(1e-12));
         assertThat(db.jdbc.queryForMap("SELECT * FROM player_week_signal WHERE player_id = ?", smith))
-                .containsEntry("provider", PROVIDER).containsEntry("rates", "week-signals-v1")
+                .containsEntry("provider", PROVIDER).containsEntry("rates", "week-signals-v2")
                 .containsEntry("season", 2026).containsEntry("week", 16).containsEntry("skipped", null)
                 .containsEntry("locked_at", null);
+    }
+
+    /** From 2015 to 2025 a high line helped quarterbacks, and made everybody else's number worse. */
+    @Test
+    void onlyAQuarterbackIsRaisedByAHighLine() {
+        line(game, "10.0", "50.0");
+        run();
+        assertDue(only(hurts), 30, 23);
+        assertThat(only(hurts).multiplier()).isEqualTo(1 + effects("QB").raise() * (30 - 23), within(1e-12));
+        assertThat(signals(smith)).isEmpty();
     }
 
     /** The newest game counts most, a game with no line for nothing, and the visitors' points are the visitors'. */
@@ -139,6 +154,7 @@ class WeekSignalJobTests {
             long last = db.game(2025, Integer.parseInt(old[0]), old[1], phi, hou, SUNDAY.minus(Duration.ofDays(350)));
             line(last, old[2], old[3]);
             db.played(smith, last, phi);
+            typical(smith, last);
         }
         line(game, "-7.0", "36.5");
         run();
@@ -408,8 +424,9 @@ class WeekSignalJobTests {
         call(barkley, "OUT", "NONE", bigsby);
         call(hurts, "OUT", "NONE", null);
         run();
-        assertThat(((Teammate) only(bigsby).inputs()).playerId()).isEqualTo(hurts);
-        assertThat(only(bigsby).multiplier()).isEqualTo(1 + effects("RB").quarterbackOut(), within(1e-12));
+        assertThat(((Teammate) signal(bigsby, TEAMMATE).inputs()).playerId()).isEqualTo(hurts);
+        assertThat(signal(bigsby, TEAMMATE).multiplier()).isEqualTo(1 + effects("RB").quarterbackOut(), within(1e-12));
+        assertThat(signal(bigsby, ROLE)).as("the job is still his own").isNotNull();
     }
 
     /** Everyone he throws or hands the ball to. The man behind him gets his work instead, and he gets nothing. */
@@ -525,6 +542,151 @@ class WeekSignalJobTests {
         }
     }
 
+    // ---- his own past games ----------------------------------------------------------
+
+    /** 90%, 80% and 60% of the snaps, and chances worth 15, 12 and 9 points a game to a 12-point receiver. */
+    @Test
+    void aRoleIsHisSnapsWhatHasChangedAndWhatHisChancesWereWorth() {
+        role(smith, 15, 90, 10, typicalEpa(smith), 15);
+        role(smith, 14, 80, 10, typicalEpa(smith), 12);
+        role(smith, 13, 60, 10, typicalEpa(smith), 9);
+        run();
+
+        double back = Math.pow(0.5, 1 / 4.0);
+        double twoBack = Math.pow(0.5, 2 / 4.0);
+        double snaps = (0.9 + 0.8 * back + 0.6 * twoBack) / (1 + back + twoBack);
+        double chances = (15 + 12 * back + 9 * twoBack) / (1 + back + twoBack) / 12;
+        double typical = effects("WR").snaps().start() + 12 * effects("WR").snaps().perPoint();
+        assertThat(only(smith).signal()).isEqualTo(ROLE);
+        Role role = (Role) only(smith).inputs();
+        assertThat(role.snapShare()).isEqualTo(snaps, within(1e-12));
+        assertThat(role.typicalSnapShare()).isEqualTo(typical, within(1e-12));
+        assertThat(role.snapChange()).as("85% in the last two").isEqualTo(0.25, within(1e-12));
+        assertThat(role.chancesRatio()).isEqualTo(chances, within(1e-12));
+        assertThat(only(smith).multiplier()).isEqualTo(1 + effects("WR").snaps().effect() * (snaps - typical)
+                + effects("WR").snapChange().effect() * 0.25 + effects("WR").chances().effect() * (chances - 1),
+                within(1e-12));
+    }
+
+    /** He plays all of them unless he is hurt or it is a rout, so they say nothing about him. */
+    @Test
+    void aQuarterbacksSnapsAreNotPartOfHisRole() {
+        for (int week = 13; week <= 15; week++) {
+            role(hurts, week, 60 + week, 10, typicalEpa(hurts), 25);
+        }
+        run();
+        assertThat(only(hurts).multiplier()).isEqualTo(1 + effects("QB").chances().effect() * 0.25, within(1e-12));
+        Role role = (Role) only(hurts).inputs();
+        assertThat(role.chancesRatio()).isEqualTo(1.25, within(1e-12));
+        assertThat(role).extracting(Role::snapShare, Role::typicalSnapShare, Role::snapChange).containsOnlyNulls();
+    }
+
+    /** Over his plays, not over his games: the one with 20 of them counts for more. */
+    @Test
+    void hisEpaIsWhatEachPlayOfHisAdded() {
+        double snaps = 100 * effects("WR").snaps().typical(12);
+        role(smith, 15, snaps, 20, 16, 12);
+        role(smith, 14, snaps, 0, 0, 12);
+        role(smith, 13, snaps, 5, -1, 12);
+        run();
+
+        double twoBack = Math.pow(0.5, 2 / 4.0);
+        double perPlay = (16 - twoBack) / (20 + 5 * twoBack);
+        double typical = effects("WR").epa().start() + 12 * effects("WR").epa().perPoint();
+        assertThat(only(smith).signal()).isEqualTo(EPA);
+        assertThat(((Epa) only(smith).inputs()).perPlay()).isEqualTo(perPlay, within(1e-12));
+        assertThat(((Epa) only(smith).inputs()).typical()).isEqualTo(typical, within(1e-12));
+        assertThat(only(smith).multiplier())
+                .isEqualTo(1 + effects("WR").epa().effect() * (perPlay - typical), within(1e-12));
+    }
+
+    /** A receiver who only blocks has a role. Nobody can say how good his plays were, and nothing is missing. */
+    @Test
+    void aPlayerWithNoPlaysHasNoEpa() {
+        for (int week = 13; week <= 15; week++) {
+            role(smith, week, 95, 0, 0, 12);
+        }
+        run();
+        assertThat(only(smith).signal()).isEqualTo(ROLE);
+    }
+
+    /** The snaps, the plays and the expected stats come from three files, and each can be a day late. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "UPDATE player_game_role SET snap_pct = NULL WHERE game_id = ? | GAMES_UNKNOWN | ",
+            "UPDATE player_game_role SET plays = 0 WHERE game_id = ? | | GAMES_UNKNOWN",
+            "DELETE FROM player_game_role WHERE game_id = ? | GAMES_UNKNOWN | GAMES_UNKNOWN",
+            "DELETE FROM player_game_expected_stats WHERE game_id = ? | GAMES_UNKNOWN | "})
+    void aGameWhoseNumbersAreNotInIsSaid(String missing, Skipped role, Skipped epa) {
+        db.jdbc.update(missing, gameIn(15));
+        run();
+        assertThat(signal(smith, ROLE)).isEqualTo(
+                role == null ? null : new PlayerSignal(smith, game, ROLE, null, role, null));
+        assertThat(signal(smith, EPA)).isEqualTo(
+                epa == null ? null : new PlayerSignal(smith, game, EPA, null, epa, null));
+
+        missed(smith, 15);
+        run();
+        assertThat(signal(smith, ROLE)).as("he did not play in it").isNull();
+        assertThat(signal(smith, EPA)).isNull();
+    }
+
+    /** Others in the game have a row and he has none: he was thrown nothing, and nobody counted his snaps. */
+    @Test
+    void aPlayerWithNoRowInAGameThatIsInHadNoChances() {
+        db.jdbc.update("DELETE FROM player_game_role WHERE player_id = ? AND game_id = ?", smith, gameIn(15));
+        db.jdbc.update("DELETE FROM player_game_expected_stats WHERE player_id = ? AND game_id = ?", smith, gameIn(15));
+        run();
+
+        double older = Math.pow(0.5, 1 / 4.0) + Math.pow(0.5, 2 / 4.0);
+        Role role = (Role) only(smith).inputs();
+        assertThat(role.chancesRatio()).isEqualTo(older / (1 + older), within(1e-12));
+        assertThat(role.snapShare()).as("from the other two").isEqualTo(role.typicalSnapShare(), within(1e-4));
+        assertThat(role.snapChange()).as("nothing to compare two games with").isNull();
+    }
+
+    /** His own numbers are from the job he has had, and the next man's number is about the one he is getting. */
+    @Test
+    void theNextManHasNoRoleOrEpaOfHisOwn() {
+        long barkley = player("Saquon Barkley", "RB", 15);
+        long bigsby = player("Tank Bigsby", "RB", 5);
+        role(bigsby, 15, 80, 10, 9, 11);
+        call(barkley, "QUESTIONABLE", "LIMITED", bigsby);
+        run();
+        assertThat(signals(bigsby)).extracting(PlayerSignal::signal).containsExactlyInAnyOrder(ROLE, EPA);
+
+        call(barkley, "OUT", "NONE", bigsby);
+        run();
+        assertThat(only(bigsby).signal()).isEqualTo(TEAMMATE);
+    }
+
+    /** What he gains can be too little to have a row. He is the next man all the same. */
+    @Test
+    void theNextManHasNoneEvenWhenHisNumberIsTooSmallToSay() {
+        InjuryRates.NextMan fit = injuryRates.nextMan().get("RB");
+        double usual = (fit.start() + 7 * fit.starter() - rates.smallest() / 2) / (1 - fit.his());
+        long barkley = player("Saquon Barkley", "RB", 7);
+        long bigsby = player("Tank Bigsby", "RB", usual);
+        assertThat(InjuryOdds.nextManMultiplier(injuryRates, "RB", usual, 7).orElseThrow()).as("half a tenth").isGreaterThan(1);
+        role(bigsby, 15, 100, 10, 9, 20);
+        call(barkley, "OUT", "NONE", bigsby);
+        run();
+        assertThat(signals(bigsby)).isEmpty();
+    }
+
+    /** The effects are shares of his usual points, and under one there is next to nothing to take a share of. */
+    @Test
+    void underOneUsualPointThereIsNoRoleOrEpa() {
+        for (double usual : new double[] {0.9, 1}) {
+            long receiver = player("Receiver " + usual, "WR", usual);
+            for (int week = 13; week <= 15; week++) {
+                role(receiver, week, 100, 10, 30, 9);
+            }
+            run();
+            assertThat(signals(receiver)).hasSize(usual < 1 ? 0 : 2);
+        }
+    }
+
     // ---- what is kept, and for how long ----------------------------------------------
 
     /** A 6% cut is 0.7 of a 12-point receiver and 0.06 of a one-point one. */
@@ -553,7 +715,7 @@ class WeekSignalJobTests {
         line(game, "-7.0", "36.5");
         run();
         PlayerSignal before = only(smith);
-        line(game, "3.0", "60.0");
+        line(game, "-20.0", "40.0");
 
         assertThat(run(SUNDAY)).isEqualTo(new WeekSignalJob.Run(2026, 16, 0, 0, 2));
         assertThat(only(smith)).isEqualTo(before);
@@ -565,7 +727,7 @@ class WeekSignalJobTests {
         long late = player("Late Receiver", "WR", 12);
         run(SUNDAY.plusSeconds(60));
         assertThat(only(smith)).isEqualTo(before);
-        assertThat(((Line) only(late).inputs()).teamPoints()).isEqualTo(31.5);
+        assertThat(((Line) only(late).inputs()).teamPoints()).isEqualTo(10);
         assertThat(repository.forWeek(WEEK_16, PROVIDER).asOf()).as("the newest").isEqualTo(SUNDAY.plusSeconds(60));
     }
 
@@ -618,7 +780,7 @@ class WeekSignalJobTests {
 
     /** Every reason at once. A tight end has his own effects, and missing his quarterback is not one. */
     @Test
-    void oneManCanHaveAllFour() {
+    void oneManCanHaveAllSix() {
         long goedert = player("Dallas Goedert II", "TE", 10);
         line(game, "-7.0", "36.5");
         roof("outdoors");
@@ -626,13 +788,14 @@ class WeekSignalJobTests {
         for (long player : List.of(smith, goedert)) {
             missed(player, 15);
             report(15, player, "Out");
+            role(player, 14, 100, 10, 9, 20);
         }
         call(hurts, "OUT", "NONE", null);
         run();
 
-        assertThat(signals(smith)).extracting(PlayerSignal::signal)
-                .containsExactlyInAnyOrder(LINE, WEATHER, BACK, TEAMMATE);
-        assertThat(signals(goedert)).extracting(PlayerSignal::signal).containsExactlyInAnyOrder(LINE, WEATHER, BACK);
+        assertThat(signals(smith)).extracting(PlayerSignal::signal).containsExactlyInAnyOrder(WeekSignal.values());
+        assertThat(signals(goedert)).extracting(PlayerSignal::signal)
+                .containsExactlyInAnyOrder(LINE, WEATHER, BACK, ROLE, EPA);
     }
 
     /** Signals multiply one method's stat lines, so another method has none, and none is not "worked out". */
@@ -701,8 +864,40 @@ class WeekSignalJobTests {
                 db.played(id, gameIn(week), phi);
             }
             db.appearance(id, gameIn(week), phi, 50);
+            typical(id, gameIn(week));
         }
         return id;
+    }
+
+    /** One game that says nothing new about him. */
+    private void typical(long player, long game) {
+        var him = db.jdbc.queryForMap("SELECT p.position, s.rec_yd / 10 AS usual FROM player_week_projection s"
+                + " JOIN players p ON p.id = s.player_id WHERE s.player_id = ?", player);
+        double usual = (Double) him.get("usual");
+        role(player, game, 100 * Math.min(1, effects((String) him.get("position")).snaps().typical(usual)), 10,
+                typicalEpa(player), usual);
+    }
+
+    /** On ten plays. */
+    private double typicalEpa(long player) {
+        var him = db.jdbc.queryForMap("SELECT p.position, s.rec_yd / 10 AS usual FROM player_week_projection s"
+                + " JOIN players p ON p.id = s.player_id WHERE s.player_id = ?", player);
+        return 10 * effects((String) him.get("position")).epa().typical((Double) him.get("usual"));
+    }
+
+    private void role(long player, int week, double snapPct, int plays, double epa, double chances) {
+        role(player, gameIn(week), snapPct, plays, epa, chances);
+    }
+
+    /** @param chances what they were worth in Half PPR, as receiving yards */
+    private void role(long player, long game, double snapPct, int plays, double epa, double chances) {
+        db.jdbc.update("DELETE FROM player_game_role WHERE player_id = ? AND game_id = ?", player, game);
+        db.jdbc.update("DELETE FROM player_game_expected_stats WHERE player_id = ? AND game_id = ?", player, game);
+        db.jdbc.update("INSERT INTO player_game_role (player_id, game_id, snap_pct, plays, epa) VALUES (?, ?, ?, ?, ?)",
+                player, game, snapPct, plays, epa);
+        db.jdbc.update("INSERT INTO player_game_expected_stats (player_id, game_id, pass_yd, pass_td, pass_int, pass_2pt,"
+                + " rush_yd, rush_td, rush_2pt, rec, rec_yd, rec_td, rec_2pt) VALUES (?, ?, 0, 0, 0, 0, 0, 0, 0, 0, ?, 0, 0)",
+                player, game, 10 * chances);
     }
 
     private void threw(long quarterback, int week, int passes) {

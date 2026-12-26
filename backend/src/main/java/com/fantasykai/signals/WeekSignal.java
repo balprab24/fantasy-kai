@@ -18,7 +18,11 @@ public enum WeekSignal {
     /** His first game since missing his team's last one hurt. */
     BACK,
     /** His quarterback is out, or the man whose work he gets is. */
-    TEAMMATE;
+    TEAMMATE,
+    /** How much he is on the field, whether that has just changed, and what his chances were worth. */
+    ROLE,
+    /** Expected points added on his own plays, against what is typical for what he scores. */
+    EPA;
 
     /** Why a signal could not be worked out. Stored by name in {@code player_week_signal.skipped}. */
     public enum Skipped {
@@ -31,6 +35,8 @@ public enum WeekSignal {
         /** His team's last game is not all stored, so nobody can say whether he missed it hurt. */
         LAST_GAME_UNKNOWN,
         /** No injury calls have been made for the week, so nobody can say who is out. */
-        INJURIES_UNKNOWN
+        INJURIES_UNKNOWN,
+        /** The snaps, plays or expected stats of a game he played are not stored. */
+        GAMES_UNKNOWN
     }
 }
