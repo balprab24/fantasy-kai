@@ -283,46 +283,72 @@ const COLD = 40;
 /** Denver's stadium. Mexico City's, the other one tested, has no id: the API sends none for a game abroad. */
 const HIGH_UP = "DEN00";
 
-/** Points a week a missing quarterback has to be worth over the one who starts, to be worth naming. */
-const BETTER_QB = 1;
-
 /**
- * True things about the game that are not in the points. Only what was tested and left out, so the page can
- * say why: for a defense, the other team's quarterback being out; for a kicker, rain, cold and altitude
- * (docs/perf/streamers-factors.md).
+ * True things about the game that are not in the points, and nothing about the ones we don't know: a fact is
+ * left out, never shown as a blank. Only what was tested and left out of the model, so the page can say why
+ * (docs/perf/streamers-factors.md). A kicker's accuracy has its own lines, `accuracyLines`.
  *
  * @param hurt the week's injury list; empty while it loads, and if it doesn't
  */
 export function goodToKnow(pick: Pick, game: Game | undefined, hurt: readonly InjuredPlayer[]): string[] {
-  if (!game) return [];
-  if (isKicker(pick)) {
-    const facts: string[] = [];
-    const sky = pick.indoors ? null : game.forecast;
-    if (sky?.rainChance != null && sky.rainChance >= LOUD_RAIN) facts.push(`${sky.rainChance}% chance of rain or snow.`);
-    if (sky?.temp != null && sky.temp < COLD) facts.push(`It should be ${sky.temp}° at kickoff.`);
-    if (game.stadium?.id === HIGH_UP) facts.push("It’s in Denver, where the air is thin and kicks carry.");
-    return facts;
-  }
-  const opponent = pick.game.opponent;
-  const side = game.home.team === opponent ? game.home : game.away;
-  const starter = side.quarterback;
-  const usual = (p: InjuredPlayer) => p.ifHePlays?.usual ?? 0;
-  // The best of those who may miss it, if he is worth more than the man who starts. A third quarterback on a
-  // reserve list since October is not news.
-  const missing = hurt
-    .filter((p) => p.player.team === opponent && p.player.position === "QB" && p.player.id !== starter?.playerId && mayMiss(p))
-    .sort((a, b) => usual(b) - usual(a))[0];
-  if (!missing || !starter) return [];
-  const his = missing.nextMan?.player.id === starter.playerId ? missing.nextMan.usual : null;
-  if (his !== null && usual(missing) - his <= BETTER_QB) return [];
-  return [`${missing.player.name} ${missWords(missing)}. ${starter.name} is set to start for the ${teamNickname(opponent)}.`];
+  return isKicker(pick) ? kickerFacts(pick, game) : quarterbackFact(pick, game, hurt);
 }
 
-const mayMiss = (p: InjuredPlayer) =>
-  p.status === "OUT" || p.status === "RESERVE" || p.status === "DOUBTFUL" || (p.odds !== null && p.odds < 0.5);
+function kickerFacts(kicker: KickerPick, game: Game | undefined): string[] {
+  const facts: string[] = [];
+  const { goesForIt, goesForItNormal } = kicker.notCounted;
+  if (goesForIt !== null && goesForItNormal !== null) {
+    facts.push(`The ${teamNickname(kicker.team)} go for it on ${percent(goesForIt)} of fourth downs in field goal range. ${percent(goesForItNormal)} is normal.`);
+  }
+  const sky = kicker.indoors ? null : game?.forecast;
+  if (sky?.rainChance != null && sky.rainChance >= LOUD_RAIN) facts.push(`${sky.rainChance}% chance of rain or snow.`);
+  if (sky?.temp != null && sky.temp < COLD) facts.push(`It should be ${sky.temp}° at kickoff.`);
+  if (game?.stadium?.id === HIGH_UP) facts.push("It’s in Denver, where the air is thin and kicks carry.");
+  return facts;
+}
 
-const missWords = (p: InjuredPlayer) =>
-  p.status === "OUT" || p.status === "RESERVE" ? "is out" : p.status === "DOUBTFUL" ? "is doubtful" : `has a ${Math.round(100 * p.odds!)}% chance to play`;
+/**
+ * The opponent's regular quarterback, when the API says he is out. It doesn't say who he is, so he has no name
+ * here. Otherwise the best one who is hurt and more likely than not to sit, ahead of any ruling.
+ */
+function quarterbackFact(defense: DefensePick, game: Game | undefined, hurt: readonly InjuredPlayer[]): string[] {
+  const opponent = defense.game.opponent;
+  const team = teamNickname(opponent);
+  const starter = game && (game.home.team === opponent ? game.home : game.away).quarterback;
+  if (defense.notCounted.opponentBackupQuarterback) {
+    return [`The ${team}’ regular quarterback is out or doubtful.${starter ? ` ${starter.name} is set to start.` : ""}`];
+  }
+  const usual = (p: InjuredPlayer) => p.ifHePlays?.usual ?? 0;
+  const doubt = hurt
+    .filter((p) => p.player.team === opponent && p.player.position === "QB" && p.player.id !== starter?.playerId)
+    .filter((p) => p.status !== "OUT" && p.status !== "RESERVE" && p.odds !== null && p.odds < 0.5)
+    .sort((a, b) => usual(b) - usual(a))[0];
+  if (!doubt || !starter) return [];
+  return [`${doubt.player.name} has a ${percent(doubt.odds!)} chance to play. ${starter.name} is set to start for the ${team}.`];
+}
+
+/** With fewer tries than this, one kick moves the percentage by more than 5 points, so it says nothing. */
+export const ENOUGH_TRIES = 20;
+
+const YARDS: Record<string, string> = { "0-19": "Under 20 yards", "60+": "60 yards or more" };
+
+/**
+ * His kicks by distance: "88% of 60 tries, 80% is normal". Where he has tried too few for a percentage, only
+ * the makes and tries: "3 of 5". Empty when we have none of his kicks.
+ */
+export function accuracyLines(pick: Pick): { from: string; made: string }[] {
+  if (!isKicker(pick)) return [];
+  return (pick.notCounted.accuracy ?? []).map(({ distance, made, tries, normal }) => ({
+    from: YARDS[distance] ?? `${distance.replace("-", " to ")} yards`,
+    made: tries < ENOUGH_TRIES ? `${made} of ${tries}` : `${percent(made / tries)} of ${tries} tries, ${percent(normal)} is normal`,
+  }));
+}
+
+/** "88%". All of them, or none, only when it is: one miss in 300 is 99%. */
+function percent(share: number): string {
+  const whole = Math.round(100 * share);
+  return `${share < 1 && whole === 100 ? 99 : share > 0 && whole === 0 ? 1 : whole}%`;
+}
 
 // ---- The lines around the lists --------------------------------------------------------------------
 

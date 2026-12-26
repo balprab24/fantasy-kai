@@ -206,8 +206,10 @@ function Week({ data, week, now, league, choices, show, write, leaguesFailed, ca
       )}
 
       <p className="mt-12 max-w-[66em] type-small text-mute">
-        “Good to know” is what we tested on 2018 to 2025 and left out, because it didn’t make the points more accurate in enough
-        seasons: a backup quarterback for a defense’s opponent, and rain, cold and thin air for a kicker.
+        “Good to know” covers what we tested on 2018 to 2025 and left out of the points, because it didn’t make them more accurate in
+        enough seasons. For a defense, that is a backup quarterback on the other team. For a kicker, it is how often his team goes
+        for it on fourth down, his accuracy, rain, cold and thin air. Field goal range is the other team’s 37-yard line or closer.
+        Accuracy is over his last 100 games, and normal is what kickers make from there.
       </p>
     </div>
   );

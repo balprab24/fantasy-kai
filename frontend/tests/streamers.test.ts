@@ -12,7 +12,7 @@ import { visit } from "./support/next.ts";
 import type { DefensePick, Game, GameWeek, InjuryWeek, KickerPick, StreamerWeek } from "../src/lib/types.ts";
 
 const {
-  answersFor, firstRows, goodToKnow, kickerLine, listed, parseStreamersParams, pickReasons, pickWords, scoringNote,
+  accuracyLines, answersFor, firstRows, goodToKnow, kickerLine, listed, parseStreamersParams, pickReasons, pickWords, scoringNote,
   streamersHeadline, streamersSearch, tagOf, unmatchedNote, weekFor,
 } = await import("../src/lib/streamers.ts");
 const { currentSeason } = await import("../src/lib/season.ts");
@@ -165,25 +165,66 @@ describe("the reasons", () => {
 
 describe("good to know, not counted", () => {
   const facts = (pick: DefensePick | KickerPick, game: Game | undefined = gameOf(pick.team)) => goodToKnow(pick, game, real.injuries.players);
+  const none = { goesForIt: null, goesForItNormal: null, accuracy: null };
+  const dicker = { ...kicker("Cameron Dicker"), notCounted: none };
 
-  it("names the quarterback a defense won't face, when he is worth more than the one it will", () => {
-    assert.deepEqual(facts(defense("NYJ")), ["Drake Maye has a 12% chance to play. Tommy DeVito is set to start for the Patriots."]);
-    assert.deepEqual(facts(defense("CLE")), ["Lamar Jackson is out. Jacoby Brissett is set to start for the Ravens."]);
-    // Gardner Minshew is on a reserve list, and worth what Carson Beck is.
+  it("says the regular quarterback is out only when the API does, and never guesses who he is", () => {
+    // Deshaun Watson is on Cleveland's reserve list, but the API doesn't say that he is the one it means.
+    assert.deepEqual(facts(defense("BAL")), ["The Browns’ regular quarterback is out or doubtful. Shedeur Sanders is set to start."]);
+    assert.deepEqual(goodToKnow(defense("BAL"), undefined, []), ["The Browns’ regular quarterback is out or doubtful."]);
+    // Lamar Jackson has been out for months, and Gardner Minshew was a stand-in: neither is news.
+    assert.deepEqual(facts(defense("CLE")), []);
     assert.deepEqual(facts(defense("NO")), []);
+    assert.deepEqual(facts({ ...defense("BAL"), notCounted: { opponentBackupQuarterback: null } }), []);
+  });
+
+  it("names one nobody has ruled out yet who will more likely sit than play", () => {
+    assert.deepEqual(facts(defense("NYJ")), ["Drake Maye has a 12% chance to play. Tommy DeVito is set to start for the Patriots."]);
+  });
+
+  it("says how often a kicker's team goes for it, only beside what is normal", () => {
+    assert.deepEqual(facts(kicker("Charlie Smyth")), ["The Saints go for it on 32% of fourth downs in field goal range. 38% is normal."]);
+    for (const half of [{ goesForIt: 0.3 }, { goesForItNormal: 0.3 }]) assert.deepEqual(facts({ ...dicker, notCounted: { ...none, ...half } }), []);
+    assert.match(facts({ ...dicker, notCounted: { ...none, goesForIt: 0, goesForItNormal: 0.3 } })[0], /go for it on 0% /);
+  });
+
+  it("gives his makes and tries where he has tried too few for a percentage", () => {
+    const from = (tries: number, made = tries) =>
+      accuracyLines({ ...dicker, notCounted: { ...none, accuracy: [{ distance: "40-49", made, tries, normal: 0.804 }] } })[0].made;
+    assert.equal(from(19, 15), "15 of 19");
+    assert.equal(from(20, 15), "75% of 20 tries, 80% is normal");
+    assert.equal(from(2, 0), "0 of 2");
+    assert.equal(from(300, 299), "99% of 300 tries, 80% is normal");
+    assert.equal(from(300), "100% of 300 tries, 80% is normal");
+    assert.deepEqual(accuracyLines(kicker("Brandon Aubrey")), [
+      { from: "20 to 29 yards", made: "100% of 30 tries, 98% is normal" },
+      { from: "30 to 39 yards", made: "88% of 34 tries, 94% is normal" },
+      { from: "40 to 49 yards", made: "92% of 37 tries, 80% is normal" },
+      { from: "50 to 59 yards", made: "81% of 42 tries, 71% is normal" },
+      { from: "60 yards or more", made: "7 of 13" },
+    ]);
+  });
+
+  it("leaves his accuracy out when we have none, and has none for a defense", () => {
+    assert.deepEqual(accuracyLines(dicker), []);
+    assert.deepEqual(accuracyLines({ ...dicker, notCounted: { ...none, accuracy: [] } }), []);
+    assert.deepEqual(accuracyLines(defense("NO")), []);
   });
 
   it("has rain, cold and Denver for a kicker, and none of the weather under a roof", () => {
     const wet = { ...gameOf("LAC"), stadium: { id: "DEN00", name: "" }, forecast: { ...gameOf("LAC").forecast!, temp: 39, rainChance: 60 } } as Game;
-    assert.deepEqual(facts(kicker("Cameron Dicker"), wet), [
+    assert.deepEqual(facts(dicker, wet), [
       "60% chance of rain or snow.", "It should be 39° at kickoff.", "It’s in Denver, where the air is thin and kicks carry.",
     ]);
-    assert.deepEqual(facts(kicker("Cameron Dicker")), []);
-    assert.deepEqual(facts({ ...kicker("Cameron Dicker"), indoors: true }, { ...wet, stadium: null }), []);
+    assert.deepEqual(facts(dicker), []);
+    assert.deepEqual(facts({ ...dicker, indoors: true }, { ...wet, stadium: null }), []);
   });
 
-  it("says nothing when the games didn't load", () => {
-    assert.deepEqual(goodToKnow(defense("NYJ"), undefined, real.injuries.players), []);
+  it("never puts any of it among the reasons", () => {
+    for (const pick of [...week.defenses, ...week.kickers]) {
+      const labels = pickReasons(pick, gameOf(pick.team)).map((r) => r.label).join(" ");
+      assert.doesNotMatch(labels, /go for it|fourth down|regular quarterback|yards|normal/i, pick.team);
+    }
   });
 });
 
@@ -242,6 +283,16 @@ describe("the page", () => {
     assert.match(page, /Saints defense this week 9\.1/);
     assert.match(page, /Brandon Aubrey this week 8\.4/);
     assert.equal(page.match(/Good to know, not counted/g)!.length, 2);
+    assert.match(page, /The Cowboys go for it on 31% of fourth downs in field goal range\. 29% is normal\./);
+    assert.match(page, /60 yards or more 7 of 13/);
+    assert.match(page, /a backup quarterback on the other team\. For a kicker, it is how often his team goes for it on fourth down, his accuracy,/);
+  });
+
+  it("says there is nothing else, and draws no empty table, when no fact is known", () => {
+    const blank = week.kickers.map((k) => ({ ...k, notCounted: { goesForIt: null, goesForItNormal: null, accuracy: null } }));
+    const page = text(open({ data: { ...week, kickers: blank } }));
+    assert.doesNotMatch(page, /Field goals he has made|null|NaN/);
+    assert.match(page, /Brandon Aubrey this week 8\.4 Good to know, not counted Nothing else about this game\./);
   });
 
   it("lists everybody without a league, and never says who is free", () => {

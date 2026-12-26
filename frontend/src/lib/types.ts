@@ -648,6 +648,11 @@ export interface DefensePick extends StreamerPick {
   temp: number | null;
   rainChance: number | null;
   startersOut: number | null;
+  /** True, and in neither the points nor `why`. */
+  notCounted: {
+    /** The opponent's regular quarterback is listed Out or Doubtful, or is on a reserve list. False is that nobody has said so. */
+    opponentBackupQuarterback: boolean | null;
+  };
 }
 
 export interface KickerPick extends StreamerPick {
@@ -660,6 +665,24 @@ export interface KickerPick extends StreamerPick {
   /** True too for a roof that moves and that nobody has called yet. */
   indoors: boolean;
   wind: number | null;
+  /** True, and in neither the points nor `why`. */
+  notCounted: {
+    /** Of his team's fourth downs at the other team's 37 or closer lately, the share it ran or passed on, 0 to 1. */
+    goesForIt: number | null;
+    /** What the league goes for in the same situations. */
+    goesForItNormal: number | null;
+    /** His last 100 games, nearest first, only the distances he has tried. Empty for a man who has tried none. */
+    accuracy: KicksFrom[] | null;
+  };
+}
+
+export interface KicksFrom {
+  /** "0-19", "40-49", "60+". */
+  distance: string;
+  made: number;
+  tries: number;
+  /** The share kickers make from there, 0 to 1. */
+  normal: number;
 }
 
 export interface StreamerWeek {
