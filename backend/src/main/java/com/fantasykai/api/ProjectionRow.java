@@ -50,8 +50,8 @@ import java.util.List;
  *                    place with {@code outOnSleeper}
  * @param outOnSleeper Sleeper has him out, and the official report and the roster do not. Its Out can be left over
  *                    from last week, so it counts from the day of his game, or from any day for a quarterback it
- *                    lists first. He keeps his place until this week's report covers his team, and loses it then.
- *                    A screen that ranks him says it beside his name
+ *                    lists first. It costs him his place once this week's report covers his team. Until then a
+ *                    screen that ranks him says it beside his name. A backup quarterback had no place anyway
  * @param benched     whether the depth chart, or Sleeper alone, keeps him off the board; never serialized
  * @param rawPoints   the unrounded total the board sorts on; never serialized
  * @param dataThrough the newest game this line was built from; never serialized on a row, only

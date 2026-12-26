@@ -607,10 +607,10 @@ sketch above and the code differ, this is the code:
     the next bullet's, while he keeps his place. When the chart names nobody, nobody has one. A Doubtful quarterback
     isn't ranked then either.
   - `outOnSleeper` is true when Sleeper rules him out and nothing official does: a quarterback it lists first and has
-    Out, on any day, or anybody on the day of his game. That can be last week's Out, so he keeps his place until this
-    week's official report covers his team, and a screen that ranks him says so beside his name. After that he isn't
-    ranked, and it stays true: it is why. `excluded` counts a quarterback like that in `backups` and anybody else in
-    `unavailable`.
+    Out, on any day, or anybody on the day of his game. That can be last week's Out, so it costs him his place only once
+    this week's official report covers his team. Until then a screen that ranks him says so beside his name. After that he
+    isn't ranked, and it stays true: it is why. `excluded` counts a quarterback like that in `backups` and anybody else in
+    `unavailable`. A backup quarterback has no place either way, so on him it can be true with `rank` null and `starter` set.
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)
