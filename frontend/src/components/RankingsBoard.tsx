@@ -10,11 +10,13 @@ import { biggestMovers, type Mover } from "@/lib/movers";
 import { FIRST_SEASON } from "@/lib/season";
 import type { MemberBoardRow, Scope } from "@/lib/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { Movement } from "./Movement";
 import { CompactList } from "./rankings/CompactList";
 import { PlayerRow } from "./rankings/PlayerRow";
 import { ColumnHeaders, TierHeader } from "./rankings/TierHeader";
 import { BoardColumns, boardTableClass } from "./rankings/BoardColumns";
-import { PositionChip } from "./ui/PositionChip";
+import { Icon } from "./ui/Icon";
+import { PosLabel } from "./ui/PosLabel";
 import { Skeleton, StatusMessage } from "./ui/StatusMessage";
 
 /**
@@ -203,8 +205,9 @@ export function RankingsBoard({
   };
 
   return (
-    <div className="relative">
-      {failure && <div className="mb-4">{failure}</div>}
+    // The rows of the board before this one, dimmed until this one is scored.
+    <div className={`transition-opacity duration-200 ${stale ? "opacity-60" : ""}`}>
+      {failure && <div className="mb-6">{failure}</div>}
 
       {movers && (movers.up.length > 0 || movers.down.length > 0) && prior && (
         <MoversStrip
@@ -235,14 +238,14 @@ export function RankingsBoard({
           fetching={fetching}
         />
       ) : (
-        <div className="relative border border-line bg-surface">
+        <div>
           {/* Outside the horizontal scroller: otherwise overflow-x captures vertical sticky.
               The body's hidden thead retains native column labels for assistive technology. */}
-          <div ref={labels} aria-hidden className="sticky top-[57px] z-10 overflow-hidden border-b border-line bg-well">
+          <div ref={labels} aria-hidden className="sticky top-0 z-10 overflow-hidden border-b border-line bg-night">
             <table className={boardTableClass(view, previous !== null)}>
               <BoardColumns view={view} showMove={previous !== null} />
               <thead>
-                <ColumnHeaders perGame={perGame} showMove={previous !== null} view={view} />
+                <ColumnHeaders perGame={perGame} showMove={previous !== null} view={view} busy={fetching} />
               </thead>
             </table>
           </div>
@@ -250,16 +253,12 @@ export function RankingsBoard({
             role="region"
             aria-label="Player rankings, scroll horizontally for more columns"
             tabIndex={0}
-            className="relative overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-energy"
+            // The 8px either side is for the ring of a focused row, clear of its first and last figures.
+            className="relative -mx-2 overflow-x-auto px-2 focus-visible:-outline-offset-2"
             onScroll={(event) => {
               if (labels.current) labels.current.scrollLeft = event.currentTarget.scrollLeft;
             }}
           >
-            {fetching && (
-              <div aria-hidden className="absolute inset-x-4 top-0 z-20 h-0.5 overflow-hidden rounded-full">
-                <div className="sweep h-full w-2/5 bg-energy" />
-              </div>
-            )}
             <table aria-busy={fetching} className={boardTableClass(view, previous !== null)}>
               <caption className="sr-only">
                 Player rankings for the {season} season under the selected scoring ruleset, grouped
@@ -322,82 +321,74 @@ function MoversStrip({
   hrefFor: (playerId: number) => string;
   onOpen: (playerId: number) => void;
 }) {
-  const chip = (m: Mover) => (
-    <li key={m.playerId} className="min-w-0">
+  const line = (m: Mover) => (
+    <li key={m.playerId}>
       <Link
         href={hrefFor(m.playerId)}
         scroll={false}
         onClick={() => onOpen(m.playerId)}
-        className="flex h-10 min-w-0 items-center gap-2 rounded-control bg-well pr-3 pl-2 text-[13px] text-ink shadow-[inset_0_0_0_1px_var(--color-line)] transition-colors hover:bg-lift sm:h-9"
-        title={`${m.name}: ${m.previous} to ${m.rank}`}
+        className="flex min-h-11 min-w-0 items-center gap-3 hover:transition-colors hover:text-lit"
       >
-        <span className={`inline-flex items-center gap-1 font-semibold tabular ${m.delta > 0 ? "text-ink" : "text-mute"}`}>
-          <svg aria-hidden width="8" height="8" viewBox="0 0 8 8">
-            <path d={m.delta > 0 ? "M4 1 7.5 7h-7z" : "M.5 1h7L4 7z"} fill="currentColor" />
-          </svg>
-          <span className="sr-only">{m.delta > 0 ? "up" : "down"}</span>
-          {Math.abs(m.delta)}
+        <span className="w-12 shrink-0">
+          <Movement delta={m.delta} baseline={0} />
         </span>
-        <span className="min-w-0 truncate font-medium">{m.name}</span>
-        <PositionChip position={m.position} className="max-sm:hidden" />
-        <span className="tabular text-mute max-sm:hidden">
-          {m.previous}
-          <span aria-hidden> &rarr; </span>
-          <span className="sr-only"> to </span>
-          {m.rank}
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="type-name min-w-0 truncate">{m.name}</span>
+          <PosLabel position={m.position} />
+        </span>
+        <span className="ml-auto shrink-0 text-[15px] text-soft">
+          {m.previous} to {m.rank}
         </span>
       </Link>
     </li>
   );
   return (
-    <details aria-label="Biggest moves" className="mb-1 border-b border-line bg-surface px-3 py-1 text-[13px] text-mute">
-      <summary className="cursor-pointer">Ruleset changed · biggest moves</summary>
-      <p className="text-[14px] text-mute">
+    <details aria-label="Biggest moves" className="group/moves mb-6 border-y border-line">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-[15.5px] text-soft hover:transition-colors hover:text-lit [&::-webkit-details-marker]:hidden">
+        <Icon name="chevronDown" size={14} className="transition-transform group-open/moves:rotate-180" />
+        The scoring changed. See who moved most
+      </summary>
+      <p className="max-w-[44em] text-soft">
         {from && to ? (
           <>
-            From <span className="font-semibold text-ink">{from}</span> to{" "}
-            <span className="font-semibold text-ink">{to}</span>, the biggest moves in the top 60:
+            From <span className="font-semibold text-text">{from}</span> to{" "}
+            <span className="font-semibold text-text">{to}</span>, the biggest moves in the top 60.
           </>
         ) : (
-          <>The biggest moves in the top 60 since the last ruleset:</>
+          <>The biggest moves in the top 60 since the last ruleset.</>
         )}
       </p>
-      {/* Gains and losses as two columns on a phone, one wrapping line from sm. */}
-      <div className="mt-2.5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <ul aria-label="Up the board" className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {movers.up.map(chip)}
-        </ul>
-        <ul aria-label="Down the board" className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {movers.down.map(chip)}
-        </ul>
+      <div className="mt-2 grid gap-x-14 pb-3 md:grid-cols-2">
+        <ul aria-label="Up the board">{movers.up.map(line)}</ul>
+        <ul aria-label="Down the board">{movers.down.map(line)}</ul>
       </div>
     </details>
   );
 }
 
 /**
- * The board's shape before it has rows: the column-label band and eighteen row
- * lines at the real heights, so the answer lands without moving anything.
- * The workspace's Suspense fallback draws the same thing. Below md that shape
- * is the compact list's -- its band and two-line rows -- and it is switched in
- * CSS, not by `useMediaQuery`, because this also renders on the server.
+ * The board's shape before it has rows: the column-label band, a tier's
+ * heading and row lines at the real heights, so the answer lands without
+ * moving anything. The workspace's Suspense fallback draws the same thing.
+ * Below md that shape is the compact list's -- its band and two-line rows --
+ * and it is switched in CSS, not by `useMediaQuery`, because this also renders
+ * on the server.
  */
 export function BoardSkeleton() {
   return (
     <>
       <div aria-hidden className="md:hidden">
-        <div className="h-6 border-b border-line bg-well" />
-        {Array.from({ length: 12 }, (_, i) => (
-          <div key={i} className="grid h-[57px] grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line pr-2">
-            <div />
-            <div>
-              <Skeleton className="h-3.5 w-36 max-w-full" />
-              <Skeleton className="mt-2 h-3 w-24 max-w-full" />
-            </div>
-            <div>
-              <Skeleton className="ml-auto h-3.5 w-10" />
-              <Skeleton className="mt-2 ml-auto h-3 w-8" />
-            </div>
+        <div className="h-9 border-b border-line" />
+        <div className="border-b border-line pt-6 pb-2.5">
+          <Skeleton className="h-6 w-24" />
+        </div>
+        {Array.from({ length: 10 }, (_, i) => (
+          <div key={i} className="grid h-[85px] grid-cols-[26px_minmax(0,1fr)_auto] content-center gap-x-2.5 border-b border-line">
+            <Skeleton className="h-4 w-3" />
+            <Skeleton className="h-4 w-40 max-w-full" />
+            <Skeleton className="h-4 w-12" />
+            <Skeleton className="col-start-2 mt-2 h-3.5 w-24" />
+            <Skeleton className="col-start-2 -col-end-1 mt-3 h-2.5" />
           </div>
         ))}
       </div>
@@ -408,13 +399,19 @@ export function BoardSkeleton() {
 
 function TableSkeleton() {
   return (
-    <div aria-hidden className="border border-line bg-surface max-md:hidden">
-      <div className="h-6 border-b border-line" />
-      {Array.from({ length: 18 }, (_, i) => (
-        <div key={i} className="flex h-[38px] items-center gap-3 border-t border-line px-3">
-          <div className="w-10" /><Skeleton className="size-9 rounded-full" />
-          <Skeleton className="h-3.5 w-44 max-w-[40%]" />
-          <Skeleton className="ml-auto h-3.5 w-12" /><Skeleton className="h-3.5 w-10" />
+    <div aria-hidden className="max-md:hidden">
+      <div className="h-[41px] border-b border-line" />
+      <div className="pt-7 pb-2.5">
+        <Skeleton className="h-6 w-28" />
+      </div>
+      {Array.from({ length: 14 }, (_, i) => (
+        <div key={i} className="flex h-14 items-center gap-6 border-t border-line">
+          <Skeleton className="h-4 w-4" />
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-2.5 flex-1 max-xl:invisible" />
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-4 w-12" />
+          <Skeleton className="h-4 w-44" />
         </div>
       ))}
     </div>

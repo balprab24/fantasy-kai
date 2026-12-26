@@ -3,13 +3,17 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { BoardSkeleton, RankingsBoard } from "@/components/RankingsBoard";
-import { BUTTON_SECONDARY } from "@/components/ui/buttons";
+import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
+import { PageHead } from "@/components/ui/PageHead";
+import { Skeleton } from "@/components/ui/StatusMessage";
 import { boardSearch, parseBoardParams, type BoardState } from "@/lib/boardParams";
 import { clearBoardReturn, readBoardReturn, saveBoardReturn } from "@/lib/boardReturn";
+import { boardHeadline, boardLead } from "@/lib/headlines";
 import { profileLabel } from "@/lib/profiles";
 import { BOARD_PAGE_SIZE, useRankingsBoard, useSelectedProfile } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
-import { FilterBar, SCOPES } from "./FilterBar";
+import { useSettled } from "@/lib/useSettled";
+import { FilterBar } from "./FilterBar";
 
 /** How long typing in the search box waits before the URL catches up. */
 const FIND_DEBOUNCE_MS = 300;
@@ -20,8 +24,8 @@ const FIND_DEBOUNCE_MS = 300;
  * One board, on one route. The home page once carried its own hero and its own
  * 100-row board, pinned to a season literal, and the two boards drifted apart;
  * `/` is now the landing page and shows no live board at all, so there is
- * nothing left to drift. The page is a tool, so it opens on the tool: a
- * two-line header, one row of controls, then rows.
+ * nothing left to drift. It opens on its answer -- who leads, and by what --
+ * then the controls, then rows.
  *
  * Every filter lives in the URL and is read back from it on each render --
  * never copied into state, which would be a second source of truth. That is
@@ -106,7 +110,7 @@ export function RankingsWorkspace() {
   const pendingFind = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The box follows the URL when the URL's search changes to something this
-  // board did not write -- the sidebar's Rankings link, back and forward --
+  // board did not write -- the nav's Rankings link, back and forward --
   // and ignores the echo of its own debounced writes, which it is already
   // ahead of. Adjusted during render, the way React documents for state
   // derived from a changing input, rather than in an effect.
@@ -138,7 +142,27 @@ export function RankingsWorkspace() {
   const rowsLoaded = rows?.length ?? 0;
   const total = board.data?.pages[0]?.total;
   const profile = profiles.data?.find((p) => p.id === profileId);
-  const scopePhrase = SCOPES.find((s) => s.value === scope)?.phrase;
+
+  const failure = board.error ?? profiles.error;
+  const top = rows?.[0];
+  const head = useSettled({
+    title: rows
+      ? boardHeadline({ leader: top?.name ?? null, season, current: now, position, scope })
+      : failure
+        ? "The board didn’t load."
+        : "Adding up every game.",
+    lead:
+      top && total !== undefined
+        ? boardLead({
+            top, scope, season, total,
+            ruleset: profile ? profileLabel(profile) : null,
+            through: top.dataThrough,
+          })
+        : `Every ${season} game, scored the way you choose.`,
+    // dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry
+    // no recent form or usage: say so, rather than promise it.
+    legacy: top?.dataThrough === null,
+  }, board.isPlaceholderData);
 
   // Leaving for a player: make the URL current (a search still waiting on its
   // debounce would otherwise be lost) and note where on the board we were.
@@ -177,31 +201,36 @@ export function RankingsWorkspace() {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] px-2 pt-0 pb-8 sm:px-4 sm:pt-2">
-      <h1 className="sr-only">Rankings</h1>
-      <FilterBar
-        profiles={profiles.data} profileId={profileId} onProfile={(id) => write({ profileId: id })}
-        view={state.view ?? "overview"} onView={(view) => write({ view })}
-        season={season} onSeason={(s) => write({ season: s })}
-        scope={scope} onScope={(s) => write({ scope: s })}
-        position={position} onPosition={(p) => write({ position: p })}
-        find={find} onFind={onFind} filtersOpen={filtersOpen} onFilters={() => setFiltersOpen(!filtersOpen)}
-      />
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 py-0.5 text-[12px] text-mute sm:min-h-7 sm:py-1">
-        <p>{profile ? profileLabel(profile) : "Loading scoring"} · {season} · {scopePhrase}{total !== undefined && ` · ${total} players`}</p>
-        {/* dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry
-            no recent form or usage: say so, rather than promise it. */}
-        <p>{rows?.[0]?.dataThrough === null ? "Recent form and usage unavailable" : rows?.[0]?.dataThrough ? `Data through Week ${rows[0].dataThrough}` : ""}</p>
+    <div className="page-width">
+      <PageHead title={head.title}>
+        {head.lead}
+        {head.legacy && " Recent form and usage aren’t available right now."}
+      </PageHead>
+      <div className="mt-5 md:mt-[30px]">
+        <FilterBar
+          profiles={profiles.data} profileId={profileId} onProfile={(id) => write({ profileId: id })}
+          view={state.view ?? "overview"} onView={(view) => write({ view })}
+          season={season} onSeason={(s) => write({ season: s })}
+          scope={scope} onScope={(s) => write({ scope: s })}
+          position={position} onPosition={(p) => write({ position: p })}
+          find={find} onFind={onFind} filtersOpen={filtersOpen} onFilters={() => setFiltersOpen(!filtersOpen)}
+        />
       </div>
       {filtersOpen && (
-        <section id="board-options" aria-label="Filters and display" className="mb-2 flex flex-wrap items-center gap-4 rounded-control border border-line bg-surface p-3 text-[13px] text-mute">
-          <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={showTiers} onChange={(e) => setShowTiers(e.target.checked)} />Show tiers</label>
-          <p>Green per-game figures: inside a 12-team league’s starters at that position. — means no recorded value.</p>
-          <button type="button" className="text-ink underline" onClick={() => { onFind(""); write({ position: null, q: "" }); }}>Clear position and search</button>
-          <button type="button" className="ml-auto text-ink underline" onClick={() => setFiltersOpen(false)}>Close filters</button>
+        <section id="board-options" aria-label="Filters and display" className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-line py-2.5 text-[15px] text-soft">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-text">
+            <input type="checkbox" checked={showTiers} onChange={(e) => setShowTiers(e.target.checked)} className="size-[18px]" />
+            Show tiers
+          </label>
+          <p className="min-w-0 flex-1 basis-80">
+            A lit per-game figure is inside a 12-team league’s starters at that position. A dash means no
+            recorded value.
+          </p>
+          <button type="button" className={`min-h-11 ${LINK_QUIET}`} onClick={() => { onFind(""); write({ position: null, q: "" }); }}>Clear position and search</button>
+          <button type="button" className={`min-h-11 ${LINK_QUIET}`} onClick={() => setFiltersOpen(false)}>Close filters</button>
         </section>
       )}
-      <div>
+      <div className="mt-3 md:mt-6">
         <RankingsBoard
           rows={rows}
           view={state.view ?? "overview"}
@@ -214,7 +243,7 @@ export function RankingsWorkspace() {
           profileId={profileId}
           loading={board.isLoading}
           fetching={board.isFetching && !board.isFetchingNextPage && !board.isLoading}
-          error={board.error ?? profiles.error}
+          error={failure}
           onRetry={() => void (profiles.error ? profiles.refetch() : board.refetch())}
           onSeason={(s) => write({ season: s })}
           find={find}
@@ -225,8 +254,8 @@ export function RankingsWorkspace() {
       </div>
 
       {rows && total !== undefined && rows.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="tabular text-mute" aria-live="polite">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <span className="type-small text-mute" aria-live="polite">
             {board.hasNextPage ? `Showing 1–${rows.length} of ${total}` : `All ${total} players shown`}
           </span>
           {board.hasNextPage && (
@@ -234,7 +263,7 @@ export function RankingsWorkspace() {
               type="button"
               onClick={() => void board.fetchNextPage()}
               disabled={board.isFetchingNextPage}
-              className={BUTTON_SECONDARY}
+              className={`${BUTTON_SECONDARY} max-md:order-first max-md:w-full`}
             >
               {board.isFetchingNextPage
                 ? "Scoring…"
@@ -244,8 +273,8 @@ export function RankingsWorkspace() {
         </div>
       )}
 
-      <p className="mt-8 text-[13px] text-faint">
-        No point on this board is stored. Every one is computed on request against the ruleset you
+      <p className="mt-8 max-w-[44em] type-small text-mute">
+        No point on this board is stored. Every one is worked out when you ask, by the scoring you
         picked.
       </p>
     </div>
@@ -265,11 +294,10 @@ export function RankingsWorkspace() {
  */
 export function RankingsWorkspaceFallback() {
   return (
-    <div className="mx-auto max-w-[1600px] px-2 pt-0 sm:px-4 sm:pt-2" aria-busy>
-      <h1 className="sr-only">Rankings</h1>
-      <div aria-hidden className="skeleton h-[78px] sm:h-12" />
-      <div aria-hidden className="h-7" />
-      <div role="status" aria-label="Loading"><BoardSkeleton /></div>
+    <div className="page-width" aria-busy>
+      <PageHead title="Adding up every game.">Every game, scored the way you choose.</PageHead>
+      <Skeleton className="mt-5 h-[154px] md:mt-[30px] md:h-11" />
+      <div role="status" aria-label="Loading" className="mt-3 md:mt-6"><BoardSkeleton /></div>
     </div>
   );
 }

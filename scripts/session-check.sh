@@ -49,7 +49,7 @@ EXPECT_TESTS=689            # baseline
 EXPECT_ENDPOINTS=28         # baseline (includes board/performance, projection, league, needs, version, games and injuries routes)
 EXPECT_MIGRATIONS=15         # baseline ("V1 … V15")
 EXPECT_BACKEND_FILES=169     # baseline
-EXPECT_FRONTEND_FILES=107   # baseline (.ts/.tsx under frontend/src)
+EXPECT_FRONTEND_FILES=132   # baseline (.ts/.tsx under frontend/src)
 EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xml enforcer
 
 # The deployed API's hostname, and it is deliberately empty until Phase 5d has
@@ -447,9 +447,9 @@ check_data() {
     esac
 }
 
-# The landing hero is a capture: real boards, frozen in heroData.ts, and the page
-# says "through week N" -- read off the rows (HERO_THROUGH_WEEK is the highest
-# gamesPlayed), so it is never wrong, only old. Nothing refreshes it on its own;
+# The landing hero is a capture: a real week of games and the season board behind it,
+# frozen in heroData.ts. The pages say which week it is, so it is never wrong, only old: old
+# is when the week on the map is over. Nothing refreshes it on its own;
 # re-capturing is one command (frontend/scripts/capture-landing.mjs, against a
 # local API and a throwaway account), and this row is what stops that being
 # forgotten. A warn, never a FAIL: an old capture still
@@ -461,18 +461,20 @@ check_data() {
 # the third number: the last week every one of whose games has stat rows.
 check_hero() {
     local file="${FK_HERO_DATA:-$repo/frontend/src/components/landing/heroData.ts}"
-    local season week rows_week
+    local season week through rows_week
     season="$(sed -n 's/^export const HERO_SEASON = \([0-9]\{4\}\);.*/\1/p' "$file" 2>/dev/null | head -1)"
-    # HERO_THROUGH_WEEK is written by scripts/capture-landing.mjs from the rows'
-    # own gamesPlayed; the rows are read too, so a hand edit of either shows.
-    week="$(sed -n 's/^export const HERO_THROUGH_WEEK = \([0-9]\{1,2\}\);.*/\1/p' "$file" 2>/dev/null | head -1)"
+    week="$(sed -n '/^export const HERO_GAMES/,$ s/^  "week": \([0-9]\{1,2\}\),$/\1/p' "$file" 2>/dev/null | head -1)"
+    # The rows are read too, so a hand edit of either shows: nobody has played more games
+    # than the board has weeks, or fewer than two less -- a bye, and from Friday to Monday
+    # a last week that only some have played.
+    through="$(sed -n 's/^export const HERO_THROUGH_WEEK = \([0-9]\{1,2\}\);.*/\1/p' "$file" 2>/dev/null | head -1)"
     rows_week="$(grep -oE '"?gamesPlayed"?: [0-9]+' "$file" 2>/dev/null | awk '{print $2}' | sort -n | tail -1)"
-    if [[ -z "$season" || -z "$week" || "$week" != "$rows_week" ]]; then
-        unknown "hero" "could not read HERO_SEASON, HERO_THROUGH_WEEK and the rows' gamesPlayed (agreeing) from ${file#"$repo"/}"
+    if [[ -z "$season" || -z "$week" || -z "$through" || -z "$rows_week" ]] || (( rows_week > through || rows_week < through - 2 )); then
+        unknown "hero" "could not read HERO_SEASON, HERO_THROUGH_WEEK, the week of HERO_GAMES and rows whose gamesPlayed agree with it from ${file#"$repo"/}"
         return
     fi
     if (( ! db_up )); then
-        unknown "hero" "landing hero shows $season through Week $week -- database unreachable, not compared"
+        unknown "hero" "landing shows $season Week $week -- database unreachable, not compared"
         return
     fi
 
@@ -494,19 +496,19 @@ check_hero() {
             || '|' || (SELECT coalesce(max(week), 0) FROM mirrored)
         FROM finished;")"
     if [[ -z "$row" ]]; then
-        unknown "hero" "landing hero shows $season through Week $week -- could not read the $season schedule"
+        unknown "hero" "landing shows $season Week $week -- could not read the $season schedule"
         return
     fi
     IFS='|' read -r finished last_day mirror <<<"$row"
 
     if (( finished == 0 )); then
-        unknown "hero" "landing hero shows $season through Week $week -- no finished $season regular-season week in games (schedule not loaded?)"
-    elif (( finished > week )); then
-        local next="re-capture it (docs/map.md §4)"
+        unknown "hero" "landing shows $season Week $week -- no finished $season regular-season week in games (schedule not loaded?)"
+    elif (( finished >= week )); then
+        local next="re-capture it (docs/development.md, Capture the landing page)"
         (( mirror < finished )) && next="the mirror is complete only through Week $mirror: ./scripts/ingest-once.sh, then $next"
-        warn "hero" "landing hero shows $season through Week $week, but Week $finished finished $last_day -- $next"
+        warn "hero" "landing shows $season Week $week, but Week $finished finished $last_day -- $next"
     else
-        ok "hero" "landing hero shows $season through Week $week, the latest finished week"
+        ok "hero" "landing shows $season Week $week, which is not over yet"
     fi
 }
 

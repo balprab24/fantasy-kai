@@ -6,23 +6,31 @@ import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useSyncExte
 import { ApiError } from "@/lib/api";
 import { clearBoardReturn, readBoardReturn } from "@/lib/boardReturn";
 import { boardSequenceSnapshot, neighbours, parseBoardSequence, type SequenceEntry } from "@/lib/boardSequence";
-import { pickSeason } from "@/lib/player";
-import { parseTab, type PlayerTab } from "@/lib/playerView";
+import { lastName, pickSeason } from "@/lib/player";
+import { parseTab, seasonLamps, type PlayerTab } from "@/lib/playerView";
+import { positionHue, positionPlural } from "@/lib/positions";
 import { profileLabel } from "@/lib/profiles";
 import { useCareer, useCareers, useGamelog, useOverallRank, usePlayer, useSelectedProfile } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
-import { PlayerAvatar } from "../rankings/PlayerAvatar";
+import type { ScoringProfile } from "@/lib/types";
 import { BUTTON_ICON } from "../ui/buttons";
 import { Icon } from "../ui/Icon";
-import { SegmentedControl } from "../ui/SegmentedControl";
+import { SeasonSelect } from "../ui/SeasonSelect";
+import { Section } from "../ui/Section";
+import { Segmented } from "../ui/Segmented";
+import { Select } from "../ui/Select";
 import { Skeleton, StatusMessage } from "../ui/StatusMessage";
+import { WeekLamps } from "../ui/WeekLamps";
 import { PerformanceChart } from "./PerformanceChart";
-import { Panel } from "./PlayerPanels";
-import { IdentityCard, ScoringCard } from "./PlayerSidebar";
+import { PlayerHead, ScoringPanel, SeasonFigures, type SeasonAnswer } from "./PlayerOverview";
 import { CareerError, CareerTable, GameLog, HeatLegend, TableSkeleton, type CareerMode } from "./PlayerTables";
 import { ScoringCompare } from "./ScoringCompare";
 
 const RANKED = ["QB", "RB", "WR", "TE"];
+
+/** The pinned bar's height, and how far below it a section counts as the one being read. */
+const BAR = 56;
+const READING = 90;
 
 /** The sequence only changes when the board writes it, before this view mounts. */
 const noSubscription = () => () => {};
@@ -42,16 +50,16 @@ function int(raw: string | null): number | null {
  * the board without leaving it, with the previous and next player on the
  * board one step away.
  *
- * The layout is a sidebar and a column. The sidebar is who he is and what his
- * season is worth (`IdentityCard`), and the two choices behind every number,
- * ruleset and season (`ScoringCard`). The column is the evidence, one panel
- * under another -- the game log, his games charted, his career, and the same
- * season under every ruleset -- with a bar of section links pinned above it
- * that follows the scroll and, once the sidebar has scrolled away, carries
- * his face and name.
+ * One column, top to bottom. His name and the season's points lead; under them
+ * a bar of section links that stays at the top of the screen and follows the
+ * scroll. Then his season -- four numbers, the panel with the two choices
+ * behind every number on the page (ruleset and season), a lamp for each week
+ * -- and the evidence: the game log, his games charted, his career, and the
+ * same season under every ruleset. Once his name has scrolled away the bar
+ * carries it, and once the panel has, the bar carries its two choices too.
  *
  * Requests: the player (a primary-key read); the career under the chosen
- * ruleset (feeds the sidebar, the chart and the career); the season's game
+ * ruleset (feeds the season, the chart and the career); the season's game
  * log; the board's first page for his overall rank (shared with the board's
  * cache); and, only once the Scoring panel is near the screen, the career
  * under every other ruleset. Season, scoring and section live in the URL,
@@ -151,12 +159,16 @@ export function PlayerWorkspace({
     if (latest.current === committed) latest.current = null;
   }, [committed]);
   const write = (change: Record<string, string | null>) => {
-    const nextParams = new URLSearchParams(latest.current ?? committed);
+    const now = latest.current ?? committed;
+    const nextParams = new URLSearchParams(now);
     for (const [key, value] of Object.entries(change)) {
       if (value === null) nextParams.delete(key);
       else nextParams.set(key, value);
     }
     const next = nextParams.toString();
+    // Next takes a replace with the same URL for a refresh and builds the board under the overlay
+    // again, so the row that opened him is gone and focus has nowhere to return to (measured).
+    if (next === now) return;
     latest.current = next;
     const url = `${pathname}${next ? `?${next}` : ""}`;
     startTransition(() => {
@@ -177,33 +189,34 @@ export function PlayerWorkspace({
 
   // The section links follow the scroll: the current section is the last one
   // whose top has passed just under the pinned bar. The same pass notes when
-  // the sidebar's card has scrolled away (the bar then carries his name) and
-  // when the Scoring panel is near (its requests go out then). Measured on the
+  // his name and the panel have scrolled away (the bar then carries them) and
+  // when the Scoring section is near (its requests go out then). Measured on the
   // overlay's own scroll, or the window's on a page.
-  const mainRef = useRef<HTMLDivElement>(null);
-  const identityRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<PlayerTab>(tab === "overview" ? "log" : tab);
-  const [pastIdentity, setPastIdentity] = useState(false);
-  const scrollMargin = variant === "page" ? "scroll-mt-[7.5rem]" : "scroll-mt-16";
+  const viewRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<PlayerTab>(tab);
+  const [pastName, setPastName] = useState(false);
+  const [pastPanel, setPastPanel] = useState(false);
   useEffect(() => {
-    const main = mainRef.current;
-    if (!main) return;
-    const dialog = main.closest("dialog");
+    const view = viewRef.current;
+    if (!view) return;
+    const dialog = view.closest("dialog");
     const scroller: HTMLElement | Window = dialog ?? window;
     let frame = 0;
     const measure = () => {
       frame = 0;
       const top = dialog ? dialog.getBoundingClientRect().top : 0;
       const height = dialog ? dialog.clientHeight : window.innerHeight;
-      const barLine = top + (variant === "page" ? 140 : 90);
-      let current: PlayerTab = "log";
+      let current: PlayerTab = "overview";
       for (const key of ["log", "performance", "career", "scoring"] as const) {
         const el = document.getElementById(`${sectionsId}-${key}`);
-        if (el && el.getBoundingClientRect().top <= barLine) current = key;
+        if (el && el.getBoundingClientRect().top <= top + READING) current = key;
       }
       setActive(current);
-      const card = identityRef.current?.getBoundingClientRect();
-      setPastIdentity(!!card && card.bottom < top + (variant === "page" ? 112 : 56));
+      const gone = (el: HTMLElement | null) => !!el && el.getBoundingClientRect().bottom < top + BAR;
+      setPastName(gone(headRef.current));
+      setPastPanel(gone(panelRef.current));
       const scoring = document.getElementById(`${sectionsId}-scoring`);
       if (scoring && scoring.getBoundingClientRect().top < top + height + 480) setScoringNear(true);
     };
@@ -218,25 +231,24 @@ export function PlayerWorkspace({
       scroller.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [sectionsId, variant, career.data, gamelog.data]);
+  }, [sectionsId, career.data, gamelog.data]);
 
+  // Straight there, never a glide: a scroll takes as long as the browser likes.
   const pick = (key: PlayerTab) => {
     setTab(key);
     if (key === "scoring") setScoringNear(true);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(`${sectionsId}-${key}`)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    if (key === "overview") (viewRef.current?.closest("dialog") ?? window).scrollTo({ top: 0 });
+    else document.getElementById(`${sectionsId}-${key}`)?.scrollIntoView({ block: "start" });
   };
 
-  // A link that names a section opens scrolled to it, once its panels have
+  // A link that names a section opens scrolled to it, once its parts have
   // something in them to scroll to.
   const opened = useRef(false);
   const ready = !!career.data && (season === null || !!gamelog.data);
   useEffect(() => {
     if (opened.current || !ready) return;
     opened.current = true;
-    if (tab !== "overview" && tab !== "log") {
-      document.getElementById(`${sectionsId}-${tab}`)?.scrollIntoView({ block: "start" });
-    }
+    if (tab !== "overview") document.getElementById(`${sectionsId}-${tab}`)?.scrollIntoView({ block: "start" });
   }, [ready, tab, sectionsId]);
 
   // Previous and next keep the view's own rules and tab: stepping through the
@@ -271,7 +283,7 @@ export function PlayerWorkspace({
     return (
       <Frame variant={variant}>
         {chrome}
-        <div className="mt-4">
+        <div className="mt-6">
           <StatusMessage
             tone={missing ? "info" : "error"}
             title={missing ? "No player with that id." : "The player could not be loaded."}
@@ -294,7 +306,7 @@ export function PlayerWorkspace({
     return (
       <Frame variant={variant}>
         {chrome}
-        <div className="mt-4">
+        <div className="mt-6">
           <StatusMessage
             tone="error"
             title="The scoring rulesets could not be loaded."
@@ -310,180 +322,182 @@ export function PlayerWorkspace({
   }
 
   const sections = [
+    { key: "overview" as const, label: "Season" },
     { key: "log" as const, label: "Game log" },
     ...(ranked ? [{ key: "performance" as const, label: "Performance" }] : []),
     { key: "career" as const, label: "Career" },
     ...(ranked ? [{ key: "scoring" as const, label: "Scoring" }] : []),
   ];
+  const answer: SeasonAnswer = {
+    season,
+    line: selected,
+    loading: career.isLoading || (profileId === null && !career.data),
+    failed: !!career.error && !career.data,
+    stale: careerStale,
+  };
+  const onProfile = (id: number) => write({ profileId: String(id) });
+  const onSeason = (s: number) => write({ season: String(s) });
 
   return (
     <Frame variant={variant}>
       {chrome}
 
-      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[19.5rem_minmax(0,1fr)] lg:items-start lg:gap-5 xl:grid-cols-[21rem_minmax(0,1fr)]">
-        {/* From lg the sidebar stays put while the column scrolls -- who he is
-            and how he is scored never leave the screen -- and scrolls on its
-            own if a long list of rulesets makes it taller than the window. */}
-        <aside
-          aria-label="Player"
-          className={`grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:sticky lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin] ${
-            variant === "page" ? "lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)]" : "lg:top-3 lg:max-h-[calc(100dvh-3rem)]"
-          }`}
-        >
-          <div ref={identityRef}>
-            {player.data ? (
-              <IdentityCard
-                player={player.data}
+      <div ref={viewRef}>
+        <div ref={headRef}>
+          {player.data ? (
+            <PlayerHead player={player.data} answer={answer} scoringLabel={scoringLabel} scored={ranked} current={now} />
+          ) : (
+            <Skeleton className="mt-2 mb-6 h-[184px] md:mt-7 md:mb-9 md:h-[122px]" />
+          )}
+        </div>
+
+        <SectionNav
+          id={sectionsId}
+          sections={sections}
+          active={active}
+          onPick={pick}
+          name={pastName && player.data ? player.data.name : null}
+          choices={
+            pastPanel && profiles.data ? (
+              <Choices
+                profiles={profiles.data}
+                profileId={profileId}
+                onProfile={onProfile}
+                seasons={played}
                 season={season}
-                selected={selected}
-                careerLoading={career.isLoading || (profileId === null && !career.data)}
-                careerFailed={!!career.error && !career.data}
-                scoringLabel={scoringLabel}
-                stale={careerStale}
-                scored={ranked}
-                overall={overall}
-                current={now}
+                onSeason={onSeason}
               />
-            ) : (
-              <Skeleton className="h-[34rem] rounded-panel" />
-            )}
+            ) : null
+          }
+        />
+
+        {!ranked && player.data && (
+          <p className="mt-6 max-w-[44em] text-soft">
+            We score quarterbacks, running backs, wide receivers and tight ends. His numbers are here as recorded,
+            without points or places.
+          </p>
+        )}
+
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-12 md:mt-11 md:gap-16">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <SeasonFigures position={position} answer={answer} scored={ranked} overall={overall} />
+            <div ref={panelRef}>
+              <ScoringPanel
+                profiles={profiles.data}
+                profileId={profileId}
+                onProfile={onProfile}
+                seasons={played}
+                season={season}
+                onSeason={onSeason}
+              />
+            </div>
           </div>
-          <ScoringCard
-            profiles={profiles.data}
-            profileId={profileId}
-            onProfile={(id) => write({ profileId: String(id) })}
-            seasons={played}
-            season={season}
-            onSeason={(s) => write({ season: String(s) })}
-          />
-        </aside>
 
-        <div ref={mainRef} className="min-w-0">
-          <SectionNav
-            id={sectionsId}
-            sections={sections}
-            active={active}
-            variant={variant}
-            onPick={pick}
-            mini={pastIdentity && player.data ? player.data : null}
-          />
-
-          {!ranked && player.data && (
-            <p className="mt-4 text-sm text-mute">
-              fantasy-kai scores and ranks QB, RB, WR and TE. {position} lines are shown as recorded, without
-              points or positional ranks.
-            </p>
+          {ranked && selected && (
+            <Section title="Week by week" note={`Points each week, and where they ranked among ${positionPlural(position)}`}>
+              <div className={`pt-4 transition-opacity ${careerStale ? "opacity-60" : ""}`}>
+                <WeekLamps
+                  weeks={seasonLamps(selected, position)}
+                  hue={positionHue(position)}
+                  label={`Points by week, ${selected.season} regular season`}
+                />
+              </div>
+            </Section>
           )}
 
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">
-            <div id={`${sectionsId}-log`} className={scrollMargin}>
-              <Panel
-                title="Game log"
-                meta={season !== null ? `${season}, every game, playoffs included` : undefined}
-                bodyClassName="pb-3"
-              >
-                {ranked && (
-                  <div className="-mt-1 mb-3 px-5 sm:px-6">
-                    <HeatLegend position={position} per="game" />
-                  </div>
-                )}
-                <GameLog
-                  position={position}
-                  scored={ranked}
-                  // No season to show once the career is back means no games at all:
-                  // an empty log, not a skeleton waiting on a request never sent.
-                  weeks={season === null && career.data ? [] : gamelog.data?.weeks}
-                  loading={gamelog.isLoading}
-                  error={gamelog.error}
-                  onRetry={() => void gamelog.refetch()}
-                  season={selected}
-                  stale={gamelog.isPlaceholderData}
-                />
-              </Panel>
-            </div>
-
-            {ranked && (
-              <div id={`${sectionsId}-performance`} className={scrollMargin}>
-                <Panel title="Performance" meta={`Fantasy points by game, ${scoringLabel}`}>
-                  {career.error ? (
-                    <CareerError error={career.error} onRetry={() => void career.refetch()} />
-                  ) : !career.data ? (
-                    <Skeleton className="h-[300px]" />
-                  ) : (
-                    <PerformanceChart
-                      key={`${playerId}-${profileId}`}
-                      seasons={seasons}
-                      position={position}
-                      scoringLabel={scoringLabel}
-                      stale={careerStale}
-                    />
-                  )}
-                </Panel>
-              </div>
-            )}
-
-            <div id={`${sectionsId}-career`} className={scrollMargin}>
-              <Panel
-                title="Career"
-                meta="Regular season, newest first"
-                action={
-                  <SegmentedControl
-                    legend="Career figures"
-                    hideLegend
-                    options={[
-                      { value: "game", label: "Per game" },
-                      { value: "total", label: "Totals" },
-                    ]}
-                    value={careerMode}
-                    onChange={(v) => setCareerMode(v as CareerMode)}
-                  />
-                }
-                bodyClassName="pb-3"
-              >
-                {career.error ? (
-                  <div className="px-5 pb-2"><CareerError error={career.error} onRetry={() => void career.refetch()} /></div>
-                ) : !career.data ? (
-                  <div className="px-5 pb-2"><TableSkeleton rows={4} /></div>
-                ) : seasons.length === 0 ? (
-                  <p className="px-5 pb-2 text-[15px] text-mute sm:px-6">No regular-season games on record.</p>
-                ) : (
-                  <>
-                    {ranked && (
-                      <div className="-mt-1 mb-3 px-5 sm:px-6">
-                        <HeatLegend position={position} per="season" />
-                      </div>
-                    )}
-                    <CareerTable
-                      position={position}
-                      scored={ranked}
-                      seasons={seasons}
-                      selected={season}
-                      onSelect={(s) => write({ season: String(s) })}
-                      stale={careerStale}
-                      mode={careerMode}
-                    />
-                  </>
-                )}
-              </Panel>
-            </div>
-
-            {ranked && season !== null && (
-              <div id={`${sectionsId}-scoring`} className={scrollMargin}>
-                <ScoringCompare
-                  season={season}
-                  position={position}
-                  scored={allProfiles.map((p, i) => ({
-                    profile: p,
-                    data: careers[i]?.data,
-                    loading: careers[i]?.isLoading ?? true,
-                    error: !!careers[i]?.error,
-                  }))}
-                  selectedId={profileId}
-                  onSelect={(id) => write({ profileId: String(id) })}
-                />
-              </div>
-            )}
+          <div id={`${sectionsId}-log`} className="scroll-mt-20">
+            <Section title="Game log" note={season === null ? undefined : `${season}, every game, playoffs included`}>
+              {ranked && <HeatLegend position={position} per="game" />}
+              <GameLog
+                position={position}
+                scored={ranked}
+                // No season to show once the career is back means no games at all:
+                // an empty log, not a skeleton waiting on a request never sent.
+                weeks={season === null && career.data ? [] : gamelog.data?.weeks}
+                loading={gamelog.isLoading}
+                error={gamelog.error}
+                onRetry={() => void gamelog.refetch()}
+                season={selected}
+                stale={gamelog.isPlaceholderData}
+              />
+            </Section>
           </div>
+
+          {ranked && (
+            <div id={`${sectionsId}-performance`} className="scroll-mt-20">
+              <Section title="Performance" note={`Fantasy points by game, ${scoringLabel}`}>
+                {career.error ? (
+                  <CareerError error={career.error} onRetry={() => void career.refetch()} />
+                ) : !career.data ? (
+                  <Skeleton className="mt-5 h-[380px]" />
+                ) : (
+                  <PerformanceChart
+                    key={`${playerId}-${profileId}`}
+                    seasons={seasons}
+                    position={position}
+                    scoringLabel={scoringLabel}
+                    stale={careerStale}
+                  />
+                )}
+              </Section>
+            </div>
+          )}
+
+          <div id={`${sectionsId}-career`} className="scroll-mt-20">
+            <Section
+              title="Career"
+              note="Regular season, newest first"
+              action={
+                <Segmented
+                  legend="Career figures"
+                  options={[
+                    { value: "game", label: "Per game" },
+                    { value: "total", label: "Totals" },
+                  ]}
+                  value={careerMode}
+                  onChange={(v) => setCareerMode(v as CareerMode)}
+                />
+              }
+            >
+              {career.error ? (
+                <CareerError error={career.error} onRetry={() => void career.refetch()} />
+              ) : !career.data ? (
+                <TableSkeleton rows={4} />
+              ) : seasons.length === 0 ? (
+                <p className="py-5 text-soft">No regular-season games on record.</p>
+              ) : (
+                <>
+                  {ranked && <HeatLegend position={position} per="season" />}
+                  <CareerTable
+                    position={position}
+                    scored={ranked}
+                    seasons={seasons}
+                    selected={season}
+                    onSelect={onSeason}
+                    stale={careerStale}
+                    mode={careerMode}
+                  />
+                </>
+              )}
+            </Section>
+          </div>
+
+          {ranked && season !== null && (
+            <div id={`${sectionsId}-scoring`} className="scroll-mt-20">
+              <ScoringCompare
+                season={season}
+                position={position}
+                scored={allProfiles.map((p, i) => ({
+                  profile: p,
+                  data: careers[i]?.data,
+                  loading: careers[i]?.isLoading ?? true,
+                  error: !!careers[i]?.error,
+                }))}
+                selectedId={profileId}
+                onSelect={onProfile}
+              />
+            </div>
+          )}
         </div>
       </div>
     </Frame>
@@ -491,79 +505,102 @@ export function PlayerWorkspace({
 }
 
 /**
- * The pinned bar over the column: a link to each section, the current one
- * marked as the scroll passes it. Links, not tabs -- every panel is on the
- * page, and a link scrolls to its panel and names it in the URL. Once the
- * sidebar's card has scrolled away, the bar's left end carries his face,
- * name and position, so a long scroll never loses whose page it is.
+ * The bar of section links: links, not tabs -- everything is on the page, and
+ * a link goes to its part and names it in the URL. It stays at the top of the
+ * screen, and picks up what has scrolled away: his name, so a long scroll never
+ * loses whose page it is, and on a wide screen the two choices from the panel.
  */
 function SectionNav({
   id,
   sections,
   active,
-  variant,
   onPick,
-  mini,
+  name,
+  choices,
 }: {
   id: string;
   sections: { key: PlayerTab; label: string }[];
   active: PlayerTab;
-  variant: "page" | "overlay";
   onPick: (key: PlayerTab) => void;
-  mini: { name: string; position: string; espnId: string | null; team: string | null } | null;
+  name: string | null;
+  choices: React.ReactNode;
 }) {
   return (
-    <div
-      className={`sticky z-20 -mx-4 border-b border-line bg-surface px-4 sm:mx-0 sm:rounded-control sm:border sm:px-2 ${variant === "page" ? "top-14" : "top-0"}`}
-    >
-      <div className="flex items-center gap-2 sm:gap-4">
-        {/* Below lg the sidebar is the top of the page and scrolls away; his
-            face then rides at the bar's left end. From lg the sidebar stays. */}
-        {mini && (
-          <span title={mini.name} className="flex shrink-0 items-center gap-2 pl-0.5 lg:hidden">
-            <PlayerAvatar name={mini.name} espnId={mini.espnId} size="sm" />
-            <span className="sr-only">{mini.name}</span>
-          </span>
-        )}
-        <nav aria-label="Player sections" className="-mb-px flex min-w-0 gap-1 overflow-x-auto">
-          {sections.map((sec) => {
-            const current = sec.key === active;
-            return (
-              <a
-                key={sec.key}
-                href={`#${id}-${sec.key}`}
-                aria-current={current ? "location" : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onPick(sec.key);
-                }}
-                className={`relative flex h-11 shrink-0 items-center px-2.5 text-[14px] whitespace-nowrap transition-colors sm:px-3 ${
-                  current
-                    ? "font-semibold text-ink after:slash after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:bg-energy"
-                    : "text-mute hover:text-ink"
-                }`}
-              >
-                {sec.label}
-              </a>
-            );
-          })}
-        </nav>
-      </div>
+    <div className="sticky top-0 z-20 -mx-5 flex h-14 items-center gap-4 border-b border-bar bg-night px-5 md:mx-0 md:gap-7 md:px-0">
+      {name && (
+        <span title={name} className="max-w-[38%] shrink-0 truncate font-semibold md:max-w-[20rem]">
+          <span className="md:hidden">{lastName(name)}</span>
+          <span className="max-md:hidden">{name}</span>
+        </span>
+      )}
+      <nav aria-label="Player sections" className="flex min-w-0 gap-5 self-stretch overflow-x-auto [scrollbar-width:none] max-md:-mr-5 max-md:pr-5 md:gap-7">
+        {sections.map((sec) => {
+          const current = sec.key === active;
+          return (
+            // No colour transition: the current one changes as the page scrolls, and nothing animates on a scroll.
+            <a
+              key={sec.key}
+              href={sec.key === "overview" ? "#player-name" : `#${id}-${sec.key}`}
+              aria-current={current ? "location" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                onPick(sec.key);
+              }}
+              className={`relative flex shrink-0 items-center text-[15.5px] whitespace-nowrap hover:text-lit focus-visible:-outline-offset-2 ${
+                current ? "font-semibold" : "text-soft"
+              }`}
+            >
+              {sec.label}
+              {current && <span aria-hidden className="absolute bottom-1.5 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
+            </a>
+          );
+        })}
+      </nav>
+      {choices}
     </div>
   );
 }
 
-/** The page's own width on a page; the overlay sets its own frame. */
-function Frame({ variant, children }: { variant: "page" | "overlay"; children: React.ReactNode }) {
-  return variant === "page" ? (
-    <div className="mx-auto max-w-[1440px] px-4 pt-5 pb-10 sm:px-6 lg:px-8">{children}</div>
-  ) : (
-    <div className="px-4 pt-3 pb-10 sm:px-6 lg:px-8">{children}</div>
+/** The panel's two choices, at the size of the bar. */
+function Choices({
+  profiles,
+  profileId,
+  onProfile,
+  seasons,
+  season,
+  onSeason,
+}: {
+  profiles: ScoringProfile[];
+  profileId: number | null;
+  onProfile: (id: number) => void;
+  seasons: number[];
+  season: number | null;
+  onSeason: (season: number) => void;
+}) {
+  return (
+    <div className="ml-auto flex shrink-0 gap-2.5 max-lg:hidden">
+      <Select label="Scoring" className="w-44" value={profileId ?? ""} onChange={(e) => onProfile(Number(e.target.value))}>
+        {profiles.map((p) => (
+          <option key={p.id} value={p.id}>
+            {profileLabel(p)}
+          </option>
+        ))}
+      </Select>
+      {season !== null && seasons.length > 0 && <SeasonSelect value={season} options={seasons} onChange={onSeason} />}
+    </div>
   );
 }
 
+/** A quiet way back, tall enough for a thumb, its mark in line with the page's edge. */
+const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft hover:transition-colors hover:text-lit";
+
+/** The page's own width, in both shapes: the overlay is a page over the page. */
+function Frame({ variant, children }: { variant: "page" | "overlay"; children: React.ReactNode }) {
+  return <div className={variant === "page" ? "page-width md:pt-4" : "page-width pt-1.5 pb-14 md:pt-3"}>{children}</div>;
+}
+
 /**
- * The bar above the stage: back to the board (a page) or close (the overlay),
+ * The bar above his name: back to the board (a page) or close (the overlay),
  * and the previous and next player on the board, named, when the view was
  * opened from it.
  */
@@ -589,9 +626,10 @@ function ViewBar({
   return (
     <div className="flex min-h-12 items-center justify-between gap-3">
       {variant === "overlay" ? (
-        <button type="button" onClick={onClose} className="inline-flex h-10 items-center gap-2 rounded-control pr-3 pl-1.5 text-[15px] text-mute transition-colors hover:bg-well hover:text-ink">
-          <Icon name="arrowLeft" size={18} />
-          Rankings
+        // The overlay opens over the board, the week and a team alike, so it names none of them.
+        <button type="button" onClick={onClose} className={BACK}>
+          <Icon name="chevronLeft" size={18} />
+          Back
         </button>
       ) : (
         <BackToBoard season={season} profileId={profileId} now={now} />
@@ -631,12 +669,12 @@ function StepButton({
       onClick={() => to && onStep(to)}
       aria-label={label}
       title={label}
-      className="inline-flex h-10 items-center gap-2 rounded-control px-2.5 text-[14px] text-mute transition-colors hover:bg-well hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-[15px] text-soft hover:transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40"
     >
       {dir === "previous" && <Icon name="chevronLeft" size={18} />}
       {to && (
         <span className="hidden max-w-[12rem] truncate md:inline">
-          <span className="type-figure mr-1.5 text-[13px] text-faint">{to.rank}</span>
+          <span className="mr-1.5 text-mute">{to.rank}</span>
           {to.name}
         </span>
       )}
@@ -678,9 +716,10 @@ function BackToBoard({
           router.back();
         }
       }}
-      className="inline-flex h-10 items-center gap-2 rounded-control pr-3 pl-1.5 text-[15px] text-mute transition-colors hover:bg-well hover:text-ink"
+      className={BACK}
     >
-      <Icon name="arrowLeft" size={18} /> Rankings
+      <Icon name="chevronLeft" size={18} />
+      Rankings
     </Link>
   );
 }

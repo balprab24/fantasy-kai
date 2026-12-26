@@ -11,12 +11,10 @@ import { describe, it } from "node:test";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
-// ---- WCAG 2.x contrast, over a colour composited onto its ground --------------
+// ---- WCAG 2.x contrast ----------------------------------------------------------
 
 type Rgb = [number, number, number];
 const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
-const over = (top: Rgb, alpha: number, ground: Rgb): Rgb =>
-  top.map((c, i) => c * alpha + ground[i] * (1 - alpha)) as Rgb;
 const luminance = ([r, g, b]: Rgb) => {
   const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -80,40 +78,80 @@ const tagsContaining = (src: string, text: RegExp) => {
     .filter(({ tag }) => text.test(tag));
 };
 
-describe("position chips", () => {
-  const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+describe("the palette's contrast", () => {
+  const css = read("app/globals.css");
   const token = new Map([...css.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], hex(m[2])]));
-  // Every ground a chip is drawn on: the page, a panel, a well, and lift -- the
-  // chosen row of the scoring switch, where RB fell to 4.45:1 (axe, 2026-11-30).
-  const grounds = ["canvas", "surface", "well", "lift"];
-  const chips = [...read("components/ui/PositionChip.tsx").matchAll(/(QB|RB|WR|TE): "bg-([\w-]+)\/(\d+) text-([\w-]+)"/g)].map(
-    ([, position, tint, percent, text]) => ({ position, tint, alpha: Number(percent) / 100, text }),
-  );
-
-  it("finds the four chips and the four grounds it checks", () => {
-    assert.deepEqual(chips.map((c) => c.position), ["QB", "RB", "WR", "TE"]);
-    for (const name of [...grounds, "ink", ...chips.flatMap((c) => [c.tint, c.text])]) {
-      assert.ok(token.has(name), `--color-${name} is not a hex token in globals.css`);
-    }
-  });
-
-  it("keep their letters at 4.5:1 or better over their own tint, on every ground", () => {
-    const failures = chips.flatMap(({ position, tint, alpha, text }) =>
+  const ratio = (top: string, ground: string) => {
+    for (const name of [top, ground]) assert.ok(token.has(name), `--color-${name} is not a hex token in globals.css`);
+    return contrast(token.get(top)!, token.get(ground)!);
+  };
+  const short = (pairs: readonly (readonly [string, readonly string[]])[], floor: number) =>
+    pairs.flatMap(([top, grounds]) =>
       grounds
-        .map((ground) => ({ ground, ratio: contrast(token.get(text)!, over(token.get(tint)!, alpha, token.get(ground)!)) }))
-        .filter(({ ratio }) => ratio < 4.5)
-        .map(({ ground, ratio }) => `${position} on ${ground}: ${ratio.toFixed(2)}:1`),
+        .map((ground) => ({ ground, value: ratio(top, ground) }))
+        .filter(({ value }) => value < floor)
+        .map(({ ground, value }) => `${top} on ${ground}: ${value.toFixed(2)}:1`),
     );
-    assert.deepEqual(failures, []);
+
+  // The three grounds DESIGN.md names, and what text sits on elsewhere: a row under the pointer, a
+  // field, and the tray and the chosen segment of a `Segmented`.
+  const GROUNDS = ["night", "board", "raise"] as const;
+  const TEXT = [
+    ["text", [...GROUNDS, "hover", "field", "tray", "chosen"]],
+    ["soft", [...GROUNDS, "hover", "tray", "chosen"]],
+    ["mute", [...GROUNDS, "hover", "field", "tray"]],
+    ["lit", [...GROUNDS, "hover", "chosen"]],
+    ["on-lit", ["lit", "lit-hover"]],
+    ...["pos-qb", "pos-rb", "pos-wr", "pos-te"].map((position) => [position, GROUNDS] as const),
+  ] as const;
+
+  it("keeps every text colour at 4.5:1 or better on every ground it sits on", () => {
+    assert.deepEqual(short(TEXT, 4.5), []);
   });
 
-  it("keep the rank beside the letters, in ink, at 4.5:1 or better on every ground", () => {
-    for (const { position, tint, alpha } of chips) {
-      for (const ground of grounds) {
-        const ratio = contrast(token.get("ink")!, over(token.get(tint)!, alpha, token.get(ground)!));
-        assert.ok(ratio >= 4.5, `${position} rank on ${ground}: ${ratio.toFixed(2)}:1`);
-      }
+  it("keeps a control's border, the focus ring and a missed week's ring at 3:1 or better", () => {
+    assert.deepEqual(
+      short([["edge", [...GROUNDS, "field"]], ["lit", [...GROUNDS, "field", "tray"]], ["ring", ["night", "board"]]], 3),
+      [],
+    );
+  });
+
+  it("gives a field's example text a colour that was measured, never the browser's half strength", () => {
+    // Left alone it is the text's colour at 50%, which was 4.21:1 on a field.
+    const looks = [...read("components/ui/buttons.ts").matchAll(/export const (FIELD\w*) =\s*"([^"]+)"/g)];
+    assert.deepEqual(looks.map(([, name]) => name), ["FIELD", "FIELD_LARGE"]);
+    for (const [, name, list] of looks) assert.match(list, /(?<!\S)placeholder:text-mute(?!\S)/, name);
+    const files = ["components/RulesetBuilder.tsx", "components/rankings/FilterBar.tsx", "components/week/WeekControls.tsx"];
+    for (const file of files) {
+      const fields = tagsContaining(read(file), /\bplaceholder=/);
+      assert.ok(fields.length > 0, `${file} has no field with an example`);
+      for (const { tag } of fields) assert.match(tag, /\$\{FIELD(_LARGE)?\}/, `${file}: ${tag}`);
     }
+  });
+
+  it("holds wherever one class list sets both a ground and a text colour", () => {
+    // `bg-glow-1 text-lit`, and `peer-checked:bg-chosen` with `peer-checked:text-text`: read out of
+    // the source, so a new pair is measured the day it is written.
+    const src = new URL("../src/", import.meta.url);
+    const lists = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f))
+      .flatMap((file) => [...read(file).matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => ({ file, list: m[1] ?? m[2] })));
+    const names = [...token.keys()].join("|");
+    const pairs = lists.flatMap(({ file, list }) =>
+      [...list.matchAll(new RegExp(`(?<![\\w-])((?:[\\w-]+:)*)bg-(${names})(?![\\w/-])`, "g"))].flatMap(([, state, ground]) => {
+        const colour = (prefix: string) =>
+          new RegExp(`(?<![\\w:-])${prefix}text-(${names})(?![\\w/-])`).exec(list)?.[1];
+        const top = colour(state) ?? colour("");
+        return top ? [{ file, top, ground }] : [];
+      }),
+    );
+    for (const known of [["lit", "glow-1"], ["mute", "board"], ["on-lit", "lit"], ["on-lit", "lit-hover"], ["text", "chosen"]]) {
+      assert.ok(pairs.some(({ top, ground }) => top === known[0] && ground === known[1]), `${known.join(" on ")} was not found`);
+    }
+    assert.deepEqual(
+      pairs.filter(({ top, ground }) => ratio(top, ground) < 4.5).map(({ file, top, ground }) => `${file}: ${top} on ${ground}`),
+      [],
+    );
   });
 });
 
@@ -139,11 +177,11 @@ describe("the app shell", () => {
   const shell = read("components/shell/AppShell.tsx");
   const tree = body(shell, shell.indexOf("<div", shell.indexOf("return (")));
 
-  it("opens with a skip link to the page's main content, before the bar", () => {
+  it("opens with a skip link to the page's main content, before the nav", () => {
     const first = openingTag(tree, tree.indexOf("<"));
     assert.match(first, /^<a\b/, `the shell's first element is ${first.slice(0, 40)}`);
     assert.match(first, /href="#main"/);
-    assert.ok(tree.indexOf("<a") < tree.indexOf("<TopBar"), "the skip link comes after the bar");
+    assert.ok(tree.indexOf("<a") < tree.indexOf("<TopNav"), "the skip link comes after the nav");
   });
 
   it("shows the skip link when it has focus, and hides it otherwise", () => {
@@ -211,8 +249,17 @@ describe("the board on a phone", () => {
     // The ring is globals.css's own, and nothing in the row may switch it off.
     assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
     const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-    assert.match(css, /\n:focus-visible \{\n {2}outline: 2px solid var\(--color-energy\);/);
-    // Outside every cascade layer, which is why it outranks any focus-visible: utility.
-    assert.doesNotMatch(css, /@layer\b/);
+    // In the base layer, so `focus-visible:-outline-offset-2` can pull the ring inside a box that
+    // clips it. Outside every layer it beat the utility, and those rings were cut off at the edge.
+    assert.match(css, /\n@layer base \{\n {2}:focus-visible \{\n {4}outline: 2px solid var\(--color-lit\);/);
+  });
+
+  it("draws its ring inside any box that scrolls sideways, where one outside would be cut off", () => {
+    const src = new URL("../src/", import.meta.url);
+    const inset = /focus-visible:-outline-offset-2/;
+    const stops = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
+      .flatMap((file) => tagsContaining(read(file), /overflow-x-auto/).filter(({ tag }) => /tabIndex=\{0\}/.test(tag)).map(({ tag }) => ({ file, tag })));
+    assert.ok(stops.length >= 3, `found ${stops.length}`);
+    assert.deepEqual(stops.filter(({ tag }) => !inset.test(tag)).map(({ file }) => file), []);
   });
 });

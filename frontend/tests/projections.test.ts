@@ -10,7 +10,6 @@ import {
   availabilityBadge,
   boardNotice,
   excludedLine,
-  matchupLabel,
   METHOD_IGNORES,
   typicalMiss,
   weekRowWords,
@@ -164,26 +163,21 @@ it("says what the method ignores, the betting line included", () => {
 });
 
 describe("a /week row's words", () => {
-  const row = { home: false, opponent: "CLE", locked: false, status: "AVAILABLE" as const };
-
-  it("names the matchup the way a box score does", () => {
-    assert.equal(matchupLabel(false, "CLE"), "@ CLE");
-    assert.equal(matchupLabel(true, "DAL"), "vs DAL");
-  });
+  const row = { home: false, opponent: "Browns", locked: false, status: "AVAILABLE" as const };
 
   it("reads where and when he plays", () => {
-    assert.deepEqual(weekRowWords(row, "Sun 1:00 PM ET"), ["away at CLE", "kicks off Sun 1:00 PM ET"]);
+    assert.deepEqual(weekRowWords(row, "Sun 1:00 PM ET"), ["away at Browns", "kicks off Sun 1:00 PM ET"]);
   });
 
   it("reads a lock instead of a kickoff once the game has started", () => {
     assert.deepEqual(weekRowWords({ ...row, locked: true }, "Sun 1:00 PM ET"), [
-      "away at CLE",
+      "away at Browns",
       "locked, his game has kicked off",
     ]);
   });
 
   it("says a missing kickoff rather than skipping it", () => {
-    assert.deepEqual(weekRowWords(row, null), ["away at CLE", "kickoff time to be decided"]);
+    assert.deepEqual(weekRowWords(row, null), ["away at Browns", "kickoff time to be decided"]);
   });
 
   it("reads the badge in words, the Doubtful qualifier included", () => {
@@ -197,15 +191,15 @@ describe("a /week row's words", () => {
       name: "Ja'Marr Chase",
       position: "WR",
       posRank: 6,
-      team: "CIN",
+      team: "Bengals",
       primary: { value: "15.1", label: "Projected points" },
       secondary: null,
       move: null,
     };
-    assert.equal(compactRowName(base), "33, Ja'Marr Chase, WR6, CIN, 15.1 projected points");
+    assert.equal(compactRowName(base), "33, Ja'Marr Chase, WR6, Bengals, 15.1 projected points");
     assert.equal(
       compactRowName({ ...base, extra: weekRowWords(row, "Sun 1:00 PM ET") }),
-      "33, Ja'Marr Chase, WR6, CIN, 15.1 projected points, away at CLE, kicks off Sun 1:00 PM ET",
+      "33, Ja'Marr Chase, WR6, Bengals, 15.1 projected points, away at Browns, kicks off Sun 1:00 PM ET",
     );
   });
 });

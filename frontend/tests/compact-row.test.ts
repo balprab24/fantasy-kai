@@ -20,7 +20,7 @@ const bijan = {
   name: "Bijan Robinson",
   position: "RB",
   posRank: 1,
-  team: "ATL",
+  team: "Falcons",
   ...boardFigures({ points: 312.4, pointsPerGame: 26 }, "points"),
   move: null,
 };
@@ -63,15 +63,15 @@ describe("the compact row's labels", () => {
 
 describe("the compact row's accessible name", () => {
   it("reads the row as one line: rank, name, position rank, team, then each figure and its name", () => {
-    assert.equal(compactRowName(bijan), "1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game");
+    assert.equal(compactRowName(bijan), "1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game");
     assert.equal(
       compactRowName({ ...bijan, ...boardFigures({ points: 312.4, pointsPerGame: 26 }, "pointsPerGame") }),
-      "1, Bijan Robinson, RB1, ATL, 26.0 per game, 312.4 total",
+      "1, Bijan Robinson, RB1, Falcons, 26.0 per game, 312.4 total",
     );
   });
 
   it("leaves out a null secondary, and the row then draws one figure", () => {
-    assert.equal(compactRowName({ ...bijan, secondary: null }), "1, Bijan Robinson, RB1, ATL, 312.4 points");
+    assert.equal(compactRowName({ ...bijan, secondary: null }), "1, Bijan Robinson, RB1, Falcons, 312.4 points");
     assert.match(row, /\{secondary && \(\s*<span data-figure="secondary"/);
   });
 
@@ -84,7 +84,7 @@ describe("the compact row's accessible name", () => {
     assert.equal(moveWords({ delta: null, baseline: 200 }), "previously outside the top 200");
     assert.equal(
       compactRowName({ ...bijan, move: { delta: -2, baseline: 200 } }),
-      "1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game, down 2",
+      "1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game, down 2",
     );
     assert.match(row, /\{move && <Movement delta=\{move\.delta\} baseline=\{move\.baseline\} size="sm" \/>\}/);
   });
@@ -128,7 +128,15 @@ describe("the compact row opens a player the way the table row does", () => {
     assert.doesNotMatch(row, /from "@\/lib\/(board|types)"/);
     assert.doesNotMatch(row, /MemberBoardRow|BoardRow|RankingRow/);
     // Its whole board-specific mapping lives in the list instead.
-    assert.match(list, /meta=\{gamesLabel\(row\.gamesPlayed\)\}/);
+    assert.match(list, /line=\{`\$\{team \?\? "No team"\}, \$\{gamesLabel\(row\.gamesPlayed\)\}`\}/);
+  });
+
+  it("is told the team by name on both lists, so its spoken name never spells out letters", () => {
+    assert.match(list, /const team = row\.team === null \? null : teamNickname\(row\.team\);/);
+    assert.match(list, /\bteam=\{team\}/);
+    const week = read("components/week/WeekList.tsx");
+    assert.match(week, /\bteam=\{teamNickname\(row\.team\)\}/);
+    assert.match(week, /opponent: teamNickname\(row\.opponent\)/);
   });
 });
 
@@ -144,7 +152,7 @@ describe("below md the board is the compact list", () => {
   });
 
   it("hides the View control below md: the phone row has no Overview or Usage detail", () => {
-    const view = /<select aria-label="View"[^>]*>/.exec(read("components/rankings/FilterBar.tsx"))?.[0] ?? "";
+    const view = /<Select label="View"[^>]*>/.exec(read("components/rankings/FilterBar.tsx"))?.[0] ?? "";
     assert.ok(view, "the View control was not found");
     assert.match(view, /\bmax-md:hidden\b/);
   });
@@ -152,6 +160,6 @@ describe("below md the board is the compact list", () => {
   it("loads with the list's own shape below md and the table's from md, switched in CSS", () => {
     const skeleton = board.slice(board.indexOf("export function BoardSkeleton"));
     assert.match(skeleton, /<div aria-hidden className="md:hidden">/);
-    assert.match(skeleton, /className="border border-line bg-surface max-md:hidden"/);
+    assert.match(skeleton, /<div aria-hidden className="max-md:hidden">/);
   });
 });

@@ -1,25 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@/components/ui/Icon";
 import { useAuth } from "@/lib/auth";
 
-/**
- * Sign out, or sign in. `block` is the mobile menu's full-width row; otherwise
- * it is a quiet control at the end of the bar.
- */
-export function AccountButton({ block = false, onNavigate }: { block?: boolean; onNavigate?: () => void }) {
+const LOOK = "inline-flex h-11 items-center text-[15px] whitespace-nowrap text-soft hover:transition-colors hover:text-lit";
+
+/** Sign out, or sign in: the quiet word at the end of the header, on a phone and a desktop alike. */
+export function AccountButton() {
   const { status, signOut } = useAuth();
-  const shape = block
-    ? "flex h-12 w-full items-center gap-3 px-3 text-base"
-    : "flex h-9 items-center gap-2 px-2 text-sm";
-  const look = `${shape} rounded-control text-mute transition-colors hover:text-ink`;
 
   if (status === "restoring") {
     // Deliberately blank rather than "Sign in": the refresh cookie is still
     // being traded for a token, and flashing the signed-out state at a
     // signed-in user on every reload is a worse lie than a gap.
-    return <div className={block ? "h-12" : "h-9 w-24"} aria-hidden />;
+    return <span className="h-11 w-14" aria-hidden />;
   }
 
   if (status === "signed-in") {
@@ -38,17 +32,15 @@ export function AccountButton({ block = false, onNavigate }: { block?: boolean; 
       }
     };
     return (
-      <button type="button" onClick={() => void leave()} className={look}>
-        <Icon name="account" size={block ? 22 : 18} />
-        <span>Sign out</span>
+      <button type="button" onClick={() => void leave()} className={LOOK}>
+        Sign out
       </button>
     );
   }
 
   return (
-    <Link href="/login" onClick={onNavigate} className={look}>
-      <Icon name="account" size={block ? 22 : 18} />
-      <span>Sign in</span>
+    <Link href="/login" className={LOOK}>
+      Sign in
     </Link>
   );
 }

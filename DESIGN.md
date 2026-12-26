@@ -43,7 +43,7 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
 - Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
-- Desktop nav: This week, Injuries, Games, Kickers and defenses, Waivers, Trades, Rookies, Rankings. Phone tabs: This week, Injuries, Waivers, Games, More.
+- Desktop nav: This week, Injuries, Games, Kickers and defenses, Waivers, Trades, Rookies, Rankings, My Teams, Scoring. Phone tabs: This week, Injuries, Waivers, Games, More. A page joins the day it ships. While there are five or fewer, the phone shows them all and needs no More.
 - Anything you tap is at least 44px tall on phones.
 
 ## Pieces
@@ -52,6 +52,7 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 - **Practice lamp.** Full is lit, limited is half lit, none is a ring, today is a dashed ring, later days are dark.
 - **Odds fork.** Three cells for full, limited and none, each with a chance to play. The current one sits on `raise`.
 - **Week lamps.** One lamp a week. Brighter and bigger for more points, a ring when he didn't play, a speck for the bye.
+- **Stat tile.** A figure in the player's tables, in four bands from brightest to darkest: `lit` over `night` at 25%, 14% and 6%, then `board`. The figure is always printed.
 - **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. For the one chance that matters on the page, never as decoration.
 - **Map.** Stadiums lit by how many points are expected there. Landing and Games only.
 - **Change list.** Usual, each reason with its sign, total. The reasons always add up to the total.
@@ -66,7 +67,7 @@ Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
 ## Words
 
 - The headline is the answer: "Pick up the Saints. Keep your kicker." Never the name of the page.
-- Plain words and short sentences. "Out", not "DNP". "Should score 15", not "implied total 14.75".
+- Plain words and short sentences. A missed practice is "None", not "DNP" or "Out": "Out" is a player ruled out of the game. "Should score 15", not "implied total 14.75".
 - Every number has a reason beside it. If nothing changed, say "Nothing new".
 - Say how sure we are: "17%, as it stands", "from 95 cases like his".
 - Weather gets a mention at 60% rain or 15 mph wind. Otherwise it stays quiet.

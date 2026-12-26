@@ -1,19 +1,19 @@
 /**
  * Where a box-score figure falls among the league's: the cut-offs the player
- * view's heat tables shade by -- green for the top quarter, then yellow,
- * orange, and red for the bottom quarter. Written by scripts/heat-bands.mjs
- * from scripts/heat-bands.sql; do not edit by hand.
+ * view's heat tables light a figure by -- brightest for the top quarter, then
+ * two steps down, and darkest for the bottom quarter. Written by
+ * scripts/heat-bands.mjs from scripts/heat-bands.sql; do not edit by hand.
  *
  * Measured over every regular-season game, 2023-2025, by each season's
  * fantasy-relevant players by volume: the top 24 quarterbacks by pass
  * attempts, 48 running backs by carries plus catches, 72 receivers and 24
  * tight ends by targets. QB 1127 games / 72 player-seasons; RB 2199 games / 144 player-seasons; WR 3281 games / 216 player-seasons; TE 1109 games / 72 player-seasons.
  *
- * Each entry is [green, yellow, orange]: a figure at or above the first is
- * green, at or above the second yellow, at or above the third orange, and
- * anything below is red. Interceptions run the other way (at or below). Where
- * more than half the games share the best value -- a quarterback's every snap
- * -- that value alone is green and the games below it split by thirds.
+ * Each entry opens the first, second and third band: a figure at or above the
+ * first is in the top band, and one below all three is in the last.
+ * Interceptions run the other way (at or below). Where more than half the
+ * games share the best value -- a quarterback's every snap -- that value alone
+ * is the top band and the games below it split by thirds.
  * `week` is one game; `perGame` is a season's per-game average.
  */
 export const HEAT_SEASONS = "2023-2025";

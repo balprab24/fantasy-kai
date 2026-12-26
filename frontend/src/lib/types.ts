@@ -26,7 +26,7 @@ export interface RankingRow {
   gamesPlayed: number;
   points: number;
   pointsPerGame: number;
-  /** Digits only, or null. The one input a headshot needs (`lib/headshot.ts`). */
+  /** Digits only, or null. Nothing draws it: the product shows no photos (owner decision 2026-12-24). */
   espnId: string | null;
 }
 
@@ -57,7 +57,7 @@ export interface PlayerDetail extends PlayerSummary {
   birthDate: string | null;
   /** The current team's full name; null for a free agent. */
   teamName: string | null;
-  /** An https URL (the API guarantees the scheme) or null. */
+  /** An https URL (the API guarantees the scheme) or null. Nothing draws it either: no logos. */
   teamLogo: string | null;
 }
 
@@ -433,4 +433,128 @@ export interface ProjectionBoard {
   availabilityAsOf: string | null;
   excluded: ProjectionExcluded;
   page: Page<ProjectionRow>;
+}
+
+// ---- Games: `GET /api/v1/games` (GameController) ------------------------------------------------
+
+export interface GameSide {
+  /** nflverse's abbreviation. */
+  team: string;
+  /** The points the betting line expects of them, unrounded; null until there is a line. */
+  expected: number | null;
+  /** The final score; null until it is played. */
+  score: number | null;
+  /**
+   * The healthy one highest on Sleeper's depth chart before the game; null when the chart does not
+   * say. He may have no projection: a first start has no games to project from.
+   */
+  quarterback: { playerId: number; name: string } | null;
+}
+
+export interface GameForecast {
+  /** Fahrenheit, mph and percent, each null when weather.gov did not give it. */
+  temp: number | null;
+  wind: number | null;
+  rainChance: number | null;
+  shortText: string | null;
+  issuedAt: string;
+}
+
+export interface Game {
+  id: number;
+  /** ISO-8601 instant in UTC; null when the schedule has no time yet. */
+  kickoff: string | null;
+  away: GameSide;
+  home: GameSide;
+  /** Points the home team is favoured by; negative when the visitors are. */
+  spreadLine: number | null;
+  totalLine: number | null;
+  /** Null for a game abroad, whatever stadium it is filed under. */
+  stadium: { id: string; name: string } | null;
+  abroad: boolean;
+  /** RETRACTABLE is a roof that moves and is not known open or closed yet. */
+  roof: "OUTDOORS" | "INDOORS" | "RETRACTABLE" | null;
+  /** Only for a game that is outdoors: no other game's weather counts. */
+  forecast: GameForecast | null;
+}
+
+export interface GameWeek {
+  season: number;
+  /** Null when the season has no week left to play. */
+  week: number | null;
+  games: Game[];
+}
+
+// ---- Injuries: `GET /api/v1/injuries` (InjuryController) ---------------------------------------
+
+/** What a team or a reserve list has said of him. */
+export type InjuryStatus = "RESERVE" | "OUT" | "DOUBTFUL" | "QUESTIONABLE" | "CLEARED";
+
+/**
+ * What his odds rest on, or why he has none: a status, his last practice (PRACTICE), no practice
+ * reported yet (NO_PRACTICE), or too few usual points for us to give any (LOW_USUAL).
+ */
+export type InjuryReason = InjuryStatus | "PRACTICE" | "NO_PRACTICE" | "LOW_USUAL";
+
+/** One report, by the day we read it. It can still show the practice of the day before. */
+export interface PracticeReading {
+  /** "2026-12-24". */
+  seenOn: string;
+  injury: string | null;
+  practice: "FULL" | "LIMITED" | "NONE" | null;
+  status: string | null;
+}
+
+export interface PracticeOdds {
+  /** 0 to 1. */
+  odds: number;
+  cases: number;
+}
+
+export interface InjuredPlayer {
+  player: { id: number; name: string; position: string; team: string };
+  /** Percent of Sleeper's leagues. Null is that Sleeper did not list him, never 0. */
+  rosteredPct: number | null;
+  opponent: string;
+  home: boolean;
+  kickoff: string | null;
+  injury: string | null;
+  status: InjuryStatus | null;
+  /** 0 to 1; null when it is too early to say, or we give him none. */
+  odds: number | null;
+  reason: InjuryReason;
+  /** The reason in words, only for LOW_USUAL. */
+  note: string | null;
+  cases: number;
+  /** Null once a status has settled it, and for LOW_USUAL. */
+  afterPractice: { full: PracticeOdds; limited: PracticeOdds; none: PracticeOdds } | null;
+  practice: PracticeReading[];
+  /** Null in the playoffs. `points` is null for LOW_USUAL. */
+  ifHePlays: { usual: number; points: number | null } | null;
+  /** Null when his team's depth chart does not say, and for LOW_USUAL. */
+  nextMan: {
+    player: { id: number; name: string; position: string; team: string };
+    rosteredPct: number | null;
+    usual: number | null;
+    /**
+     * Null for every receiver and tight end, for anyone who has played too little, and behind a starter who is
+     * on reserve with no practice on the report.
+     */
+    ifHeSits: number | null;
+    /** He is on the report himself. */
+    hurt: boolean;
+  } | null;
+  reportUrl: string;
+  updatedAt: string;
+  /** Set once his game has kicked off: the call no longer changes. */
+  lockedAt: string | null;
+}
+
+export interface InjuryWeek {
+  season: number;
+  /** Null when the season has no week left to show. */
+  week: number | null;
+  /** Null is that no calls have been made for the week, never that nobody is hurt. */
+  updatedAt: string | null;
+  players: InjuredPlayer[];
 }

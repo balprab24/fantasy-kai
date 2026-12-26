@@ -144,7 +144,9 @@ column types are justified by — do not re-derive them either:
 **"1,243 skill players" is a six-season union.** No single season clears 700. Say "across six seasons" or the claim breaks the moment someone asks whether it is one year.
 
 **Player identity, measured 2026-09-28** (what the player workspace's headshots, ages and logos
-rest on — the source files and the loaded database, not a guess):
+rested on — the source files and the loaded database, not a guess). **Since 2026-12-24 only the age is
+shown**: photos and logos were dropped by owner decision ([`north-star.md`](north-star.md) §10). The
+ids and URLs are still stored and sent, so the counts stay:
 
 | | |
 |---|---|

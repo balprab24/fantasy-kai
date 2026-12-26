@@ -1,5 +1,7 @@
 "use client";
 
+import { FIELD } from "./ui/buttons";
+
 /**
  * A number input that does not change its value when the page scrolls past it.
  *
@@ -29,7 +31,7 @@ export function RateInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onWheel={(e) => e.currentTarget.blur()}
-      className={`tabular h-9 rounded-control border border-line-strong bg-well px-2 text-right text-ink transition-colors hover:border-mute focus-visible:border-energy ${className}`}
+      className={`${FIELD} text-right ${className}`}
     />
   );
 }

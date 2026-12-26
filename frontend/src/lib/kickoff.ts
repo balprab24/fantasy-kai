@@ -34,6 +34,18 @@ function wallClock(iso: string): string {
   return `${part("weekday")} ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
 }
 
+const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long" });
+
+/** `"Thursday"`: the Eastern day a game kicks off on, for the heading over that day's games. */
+export function kickoffDay(iso: string): string {
+  return DAY.format(new Date(iso));
+}
+
+/** `"8:15 PM"`: the Eastern time alone, under a heading that has the day. */
+export function clockTime(iso: string): string {
+  return wallClock(iso).slice(4);
+}
+
 /** `"Thu 8:15 PM ET"` for an ISO-8601 instant such as the API's `"2026-12-11T01:15:00Z"`. */
 export function easternTime(iso: string): string {
   return `${wallClock(iso)} ET`;

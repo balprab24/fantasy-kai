@@ -8,27 +8,24 @@ related_targets: ["frontend/src/app/(site)/login/page.tsx","frontend/src/app/(si
 # Surface brief: the public pages, on the product's own ground
 
 Scope: `/` (Persuade), plus `/login` and `/register`, which share its frame. Since 2026-10-19 they
-stand on the product's night ground (DESIGN.md, "One ground"); the Daylight brief this replaces is in
-git history.
-Audience: fantasy managers deciding whether to join. Job: make "your league's rules decide the
-order" intelligible in one viewport by letting the visitor turn two of a league's settings and watch
-the real board re-sort, then show why (one game priced three ways), then what a member opens (one
-player's season), then that a saved ruleset scores everything; ask once more. One action, "Join the
-Kai".
-Constraints: no real player's likeness (owner, 2026-09-28, kept); captured real data only
-(`heroData.ts`, `scripts/capture-landing.mjs`); nothing unbuilt presented as working; CSP unchanged.
+stand on the product's own ground; since 2026-12-24 that ground and everything on it is the root
+`DESIGN.md`'s ("points are light"). The briefs this replaces are in git history.
+Audience: fantasy managers deciding whether to join. Job: show that a game's line and forecast are
+numbers you can read at a glance, on a real week, then ask. One action, "Join the Kai".
+Constraints: no player photo and no team logo, here or in the product (owner, 2026-12-24); captured real data only
+(`heroData.ts`, `scripts/capture-landing.mjs`), with its week and day said on the page; only live
+features are claimed, so the design's bulbs, moves, defenses and rookies wait for theirs; CSP unchanged.
 
 ## Direction contract
 
-THESIS: The product's front room. The hero is the product -- the season's board with two dials --
-and every section below is a different piece of the same argument in its own composition (5:7,
-7:5 mirrored, a heading row over one full-width showcase, 5:6, full width). Refuses illustration
-heroes, phone mockups, feature-card grids, social proof, stat tiles floating over the product, and
-one long undifferentiated sheet.
+THESIS: The country at night, a light for every game. The hero is the map with the headline on it and
+a card that reads one game out; the page ends on the same country from the ground with the ask over it
+(docs/kai/design/Landing-1440.webp). Refuses phone mockups, feature-card grids, social proof and stat
+tiles.
 
-OWN-WORLD: Night (#060a12) ground, surface panels with one hairline, the logo's two strokes enormous
-and nearly the colour of the night behind the hero; Sofia Sans in three widths, the extra-condensed
-heavy italic as the voice; ki orange only for the one action in view; energy blue for what is chosen.
+OWN-WORLD: `night` (#0f1714) with rows and hairlines straight on it and one panel at most; beams and
+lamps, brighter for more points; Mona Sans, its wide cut as the voice; `lit` only for points and the
+one action in view.
 
-MOTION: the mixer's rows travel when a dial turns; it turns one dial by itself, once, when first in
-view, never under reduced motion. Nothing else moves on its own.
+MOTION: the ring travels to the stadium you pick, in 350ms. Nothing moves by itself, on load or on
+scroll, and nothing at all under reduced motion.

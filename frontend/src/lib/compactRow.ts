@@ -31,9 +31,10 @@ export function moveWords(move: CompactMove | null): string | null {
 
 /**
  * The row's accessible name, read as one line because the whole row is one link:
- * "1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game" -- then the movement, when the
- * board shows one. A position rank that cannot be known leaves the letters alone, and a
- * player with no team says so rather than reading out a dash. `extra` is what a caller drew
+ * "1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game" -- then the movement, when the
+ * board shows one. The team is named as the row names it, never as letters to spell out. A position
+ * rank that cannot be known leaves the letters alone, and a player with no team says so rather than
+ * reading out a dash. `extra` is what a caller drew
  * that the row does not know about -- /week's matchup, kickoff and availability -- read last.
  */
 export function compactRowName(row: {

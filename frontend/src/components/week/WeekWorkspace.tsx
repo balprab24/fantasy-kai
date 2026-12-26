@@ -2,38 +2,23 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { BUTTON_SECONDARY } from "@/components/ui/buttons";
+import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 import { Icon } from "@/components/ui/Icon";
+import { PageHead } from "@/components/ui/PageHead";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
+import { formatPoints } from "@/lib/board";
+import { weekHeadline } from "@/lib/headlines";
 import { availabilityStamp } from "@/lib/kickoff";
+import { rememberedProfile, rememberProfile } from "@/lib/weekProfile";
 import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { profileLabel } from "@/lib/profiles";
 import { boardNotice, excludedLine, METHOD_IGNORES, typicalMiss } from "@/lib/projections";
 import { useProfiles, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import { currentSeason } from "@/lib/season";
 import type { Position } from "@/lib/types";
+import { useSettled } from "@/lib/useSettled";
 import { WeekControls } from "./WeekControls";
 import { WeekList, type RankedRow } from "./WeekList";
-
-/** The ruleset last chosen here, so /week opens on the member's league next time. */
-const REMEMBERED = "fk_week_profile";
-
-function rememberedProfile(): number | null {
-  try {
-    const id = Number(window.localStorage.getItem(REMEMBERED));
-    return Number.isInteger(id) && id > 0 ? id : null;
-  } catch {
-    return null; // storage blocked: the default stands
-  }
-}
-
-function rememberProfile(id: number) {
-  try {
-    window.localStorage.setItem(REMEMBERED, String(id));
-  } catch {
-    // storage blocked: the choice lasts this visit
-  }
-}
 
 /**
  * "This Week" -- docs/frontend-rescope.md step 2: on a phone on Sunday, who to start under your
@@ -67,15 +52,15 @@ export function WeekWorkspace() {
 
   const needle = searchKey(find);
   const data = board.data;
-  const rows = useMemo(
+  const ranked = useMemo(
     () =>
       (data?.rows ?? [])
         .filter((r): r is RankedRow => r.rank !== null)
         // While another position loads, the last board stays up: show only what still applies.
-        .filter((r) => position === null || r.position === position)
-        .filter((r) => !needle || nameMatches(r.name, needle)),
-    [data, position, needle],
+        .filter((r) => position === null || r.position === position),
+    [data, position],
   );
+  const rows = useMemo(() => (needle ? ranked.filter((r) => nameMatches(r.name, needle)) : ranked), [ranked, needle]);
 
   const profile = profiles.data?.find((p) => p.id === profileId);
   const season = data?.season ?? currentSeason();
@@ -83,6 +68,23 @@ export function WeekWorkspace() {
   const miss = data ? typicalMiss(data.source) : null;
   const notice = data ? boardNotice(data.state, data.week, data.rowsWeek) : null;
   const left = data ? excludedLine(data.excluded) : null;
+  const failed = profilesQuery.isError || (board.isError && (!data || board.isPlaceholderData));
+  const leader = ranked[0];
+  const head = useSettled(
+    {
+      title: failed
+        ? "This week didn’t load."
+        : data
+          ? weekHeadline({
+              state: data.state, week: data.week, rowsWeek: data.rowsWeek,
+              leader: leader?.name ?? null, position,
+            })
+          : "Working out this week.",
+      points: leader ? formatPoints(leader.points) : null,
+      ruleset: profile ? profileLabel(profile) : null,
+    },
+    board.isPlaceholderData && !failed,
+  );
 
   const onProfile = (id: number) => {
     setChosen(id);
@@ -122,79 +124,82 @@ export function WeekWorkspace() {
       <>
         {board.isError && (
           // A refresh failed; what is on screen is the last board that loaded, and it says so.
-          <p role="alert" className="mb-2 rounded-control border border-danger/30 bg-danger/[0.06] px-3 py-2 text-[13px] text-ink">
-            Couldn&apos;t refresh. This is the last board that loaded.{" "}
-            <button type="button" className="underline" onClick={() => void board.refetch()}>
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3">
+            <Icon name="alert" size={20} className="text-lit" />
+            <p>Couldn&apos;t refresh. This is the last board that loaded.</p>
+            <button type="button" className={`min-h-11 ${LINK_QUIET}`} onClick={() => void board.refetch()}>
               Try again
             </button>
-          </p>
+          </div>
         )}
-        {notice && <p className="mb-2 rounded-control border border-line bg-surface px-3 py-2 text-[13px] text-ink">{notice}</p>}
+        {notice && <p className="mb-3">{notice}</p>}
         {rows.length > 0 ? (
-          <WeekList rows={rows} hrefFor={hrefFor} fetching={board.isFetching} />
+          <WeekList rows={rows} best={Math.max(0, ...ranked.map((r) => r.points))} hrefFor={hrefFor} fetching={board.isFetching} />
         ) : (
           <StatusMessage tone="info" title={`No player matches "${find.trim()}" this week.`} />
         )}
-        {left && <p className="mt-2 text-[12px] text-mute">{left}</p>}
+        {left && <p className="mt-5 type-small text-mute">{left}</p>}
       </>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-2 pt-0 pb-8 sm:px-4 sm:pt-2">
-      <h1 className="sr-only">This Week</h1>
-      <WeekControls
-        profiles={profiles.data}
-        profileId={profileId}
-        onProfile={onProfile}
-        position={position}
-        onPosition={setPosition}
-        find={find}
-        onFind={setFind}
-      />
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 py-0.5 text-[12px] text-mute sm:min-h-7 sm:py-1">
-        <p className="flex flex-wrap items-center gap-x-1">
-          <span>{profile ? profileLabel(profile) : "Loading scoring"}</span>
-          {data?.week != null && <span>· Week {data.week}</span>}
-          {data && (
-            <>
-              <span aria-hidden>·</span>
-              <button
-                type="button"
-                popoverTarget="week-method"
-                className="inline-flex items-center gap-1 text-ink underline decoration-line-strong underline-offset-2"
-              >
-                {data.source.label}
-                <Icon name="info" size={13} />
-                <span className="sr-only">: how these projections are made</span>
-              </button>
-            </>
-          )}
-        </p>
-        {/* How far to trust it and how fresh: two items, no separator, so a phone's wrap never
-            starts a line with a dot. */}
-        <p className="flex flex-wrap gap-x-3">
-          {miss?.caption && <span>{miss.caption}</span>}
-          {data && <span>{availabilityStamp(data.availabilityAsOf)}</span>}
-        </p>
+    <div className="page-width">
+      <PageHead title={head.title}>
+        {head.points && `${head.points} projected points. `}
+        {head.ruleset ?? "Loading scoring"}
+        {data?.week != null && `, Week ${data.week}`}
+        {data && (
+          <>
+            , from{" "}
+            <button
+              type="button"
+              popoverTarget="week-method"
+              // A line of text tall to the eye, and a thumb's 44px on a phone.
+              className={`relative inline-flex items-baseline gap-1.5 text-text max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-3 ${LINK_QUIET}`}
+            >
+              {data.source.label}
+              <Icon name="info" size={15} className="translate-y-0.5" />
+              <span className="sr-only">: how these projections are made</span>
+            </button>
+          </>
+        )}
+        .
+        {/* How far to trust it and how fresh. */}
+        {data && (
+          <span className="mt-1.5 block type-small text-mute">
+            {[miss?.caption, availabilityStamp(data.availabilityAsOf)].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())}.
+          </span>
+        )}
+      </PageHead>
+      <div className="mt-5 mb-3 md:mt-[30px] md:mb-6">
+        <WeekControls
+          profiles={profiles.data}
+          profileId={profileId}
+          onProfile={onProfile}
+          position={position}
+          onPosition={setPosition}
+          find={find}
+          onFind={setFind}
+        />
       </div>
       {body}
       {data && miss && (
         <div
           id="week-method"
           popover="auto"
-          className="m-auto max-w-[min(28rem,calc(100vw-2rem))] rounded-panel border border-line bg-surface p-5 text-[13px] leading-relaxed text-mute shadow-float backdrop:bg-scrim"
+          className="m-auto max-w-[min(30rem,calc(100vw-2.5rem))] rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
         >
-          <p className="text-[15px] font-semibold text-ink">{data.source.label}</p>
-          <p className="mt-1">{data.source.summary}</p>
+          <p className="type-row text-text">{data.source.label}</p>
+          <p className="mt-2">{data.source.summary}</p>
           {miss.figures.length > 0 && (
             <>
-              <p className="mt-3 font-semibold text-ink">How far off it has been</p>
-              <ul className="mt-1 space-y-2">
+              <p className="mt-4 font-semibold text-text">How far off it has been</p>
+              <ul className="mt-1.5 space-y-2">
                 {miss.figures.map((f) => (
                   <li key={f.text}>
                     {f.text}
-                    <span className="block text-faint">Measured on {f.population}.</span>
+                    <span className="block type-small text-mute">Measured on {f.population}.</span>
                   </li>
                 ))}
               </ul>
@@ -210,7 +215,7 @@ export function WeekWorkspace() {
               Built from games through Week {data.dataThrough.week}, {data.dataThrough.season}.
             </p>
           )}
-          <button type="button" popoverTarget="week-method" popoverTargetAction="hide" className={`mt-4 ${BUTTON_SECONDARY}`}>
+          <button type="button" popoverTarget="week-method" popoverTargetAction="hide" className={`mt-5 ${BUTTON_SECONDARY}`}>
             Close
           </button>
         </div>
@@ -221,15 +226,17 @@ export function WeekWorkspace() {
 
 function WeekSkeleton() {
   return (
-    <div role="status" aria-label="Loading this week's projections" className="divide-y divide-line">
+    <div role="status" aria-label="Loading this week's projections">
+      <div className="h-9 border-b border-line md:h-10" />
       {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className="flex h-14 items-center gap-3 pr-2">
-          <Skeleton className="ml-4 h-5 w-6" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-3.5 w-28" />
+        <div key={i} className="grid h-[85px] grid-cols-[26px_minmax(0,1fr)_48px] content-center gap-x-2.5 border-b border-line md:h-[63px] md:grid-cols-[26px_340px_minmax(0,1fr)_48px] md:items-center md:gap-x-6">
+          <Skeleton className="h-4 w-3" />
+          <div>
+            <Skeleton className="h-4 w-40 max-w-full" />
+            <Skeleton className="mt-2 h-3.5 w-52 max-w-full" />
           </div>
-          <Skeleton className="h-4 w-10" />
+          <Skeleton className="h-2.5 max-md:hidden" />
+          <Skeleton className="h-4" />
         </div>
       ))}
     </div>
@@ -239,10 +246,9 @@ function WeekSkeleton() {
 /** What the route shows before the browser reads the URL (the page's Suspense boundary). */
 export function WeekWorkspaceFallback() {
   return (
-    <div className="mx-auto max-w-3xl px-2 pt-0 pb-8 sm:px-4 sm:pt-2">
-      <h1 className="sr-only">This Week</h1>
-      <div className="h-[84px] border-y border-line bg-surface sm:h-11" />
-      <div className="h-6 sm:h-7" />
+    <div className="page-width">
+      <PageHead title="Working out this week.">Loading scoring.</PageHead>
+      <Skeleton className="mt-5 mb-3 h-[102px] md:mt-[30px] md:mb-6 md:h-11" />
       <WeekSkeleton />
     </div>
   );

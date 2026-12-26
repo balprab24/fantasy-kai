@@ -128,7 +128,7 @@ export function withoutBoardMetrics(row: RankingRow): MemberBoardRow {
 /**
  * How good a points-per-game figure is, judged against the player's own
  * position -- 15 a game is a top tight end and a backup quarterback, so one
- * scale across positions would colour every quarterback green.
+ * scale across positions would light up every quarterback.
  *
  * The line is the number of starters at that position in a 12-team league
  * (1 QB, 2 RB, 3 WR, 1 TE): inside it is `good`, up to twice it -- the bench

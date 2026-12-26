@@ -1,6 +1,7 @@
 import { boardFigures, figureLabels, gamesLabel, type BoardRow, type Metric, type TierLetter } from "@/lib/board";
+import { teamNickname } from "@/lib/teams";
 import { CompactRow } from "./CompactRow";
-import { tierLabel, tierTitle } from "./TierHeader";
+import { TIER_HEADING, tierLabel, tierRange } from "./TierHeader";
 
 /** A tier of the board as `RankingsBoard` groups it: every row, and the ones search leaves. */
 export interface CompactGroup {
@@ -18,8 +19,8 @@ export interface CompactGroup {
  * are on screen at 360px with nothing to scroll sideways. Overview's weeks and Usage's counts
  * are not here; that detail lives on the player page.
  *
- * Each tier is a heading over its own list. Rows sit on the night ground (DESIGN.md); the
- * label band stays under the top bar while the list scrolls, as the table's does.
+ * Each tier is a heading over its own list. Rows sit on the page's own ground (DESIGN.md); the
+ * label band stays at the top of the screen while the list scrolls, as the table's does.
  */
 export function CompactList({
   groups,
@@ -49,36 +50,30 @@ export function CompactList({
   const labels = figureLabels(metric);
   const perGame = metric === "pointsPerGame";
   return (
-    <section aria-label="Player rankings" aria-busy={fetching} data-board="compact" className="relative">
+    <section aria-label="Player rankings" aria-busy={fetching} data-board="compact">
       {/* What each figure is. The rows' own names say it to assistive technology. */}
       <div
         aria-hidden
-        className="sticky top-[57px] z-10 grid h-6 grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line bg-well pr-2 font-label text-[11px] font-semibold whitespace-nowrap text-mute"
+        className="sticky top-0 z-10 grid h-9 grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-line bg-night text-[14px] whitespace-nowrap text-mute"
       >
-        <span />
-        <span>Player</span>
+        <span>#</span>
+        <span>{fetching ? "Scoring…" : "Player"}</span>
         <span>
-          <span className="text-ink">{labels.primary}</span> · {labels.secondary}
+          <span className="text-text">{labels.primary}</span> · {labels.secondary}
         </span>
       </div>
-      {fetching && (
-        <div aria-hidden className="absolute inset-x-4 top-6 z-20 h-0.5 overflow-hidden rounded-full">
-          <div className="sweep h-full w-2/5 bg-energy" />
-        </div>
-      )}
       {groups.map((group) => (
         <div key={group.key}>
           {showTiers && (
-            <h2
-              title={tierTitle(group.rows.length, group.high, group.low, perGame)}
-              className={`h-4 bg-well px-2 font-label text-[11px] leading-4 font-semibold ${group.letter === "S" ? "text-ki-text" : "text-ink"}`}
-            >
-              {tierLabel(group.letter)}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line pt-6 pb-2.5">
+              <h2 className={TIER_HEADING}>{tierLabel(group.letter)}</h2>
+              <p className="type-small text-mute">{tierRange(group.rows.length, group.high, group.low, perGame)}</p>
+            </div>
           )}
           <ol className="divide-y divide-line border-b border-line">
             {group.shown.map((row) => {
               const figures = boardFigures(row, metric);
+              const team = row.team === null ? null : teamNickname(row.team);
               return (
                 <CompactRow
                   key={row.playerId}
@@ -88,10 +83,11 @@ export function CompactList({
                   onOpen={() => onOpen(row.playerId)}
                   position={row.position}
                   posRank={row.posRank}
-                  team={row.team}
-                  meta={gamesLabel(row.gamesPlayed)}
+                  team={team}
+                  line={`${team ?? "No team"}, ${gamesLabel(row.gamesPlayed)}`}
                   primary={figures.primary}
                   secondary={figures.secondary}
+                  share={row.share}
                   move={showMove ? { delta: delta(row), baseline } : null}
                   open={row.playerId === openPlayerId}
                 />

@@ -1,85 +1,77 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { describe, it } from "node:test";
-import { runInNewContext } from "node:vm";
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
-import ts from "typescript";
-import { profileLabel } from "../src/lib/profiles.ts";
-import { seasons } from "../src/lib/season.ts";
+import { beforeEach, describe, it } from "node:test";
+import { Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import "./support/components.ts";
+import { pushed } from "./support/next.ts";
 
-// node --test cannot load TSX. Compile the actual component with the existing TypeScript
-// dependency and supply only its router/presentational boundaries; exercise its real handler.
-const source = readFileSync(new URL("../src/components/rankings/FilterBar.tsx", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-}).outputText;
-const require = createRequire(import.meta.url);
-type SelectProps = {
-  "aria-label"?: string;
-  children?: ReactNode;
-  value: number | string;
-  onChange: (event: { currentTarget: { value: string } }) => void;
-};
+const { FilterBar } = await import("../src/components/rankings/FilterBar.tsx");
+const { Select } = await import("../src/components/ui/Select.tsx");
 
-function scoringSelect(node: ReactNode): ReactElement<SelectProps> | undefined {
+type ScoringSelect = ReactElement<ComponentProps<typeof Select>>;
+
+/** The board's Scoring menu, found in what `FilterBar` returns, so its real handler can be called. */
+function scoringSelect(node: ReactNode): ScoringSelect | undefined {
   for (const child of Children.toArray(node)) {
-    if (!isValidElement<SelectProps>(child)) continue;
-    if (child.type === "select" && child.props["aria-label"] === "Scoring") return child;
+    if (!isValidElement<{ label?: string; children?: ReactNode }>(child)) continue;
+    if (child.type === Select && child.props.label === "Scoring") return child as ScoringSelect;
     const found = scoringSelect(child.props.children);
     if (found) return found;
   }
 }
 
 function setup() {
-  const navigations: string[] = [];
   const selected: number[] = [];
   const boardParams = new URLSearchParams("profileId=2&season=2026&pos=WR");
-  const exports: { FilterBar?: (props: Record<string, unknown>) => ReactNode } = {};
-  runInNewContext(compiled, {
-    exports,
-    require: (name: string) => {
-      if (name === "next/navigation") return { useRouter: () => ({ push: (href: string) => navigations.push(href) }) };
-      if (name === "@/lib/profiles") return { profileLabel };
-      if (name === "@/lib/season") return { seasons };
-      if (name === "../ui/Icon") return { Icon: () => null };
-      if (name === "react/jsx-runtime") return require(name);
-      throw new Error(`Unexpected component dependency: ${name}`);
-    },
-  });
-  assert.ok(exports.FilterBar);
-  const select = scoringSelect(exports.FilterBar({
-    profiles: [{ id: 2, name: "Half PPR", preset: true }, { id: 3, name: "Full PPR", preset: true }],
-    profileId: 2,
-    onProfile: (id: number) => { selected.push(id); boardParams.set("profileId", String(id)); },
-    view: "overview", season: 2026, scope: "season", position: "WR", find: "", filtersOpen: false,
-  }));
-  assert.ok(select);
+  const ignore = () => {};
+  // FilterBar calls no React hook of its own, so it can be called as the function it is.
+  const select = scoringSelect(
+    FilterBar({
+      profiles: [
+        { id: 2, name: "Half PPR", preset: true },
+        { id: 3, name: "Full PPR", preset: true },
+      ],
+      profileId: 2,
+      onProfile: (id) => {
+        selected.push(id);
+        boardParams.set("profileId", String(id));
+      },
+      view: "overview", onView: ignore, season: 2026, onSeason: ignore, scope: "season", onScope: ignore,
+      position: "WR", onPosition: ignore, find: "", onFind: ignore, filtersOpen: false, onFilters: ignore,
+    }),
+  );
+  assert.ok(select, "the Scoring menu was not found");
   const options = Children.toArray(select.props.children).filter(isValidElement) as ReactElement<{ value: string; children: ReactNode }>[];
   const last = options.at(-1)!;
   assert.equal(last.props.children, "+ New ruleset…");
-  return { select, newValue: last.props.value, navigations, selected, boardParams };
+  /** Choose a value the way the browser does: the handler reads the menu's own element. */
+  const choose = (value: string) => {
+    const currentTarget = { value };
+    select.props.onChange!({ currentTarget, target: currentTarget } as unknown as React.ChangeEvent<HTMLSelectElement>);
+    return currentTarget;
+  };
+  return { select, newValue: last.props.value, choose, selected, boardParams };
 }
 
 describe("scoring select", () => {
+  beforeEach(() => void pushed.splice(0));
+
   it("navigates to the existing create flow without selecting a profile or changing profileId", () => {
-    const { select, newValue, navigations, selected, boardParams } = setup();
+    const { select, newValue, choose, selected, boardParams } = setup();
     const before = boardParams.toString();
-    const currentTarget = { value: newValue };
-    select.props.onChange({ currentTarget });
-    assert.deepEqual(navigations, ["/profiles"]);
+    const menu = choose(newValue);
+    assert.deepEqual(pushed, ["/profiles"]);
     assert.deepEqual(selected, []);
     assert.equal(boardParams.toString(), before);
     assert.equal(boardParams.get("profileId"), "2");
-    assert.equal(currentTarget.value, "2");
+    assert.equal(menu.value, "2");
     assert.equal(select.props.value, 2);
   });
 
   it("still selects an existing ruleset without navigating away", () => {
-    const { select, navigations, selected, boardParams } = setup();
-    select.props.onChange({ currentTarget: { value: "3" } });
+    const { choose, selected, boardParams } = setup();
+    choose("3");
     assert.deepEqual(selected, [3]);
-    assert.deepEqual(navigations, []);
+    assert.deepEqual(pushed, []);
     assert.equal(boardParams.get("profileId"), "3");
   });
 });

@@ -13,8 +13,8 @@ export interface TabItem<K extends string> {
  * A tab list with the WAI-ARIA keyboard contract: one Tab stop, the arrow keys
  * move between tabs and select (automatic activation -- every panel here is
  * already loaded or cheap), Home and End jump to the ends. The chosen tab is
- * marked by an energy bar cut on the logo's slant, plus full ink and weight,
- * so colour is never the only cue.
+ * marked by a short lit bar, plus brighter and heavier type, so colour is never
+ * the only cue.
  *
  * Panels are rendered by the caller with `<TabPanel tabsId={id} tab={key}>`;
  * the shared `id` (the caller's `useId()`) is what ties each panel's
@@ -73,16 +73,13 @@ export function Tabs<K extends string>({
               else return;
               e.preventDefault();
             }}
-            className={`relative flex h-12 shrink-0 items-center gap-2 rounded-control px-2.5 text-[14px] whitespace-nowrap transition-colors focus-visible:outline-offset-[-2px] sm:px-4 sm:text-[15px] ${
-              selected ? "font-semibold text-ink" : "text-mute hover:bg-well hover:text-ink"
+            className={`relative flex h-12 shrink-0 items-center gap-2 px-3 text-[15.5px] whitespace-nowrap hover:transition-colors first:pl-0 ${
+              selected ? "font-semibold" : "text-soft hover:text-lit"
             }`}
           >
             {item.label}
-            {item.meta && <span className="text-[13px] font-normal text-faint max-sm:hidden">{item.meta}</span>}
-            <span
-              aria-hidden
-              className={`slash absolute inset-x-2.5 bottom-0 h-[3px] bg-energy transition-opacity duration-200 ${selected ? "opacity-100" : "opacity-0"}`}
-            />
+            {item.meta && <span className="type-small font-[420] text-mute max-sm:hidden">{item.meta}</span>}
+            {selected && <span aria-hidden className="absolute bottom-1.5 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
           </button>
         );
       })}
