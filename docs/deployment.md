@@ -123,4 +123,5 @@ Every finding below cost real time, and each is written into the runbook so it c
 - **F11 follow-up:** the production frontend build should fail on an empty `NEXT_PUBLIC_API_URL`.
 - **F9:** open UDP 443 in both firewalls, or stop publishing it.
 - **Backups:** every redeploy takes a `pg_dump`, copies it off the VM and proves it restores
-  ([`deploy/README.md`](../deploy/README.md) §7); a scheduled backup is not automated yet.
+  ([`deploy/README.md`](../deploy/README.md) §7). A nightly backup, with a daily copy to the
+  owner's Mac, is written and tested but **not installed yet** ([§10](../deploy/README.md)).

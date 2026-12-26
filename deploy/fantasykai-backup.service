@@ -1,0 +1,25 @@
+# The nightly database backup. Installed by deploy/README.md section 10; fantasykai-backup.timer runs it.
+[Unit]
+Description=Fantasy Kai database backup
+Wants=docker.service
+After=docker.service
+# A failure is tried again twice, 10 minutes apart, and then left for the next night.
+StartLimitIntervalSec=2h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/fantasy-kai/deploy/backup.sh
+Restart=on-failure
+RestartSec=10min
+# 3 is a good backup of a database that shrank. Another one would say the same.
+RestartPreventExitStatus=3
+TimeoutStartSec=45min
+# The site comes first. These hold this script and Docker's client; pg_dump runs in the Postgres
+# container, where the script gives it the lowest priority.
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=256M
+UMask=0077
+NoNewPrivileges=yes

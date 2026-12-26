@@ -179,7 +179,10 @@ deploy/                            Phase 5d
                                    load-bearing -- @Scheduled needs a live JVM
   Caddyfile                        TLS, and a warning against adding trusted_proxies
   README.md                        the runbook, the OCI firewall trap, the acceptance checks,
-                                   §7 redeploying a running stack (and the bind-mount inode trap)
+                                   §7 redeploying a running stack (and the bind-mount inode trap),
+                                   §10 the nightly backups
+  backup.sh + fantasykai-backup.*  one checked pg_dump a night, keeps 14; the systemd timer
+  backup-serve.sh                  the only thing the Mac's backup key can run
   acceptance.sh                    the §6 checks as one command, run from the laptop; `?` for a
                                    check it cannot run, never PASS
 frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6, Tailwind 4
@@ -306,7 +309,9 @@ scripts/                           session-check.sh (the session-start truth che
                                    package.sh + lib/jar-state.sh (one definition of "is the
                                    jar current", shared by three callers) · ingest-once.sh ·
                                    launchd plist · perf-explain.sh · db-restore.sh (full
-                                   dump; refuses a non-empty target and compares row counts)
+                                   dump; refuses a non-empty target and compares row counts) ·
+                                   backup-pull.sh + install-backup-pull.sh (the Mac's daily
+                                   copy of the backup) · backup-test.sh (tries to break it)
 .claude/                           Claude Code project config: SessionStart hook runs session-check · /review-pass
 ```
 
