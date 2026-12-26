@@ -35,6 +35,8 @@ export async function loadWeekBoard(get: (page: number) => Promise<ProjectionBoa
     if (
       next.state !== first.state ||
       next.generatedAt !== first.generatedAt ||
+      // A new forecast moves the points, and so the order, without a new projection.
+      next.signalsAsOf !== first.signalsAsOf ||
       next.page.total !== first.page.total
     ) {
       throw new BoardChangedError();

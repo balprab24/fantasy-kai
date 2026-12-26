@@ -274,8 +274,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
                                    always written beside it
     games/                         GamesWorkspace (the headline, the map, the week), GameRow,
-                                   GamePlayers (who is projected to score in the open game, one
-                                   quarterback a team)
+                                   GamePlayers (who is projected to score in the open game, each
+                                   team's quarterback among them)
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
                                    InjuryRow, InjuryDetail (the open player: beside the list from
                                    80rem, under his row below that)

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/ui/StatusMessage";
 import { BUTTON_SECONDARY } from "@/components/ui/buttons";
 import { formatPoints } from "@/lib/board";
-import { teamPlayers, wholePoints } from "@/lib/games";
+import { pointsCount, teamPlayers, wholePoints } from "@/lib/games";
 import { availabilityBadge } from "@/lib/projections";
 import { teamNickname } from "@/lib/teams";
 import type { Game, GameSide, ProjectionRow } from "@/lib/types";
@@ -16,9 +16,10 @@ export type PlayersState =
   | { kind: "failed"; retry: () => void }
   /** The rows are for another week, or for none: they say nothing about this game. */
   | { kind: "none" }
-  | { kind: "ready"; rows: readonly ProjectionRow[]; ruleset: string; hrefFor: (playerId: number) => string };
+  /** `weekCounted`: the points take in the week, not only his usual games (`ProjectionBoard.signalsAsOf`). */
+  | { kind: "ready"; rows: readonly ProjectionRow[]; ruleset: string; weekCounted: boolean; hrefFor: (playerId: number) => string };
 
-/** Under an open game: who is projected to score in it, a column for each team, one quarterback in each. */
+/** Under an open game: who is projected to score in it, a column for each team, its quarterback always among them. */
 export function GamePlayers({ game, players }: { game: Game; players: PlayersState }) {
   return (
     <div className="pt-2 pb-[26px] md:pt-3.5 md:pb-7">
@@ -28,7 +29,7 @@ export function GamePlayers({ game, players }: { game: Game; players: PlayersSta
       </div>
       {players.kind === "ready" && (
         <p className="mt-5 max-w-[60em] type-small text-mute">
-          Projected points under {players.ruleset}. They don&rsquo;t count the betting line or the weather yet.
+          Projected points under {players.ruleset}. {pointsCount(game, players.weekCounted)}
         </p>
       )}
       {players.kind === "none" && <p className="mt-4 type-small text-mute">Player projections for this week aren&rsquo;t out yet.</p>}
@@ -64,8 +65,8 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
       )}
       {rows.length > 0 && (
         <ul>
-          {rows.map(({ playerId, name, position, row }) => {
-            const badge = row && availabilityBadge(row.availability.status);
+          {rows.map(({ playerId, name, position, row, returning }) => {
+            const badge = row && availabilityBadge(row.availability.status, row.outOnSleeper);
             return (
               <li key={playerId} className="relative grid min-h-[47px] grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-seam py-2 hover:text-lit">
                 <span className="min-w-0">
@@ -75,6 +76,9 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
                   <span className="ml-0.5 text-[14px] text-mute">{position}</span>
                   {!row && <span className="block text-[14px] leading-[19px] text-soft">No projection yet</span>}
                   {badge && <span className="block text-[14px] leading-[19px] text-soft">{badge.note ? `${badge.label}, ${badge.note}` : badge.label}</span>}
+                  {returning && side.score === null && (
+                    <span className="block text-[14px] leading-[19px] text-soft">Either quarterback could start</span>
+                  )}
                 </span>
                 <span className="text-right text-[17px] font-[580]">
                   {row ? (

@@ -226,6 +226,17 @@ describe("tables that scroll sideways", () => {
   });
 });
 
+describe("a note that opens over the page", () => {
+  it("stays inside the screen and scrolls: a taller one is cut off at both ends, title and Close included", () => {
+    const src = new URL("../src/", import.meta.url);
+    const notes = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
+      .flatMap((file) => tagsContaining(read(file), /\bpopover=/).map(({ tag }) => ({ file, tag })));
+    assert.ok(notes.length >= 1, "no note was found");
+    const fits = (tag: string) => /\bmax-h-\[calc\(100dvh-/.test(tag) && /\boverflow-y-auto\b/.test(tag);
+    assert.deepEqual(notes.filter(({ tag }) => !fits(tag)).map(({ file }) => file), []);
+  });
+});
+
 describe("the board on a phone", () => {
   const list = read("components/rankings/CompactList.tsx");
   const row = read("components/rankings/CompactRow.tsx");

@@ -23,8 +23,8 @@ const SORTS = [
  * ring is round, whether it was chosen in the list or on the map.
  *
  * The players under an open game are scored by the ruleset /week was last set to, so the two pages
- * agree. What the line and the forecast do to each of them is not worked out yet
- * (docs/kai/prompts.md, prompt 7); the page says so instead of leaving it to be assumed.
+ * agree. The page says whether their points count the line and the forecast, instead of leaving it to
+ * be assumed: they do once the week's signals have been worked out (`signalsAsOf`).
  */
 export function GamesWorkspace() {
   const week = useGameWeek();
@@ -52,6 +52,7 @@ export function GamesWorkspace() {
             kind: "ready",
             rows: board.data.rows,
             ruleset: profileLabel(ruleset),
+            weekCounted: board.data.signalsAsOf != null,
             hrefFor: (id) => `/players/${id}?season=${data.season}&profileId=${ruleset.id}`,
           }
         : { kind: "none" };

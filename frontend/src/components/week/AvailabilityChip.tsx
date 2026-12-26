@@ -3,7 +3,8 @@ import type { AvailabilityBadge } from "@/lib/projections";
 /**
  * A row's availability mark. Questionable is the letter fantasy apps share (Q) on a phone and the
  * word from md; Doubtful is the louder claim (the 2026-12-06 decision, lib/projections.ts), so it is
- * spelled out at every width. No status colour: the palette has none, and the words carry it.
+ * spelled out at every width. So is "Out on Sleeper", which has to say whose word it is. No status
+ * colour: the palette has none, and the words carry it.
  *
  * It sits inside the row's hidden drawing; the row's accessible name says it in words
  * (`weekRowWords`), and the title says it to a pointer.

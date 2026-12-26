@@ -11,7 +11,7 @@ export type RankedRow = ProjectionRow & { rank: number };
 
 /**
  * The week's ranked rows as `CompactRow`s: rank, the player with his place at his position and any
- * Questionable or Doubtful, the matchup and kickoff -- or "Locked" once his game has started -- and
+ * mark on his status, the matchup and kickoff -- or "Locked" once his game has started -- and
  * the projected points under the member's ruleset, as a figure and a beam. One column at every
  * width: the page is a list to scan for a start-or-sit answer, not a table to sort.
  *
@@ -42,8 +42,8 @@ export function WeekList({
       </div>
       <ol className="divide-y divide-line border-b border-line">
         {rows.map((row) => {
-          const status = row.availability.status;
-          const badge = availabilityBadge(status);
+          const { outOnSleeper, availability: { status } } = row;
+          const badge = availabilityBadge(status, outOnSleeper);
           return (
             <CompactRow
               key={row.playerId}
@@ -60,7 +60,7 @@ export function WeekList({
               move={null}
               badge={badge ? <AvailabilityChip badge={badge} /> : undefined}
               extraName={weekRowWords(
-                { home: row.home, opponent: teamNickname(row.opponent), locked: row.locked, status },
+                { home: row.home, opponent: teamNickname(row.opponent), locked: row.locked, status, outOnSleeper },
                 row.kickoff === null ? null : easternTime(row.kickoff),
               )}
             />
