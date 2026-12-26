@@ -1,6 +1,6 @@
 import { formatPoints } from "./board";
 import { LOUD_RAIN, LOUD_WIND } from "./games";
-import { REAL_GAIN } from "./injuries";
+import { REAL_GAIN, oddsOf } from "./injuries";
 import { kickoffLabel } from "./kickoff";
 import { matchup, teamNickname } from "./teams";
 import { printed, signed } from "./weekChanges";
@@ -58,17 +58,16 @@ export const started = ({ game }: StreamerPick, now: number) => game.kickoff !==
 export const FIRST_ROWS = 10;
 
 /**
- * The list, best first. "Free" is who the member could add now, and their own beside them. A short list
- * always has the member's own, in the last place if they are further down.
+ * The list, best first. "Free" is who the member could add now, and their own beside them.
  */
 export function listed<T extends StreamerPick>(picks: readonly T[], show: Show, now: number): T[] {
   return picks.filter((p) => show === "everyone" || p.owner?.mine || (p.owner === null && !started(p, now)));
 }
 
+/** The first ten, which always have the member's own, however many and however far down. */
 export function firstRows<T extends StreamerPick>(list: readonly T[]): T[] {
-  const top = list.slice(0, FIRST_ROWS);
-  const mine = list.filter((p) => p.owner?.mine && !top.includes(p));
-  return [...top.slice(0, FIRST_ROWS - mine.length), ...mine];
+  const others = list.filter((p) => !p.owner?.mine).slice(0, Math.max(0, FIRST_ROWS - list.filter((p) => p.owner?.mine).length));
+  return list.filter((p) => p.owner?.mine || others.includes(p));
 }
 
 /** Under the bar: whose he is, or how many of Sleeper's leagues have him. Null when there is nothing to say. */
@@ -161,6 +160,8 @@ export function answerFor<T extends StreamerPick>(picks: readonly T[], advise: b
 export interface Answers {
   defense: Answer<DefensePick>;
   kicker: Answer<KickerPick>;
+  /** Whether any game is still to be played. */
+  ahead: boolean;
 }
 
 export function answersFor(data: StreamerWeek, myTeam: string | null, now: number): Answers {
@@ -168,11 +169,12 @@ export function answersFor(data: StreamerWeek, myTeam: string | null, now: numbe
   return {
     defense: answerFor(data.defenses, known && data.league!.ownDefenseScoring, false, now),
     kicker: answerFor(data.kickers, known && data.league!.ownKickerScoring, true, now),
+    ahead: [...data.defenses, ...data.kickers].some((p) => !started(p, now)),
   };
 }
 
 /** "Pick up the Saints. Keep your kicker." */
-export function streamersHeadline({ defense, kicker }: Answers): string {
+export function streamersHeadline({ defense, kicker, ahead }: Answers): string {
   const [d, k] = [defense.pick && `the ${pickName(defense.pick)}`, kicker.pick && pickName(kicker.pick)];
   if (defense.kind === "add" && kicker.kind === "add") return `Pick up ${d} and ${k}.`;
   if (defense.kind === "set" && kicker.kind === "set") return "Your kicker and defense are set.";
@@ -186,7 +188,7 @@ export function streamersHeadline({ defense, kicker }: Answers): string {
   const said = [...say(defense.kind, d, "defense"), ...say(kicker.kind, k, "kicker")];
   if (said.length > 0) return said.join(" ");
   if (d) return `${d[0].toUpperCase()}${d.slice(1)} should top the defenses.`;
-  return "Every game has kicked off.";
+  return ahead ? "Nobody left to pick up." : "Every game has kicked off.";
 }
 
 // ---- Why ------------------------------------------------------------------------------------------
@@ -221,22 +223,23 @@ function weatherReason(pick: Pick, game: Game | undefined): string {
   return parts.length ? `Outdoors: ${parts.join(", ")}` : "Outdoors, and no forecast";
 }
 
-function reasonWords(pick: Pick, reason: StreamerReason, game: Game | undefined): string {
+/** @param named whether a reason above has said who the opponent is, so that "they" is them */
+function reasonWords(pick: Pick, reason: StreamerReason, game: Game | undefined, named: boolean): string {
   if (isKicker(pick)) {
     if (reason === "LINE") return lineReason(pick, pick.team, pick.teamPoints);
     if (reason === "WEATHER") return weatherReason(pick, game);
     return "How he has kicked lately";
   }
+  const opponent = teamNickname(pick.game.opponent);
   switch (reason) {
     case "LINE":
       return lineReason(pick, pick.game.opponent, pick.opponentPoints);
     case "OPPONENT":
-      // "They" are the team the line above names.
-      return `They allow ${defenseFigures(pick).sacks} sacks and ${defenseFigures(pick).picks} picks a game`;
+      return `${named ? "They" : `The ${opponent}`} allow ${defenseFigures(pick).sacks} sacks and ${defenseFigures(pick).picks} picks a game`;
     case "PRESSURE":
       return pick.pressureAllowed === null
-        ? "How often their quarterback is hit: not known yet"
-        : `Their quarterback is hit or sacked on ${Math.round(100 * pick.pressureAllowed)}% of passes`;
+        ? `How often ${named ? "their" : `the ${opponent}’`} quarterback is hit: not known yet`
+        : `${named ? "Their" : `The ${opponent}’`} quarterback is hit or sacked on ${Math.round(100 * pick.pressureAllowed)}% of passes`;
     case "PACE":
       return "How fast both teams play";
     case "WEATHER":
@@ -263,13 +266,15 @@ export function pickReasons(pick: Pick, game: Game | undefined): PickReason[] {
   ];
   let at = average;
   let shown = printed(average);
+  let named = false;
   for (const { reason, points } of moved) {
     const tenth = printed(points);
     if (tenth !== 0) {
       rows.push({
-        key: reason, label: reasonWords(pick, reason, game), figure: signed(points), from: at, to: at + points,
+        key: reason, label: reasonWords(pick, reason, game, named), figure: signed(points), from: at, to: at + points,
         kind: tenth > 0 ? "gained" : "lost",
       });
+      named ||= reason === "OPPONENT" || reason === "PRESSURE" || (reason === "LINE" && !isKicker(pick) && pick.opponentPoints !== null);
     }
     at += points;
     shown = printed(shown + tenth);
@@ -293,17 +298,17 @@ const HIGH_UP = "DEN00";
  *
  * @param hurt the week's injury list; empty while it loads, and if it doesn't
  */
-export function goodToKnow(pick: Pick, game: Game | undefined, hurt: readonly InjuredPlayer[]): string[] {
-  return isKicker(pick) ? kickerFacts(pick, game) : quarterbackFact(pick, game, hurt);
+export function goodToKnow(pick: Pick, game: Game | undefined, hurt: readonly InjuredPlayer[], now: number): string[] {
+  return isKicker(pick) ? kickerFacts(pick, game, now) : quarterbackFact(pick, game, hurt, now);
 }
 
-function kickerFacts(kicker: KickerPick, game: Game | undefined): string[] {
+function kickerFacts(kicker: KickerPick, game: Game | undefined, now: number): string[] {
   const facts: string[] = [];
   const { goesForIt, goesForItNormal } = kicker.notCounted;
   if (goesForIt !== null && goesForItNormal !== null) {
     facts.push(`The ${teamNickname(kicker.team)} go for it on ${percent(goesForIt)} of fourth downs in field goal range. ${percent(goesForItNormal)} is normal.`);
   }
-  const sky = kicker.indoors ? null : game?.forecast;
+  const sky = kicker.indoors || started(kicker, now) ? null : game?.forecast;
   if (sky?.rainChance != null && sky.rainChance >= LOUD_RAIN) facts.push(`${sky.rainChance}% chance of rain or snow.`);
   if (sky?.temp != null && sky.temp < COLD) facts.push(`It should be ${sky.temp}° at kickoff.`);
   if (game?.stadium?.id === HIGH_UP) facts.push("It’s in Denver, where the air is thin and kicks carry.");
@@ -312,22 +317,27 @@ function kickerFacts(kicker: KickerPick, game: Game | undefined): string[] {
 
 /**
  * The opponent's regular quarterback, when the API says he is out. It doesn't say who he is, so he has no name
- * here. Otherwise the best one who is hurt and more likely than not to sit, ahead of any ruling.
+ * here. Otherwise, before kickoff, one more likely to sit than play whose place a lesser man has taken. When we
+ * can't tell that the starter is the lesser one, the hurt man may be the stand-in, so nothing is said.
  */
-function quarterbackFact(defense: DefensePick, game: Game | undefined, hurt: readonly InjuredPlayer[]): string[] {
+function quarterbackFact(defense: DefensePick, game: Game | undefined, hurt: readonly InjuredPlayer[], now: number): string[] {
   const opponent = defense.game.opponent;
   const team = teamNickname(opponent);
   const starter = game && (game.home.team === opponent ? game.home : game.away).quarterback;
+  const over = started(defense, now);
   if (defense.notCounted.opponentBackupQuarterback) {
+    if (over) return [`The ${team}’ regular quarterback was out or doubtful at kickoff.`];
     return [`The ${team}’ regular quarterback is out or doubtful.${starter ? ` ${starter.name} is set to start.` : ""}`];
   }
-  const usual = (p: InjuredPlayer) => p.ifHePlays?.usual ?? 0;
-  const doubt = hurt
-    .filter((p) => p.player.team === opponent && p.player.position === "QB" && p.player.id !== starter?.playerId)
-    .filter((p) => p.status !== "OUT" && p.status !== "RESERVE" && p.odds !== null && p.odds < 0.5)
-    .sort((a, b) => usual(b) - usual(a))[0];
-  if (!doubt || !starter) return [];
-  return [`${doubt.player.name} has a ${percent(doubt.odds!)} chance to play. ${starter.name} is set to start for the ${team}.`];
+  if (over || !starter) return [];
+  for (const p of hurt) {
+    const odds = oddsOf(p);
+    const his = p.nextMan?.player.id === starter.playerId ? p.nextMan.usual : null;
+    if (p.player.team !== opponent || p.player.position !== "QB" || p.player.id === starter.playerId) continue;
+    if (odds.kind !== "chance" || odds.percent >= 50 || his === null || p.ifHePlays === null || p.ifHePlays.usual <= his) continue;
+    return [`${p.player.name} has a ${odds.percent}% chance to play${p.reason === "PRACTICE" ? ", as it stands" : ""}. ${starter.name} is set to start for the ${team}.`];
+  }
+  return [];
 }
 
 /** With fewer tries than this, one kick moves the percentage by more than 5 points, so it says nothing. */

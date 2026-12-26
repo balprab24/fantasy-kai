@@ -11,10 +11,12 @@ const FIGURE: Record<PickReason["kind"], string> = { average: "", gained: "", lo
  *
  * It lays itself out by the room it is given, since it stands both in half a page and under a row.
  */
-export function PickReasons({ pick, game, hurt, total, lead = false }: {
+export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
   pick: Pick;
   game: Game | undefined;
   hurt: readonly InjuredPlayer[];
+  /** What was known before a game is not said after it has begun. */
+  now: number;
   /** What the total is: "Saints defense this week". */
   total: string;
   /** It is what this part of the page is about, so its total is the big figure. */
@@ -22,7 +24,7 @@ export function PickReasons({ pick, game, hurt, total, lead = false }: {
 }) {
   const rows = pickReasons(pick, game);
   const max = 1.05 * Math.max(1, ...rows.flatMap((r) => [r.from, r.to]));
-  const facts = goodToKnow(pick, game, hurt);
+  const facts = goodToKnow(pick, game, hurt, now);
   const kicks = accuracyLines(pick);
   return (
     <div className="@container min-w-0">

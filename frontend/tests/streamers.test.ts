@@ -64,6 +64,8 @@ describe("who is listed", () => {
     // Eleventh is the nearest miss: still listed, and in the last place.
     const eleventh = week.defenses.map((d, i) => ({ ...d, owner: i === 10 ? mine : null }));
     assert.deepEqual(firstRows(eleventh).map((d) => d.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
+    const two = week.defenses.map((d, i) => ({ ...d, owner: i === 9 || i === 14 ? mine : null }));
+    assert.deepEqual(firstRows(two).map((d) => d.rank), [1, 2, 3, 4, 5, 6, 7, 8, 10, 15]);
     const kickers = firstRows(listed(week.kickers, "free", THURSDAY));
     assert.equal(kickers.filter((k) => k.name === "Brandon Aubrey").length, 1);
     assert.equal(kickers.length, 10);
@@ -128,6 +130,12 @@ describe("the answer", () => {
     assert.equal(say({}, THURSDAY, null), "The Texans should top the defenses.");
     assert.equal(say({ league }), "Keep your kicker.");
     assert.equal(say({ league: null }, Date.parse("2027-01-01T00:00:00Z")), "Every game has kicked off.");
+    // Nobody of theirs, everybody taken, and games still to come.
+    const taken = { team: "Team 2", mine: false };
+    assert.equal(
+      say({ defenses: week.defenses.map((d) => ({ ...d, owner: taken })), league: { ...week.league!, ownKickerScoring: false } }),
+      "Nobody left to pick up.",
+    );
   });
 });
 
@@ -175,6 +183,18 @@ describe("the reasons", () => {
     assert.match(pickReasons(loud({ ...blank, indoors: false }), undefined).map((r) => r.label).join("\n"), /Outdoors, and no forecast/);
   });
 
+  it("name the opponent in the first of them that is about it, when the line moves nothing", () => {
+    const worth = (line: number, change = {}) => {
+      const pick = { ...defense("NO"), ...change, why: { average: 7, moved: [
+        { reason: "LINE", points: line }, { reason: "OPPONENT", points: 1 }, { reason: "PRESSURE", points: 1 },
+      ] } } as DefensePick;
+      return pickReasons(pick, undefined).filter((r) => r.key === "OPPONENT" || r.key === "PRESSURE").map((r) => r.label);
+    };
+    assert.deepEqual(worth(1).map((l) => l.split(" ")[0]), ["They", "Their"]);
+    assert.match(worth(0).join("|"), /^The Cardinals allow .*\|Their quarterback/);
+    assert.match(worth(1, { opponentPoints: null })[0], /^The Cardinals allow/);
+  });
+
   it("say a roof nobody has called is counted as closed", () => {
     assert.ok(pickReasons(kicker("Brandon Aubrey"), gameOf("DAL")).some((r) => r.label === "The roof can open. We count it as closed"));
     assert.ok(pickReasons(kicker("Charlie Smyth"), gameOf("NO")).some((r) => r.label === "Played indoors"));
@@ -182,14 +202,14 @@ describe("the reasons", () => {
 });
 
 describe("good to know, not counted", () => {
-  const facts = (pick: DefensePick | KickerPick, game: Game | undefined = gameOf(pick.team)) => goodToKnow(pick, game, real.injuries.players);
+  const facts = (pick: DefensePick | KickerPick, game: Game | undefined = gameOf(pick.team), now = THURSDAY) => goodToKnow(pick, game, real.injuries.players, now);
   const none = { goesForIt: null, goesForItNormal: null, accuracy: null };
   const dicker = { ...kicker("Cameron Dicker"), notCounted: none };
 
   it("says the regular quarterback is out only when the API does, and never guesses who he is", () => {
     // Deshaun Watson is on Cleveland's reserve list, but the API doesn't say that he is the one it means.
     assert.deepEqual(facts(defense("BAL")), ["The Browns’ regular quarterback is out or doubtful. Shedeur Sanders is set to start."]);
-    assert.deepEqual(goodToKnow(defense("BAL"), undefined, []), ["The Browns’ regular quarterback is out or doubtful."]);
+    assert.deepEqual(goodToKnow(defense("BAL"), undefined, [], THURSDAY), ["The Browns’ regular quarterback is out or doubtful."]);
     // Lamar Jackson has been out for months, and Gardner Minshew was a stand-in: neither is news.
     assert.deepEqual(facts(defense("CLE")), []);
     assert.deepEqual(facts(defense("NO")), []);
@@ -197,7 +217,23 @@ describe("good to know, not counted", () => {
   });
 
   it("names one nobody has ruled out yet who will more likely sit than play", () => {
-    assert.deepEqual(facts(defense("NYJ")), ["Drake Maye has a 12% chance to play. Tommy DeVito is set to start for the Patriots."]);
+    assert.deepEqual(facts(defense("NYJ")), ["Drake Maye has a 12% chance to play, as it stands. Tommy DeVito is set to start for the Patriots."]);
+    const maye = real.injuries.players.find((p) => p.player.name === "Drake Maye")!;
+    const say = (change: object) => goodToKnow(defense("NYJ"), gameOf("NYJ"), [{ ...maye, ...change }], THURSDAY);
+    assert.equal(say({}).length, 1);
+    // The hurt man is the stand-in, or we can't tell: his chance is not news about the other team's starter.
+    assert.deepEqual(say({ ifHePlays: { usual: 9, points: 9 } }), []);
+    assert.deepEqual(say({ nextMan: { ...maye.nextMan!, usual: null } }), []);
+    assert.deepEqual(say({ odds: 0.6 }), []);
+  });
+
+  it("says nothing about before a game once it has begun", () => {
+    const SUNDAY = Date.parse("2026-12-28T04:00:00Z");
+    assert.deepEqual(facts(defense("NYJ"), undefined, SUNDAY), []);
+    assert.deepEqual(goodToKnow(defense("NYJ"), gameOf("NYJ"), real.injuries.players, SUNDAY), []);
+    assert.deepEqual(goodToKnow(defense("BAL"), gameOf("BAL"), [], SUNDAY), ["The Browns’ regular quarterback was out or doubtful at kickoff."]);
+    const wet = { ...gameOf("LAC"), forecast: { ...gameOf("LAC").forecast!, rainChance: 90 } } as Game;
+    assert.deepEqual([goodToKnow(dicker, wet, [], THURSDAY).length, goodToKnow(dicker, wet, [], SUNDAY).length], [1, 0]);
   });
 
   it("says how often a kicker's team goes for it, only beside what is normal", () => {
@@ -265,13 +301,14 @@ describe("the page", () => {
     id: 1, platform: "sleeper", externalLeagueId: "1", season: currentSeason(), name: "Home League", numTeams: 12, myTeamName: "My Team",
     syncedAt: "2026-12-24T15:00:00Z",
   };
-  const open = ({ query = "", data = week, leagues = [LEAGUE], extras = true, now = THURSDAY }: {
-    query?: string; data?: StreamerWeek | "failed"; leagues?: (typeof LEAGUE)[] | "failed"; extras?: boolean; now?: number;
+  const open = ({ query = "", data = week, leagues = [LEAGUE], extras = true, now = THURSDAY, stale = false }: {
+    query?: string; data?: StreamerWeek | "failed"; leagues?: (typeof LEAGUE)[] | "failed"; extras?: boolean; now?: number; stale?: boolean;
   }) => {
     const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     const fail = (key: unknown[]) => client.getQueryCache().build(client, { queryKey: key }).setState({ status: "error", error: new Error("500") });
     if (leagues === "failed") fail(["leagues"]);
     else client.setQueryData(["leagues"], leagues);
+    if (stale) client.getQueryCache().find({ queryKey: ["leagues"] })!.setState({ status: "error", error: new Error("500") });
     const key = ["streamers", leagues === "failed" || leagues.length === 0 ? null : 1];
     if (data === "failed") fail(key);
     else client.setQueryData(key, data, { updatedAt: now });
@@ -324,11 +361,24 @@ describe("the page", () => {
   it("keeps the points when the leagues, the games or the injuries fail, and says so for the leagues", () => {
     assert.match(text(open({ leagues: "failed", data: none })), /Your leagues didn’t load\..*Texans/);
     assert.match(text(open({ extras: false })), /Pick up the Saints\./);
+    // A refresh of the list that failed leaves the one we had, and who is free with it.
+    const kept = text(open({ stale: true }));
+    assert.match(kept, /Free in my league/);
+    assert.doesNotMatch(kept, /leagues didn’t load/);
   });
 
   it("says it when nothing came, when nothing is out yet, and when the season is over", () => {
     assert.match(text(open({ data: "failed" })), /didn’t load\. .*Try again/);
     assert.match(text(open({ data: { ...week, defenses: [], kickers: [] } })), /Nothing is projected for Week 16 yet\./);
     assert.match(text(open({ data: { ...week, week: null, defenses: [], kickers: [] } })), /return with next season’s schedule/);
+  });
+});
+
+describe("the league's own pages", () => {
+  it("throw away who is free when a sync, a new team or an import may have changed it", () => {
+    for (const page of ["teams/page.tsx", "teams/[id]/page.tsx"]) {
+      const source = readFileSync(new URL(`../src/app/(app)/${page}`, import.meta.url), "utf8");
+      assert.match(source, /invalidateQueries\(\{ queryKey: \["streamers"\] \}\)/, page);
+    }
   });
 });

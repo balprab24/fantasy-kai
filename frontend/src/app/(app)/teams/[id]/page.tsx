@@ -71,6 +71,8 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
     queryClient.setQueryData(["league", updated.id], updated);
     void queryClient.invalidateQueries({ queryKey: ["leagues"] });
     void queryClient.invalidateQueries({ queryKey: ["league-needs", updated.id] });
+    // Who is free, and which picks are theirs.
+    void queryClient.invalidateQueries({ queryKey: ["streamers"] });
   };
 
   const sync = useMutation({

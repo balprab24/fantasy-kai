@@ -50,7 +50,7 @@ export function StreamersWorkspace() {
   // A list of leagues that failed takes away who is free, not the projections.
   const week = useStreamers(current?.id ?? null, !leagues.isPending);
   const data = week.data;
-  const listFailed = leagues.isError && !leagueListUnavailable(leagues.error instanceof ApiError ? leagues.error.status : undefined);
+  const listFailed = leagues.isError && !leagues.data && !leagueListUnavailable(leagues.error instanceof ApiError ? leagues.error.status : undefined);
 
   if (week.isError && !data) {
     return (
@@ -188,7 +188,7 @@ function Week({ data, week, now, league, choices, show, write, leaguesFailed, ca
               What a defense has scored so far barely tells you what it will score next. Who it plays tells you more.
             </p>
           </div>
-          <PickReasons pick={defense} game={gameOf(defense)} hurt={hurt} total={`${pickName(defense)} defense this week`} lead />
+          <PickReasons pick={defense} game={gameOf(defense)} hurt={hurt} now={now} total={`${pickName(defense)} defense this week`} lead />
         </section>
       )}
 
@@ -201,7 +201,7 @@ function Week({ data, week, now, league, choices, show, write, leaguesFailed, ca
               that scores, and never spend a real move on it.
             </p>
           </div>
-          <PickReasons pick={kicker} game={gameOf(kicker)} hurt={hurt} total={`${pickName(kicker)} this week`} lead />
+          <PickReasons pick={kicker} game={gameOf(kicker)} hurt={hurt} now={now} total={`${pickName(kicker)} this week`} lead />
         </section>
       )}
 
