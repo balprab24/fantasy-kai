@@ -367,7 +367,9 @@ whose license asks for a credit wherever it is shown: the new footer has it, and
 1. Merge `launch-2-api` into `main`, then do this deploy, with the pull in step 7.
 2. Merge `launch-2-web` into `feat/kai-new-look`, then merge `main` into `feat/kai-new-look`. There is one conflict, in the counts at the
    top of `scripts/session-check.sh`: keep `main`'s four backend numbers and the website's number of frontend files.
-3. Merge #130 into `main`, which deploys the website.
+3. On that branch, take the landing page's map and the shared link's picture again. Its `docs/development.md` has the commands,
+   under "Capture the landing page".
+4. Merge #130 into `main`, which deploys the website.
 
 **Before step 5, save the log lines that the injuries check in [`docs/development.md`](../docs/development.md#why-the-pull-is-daily)
 reads.** Swapping the backend throws its logs away.
@@ -401,6 +403,8 @@ saved Sleeper answer:
 | `V13` to `V19`, after `700e7e1` | 0.12 seconds. All 24 tables came out identical, column by column |
 | `V15` to `V19`, after `main` at `94557e4` | 0.09 seconds. All 26 tables came out identical, column by column |
 | The first pull after that | 43 seconds, 48 files, 263 MB. Every source worked, and health went from DOWN to UP |
+| The first pull under production's limits, 1 GB and 2 CPUs | As the one-shot, 55 seconds and 907 MB at its peak. As the scheduled pull, with members reading, 955 MB. Every source worked both times |
+| A daily pull under those limits, with members reading | 16 seconds and 977 MB at its peak. `700e7e1` takes 11 seconds and 952 MB. Neither ran out, and every read was answered |
 | Back to `94557e4` before that pull | 56 reads came back byte for byte the same as on `V15` |
 | Back to `94557e4`, and to `700e7e1`, after that pull | Each started, showed the new build's usual points, ran a whole pull, and left alone everything that only the new build stores |
 | Forward again after each | It started, pulled, and health was UP |
