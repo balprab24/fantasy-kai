@@ -32,10 +32,20 @@ const kaiZero = localFont({
   adjustFontFallback: false,
 });
 
+const DESCRIPTION =
+  "NFL injuries and games, plus weekly projections and rankings scored by your league’s own rules. Free, with no ads.";
+
+/**
+ * What a shared link shows, on every page alike: a link to a page for members is answered with the
+ * sign-in page, and its card should still say what the site is. The picture is `opengraph-image.jpg`
+ * beside this file, drawn by scripts/link-picture.mjs. No `url`, or every page would claim one address.
+ */
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.fantasykai.com"),
   title: "Fantasy Kai",
-  description:
-    "One season, scored against any league's rules. Rankings recomputed on demand, never stored.",
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "Fantasy Kai", title: "Every story has a number", description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
 };
 
 /** A phone's browser chrome takes the page's own ground. */

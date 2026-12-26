@@ -161,6 +161,14 @@
   padding-inline: clamp(20px, 4.45vw, 64px);
 }
 
+/* The sign-in pages': its margins are inside its width, so at 1440 the form starts 128px in. */
+@utility auth-width {
+  box-sizing: border-box;
+  max-width: clamp(1312px, 80vw, 1700px);
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4.45vw, 64px);
+}
+
 /* ---- Lamps ------------------------------------------------------------------
    Rings are drawn with a radial gradient: Firefox drops an inset shadow this thin. */
 @utility lamp {

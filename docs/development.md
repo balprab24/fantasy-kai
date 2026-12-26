@@ -106,8 +106,8 @@ cd backend && docker build -t fantasykai-backend:local .
 
 ## Capture the landing page: run this on launch day
 
-The landing page's map and the board beside sign-in are a copy of one real week, because those pages
-are public and the data is for members. Nothing updates the copy. **Run this on launch day**, after the
+The landing page's map, and the same map in the picture a shared link shows, are a copy of one real
+week, because both are public and the data is for members. Nothing updates the copy. **Run this on launch day**, after the
 backend is deployed and before the site goes live, or visitors see the week it was last run (Week 16,
 December 24, 2026). It works with any account:
 
@@ -117,11 +117,15 @@ printf 'Password: '; read -rs FK_PASSWORD; echo
 FK_API=https://api.fantasykai.com FK_EMAIL=you@example.com FK_PASSWORD="$FK_PASSWORD" \
   node scripts/capture-landing.mjs
 unset FK_PASSWORD
-npm run lint && npm test && npm run build   # then commit src/components/landing/heroData.ts
+node scripts/link-picture.mjs               # the shared link's picture, from that capture. Needs Google Chrome
+npm run lint && npm test && npm run build
+# then commit src/components/landing/heroData.ts, src/app/opengraph-image.jpg and opengraph-image.alt.txt
 ```
 
 - Any day from Wednesday to Monday works, and Wednesday or Thursday is best: every game is still to be
   played. Before that the week's forecasts are not out.
+- Look at the new `opengraph-image.jpg` before you commit it. A test fails while it and the map are from
+  different captures. Apps keep the old picture for links already shared.
 - It writes nothing if a game has no line, or if the season has no Week 1 results yet.
 - After launch, run it again whenever `session-check.sh` warns `hero`: the week on the map is over.
 - To capture from a local API instead, see "Re-capturing the landing hero" in [`map.md`](map.md) §4.
