@@ -28,8 +28,8 @@ import { useNextParam } from "@/lib/useNextParam";
  *   password manager filled in, before the script arrived still counts.
  * - The button waits for the script. Until then the browser would send the form itself, which
  *   reloads the page and loses both the text and `?next=`.
- * - The fields have no `name`. If the browser ever did send the form itself, a named password would
- *   be in the address.
+ * - The email and password must never be in an address. If the browser ever did send the form itself,
+ *   a field with no `name` is left out of it, and `method="post"` keeps a form's fields out of the URL.
  */
 export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
   const router = useRouter();
@@ -78,7 +78,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
           : "Sign in for this week, the rankings and the scoring you saved."}
       </p>
 
-      <form onSubmit={submit} className="grid gap-[18px]">
+      <form method="post" onSubmit={submit} className="grid gap-[18px]">
         <label className="grid gap-[7px] text-[15.5px] leading-6 text-soft">
           Email
           <input ref={email} id="email" type="email" required autoComplete="email" className={FIELD_LARGE} />
