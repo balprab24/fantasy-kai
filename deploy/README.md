@@ -256,7 +256,8 @@ phase, restated with a number.
 ## 7. Redeploy a running stack
 
 The procedure every backend change after the first deploy follows, written from the one that
-proved it: 2026-09-29, backend `6c2580b` → `366b0ad`, carrying `V6`. On the VM, from
+proved it: 2026-09-29, backend `6c2580b` → `366b0ad`, carrying `V6`. The second launch has its own order and checks, at
+the end of this section. On the VM, from
 `~/fantasy-kai`, with
 
 ```bash
@@ -295,83 +296,11 @@ never in the repository.
 
 **3. Tag the running image:** `docker tag fantasykai-backend:latest fantasykai-backend:<running-sha>`.
 
-**`V16` (PR #136) goes before `V17` (PR #138), or in the same release.** #138 is built on #136, so nothing that has
-`V17` lacks `V16`. Merge #136 first. Flyway refuses a migration numbered below one already applied: with `V17` alone in
-production, a backend with a new `V16` does not start. Do not turn on `out-of-order`.
-
-The upgrade from `V15` was run on December 25, 2026 on a copy of the local database, filled by one real pull at `V15`.
-`V16` and `V17` applied, every table that was there came out identical, and one pull then ran the projections, the
-injury calls, the signals, and the kickers and defenses. The `V15` build also started on the upgraded database, so
-rolling back the image works.
-
-**`V17` (kickers and defenses) makes aggregate health DOWN until its first morning pull**, because a source that has never run
-counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
-pull once.
-
-**`V18` (what `streamers-v3` knows about a defense) does the same with one more source, `nflverse.play_by_play`,** and goes after
-`V17`. Its first pull reads three seasons of play-by-play, about 60 MB, and took 5.5 seconds. Upgraded on
-December 25, 2026 on a copy that a real `V17` pull had filled: every existing table and column came out identical.
-
-**Rolling back after `V18` works.** Tested on December 25, 2026 with the image production ran then, `700e7e1`, built from its commit,
-on a scratch copy it had filled itself at `V13`. On the `V18` database it started, and 29 reads of
-players, rankings, projections and rulesets came back byte for byte the same, as did a league's three on a second copy. It then saved and deleted a ruleset, ran a whole pull, restarted, and left everything the new build had stored alone. The new
-build then started and pulled again. Flyway logs one warning, that the schema is newer than the image. That is expected.
-
-- The older image has no `/streamers`, `/injuries` or `/games`, so a website that uses them has to go back too.
-- If the last run of a source that only the new build has is `FAILED` when you roll back, the older image reads aggregate health
-  as DOWN and can't run it again. Liveness stays up.
-
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`
 command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONTACT`: put it in
 `deploy/.env` before this pull.
-
-**`V16` and the website have to change together.** With it, the points on `/week` take in the line and the weather,
-and quarterbacks who aren't expected to start come off the board. The page still says it doesn't look at either
-(`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), its "Not ranked" line doesn't count those quarterbacks
-(`excluded.backups`), and it has no label for one who keeps his place while only Sleeper has him Out (`outOnSleeper`).
-PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge #137, then #130, which deploys
-the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
-
-**Before `V19` goes live, the website has to credit ffopportunity.** Every number on `/week` is then partly made from its
-data. Its license asks for a credit where that is shown, and passes on to what is made from it. The footer
-(`frontend/src/components/Attribution.tsx`) doesn't name it yet, on any branch. This goes in after nflverse's credit, both
-links included:
-
-> Expected points from [ffopportunity](https://github.com/ffverse/ffopportunity) by ffverse, used under
-> [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Our projections are partly made from them, and that part
-> carries the same license.
-
-**`V19` adds two reasons, `ROLE` and `EPA`, and a new word in `skipped`, `GAMES_UNKNOWN`.** `main`'s website doesn't show
-reasons, so nothing breaks there. The new one, in #137 and #139, names the first four only: before it goes live it needs
-these too, or Rankings' columns won't add up to the points and a player's page has two rows with no name.
-
-**With `V19`, health reads DOWN until the next 6:00 AM pull,** because two sources have never run
-(`nflverse.player_role` and `ffopportunity.ep_weekly`). Nothing restarts, since liveness is separate. That pull reads every
-season from 2020 for both, about 110 MB, and until it has, everybody's role and EPA are skipped with `GAMES_UNKNOWN`. The
-points are then what the first four signals make them. Check afterwards that both have every season. On December 25, 2026,
-2020 to 2025 came to 157,624 role rows and 33,613 expected ones. A season it couldn't read makes the run `FAILED` and is
-named in `ingest_runs.error`. The others are stored, and the next pull tries it again:
-
-```sql
-SELECT g.season, 'role' AS kind, count(*) FROM player_game_role JOIN games g ON g.id = game_id GROUP BY 1
-UNION ALL
-SELECT g.season, 'expected', count(*) FROM player_game_expected_stats JOIN games g ON g.id = game_id GROUP BY 1
- ORDER BY 1, 2;
-```
-
-**Going back from `V19` to a build that has `V16` and not `V19`** needs one step more. That build doesn't know the two new names, and
-`/projections` fails on the first row that has one. Start it, then delete this week's:
-
-```bash
-$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
-BEGIN;
-SET LOCAL fantasykai.signal_repair_reason = 'rolled back to <sha>, which does not know ROLE and EPA';
-DELETE FROM player_week_signal WHERE season = <season> AND week = <week> AND signal IN ('ROLE', 'EPA');
-COMMIT;
-SQL
-```
 
 **5. Build and swap the backend:**
 
@@ -424,6 +353,57 @@ $C up -d --no-build --wait backend
 default, because the checkout is the new code and a build from it would undo the rollback. If the
 Caddyfile moved too, `git checkout <running-sha> -- deploy/Caddyfile` and repeat step 6. The
 rollback's *image* half is proven by step 1; these two commands have not yet been run on the VM.
+
+### The second launch: `V13` to `V19`
+
+Production ran `700e7e1`, at `V13`, on December 26, 2026. `launch-2-api` takes it to `V19` in one release: the week's signals,
+kickers and defenses, and also Spring Boot 4.2.1 and the games and injuries endpoints, which were on `main` and not deployed.
+
+**The website has to follow in the same sitting** (branch `launch-2-web`). With this backend the points on `/week` count six
+things, and the live page still says it looks at none of them (`METHOD_IGNORES` in `frontend/src/lib/projections.ts`). Its "Not
+ranked" line leaves out the quarterbacks who aren't expected to start. And part of every number then comes from ffopportunity,
+whose license asks for a credit wherever it is shown: the new footer has it, and the live one doesn't. So, in this order:
+
+1. Merge `launch-2-api` into `main`, then do this deploy, with the pull in step 7.
+2. Merge `launch-2-web` into `feat/kai-new-look`, then merge `main` into `feat/kai-new-look`. There is one conflict, in the counts at the
+   top of `scripts/session-check.sh`: keep `main`'s four backend numbers and the website's number of frontend files.
+3. Merge #130 into `main`, which deploys the website.
+
+**Before step 5, save the log lines that the injuries check in [`docs/development.md`](../docs/development.md#why-the-pull-is-daily)
+reads.** Swapping the backend throws its logs away.
+
+**After the swap, aggregate health reads DOWN until a full pull has run,** because four sources never have:
+`nflverse.kicking_defense`, `nflverse.play_by_play`, `nflverse.player_role` and `ffopportunity.ep_weekly`. Nothing restarts, since
+liveness is separate. Don't wait for 6:00 AM Eastern: do step 7 right after step 5. That pull is also the backfill, back to 2020.
+Until it has run, there are no kickers or defenses, and everybody's role and EPA are skipped with `GAMES_UNKNOWN`. Check
+afterwards that role and expected stats have every season. On December 26, 2026, 2020 to 2025 came to 157,624 role rows and
+33,613 expected ones. A season it couldn't read makes the run `FAILED` and is named in `ingest_runs.error`. The others are
+stored, and the next pull tries it again:
+
+```sql
+SELECT g.season, 'role' AS kind, count(*) FROM player_game_role JOIN games g ON g.id = game_id GROUP BY 1
+UNION ALL
+SELECT g.season, 'expected', count(*) FROM player_game_expected_stats JOIN games g ON g.id = game_id GROUP BY 1
+ ORDER BY 1, 2;
+```
+
+**Going back,** Flyway logs one warning, that the schema is newer than the image. That is expected. Two things to know:
+
+- The older image has no `/streamers`, `/injuries` or `/games`, so a website that uses them has to go back too.
+- If the last run of a source that only the new build has is `FAILED` when you roll back, the older image reads aggregate health
+  as DOWN and can't run it again. Liveness stays up.
+
+**What was tested on December 26, 2026,** on copies of the local database that each build had filled with a real pull, and with a
+saved Sleeper answer:
+
+| What | Result |
+|---|---|
+| `V13` to `V19`, after `700e7e1` | 0.12 seconds. All 24 tables came out identical, column by column |
+| `V15` to `V19`, after `main` at `94557e4` | 0.09 seconds. All 26 tables came out identical, column by column |
+| The first pull after that | 43 seconds, 48 files, 263 MB. Every source worked, and health went from DOWN to UP |
+| Back to `94557e4` before that pull | 56 reads came back byte for byte the same as on `V15` |
+| Back to `94557e4`, and to `700e7e1`, after that pull | Each started, showed the new build's usual points, ran a whole pull, and left alone everything that only the new build stores |
+| Forward again after each | It started, pulled, and health was UP |
 
 ## 8. Repairing a locked projection, injury call or week signal
 

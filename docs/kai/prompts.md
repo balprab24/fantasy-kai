@@ -169,7 +169,7 @@ Show me 1440 and 390 each time.
 
 ## 9. Kickers and defenses
 
-**The backtest missed its bar on December 25, 2026, and the owner decided that day to build it anyway with a smaller claim** (`docs/perf/streamers.md`). For the page: the lead our defense picks had over drafted ones from 2018 to 2025 may only appear next to the 2026 miss (owner, later that day). Nothing may say our kicker picks beat drafted ones, so the design's week-by-week chart of our kicker against drafted kickers, and its "9.9 against 9.4", don't ship. It may say our defense order predicted scores better than recent points, in 2018 to 2025 and in 2026. Kickers are close to a coin flip. **The Backend half is done (PR #138)**, with stats back to 2020 and not 2015. The page is what is left.
+**The backtest missed its bar on December 25, 2026, and the owner decided that day to build it anyway with a smaller claim** (`docs/perf/streamers.md`). For the page: the lead our defense picks had over drafted ones from 2018 to 2025 may only appear next to the 2026 miss (owner, later that day). Nothing may say our kicker picks beat drafted ones, so the design's week-by-week chart of our kicker against drafted kickers, and its "9.9 against 9.4", don't ship. It may say our defense order predicted scores better than recent points, in 2018 to 2025 and in 2026. Kickers are close to a coin flip. **Both halves are built** (`launch-2-api` and `launch-2-web`), with stats back to 2020 and not 2015.
 
 ```
 Read docs/kai/findings.md: "Defenses" and "Kickers".
