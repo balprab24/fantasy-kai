@@ -38,7 +38,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the record of what was said, and stays.
  *
  * <p>The model's order was measured (docs/perf/streamers.md): better than recent points for defenses, close to a coin
- * flip for kickers. It did not beat drafted defenses in 2026, and nothing may say that it does.
+ * flip for kickers. Its lead over drafted defenses from 2018 to 2025 may only be given next to 2026, when it trailed
+ * them. No such claim may be made for kickers.
  */
 @Component
 public class StreamerJob {

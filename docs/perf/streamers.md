@@ -117,8 +117,10 @@ Decided by the owner on December 25, 2026, **after** the result above was read. 
 and defenses are built anyway, on a smaller claim.
 
 **What the site may say:** our defense order predicted scores better than recent points did, both in 2018 to 2025 and
-in 2026. **What it may never say:** that our picks beat drafted ones. They did not in 2026, and 2018 to 2025 may not be
-quoted alone.
+in 2026. **What else it may say**, by an owner decision later the same day: that our defense pick led the drafted ones by 1.9 points a
+week from 2018 to 2025, but only next to the 1.5 it trailed them by in 2026, through week 15. Both are `streamers-v1`'s, and it
+picked from the defenses nobody drafted. **What it may never say:** either of those without the other, or that our kicker picks beat
+drafted ones.
 
 The claim is the correlation, over every team and week, between an order and the points that followed. Recent points
 are the same weighted average of past games the model uses. The range is the middle 95% over weeks drawn again and
