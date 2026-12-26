@@ -223,6 +223,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/boardReturn.ts           sessionStorage note of where the board was left, for back
   src/lib/landing.ts               where signing in sends you, and safeNext() -- the sign-in
                                    redirect, resolved twice so `/..//evil` cannot come out as a host
+  src/lib/useHydrated.ts           false until the page's script runs: the sign-in button waits for it
+  src/app/opengraph-image.jpg      the picture a shared link shows, on every page; drawn with its
+                                   words (.alt.txt) by scripts/link-picture.mjs from heroData
   src/lib/useNextParam.ts          ?next= read without useSearchParams (prerendered routes)
   src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
                                    expected in it, when weather is loud, the wording, the headline.
@@ -259,7 +262,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    (an intercepted route on his own URL); rankings/, profiles/,
                                    injuries/ and more/ clear it when the bar's links are followed; default.tsx for loads
   src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
-                                   Movement, Attribution, AuthForm
+                                   Movement, Attribution, AuthForm (sign in and sign up) with its
+                                   PasswordField
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
                                    tab bar), TopNav (brand, the pages, AccountButton), TabBar (the
                                    first four and More under the thumb, below md), Brand (five
@@ -275,10 +279,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
                                    InjuryRow, InjuryDetail (the open player: beside the list from
                                    80rem, under his row below that)
-    landing/                       the public pages: SiteHeader, HeroMap (a captured week on the
+    landing/                       the landing page: SiteHeader, HeroMap (a captured week on the
                                    map and a card that reads one game out), PracticeBulbs (three
-                                   bulbs as bright as the rates), StillPlate (the board
-                                   beside sign-in and register), heroData (every capture, written
+                                   bulbs as bright as the rates), heroData (every capture, written
                                    by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
                                    and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
@@ -307,7 +310,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    good; career per game or totals), PerformanceChart (last 17
                                    games across seasons, or one season; dependency-free columns),
                                    ScoringCompare (one season under every ruleset, as beams)
-  src/app/                         (site): / /login /register -- the site header
+  src/app/                         (site): / -- the landing page and its header
+                                   (auth): /login /register -- the form over the map picture
                                    (app): /week /injuries /games /rankings /players/[id] /teams
                                    /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
@@ -400,10 +404,10 @@ scored before a page can be taken. That is the [§9 baseline](perf/baseline.md),
 **On launch day use the short version in [`development.md`](development.md)**, against production. This is
 the long one, from a local database.
 
-The hero is a real week -- every game's line and forecast -- and the sign-in pages show the real
-season board, both **captured** into `frontend/src/components/landing/heroData.ts`: those pages are
-public and the data is for members (north-star §2), so they cannot fetch it. They say which week and
-which day they are from, so an old capture is never wrong, only old. Nothing refreshes it.
+The hero is a real week -- every game's line and forecast -- **captured** into
+`frontend/src/components/landing/heroData.ts`: the page is public and the data is for members
+(north-star §2), so it cannot fetch it. The picture a shared link shows is drawn from the same capture.
+Both say which week and which day they are from, so an old capture is never wrong, only old. Nothing refreshes it.
 `session-check.sh` warns (`hero`) once the week on the map is over.
 
 1. **A database with this week's lines and forecasts.** `./scripts/package.sh`, then
@@ -416,7 +420,9 @@ which day they are from, so an old capture is never wrong, only old. Nothing ref
 3. **Run the script** from `frontend/`:
    `FK_API=http://localhost:8080 FK_EMAIL=... FK_PASSWORD=... node scripts/capture-landing.mjs`.
    It makes two reads, `GET /api/v1/games` and the top 60 of the Half PPR board, and rewrites
-   `heroData.ts`. It writes nothing if any game has no line. Nothing is edited by hand.
+   `heroData.ts`. It writes nothing if any game has no line. Nothing is edited by hand. No page has
+   shown that board since 2026-12-26; the tests and `session-check.sh` still read it.
+   Then `node scripts/link-picture.mjs` draws the shared link's picture (it needs Google Chrome).
    `HERO_THROUGH_WEEK` is the API's own `dataThrough`. It used to be the most games anyone had played,
    which falls one short once every team has had its bye (2026-12-24: 14 games, through Week 15).
 4. **Gates:** `npm run lint && npm test && npm run build`, then `./scripts/session-check.sh` and its
@@ -500,7 +506,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | ~~A member can glimpse the landing page~~ | **Closed 2026-09-29.** `proxy.ts` reads the hint and answers `/` with a 307 to `/rankings` before anything renders (measured: the landing form never mounted). A never-signed-in visitor's deep link likewise goes straight to sign-in. One-time cost: a member who signed in before this shipped has no hint, and signs in once more |
 | ~~Two tabs refreshing at once sign the member out~~ | **Closed 2026-09-29** (`fix/refresh-rotation-races`). Pre-existing, found testing the hint: two refreshes presenting one cookie revoked the whole family — the race path silently — and so did a reload that aborted a rotation. Now: the browser serializes refreshes across tabs (Web Locks) and sends them `keepalive`; the server exchanges a token consumed ≤10 s ago once more if its family has not moved on, and logs every revocation. Measured in a browser: 8 rapid reloads → one clean chain, 0 grace reuses needed; two uncoordinated concurrent refreshes → both 200, 1 grace reuse logged; the same pair under the lock → serialized, none. **The trade:** a thief replaying within 10 s, before the owner refreshes again, is let through |
 | ~~Daylight on a browser without `color-mix`~~ | **Gone with Daylight, 2026-10-19.** One set of tokens now, so an opacity modifier's literal fallback is the same colour the variable holds |
-| The landing goes stale weekly | The week on its map and the board beside the sign-in form are captures (`heroData.ts`). `frontend/scripts/capture-landing.mjs` rewrites both from a running API in one command, and `session-check.sh` warns once a newer week has finished. The page says the week and the day it was read |
+| The landing goes stale weekly | The week on its map is a capture (`heroData.ts`), and so is the picture a shared link shows. `frontend/scripts/capture-landing.mjs` and then `link-picture.mjs` rewrite them, and `session-check.sh` warns once a newer week has finished. The page says the week and the day it was read |
 | Sign-up on a Vercel preview fails | The landing page renders there, because its data is static, but the API's CORS allowlist is the real domain only, the same as every other call |
 | Magic-link sign-in | Not built. It needs an email provider, SPF/DKIM at Porkbun, and a one-time token table. `/register` asks for an email and a password and nothing else, which keeps north-star §2's "an email and a password" true |
 
