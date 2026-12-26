@@ -1,9 +1,14 @@
-# Week signals, third version: a limit on what his role can do
+# Week signals: a limit on what his role can do, and the bar for 2027
 
 Asked for by the owner on December 25, 2026, before the [second version](week-signals-v2.md) goes live. That one's role
 signal takes points off the right players and then goes too far, and the points it adds to a top player are wrong
-([what it is worth](week-signals-v2.md#what-that-is-worth)). So this one limits how far his role can move a player, up and
-down. Every word used here is defined in [`week-signals.md`](week-signals.md) and `week-signals-v2.md`.
+([what it is worth](week-signals-v2.md#what-that-is-worth)). So this limits how far his role can move a player, up and
+down. Every word used here is defined in [`week-signals.md`](week-signals.md) and `week-signals-v2.md`. Measured by
+`scripts/backtest.sh signals-v2-limits`, which reads no 2026 file.
+
+**No limit helped, so `week-signals-v2` stays as it is, and there is no third version.** [What happened](#what-happened) has
+the numbers. The [bar for 2027](#the-bar-for-2027-written-december-25-2026) is for `week-signals-v2`, unless a later file
+replaces it before that season starts.
 
 ## The rule, committed before any limit was measured
 
@@ -41,6 +46,33 @@ come from: half of them are under 7%, one in ten is over 18%, and the biggest is
 [`week-signals/v2-worth-2018-2025.md`](week-signals/v2-worth-2018-2025.md), which are why this was asked for. No limit had
 been measured, and no 2026 file was opened.
 
+## What happened
+
+Everything is in [`week-signals/v2-limits-2018-2025.md`](week-signals/v2-limits-2018-2025.md).
+
+| | RMSE | Close pairs in order | Average miss |
+|---|---:|---:|---:|
+| 2018 to 2025, no limit | 6.8697 | 56.76% | 5.3344 |
+| The best of the 96: at most 4 points off and 1.5 added | 6.8673 | 56.77% | 5.3292 |
+| 2020 to 2025, no limit | 6.8060 | 56.60% | 5.2936 |
+| Each season with what the ones before it picked | 6.8058 | 56.59% | 5.2927 |
+
+- **The best one is hardly better, and it was picked with hindsight.** 8 of the 96 pass step 5, and that one has the smallest
+  RMSE: 0.035% smaller. With the weeks drawn again 4,000 times, the middle 95% runs from 0.015% bigger to 0.086% smaller.
+- **Picked on earlier seasons, a limit is worth nothing on the next.** The RMSE is level, and of 145,358 close pairs 82,252
+  are in the right order against 82,267 with no limit. That is step 7, and it does not pass.
+- **Among players with 15 or more usual points it is level too:** an RMSE of 8.2174 against 8.2182, and 53.57% of close pairs
+  against 53.56%.
+- **Tighter limits do harm.** At most 10% each way, the RMSE is 0.154% bigger and 0.38 fewer of a hundred close pairs are in
+  the right order. Most of what his big moves say is right.
+
+**It does go too far with a few, and they are too few.** With no role signal, the 115 players it takes more than 4 points from
+were 4.04 too high. With it they are 0.90 too low, and stopping at 4 points would leave them 0.12 too high. But that is 115 of
+23,453 games, the 4 was picked with those games in hand, and a guess at one of them is off by about 8 points either way. The
+1,440 it adds more than 1.5 points to go from 1.43 too low to 0.50 too high. For the 192 of them with 15 or more usual points
+the raise is wrong: they were 0.24 too high without it and are 2.27 too high with it. Stopping at 1.5 points leaves them 1.66
+too high, so a limit isn't the cure for that either.
+
 ## The bar for 2027, written December 25, 2026
 
 2026 has been read for `week-signals-v2`, so 2027 is the first season left that nobody has looked at.
@@ -65,3 +97,9 @@ There is no margin. One that is level or worse is a miss, whatever the other two
 
 **Why all three.** An average miss shrinks when every number is only lower, and that was the hole in the bar for 2026. Making
 a position's numbers lower by the same share leaves every pair in the order it was in, so it can't pass the second.
+
+**What to expect of it.** `week-signals-v2` would have passed in all eight seasons from 2018 to 2025, each with effects fitted
+on the ones before it: the RMSE 0.8% to 1.9% smaller, 1.4 to 3.7 more of a hundred close pairs in the right order, and the
+average miss 1.4% to 2.5% smaller. So it is a bar the signals should clear, and a miss would say that something has changed.
+
+No command reads 2027 yet. `signals-v2-limits` works out the same three for the seasons there are.

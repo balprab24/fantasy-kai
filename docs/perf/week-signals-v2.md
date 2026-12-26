@@ -6,7 +6,8 @@ every word used here, and tries four more. Measured by `scripts/backtest.sh sign
 
 **It passed, and the site uses it.** The average miss on 2026 is 1.32% smaller than with the signals before it, and no
 position is worse. But an average miss also shrinks when every number is only lower, and about half of the gain on the
-seasons before was that. [What that is worth](#what-that-is-worth) has both halves.
+seasons before was that. [What that is worth](#what-that-is-worth) has both halves. Afterwards
+[a limit on what his role can do](week-signals-limits.md) was tried, and it didn't help. The bar for 2027 is on that page too.
 
 ## The bar, committed before 2026 was read
 
@@ -79,7 +80,8 @@ any of it.
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): free to use, with a credit, and anything we share that is
   made from the data has to carry the same license. This repository is MIT, so what is in it from ffopportunity is kept
   apart and says so ([README](../../README.md#data-sources-and-attribution)): three rows for a test, and the effects and
-  reports made with it.
+  reports made with it. The website has to say it too, and the line for it is in the
+  [runbook](../../deploy/README.md#7-redeploy-a-running-stack).
 - **First reads** are charted by FTN Data and published by nflverse, also CC BY-SA 4.0, credited to "FTN Data via
   nflverse". **They start in 2022**, so that one test is fitted from 2022 and graded on 2023 to 2025 only, and has to be
   better in 2 of the 3.
@@ -153,7 +155,8 @@ players, 3.5% passed the rule and none did as well as the real one.
 - **The points his role takes away are right, and the ones it adds to a top player are not.** On 2018 to 2025, for players
   with 15 or more usual points: the 375 it took 2 to 4 from had been 2.92 too high, and came out 0.20 too high. The 57 it
   took more from had been 3.05 too high, and came out 2.20 too low: the right way, and too far. The 68 it gave 2 or more had
-  been 0.11 too low, and came out 2.43 too high. Nothing was changed for it, because 2026 had been read by then.
+  been 0.11 too low, and came out 2.43 too high. Limiting how far his role can move a player
+  [was tried for it](week-signals-limits.md), and helps too few of them to count.
 - **The numbers now run low.** In 2026 they are 0.38 points under what he scored, and the current signals' 0.01. On 2018 to
   2025 it was 0.05 under and 0.24 over. The step down is about the same. What changed is that players scored more against
   either number this season. Nine of the new ones added up come out about 3.4 points short.
@@ -161,8 +164,8 @@ players, 3.5% passed the rule and none did as well as the real one.
   1.32%.
 - **Quarterbacks and backs gain little** (0.42% and 0.65%). Receivers and tight ends carry it.
 
-So the next version's bar needs RMSE, or how often two players are in the right order, beside the average miss. 2027 is the
-first season nobody has looked at. The numbers for 2018 to 2025 are in
+So the [bar for 2027](week-signals-limits.md#the-bar-for-2027-written-december-25-2026), the first season nobody has looked at,
+is all three: RMSE, how often two close players are in the right order, and the average miss. The numbers for 2018 to 2025 are in
 [`week-signals/v2-worth-2018-2025.md`](week-signals/v2-worth-2018-2025.md), made after 2026 was read, from no 2026 file.
 
 ## What the site does with it

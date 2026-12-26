@@ -309,8 +309,13 @@ PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, t
 the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
 **Before `V17` goes live, the website has to credit ffopportunity.** Every number on `/week` is then partly made from its
-data, and its license (CC BY-SA 4.0) asks for a credit where that is shown. The footer
-(`frontend/src/components/Attribution.tsx`) doesn't name it yet, on any branch.
+data. Its license asks for a credit where that is shown, and passes on to what is made from it. The footer
+(`frontend/src/components/Attribution.tsx`) doesn't name it yet, on any branch. This goes in after nflverse's credit, both
+links included:
+
+> Expected points from [ffopportunity](https://github.com/ffverse/ffopportunity) by ffverse, used under
+> [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Our projections are partly made from them and carry the
+> same license.
 
 **`V17` adds two reasons, `ROLE` and `EPA`, and a new word in `skipped`, `GAMES_UNKNOWN`.** `main`'s website doesn't show
 reasons, so nothing breaks there. The new one, in #137 and #139, names the first four only: before it goes live it needs

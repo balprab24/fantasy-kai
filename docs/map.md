@@ -131,7 +131,8 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 
 What moves a player off his usual numbers this week. How much each is worth, and the bars they had to pass, are
 [`perf/week-signals.md`](perf/week-signals.md) and, for what the site uses now,
-[`perf/week-signals-v2.md`](perf/week-signals-v2.md).
+[`perf/week-signals-v2.md`](perf/week-signals-v2.md). The bar for 2027, and a limit on his role that didn't help, are
+[`perf/week-signals-limits.md`](perf/week-signals-limits.md).
 
 | Class | Does |
 |---|---|
