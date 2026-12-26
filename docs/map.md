@@ -39,7 +39,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
 | `KickingDefenseIngestor` | `stats_player_week` and `stats_team_week` → `kicker_game_stats` and `defense_game_stats` (`V17`): only what `player_game_stats` lacks. Also reads any past season with games and nothing stored, which is the backfill |
-| `DefenseFactorIngestor` · `PlayCounter` | `play_by_play_{season}.csv.gz` → `team_game_plays` and `snap_counts_{season}.csv` → `defense_game_snaps` (`V18`), this season's, and either of the two before it when nothing is stored for it. `PlayCounter` is shared with the backtest |
+| `DefenseFactorIngestor` · `PlayCounter` | `play_by_play_{season}.csv.gz` → `team_game_plays` and `team_game_fourth_downs`, and `snap_counts_{season}.csv` → `defense_game_snaps` (`V18`), this season's, and either of the two before it when nothing is stored for it. `PlayCounter` is shared with the backtest |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
@@ -151,7 +151,7 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 |---|---|
 | `StreamerModel` · `StreamerConfig` | The frozen file, `resources/streamers/streamers-v3.json`, read at startup; `streamers-v2.json` stays for games that kicked off under it: a stat line from the inputs, the line after each reason, and the spread of points allowed. Pure, and shared with the backtest. Written by `backtest.sh streamers-refit-v3`, never by hand; a new fit is a new file and id |
 | `StreamerForm` | Recent form: the weighted average of a team's or kicker's last 34 games, and who a defense's starters are. Shared with the backtest |
-| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, how many of a defense's starters are out (null when it can't be known), and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
+| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, how many of a defense's starters are out (null when it can't be known), the facts shown under `notCounted`, and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
 | `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
 | `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
 

@@ -25,10 +25,6 @@ import org.apache.commons.csv.CSVRecord;
 /** What each offense did in each game, counted from nflverse's play-by-play. docs/perf/streamers-factors.md defines it. */
 final class StreamerPlays {
 
-    /** The opponent's 37 or closer: a kick of about 55 yards. */
-    static final double RANGE = 37;
-    private static final Set<String> SNAPS = Set.of("run", "pass");
-    private static final Set<String> CHOICES = Set.of("run", "pass", "field_goal", "punt");
     private static final Set<String> STALLED = Set.of("Field goal", "Missed field goal", "Punt", "Turnover on downs");
 
     /** Fourth downs in range by situation, and how many of them were not kicked. */
@@ -82,36 +78,24 @@ final class StreamerPlays {
                 continue;
             }
             Slot slot = new Slot((int) n(r, "season"), (int) n(r, "week"), today(r.get("posteam")));
-            Offense offense = all.offenses.computeIfAbsent(slot, s -> new Offense());
+            all.offenses.computeIfAbsent(slot, s -> new Offense());
             sides.put(new PlayCounter.Side(r.get("game_id"), r.get("posteam")), slot);
             Drive drive = new Drive(r.get("game_id"), r.get("fixed_drive"), r.get("posteam"));
-            String type = r.get("play_type");
-            boolean inRange = n(r, "yardline_100") <= RANGE;
-            if (inRange) {
+            if (n(r, "yardline_100") <= PlayCounter.RANGE) {
                 reached.put(drive, r.get("fixed_drive_result"));
                 whose.put(drive, slot);
             }
-            if (inRange && n(r, "down") == 4 && CHOICES.contains(type)) {
-                int[] tally = offense.fourths.computeIfAbsent(situation(r), s -> new int[2]);
-                tally[0]++;
-                tally[1] += SNAPS.contains(type) ? 1 : 0;
-            }
         }
-        sides.forEach((side, slot) -> all.offenses.get(slot).counts = counter.counts().get(side));
+        sides.forEach((side, slot) -> {
+            all.offenses.get(slot).counts = counter.counts().get(side);
+            all.offenses.get(slot).fourths.putAll(counter.counts().get(side).fourths());
+        });
         reached.forEach((drive, result) -> {
             Offense offense = all.offenses.get(whose.get(drive));
             offense.reached++;
             offense.stalled += STALLED.contains(result) ? 1 : 0;
         });
         return all;
-    }
-
-    private static String situation(CSVRecord r) {
-        double toGo = n(r, "ydstogo");
-        double yard = n(r, "yardline_100");
-        boolean late = n(r, "qtr") >= 4;
-        return (toGo <= 1 ? "1" : toGo <= 2 ? "2" : toGo <= 5 ? "3-5" : "6+") + (yard <= 5 ? " near" : yard <= 20 ? " mid" : " far")
-                + (!late ? " early" : n(r, "score_differential") <= -4 ? " chasing" : " late");
     }
 
     /** The league's rate in each situation over the weeks it is given, the newest last season's worth. */

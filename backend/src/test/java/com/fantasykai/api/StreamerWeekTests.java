@@ -8,6 +8,7 @@ import com.fantasykai.api.StreamerWeek.Kicker;
 import com.fantasykai.api.StreamerWeek.Moved;
 import com.fantasykai.api.StreamerWeek.Why;
 import com.fantasykai.projections.ProjectionDatabase;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.query.StreamerQueryRepository;
 import com.fantasykai.scoring.StreamerScore;
 import com.fantasykai.streamers.StreamerModel;
@@ -91,6 +92,24 @@ class StreamerWeekTests {
         assertThat(moved(week.defenses().getLast(), Reason.STARTERS_OUT)).isLessThan(-.4);
         assertThat(moved(week.defenses().getLast(), Reason.PRESSURE)).isZero();
         week.defenses().forEach(d -> adds(d.why(), d.parts(), d.points()));
+    }
+
+    /** Each fact goes out under a name that says it is not in the points, and moves none of them. */
+    @Test
+    void theFactsAreMarkedAsNotCounted() {
+        StreamerWeek before = week();
+        db.jdbc.update("UPDATE defense_week_projection SET opponent_backup_qb = TRUE");
+        db.jdbc.update("UPDATE kicker_week_projection SET goes_for_it = .4, goes_for_it_normal = .3,"
+                + " accuracy = '[{\"distance\": \"50-59\", \"made\": 3, \"tries\": 5, \"normal\": 0.68}]'");
+        StreamerWeek after = week();
+        assertThat(before.kickers().getFirst().notCounted()).isEqualTo(new KickerFacts(null, null, null));
+        assertThat(before.defenses().getFirst().notCounted().opponentBackupQuarterback()).isNull();
+        String json = tools.jackson.databind.json.JsonMapper.shared().writeValueAsString(after);
+        assertThat(json).contains("\"notCounted\":{\"opponentBackupQuarterback\":true}")
+                .contains("\"notCounted\":{\"goesForIt\":0.4,\"goesForItNormal\":0.3,"
+                        + "\"accuracy\":[{\"distance\":\"50-59\",\"made\":3,\"tries\":5,\"normal\":0.68}]}");
+        assertThat(after.kickers()).extracting(Kicker::points).isEqualTo(before.kickers().stream().map(Kicker::points).toList());
+        assertThat(after.defenses()).extracting(Defense::why).isEqualTo(before.defenses().stream().map(Defense::why).toList());
     }
 
     private static double moved(Defense defense, Reason reason) {

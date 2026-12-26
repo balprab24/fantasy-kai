@@ -1,5 +1,7 @@
 package com.fantasykai.streamers;
 
+import com.fantasykai.query.StreamerQueryRepository.DefenseFacts;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.streamers.StreamerRepository.DefenseRow;
 import com.fantasykai.streamers.StreamerRepository.Factors;
 import com.fantasykai.streamers.StreamerRepository.KickerRow;
@@ -26,7 +28,7 @@ public final class StreamerRows {
         double[] inputs = MODEL.defenseTypical().clone();
         inputs[0] = opponentPoints == null ? Double.NaN : opponentPoints;
         defenses.add(new DefenseRow(week, team, game, MODEL.defenseSteps(inputs), opponentPoints, inputs[3], inputs[4],
-                new Factors(inputs[9], inputs[10], inputs[11], false, inputs[13], null, null, 1)));
+                new Factors(inputs[9], inputs[10], inputs[11], false, inputs[13], null, null, 1), new DefenseFacts(null)));
         return this;
     }
 
@@ -36,7 +38,7 @@ public final class StreamerRows {
         inputs[0] = opponentPoints;
         inputs[input] = value;
         defenses.add(new DefenseRow(week, team, game, MODEL.defenseSteps(inputs), opponentPoints, inputs[3], inputs[4],
-                new Factors(inputs[9], inputs[10], inputs[11], false, inputs[13], null, null, (int) inputs[16])));
+                new Factors(inputs[9], inputs[10], inputs[11], false, inputs[13], null, null, (int) inputs[16]), new DefenseFacts(null)));
         return this;
     }
 
@@ -46,7 +48,8 @@ public final class StreamerRows {
         inputs[0] = teamPoints;
         inputs[2] = 0;
         inputs[3] = 0;
-        kickers.add(new KickerRow(week, player, game, team, MODEL.kickerSteps(inputs), teamPoints, false, 0.0));
+        kickers.add(new KickerRow(week, player, game, team, MODEL.kickerSteps(inputs), teamPoints, false, 0.0,
+                new KickerFacts(null, null, null)));
         return this;
     }
 

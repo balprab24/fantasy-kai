@@ -21,6 +21,21 @@ CREATE TABLE team_game_plays (
 );
 
 
+-- Its fourth downs at the opponent's 37 or closer, by situation (PlayCounter names them), and how many it ran or passed on.
+-- Only shown, beside what the league does in the same situations. No projection is made from it.
+CREATE TABLE team_game_fourth_downs (
+    team_id   INT         NOT NULL,
+    game_id   BIGINT      NOT NULL,
+    situation VARCHAR(20) NOT NULL,
+    tries     SMALLINT    NOT NULL,
+    went      SMALLINT    NOT NULL,
+    CONSTRAINT pk_team_game_fourth_downs PRIMARY KEY (team_id, game_id, situation),
+    CONSTRAINT fk_team_game_fourth_downs_team FOREIGN KEY (team_id) REFERENCES teams (id),
+    CONSTRAINT fk_team_game_fourth_downs_game FOREIGN KEY (game_id) REFERENCES games (id),
+    CONSTRAINT ck_team_game_fourth_downs_went CHECK (tries > 0 AND went BETWEEN 0 AND tries)
+);
+
+
 -- A man on the field for a defense, with or without a stat. player_game_stats.snap_pct is the offense's share.
 CREATE TABLE defense_game_snaps (
     player_id BIGINT       NOT NULL,
@@ -44,3 +59,14 @@ ALTER TABLE defense_week_projection
     ADD COLUMN temp             DOUBLE PRECISION,
     ADD COLUMN rain_chance      DOUBLE PRECISION, -- percent
     ADD COLUMN starters_out     SMALLINT;
+
+
+-- Facts to show beside a projection that it was NOT made from: each was tried and missed (docs/perf/streamers-factors.md).
+-- On the row so that they lock with it. NULL is not known.
+ALTER TABLE defense_week_projection
+    ADD COLUMN opponent_backup_qb BOOLEAN;
+
+ALTER TABLE kicker_week_projection
+    ADD COLUMN goes_for_it        DOUBLE PRECISION, -- share of his team's fourth downs in range
+    ADD COLUMN goes_for_it_normal DOUBLE PRECISION, -- the league's share in the same situations
+    ADD COLUMN accuracy           JSONB;            -- [{distance, made, tries, normal}], only distances he has tried

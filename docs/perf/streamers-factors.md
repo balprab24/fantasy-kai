@@ -154,3 +154,21 @@ a real pull works. That pull reads 2026's files, as production's does. Nothing w
   under 0.1 points.
 - 2015's average number of starters out is higher than any later season's (1.06, against .5 to .9), and nobody has found out why. It
   is only ever a season the model is fitted on.
+
+## Three that missed are still shown, as facts
+
+Owner decision, December 25, 2026. `/api/v1/streamers` returns them under `notCounted`, because no projection is made from them. The
+projections, the model and the results above are the same with them and without.
+
+| Fact | Field | What it says |
+|---|---|---|
+| Goes for it | `goesForIt`, `goesForItNormal` | The share of his team's fourth downs in range that it ran or passed on, over the last 34 games, the newest counting most. And the league's share in the same situations, that season and the one before |
+| His accuracy | `accuracy` | Makes and tries from each distance he has tried, over his last 100 games, and the share kickers make from there |
+| Backup quarterback | `opponentBackupQuarterback` | The opponent's regular quarterback is known to be out |
+
+- **Dome or outdoors is not among them, because it is counted.** The kicker model has always used the roof and the wind. It is
+  `indoors`, as before, and its points are in `WEATHER`.
+- **The quarterback fact is not quite the factor that was tested.** The factor counted every one of the last eight games, so after
+  about three a stand-in was the regular one. The fact leaves out the games that either man missed hurt. False means nobody has said
+  the regular one is out, and a quarterback who was benched is nobody's regular.
+- **Each is null when it is not known,** and locks at kickoff with the projection it is beside.

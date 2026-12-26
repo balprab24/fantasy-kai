@@ -239,6 +239,8 @@ and Phase 11 re-captures before it compares anything.
 - **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
   team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
   hurt are left out. After three missed games the first one names his stand-in.
+  The fact on `/streamers` leaves out the games that he or the man in his place missed. Leaving out only his own named Drew Lock,
+  on injured reserve, as Seattle's regular while Sam Darnold was healthy (2026-12-25).
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
   Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out

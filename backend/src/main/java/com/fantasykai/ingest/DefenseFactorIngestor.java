@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * What {@code streamers-v3} added for defenses ({@code V18}): pressure and pace from nflverse's play-by-play, and who
- * played for each defense from its snap counts. Apart from {@link SnapCountIngestor}, which reads the same snap file, so
+ * played for each defense from its snap counts. And each team's fourth downs in range, which are only shown. Apart from {@link SnapCountIngestor}, which reads the same snap file, so
  * that a column renamed here cannot cost anybody his snap share.
  *
  * <p>Recent form is 34 games, so it reads either of the last two seasons too when nothing is stored for it. The first
@@ -37,6 +37,12 @@ public class DefenseFactorIngestor implements Ingestor {
                SET dropbacks = EXCLUDED.dropbacks, pressured = EXCLUDED.pressured,
                    snap_gaps = EXCLUDED.snap_gaps, gap_seconds = EXCLUDED.gap_seconds
             """;
+
+    /** A situation that a correction took away has to go, so a game's rows are written afresh. */
+    private static final String CLEAR_FOURTHS = "DELETE FROM team_game_fourth_downs WHERE team_id = ? AND game_id = ?";
+
+    private static final String INSERT_FOURTHS =
+            "INSERT INTO team_game_fourth_downs (team_id, game_id, situation, tries, went) VALUES (?, ?, ?, ?, ?)";
 
     private static final String UPSERT_SNAPS = """
             INSERT INTO defense_game_snaps (player_id, game_id, team_id, snap_pct)
@@ -111,16 +117,24 @@ public class DefenseFactorIngestor implements Ingestor {
         });
 
         List<Object[]> offenses = new ArrayList<>();
-        plays.counts().forEach((side, n) -> offenses.add(known(teams.get(side.team()), games.get(side.game()), n.dropbacks(),
-                n.pressured(), n.gaps(), n.seconds())));
+        List<Object[]> fourths = new ArrayList<>();
+        plays.counts().forEach((side, n) -> {
+            Integer team = teams.get(side.team());
+            Long game = games.get(side.game());
+            offenses.add(known(team, game, n.dropbacks(), n.pressured(), n.gaps(), n.seconds()));
+            n.fourths().forEach((situation, tally) -> fourths.add(known(team, game, situation, tally[0], tally[1])));
+        });
         List<Object[]> defenders = new ArrayList<>();
         snaps.forEach(s -> defenders.add(known(players.get(s.player()), games.get(s.game()), teams.get(s.team()), s.pct())));
         int read = offenses.size() + defenders.size();
         offenses.removeIf(Objects::isNull);
         defenders.removeIf(Objects::isNull);
+        fourths.removeIf(Objects::isNull);
 
         transaction.executeWithoutResult(status -> {
             jdbc.batchUpdate(UPSERT_PLAYS, offenses);
+            jdbc.batchUpdate(CLEAR_FOURTHS, offenses.stream().map(o -> new Object[] {o[0], o[1]}).toList());
+            jdbc.batchUpdate(INSERT_FOURTHS, fourths);
             jdbc.batchUpdate(UPSERT_SNAPS, defenders);
         });
         int stored = offenses.size() + defenders.size();

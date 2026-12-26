@@ -8,9 +8,13 @@ import com.fantasykai.projections.AvailabilityRules;
 import com.fantasykai.projections.AvailabilityService.RosterEntry;
 import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.AvailabilityStatus;
+import com.fantasykai.projections.RegularQuarterbacks.PastGame;
+import com.fantasykai.projections.RegularQuarterbacks;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.query.GameRow.Forecast;
 import com.fantasykai.query.GameRow;
+import com.fantasykai.query.StreamerQueryRepository.FromDistance;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.scoring.StreamerStat;
 import com.fantasykai.signals.WeekSignals;
 import com.fantasykai.streamers.StreamerForm.Kicks;
@@ -31,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -97,6 +102,70 @@ class StreamerInputs {
              ORDER BY g.season DESC, g.week DESC, s.player_id
             """;
 
+    /**
+     * What each team does on fourth down in range, by the same recent games as form, beside what the league does in the same
+     * situations. The league is that season and the one before, as far as they are stored.
+     */
+    private static final String GOES_FOR_IT = """
+            WITH tally AS (
+                SELECT g.season, f.situation, sum(f.tries) AS tries, sum(f.went) AS went
+                  FROM team_game_fourth_downs f
+                  JOIN games g ON g.id = f.game_id
+                 GROUP BY g.season, f.situation),
+            league AS (
+                SELECT s.season, t.situation, sum(t.went)::float8 / sum(t.tries) AS rate
+                  FROM (SELECT DISTINCT season FROM tally) s
+                  JOIN tally t ON t.season IN (s.season, s.season - 1)
+                 GROUP BY s.season, t.situation),
+            recent AS (
+                SELECT p.team_id, p.game_id, g.season,
+                       row_number() OVER (PARTITION BY p.team_id ORDER BY g.season DESC, g.week DESC) - 1 AS age
+                  FROM team_game_plays p
+                  JOIN games g ON g.id = p.game_id)
+            SELECT r.team_id, sum(w.weight * f.went) / sum(w.weight * f.tries) AS rate,
+                   sum(w.weight * f.tries * l.rate) / sum(w.weight * f.tries) AS normal
+              FROM recent r
+              JOIN team_game_fourth_downs f ON f.team_id = r.team_id AND f.game_id = r.game_id
+              JOIN league l ON l.season = r.season AND l.situation = f.situation
+              CROSS JOIN LATERAL (SELECT power(0.5::float8, r.age / ?::float8) AS weight) w
+             WHERE r.age < ?
+             GROUP BY r.team_id
+            """;
+
+    /** Every kicker's last games by distance, beside what kickers make from there. The league is as above. */
+    private static final String ACCURACY = """
+            WITH kicks AS (
+                SELECT s.player_id, g.season, d.place, d.distance, d.made, d.made + d.missed AS tries,
+                       dense_rank() OVER (PARTITION BY s.player_id ORDER BY g.season DESC, g.week DESC) AS age
+                  FROM kicker_game_stats k
+                  JOIN player_game_stats s ON s.player_id = k.player_id AND s.game_id = k.game_id
+                  JOIN players p ON p.id = k.player_id AND p.position = 'K'
+                  JOIN games g ON g.id = k.game_id AND g.season_type = 'REG'
+                 CROSS JOIN LATERAL (VALUES (1, '0-19', s.fg_made_0_19, k.fg_missed_0_19),
+                                            (2, '20-29', s.fg_made_20_29, k.fg_missed_20_29),
+                                            (3, '30-39', s.fg_made_30_39, k.fg_missed_30_39),
+                                            (4, '40-49', s.fg_made_40_49, k.fg_missed_40_49),
+                                            (5, '50-59', s.fg_made_50_59, k.fg_missed_50_59),
+                                            (6, '60+', s.fg_made_60_plus, k.fg_missed_60_plus))
+                       AS d (place, distance, made, missed)),
+            tally AS (SELECT season, place, sum(made) AS made, sum(tries) AS tries FROM kicks GROUP BY season, place),
+            league AS (
+                SELECT s.season, t.place, sum(t.made)::float8 / nullif(sum(t.tries), 0) AS rate
+                  FROM (SELECT DISTINCT season FROM tally) s
+                  JOIN tally t ON t.season IN (s.season, s.season - 1)
+                 GROUP BY s.season, t.place)
+            SELECT k.player_id, k.distance, sum(k.made) AS made, sum(k.tries) AS tries,
+                   sum(k.tries * l.rate) / sum(k.tries) AS normal
+              FROM kicks k
+              JOIN league l ON l.season = k.season AND l.place = k.place
+             WHERE k.age <= ? AND k.tries > 0
+             GROUP BY k.player_id, k.place, k.distance
+             ORDER BY k.player_id, k.place
+            """;
+
+    /** As the backtest that tried it had it. */
+    private static final int ACCURACY_GAMES = 100;
+
     private record Played(long gameId, String team, TeamGame game) {}
 
     /** Who kicks for a team. Null when nobody can say. */
@@ -114,15 +183,23 @@ class StreamerInputs {
         static final StartersOut UNKNOWN = new StartersOut(null, null);
     }
 
+    /** Whether a team's regular quarterback is known to be out. Null when nobody can say. */
+    record BackupQuarterback(Boolean thisWeek, Boolean later) {
+
+        static final BackupQuarterback UNKNOWN = new BackupQuarterback(null, null);
+    }
+
     private record Charted(long playerId, LocalDate seenOn, String injury, Integer order) {}
 
     private final JdbcTemplate jdbc;
     private final AvailabilityService availability;
+    private final RegularQuarterbacks quarterbacks;
     private final Clock clock;
 
-    StreamerInputs(JdbcTemplate jdbc, AvailabilityService availability, Clock clock) {
+    StreamerInputs(JdbcTemplate jdbc, AvailabilityService availability, RegularQuarterbacks quarterbacks, Clock clock) {
         this.jdbc = jdbc;
         this.availability = availability;
+        this.quarterbacks = quarterbacks;
         this.clock = clock;
     }
 
@@ -259,6 +336,61 @@ class StreamerInputs {
             }
         });
         return out;
+    }
+
+    /** By team, without his accuracy. A team is absent when none of its fourth downs is stored. */
+    Map<Integer, KickerFacts> goesForIt(double halfLife) {
+        Map<Integer, KickerFacts> teams = new HashMap<>();
+        jdbc.query(GOES_FOR_IT, rs -> {
+            teams.put(rs.getInt("team_id"), new KickerFacts(rs.getDouble("rate"), rs.getDouble("normal"), null));
+        }, halfLife, StreamerModel.FORM_GAMES);
+        return teams;
+    }
+
+    Map<Long, List<FromDistance>> accuracy() {
+        Map<Long, List<FromDistance>> kickers = new HashMap<>();
+        jdbc.query(ACCURACY, rs -> {
+            kickers.computeIfAbsent(rs.getLong("player_id"), k -> new ArrayList<>()).add(new FromDistance(
+                    rs.getString("distance"), rs.getInt("made"), rs.getInt("tries"), rs.getDouble("normal")));
+        }, ACCURACY_GAMES);
+        return kickers;
+    }
+
+    /**
+     * By team: is its regular quarterback known to be out? He is by the report or a reserve list, or by Sleeper on the day of
+     * the game, as for kickers. After this week only a reserve list counts. A team is absent when nobody on it has thrown the
+     * most in one of its last games.
+     */
+    Map<Integer, BackupQuarterback> backupQuarterbacks(People people, SeasonWeek now, Map<Integer, LocalDate> gameDay) {
+        List<RosterEntry> all = people.roster().values().stream().filter(p -> "QB".equals(p.position())).toList();
+        Map<Long, Charted> charts = charts(all);
+        Map<Integer, BackupQuarterback> teams = new HashMap<>();
+        quarterbacks.read(now).forEach((team, games) -> {
+            List<RosterEntry> men = all.stream().filter(p -> p.teamId() == team).toList();
+            if (men.stream().anyMatch(p -> games.stream().anyMatch(game -> Objects.equals(game.threwMost(), p.playerId())))) {
+                teams.put(team, new BackupQuarterback(
+                        regularIsOut(men, games, p -> WeekSignals.out(people.known().get(p.playerId()).status())
+                                || AvailabilityRules.ruledOut(injury(charts, p, gameDay.get(team)))),
+                        regularIsOut(men, games, p -> people.known().get(p.playerId()).status() == AvailabilityStatus.RESERVE
+                                || injury(charts, p, null) != null)));
+            }
+        });
+        return teams;
+    }
+
+    /**
+     * The regular one threw the most in the most of the last games, leaving out those that he or the man in his place missed
+     * hurt, as {@link RegularQuarterbacks#healthyAgain} does. Counting his own absences makes a stand-in the regular one after
+     * three games. Leaving out only his makes last month's stand-in the regular one, once he is hurt himself.
+     */
+    private static boolean regularIsOut(List<RosterEntry> men, List<PastGame<Long>> games, Predicate<RosterEntry> out) {
+        return men.stream().filter(out).anyMatch(him -> {
+            List<RosterEntry> healthy = men.stream().filter(out.negate()).toList();
+            return (healthy.isEmpty() ? List.of(him) : healthy).stream().allMatch(other -> WeekSignals.regularQuarterback(
+                    games.stream().map(game -> game.missedHurt().contains(him.playerId())
+                            || game.missedHurt().contains(other.playerId()) ? null : game.threwMost()).toList())
+                    .filter(regular -> regular == him.playerId()).isPresent());
+        });
     }
 
     /** What Sleeper says of him that is about this game: said on its day, or a list he is on for weeks. */

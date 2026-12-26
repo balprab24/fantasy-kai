@@ -3,7 +3,9 @@ package com.fantasykai.api;
 import com.fantasykai.leagues.LeagueRosters.Owned;
 import com.fantasykai.leagues.LeagueRosters.Owner;
 import com.fantasykai.leagues.LeagueStreamerRules;
+import com.fantasykai.query.StreamerQueryRepository.DefenseFacts;
 import com.fantasykai.query.StreamerQueryRepository.DefenseRow;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.query.StreamerQueryRepository.KickerRow;
 import com.fantasykai.query.StreamerQueryRepository.Projected;
 import com.fantasykai.query.StreamerQueryRepository.Step;
@@ -56,11 +58,12 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
      * @param temp                Fahrenheit
      * @param rainChance          percent
      * @param startersOut         its own starters listed Out or Doubtful, or on a reserve list
+     * @param notCounted          true, and in none of the points above or in {@code why}
      * @param owner               null when he is free, or no league was asked about
      */
     public record Defense(int rank, String team, Game game, double points, Double opponentPoints, double sacksGivenUp,
             double interceptionsThrown, Double pressureAllowed, Double opponentPace, Double ownPace, Boolean indoors,
-            Double wind, Double temp, Double rainChance, Integer startersOut, Why why, List<StreamerScore.Part> parts,
+            Double wind, Double temp, Double rainChance, Integer startersOut, DefenseFacts notCounted, Why why, List<StreamerScore.Part> parts,
             Owner owner) {}
 
     /**
@@ -69,9 +72,11 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
      * @param teamPoints  what the betting line says his team scores; null while there is no line
      * @param indoors     a dome, or a moving roof that is closed or that nobody has called yet
      * @param wind        the highest in the forecast, in miles an hour; null indoors and without a forecast
+     * @param notCounted  true, and in none of the points above or in {@code why}. Whether he kicks indoors is counted, in
+     *                    WEATHER, so it is not in here
      */
     public record Kicker(int rank, long playerId, String name, String team, BigDecimal rosteredPct, Game game,
-            double points, Double teamPoints, boolean indoors, Double wind, Why why, List<StreamerScore.Part> parts,
+            double points, Double teamPoints, boolean indoors, Double wind, KickerFacts notCounted, Why why, List<StreamerScore.Part> parts,
             Owner owner) {}
 
     /**
@@ -106,14 +111,14 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
                     return new Defense(i + 1, row.projected().team(), game(row.projected()), d.get(i).points(),
                             row.opponentPoints(), row.sacksGivenUp(), row.interceptionsThrown(), row.pressureAllowed(),
                             row.opponentPace(), row.ownPace(), row.indoors(), row.wind(), row.temp(), row.rainChance(),
-                            row.startersOut(), d.get(i).why(), d.get(i).score().parts(),
+                            row.startersOut(), row.facts(), d.get(i).why(), d.get(i).score().parts(),
                             league == null ? null : league.defenses().get(row.projected().teamId()));
                 }).toList(),
                 IntStream.range(0, k.size()).mapToObj(i -> {
                     KickerRow row = k.get(i).row();
                     return new Kicker(i + 1, row.playerId(), row.name(), row.projected().team(), row.rosteredPct(),
                             game(row.projected()), k.get(i).points(), row.teamPoints(), row.indoors(), row.wind(),
-                            k.get(i).why(), k.get(i).score().parts(),
+                            row.facts(), k.get(i).why(), k.get(i).score().parts(),
                             league == null ? null : league.players().get(row.playerId()));
                 }).toList());
     }

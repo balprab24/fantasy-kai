@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 class DefenseFactorIngestTests {
 
     private static final String PLAYS = "season_type,game_id,posteam,down,fixed_drive,play_type,qb_dropback,qb_hit,sack,"
-            + "game_seconds_remaining,qtr,score_differential\n";
+            + "game_seconds_remaining,qtr,score_differential,yardline_100,ydstogo\n";
     private static final String SNAPS = "game_type,game_id,team,pfr_player_id,defense_pct\n";
 
     private final ProjectionDatabase db = ProjectionDatabase.get();
@@ -53,11 +53,16 @@ class DefenseFactorIngestTests {
 
     /** Three dropbacks, one hit and one sack; one pair of snaps 35 seconds apart. */
     private void files(int season) {
+        files(season, "");
+    }
+
+    private void files(int season, String fourths) {
         String game = "REG," + season + "_01_HOU_PHI,";
         answer("pbp", "play_by_play_" + season + ".csv.gz", PLAYS
                 + game + ",,1,kickoff,0,0,0,3600,1,0\n"
-                + game + "PHI,1,1,pass,1,1,0,3600,1,0\n" + game + "PHI,2,1,pass,1,0,1,3565,1,0\n"
+                + game + "PHI,1,1,pass,1,1,0,3600,1,0,75,10\n" + game + "PHI,2,1,pass,1,0,1,3565,1,0\n"
                 + game + "PHI,3,1,no_play,1,1,0,3530,1,0\n" + game + "PHI,3,1,pass,1,0,0,3500,1,0\n"
+                + fourths + "\n"
                 + game + "XXX,1,2,run,0,0,0,3400,1,0\n"
                 + "POST," + season + "_01_HOU_PHI,PHI,1,9,pass,1,1,1,3600,1,0\n");
         answer("snap_counts", "snap_counts_" + season + ".csv", SNAPS
@@ -86,6 +91,20 @@ class DefenseFactorIngestTests {
         ingestor.ingest(2026);
         verify(client, never()).read(anyString(), eq("play_by_play_2025.csv.gz"), any(), any());
         assertThat(db.jdbc.queryForList("SELECT * FROM team_game_plays ORDER BY game_id")).isEqualTo(first);
+    }
+
+    /** Stored by situation, and written afresh: one that a correction takes away is gone. */
+    @Test
+    void fourthDownsInRangeAreStoredAndCorrected() {
+        String game = "REG,2026_01_HOU_PHI,PHI,4,";
+        files(2026, game + "3,run,0,0,0,3000,1,0,37,1\n" + game + "4,field_goal,0,0,0,2000,1,0,30,1\n"
+                + game + "5,punt,0,0,0,1900,1,0,38,1\n" + game + "6,pass,1,0,0,200,4,-7,4,6");
+        ingestor.ingest(2026);
+        String stored = "SELECT situation || ' ' || went || ' of ' || tries FROM team_game_fourth_downs ORDER BY 1";
+        assertThat(db.jdbc.queryForList(stored, String.class)).containsExactly("1 far early 1 of 2", "6+ near chasing 1 of 1");
+        files(2026, game + "3,run,0,0,0,3000,1,0,37,1");
+        ingestor.ingest(2026);
+        assertThat(db.jdbc.queryForList(stored, String.class)).containsExactly("1 far early 1 of 1");
     }
 
     @Test
