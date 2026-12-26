@@ -308,6 +308,35 @@ and quarterbacks who aren't expected to start come off the board. The page still
 PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge #137, then #130, which deploys
 the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
+**`V17` adds two reasons, `ROLE` and `EPA`, and a new word in `skipped`, `GAMES_UNKNOWN`.** `main`'s website doesn't show
+reasons, so nothing breaks there. The new one, in #137 and #139, names the first four only: before it goes live it needs
+these too, or Rankings' columns won't add up to the points and a player's page has two rows with no name.
+
+**With `V17`, health reads DOWN until the next 6:00 AM pull,** because two sources have never run
+(`nflverse.player_role` and `ffopportunity.ep_weekly`). Nothing restarts, since liveness is separate. That pull reads every
+season from 2020 for both, about 110 MB, and until it has, everybody's role and EPA are skipped with `GAMES_UNKNOWN`. The
+points are then what the first four signals make them. Check afterwards that both have every season. On December 25, 2026,
+2020 to 2025 came to 43,121 role rows and 33,613 expected ones:
+
+```sql
+SELECT g.season, 'role' AS kind, count(*) FROM player_game_role JOIN games g ON g.id = game_id GROUP BY 1
+UNION ALL
+SELECT g.season, 'expected', count(*) FROM player_game_expected_stats JOIN games g ON g.id = game_id GROUP BY 1
+ ORDER BY 1, 2;
+```
+
+**Going back from `V17` to a build that has `V16`** needs one step more. That build doesn't know the two new names, and
+`/projections` fails on the first row that has one. Start it, then delete this week's:
+
+```bash
+$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
+BEGIN;
+SET LOCAL fantasykai.signal_repair_reason = 'rolled back to <sha>, which does not know ROLE and EPA';
+DELETE FROM player_week_signal WHERE season = <season> AND week = <week> AND signal IN ('ROLE', 'EPA');
+COMMIT;
+SQL
+```
+
 **5. Build and swap the backend:**
 
 ```bash
@@ -415,7 +444,7 @@ $C exec -T postgres psql -U fantasykai fantasykai -c \
 `InjuryCallSchemaTests` checks all of it on every build. It has not been needed on production.
 
 **A week signal** (`player_week_signal`, `V16`) is the same again, with `fantasykai.signal_repair_reason` and
-`player_week_signal_repairs`. A player has up to four rows a week, so name the one:
+`player_week_signal_repairs`. A player has up to six rows a week, so name the one:
 
 ```bash
 $C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
@@ -423,7 +452,7 @@ BEGIN;
 SET LOCAL fantasykai.signal_repair_reason = '<why, one sentence, at least 10 characters>';
 DELETE FROM player_week_signal
  WHERE season = <season> AND week = <week> AND provider = 'weighted-average-v1' AND player_id = <id>
-   AND signal = '<LINE, WEATHER, BACK or TEAMMATE>';
+   AND signal = '<LINE, WEATHER, BACK, TEAMMATE, ROLE or EPA>';
 COMMIT;
 SQL
 $C exec -T postgres psql -U fantasykai fantasykai -c \
@@ -537,7 +566,9 @@ SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT N
 `fantasykai.week-signals`, and a `FAILED` one turns health DOWN too. `skipped` says what was missing: a few
 `NO_LINE` early in the week are normal. So is `ROOF_UNKNOWN` for both teams in every game at the five stadiums
 with a moving roof (101 rows on December 25, 2026): nobody says open or closed until the game is played.
-`INJURIES_UNKNOWN` on everyone means the injury calls haven't run.
+`INJURIES_UNKNOWN` on everyone means the injury calls haven't run. `GAMES_UNKNOWN` means a game he has played isn't in
+`player_game_role` or `player_game_expected_stats`: normal in the morning for whoever played last night, until the 8:00 PM
+pull. On everyone it means one of those two sources isn't being read.
 
 ```sql
 SELECT season, week, signal, skipped, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked,

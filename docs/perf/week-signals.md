@@ -3,6 +3,10 @@
 Roadmap P7. The effects behind `player_week_signal`, fitted by `scripts/backtest.sh` and applied by
 `com.fantasykai.signals.WeekSignals`, the same class the backtest asks.
 
+**The site now uses the second version**, [`week-signals-v2.md`](week-signals-v2.md): a cut and a raise by the line have an
+effect each, and his role and his own EPA are signals too. This page is how the first four were made and tested, and who
+the site ranks.
+
 ## The bar, committed before 2026 was read
 
 On every finished 2026 week, against his usual points alone:
@@ -192,7 +196,7 @@ still lists him first. Only the healthy man behind him is. How many of them play
 
 - **Quarterbacks only.** Anybody else who is Doubtful keeps his place and his label, though he rarely plays either.
 - **Any status but Questionable does the same,** in the official report or from Sleeper, when the chart has a healthy
-  man to rank. Only [an Out from Sleeper alone](#out-only-on-sleeper) can wait.
+  man to rank. Only [one from Sleeper alone](#out-only-on-sleeper) can wait.
 - **"Not ranked" counts him** (`excluded.backups`). His line is kept, and the API says who starts instead (`starter`).
 - **The man behind him can show far too few points.** He gets a raised number once the official report has the starter
   Doubtful or Out, or Sleeper has him Out on game day. He also needs three games and a usual point of his own. On week
@@ -206,18 +210,29 @@ still lists him first. Only the healthy man behind him is. How many of them play
 
 ## Out only on Sleeper
 
-Also added on December 25, 2026, at the owner's request. Sleeper's Out carries no week, so early in a week it can still
-be about the last game. If Sleeper lists a quarterback first and nothing official rules him out, the board waits:
+Also added on December 25, 2026, at the owner's request: for quarterbacks first, then for everybody. Sleeper's Out carries
+no week, so early in a week it can still be about the last game. When nothing official rules a man out, there are two
+times the board listens to Sleeper:
 
-- **Until this week's official report covers his team, he keeps his place,** with a label (`outOnSleeper` in the API).
-  The healthy man behind him is ranked too.
-- **After that he comes off** if the report has him Out or Doubtful, or if Sleeper still has him Out.
+- **On any day, for a quarterback it lists first and has Out.** The healthy man behind him is ranked too.
+- **On the day of his game, for anybody it rules out:** Out, a reserve list, suspended, anything but Questionable and
+  Doubtful. Only what it said that day, Eastern time, before kickoff counts. The injury calls go by the same reading.
+
+Either way the board waits for the official report:
+
+- **Until this week's report covers his team, he keeps his place,** with a label (`outOnSleeper` in the API).
+- **After that he comes off.** His line is kept, and "Not ranked" counts him: a quarterback in `excluded.backups`, anybody
+  else in `excluded.unavailable`.
 - **The report covers a team once anybody on it has a row,** with a game status or without. That starts with the week's
   first practices, not with Friday's statuses: on Thursday, December 24, 2026, 30 teams had a row and two had given
   anybody a status. From 2015 through week 15 of 2026, 7 of 6,238 team weeks never had a row (a one-off count of the
   same files). In a week like that he would keep his place until the game.
-- **Nothing else waits.** Not Sleeper's other words (Doubtful, IR, suspended), and not an Out on a man it lists lower.
-- **An old Out can still take him off** if a Sleeper pull fails once the report is in, until the next one works.
+- **For a quarterback, nothing else waits.** Not Sleeper's other words (Doubtful, IR, suspended), and not an Out on a man it
+  lists lower. With a healthy man on the chart to rank instead, those take him off on any day.
+- **An old Out can still take a quarterback off** if a Sleeper pull fails once the report is in, until the next one works.
+- **15 of 2026's 272 games have kicked off by that day's Sleeper pull:** six at 9:30 on a Sunday morning, and nine on other days,
+  like Thanksgiving's first two and December 26's at 4:30 and 8:00. For those there is no reading from the day in time, so
+  only a quarterback can come off on Sleeper's word, from the pull before, and the injury calls don't hear it either.
 - **The 2026 result does not change.** The test has no Sleeper statuses to read.
 
 ## The job against the test

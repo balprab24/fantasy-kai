@@ -585,9 +585,16 @@ sketch above and the code differ, this is the code:
   [`perf/week-signals.md`](perf/week-signals.md)). `points`, `parts`, `bonuses`, `usage`, `presets` and both
   ranks are now **this week's**: the stored line, which is his usual one, times the week's stored signals.
   - Each row carries `usual`, the usual line's points, and `reasons`: an entry for each signal that moves him or
-    couldn't be worked out, always in the order `LINE`, `WEATHER`, `BACK`, `TEAMMATE`. The first kind has the
-    `points` it is worth under the caller's rules and its `inputs`. The second has `points: null`, says why in
-    `skipped` (`NO_LINE`, `NO_FORECAST`, `ROOF_UNKNOWN`, `LAST_GAME_UNKNOWN`, `INJURIES_UNKNOWN`), and moves nothing.
+    couldn't be worked out, always in the order `LINE`, `WEATHER`, `BACK`, `TEAMMATE`, `ROLE`, `EPA`. The first kind
+    has the `points` it is worth under the caller's rules and its `inputs`. The second has `points: null`, says why in
+    `skipped` (`NO_LINE`, `NO_FORECAST`, `ROOF_UNKNOWN`, `LAST_GAME_UNKNOWN`, `INJURIES_UNKNOWN`, `GAMES_UNKNOWN`), and
+    moves nothing. The last two signals came with `V17`, and
+    [`perf/week-signals-v2.md`](perf/week-signals-v2.md) says what they are.
+  - A `ROLE`'s `inputs` are `snapShare`, `typicalSnapShare`, `snapChange` and `chancesRatio`: his share of the snaps and
+    what is typical for his usual points, the change over his last two games, and what his chances were worth over what
+    he usually scores. The first three are null for a quarterback. An `EPA`'s are `perPlay` and `typical`. "Typical" is a
+    straight line on usual points, so for the very top scorers `typicalSnapShare` passes 1 (1.01 for a back at 28). A
+    screen shows that as 100%.
   - `usual` + the reasons + `other` = `points`, exactly, to two decimals. `other` is only rounding.
   - The envelope and the player route carry `signalsAsOf`. Null means nobody has worked them out for that week,
     so every line is the usual one. Empty `reasons` under a date means nothing is moving him by a tenth of a point,
@@ -599,9 +606,11 @@ sketch above and the code differ, this is the code:
     the chart has first until Sleeper moves him back ([`perf/week-signals.md`](perf/week-signals.md)). The third is
     the next bullet's, while he keeps his place. When the chart names nobody, nobody has one. A Doubtful quarterback
     isn't ranked then either.
-  - `outOnSleeper` is true for a quarterback Sleeper lists first and has Out, when nothing official rules him out. That
-    can be last week's Out, so he keeps his place until this week's official report covers his team, and a screen that
-    ranks him says so beside his name. After that he isn't ranked, and it stays true: it is why.
+  - `outOnSleeper` is true when Sleeper rules him out and nothing official does: a quarterback it lists first and has
+    Out, on any day, or anybody on the day of his game. That can be last week's Out, so he keeps his place until this
+    week's official report covers his team, and a screen that ranks him says so beside his name. After that he isn't
+    ranked, and it stays true: it is why. `excluded` counts a quarterback like that in `backups` and anybody else in
+    `unavailable`.
   - `source` still describes the usual line, its measured error included.
 
 ## 10. Rankings semantics (follow `/rankings` where possible)

@@ -3,6 +3,9 @@
 Asked for by the owner on December 25, 2026. It changes two things in [`week-signals.md`](week-signals.md), which defines
 every word used here, and tries four more. Measured by `scripts/backtest.sh signals-v2-choose` and `signals-v2-test`.
 
+**It passed, and the site uses it.** The average miss on 2026 is 1.32% smaller than with the signals before it, and no
+position is worse. Read [what that is worth](#what-that-is-worth) before saying more than that.
+
 ## The bar, committed before 2026 was read
 
 On every finished 2026 week, over the same players' games `week-signals-v1` was graded on, against `week-signals-v1` itself:
@@ -72,7 +75,9 @@ any of it.
 - **Expected points** are [ffopportunity](https://github.com/ffverse/ffopportunity)'s, by ffverse. Its code is GPL v3, and
   we use none of it. Its models and data are
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): free to use, with a credit, and anything we share that is
-  made from the data has to carry the same license. So none of its rows are in this repository, which is MIT.
+  made from the data has to carry the same license. This repository is MIT, so what is in it from ffopportunity is kept
+  apart and says so ([README](../../README.md#data-sources-and-attribution)): three rows for a test, and the effects and
+  reports made with it.
 - **First reads** are charted by FTN Data and published by nflverse, also CC BY-SA 4.0, credited to "FTN Data via
   nflverse". **They start in 2022**, so that one test is fitted from 2022 and graded on 2023 to 2025 only, and has to be
   better in 2 of the 3.
@@ -126,3 +131,39 @@ players, 3.5% passed the rule and none did as well as the real one.
 | WR | 935 | 5.1974 | 5.0986 | 1.90% | 0.88% |
 | TE | 411 | 4.4587 | 4.3445 | 2.56% | 0.77% |
 | **Everyone** | 2,462 | 5.3807 | 5.3094 | 1.32% | 0.59% |
+
+### What that is worth
+
+- **It is 0.07 of a point a game.** The bar was 1%, and with luck this could have missed it: smaller in 12 of 15 weeks,
+  and with the weeks drawn again 4,000 times the middle 95% runs from 0.72% to 1.92%.
+- **More than half of it is the line.** Raises and cuts apart give 0.71%, his role takes that to 1.26%, and his own EPA to
+  1.32%.
+- **On the average miss, the gain is in the cuts.** Players his role takes points from: 2.72% smaller. Players it adds
+  points to: 0.07%. By squared error, which counts big misses most, it is the other way round: 0.26% and 1.07%.
+- **The numbers now run low.** On average they are 0.38 points under what he scored. Before, 0.01. A few huge games pull an
+  average up, and the best guess at one game sits below it. So the number is closer to what usually happens, and nine of
+  them added up come out about 3.4 points short.
+- **It isn't chance that it is his.** His role and EPA dealt to other players at his position, 200 times: 0.04% smaller, not
+  1.32%.
+- **Quarterbacks and backs gain little** (0.42% and 0.65%). Receivers and tight ends carry it.
+
+## What the site does with it
+
+- **Two more reasons, after the four there were:** `ROLE` and `EPA`. Each carries what it was made from. What each is worth
+  is the score after it less the score before it, so the parts still add up under any rules, and one worth under a tenth
+  of a point is left out, as before.
+- **A quarterback's role is only what his chances were worth.** His snaps count for nothing, so they aren't sent.
+- **The effects reach down to one usual point**, where nothing was fitted. In 2026 the 1,779 games from 1 to 5 usual points
+  had a 3.80% smaller miss.
+- **Every game he has played has to be stored first.** If one has no snaps, no plays or no expected stats, the signal is
+  skipped and says `GAMES_UNKNOWN`. ffopportunity made its files again at 7:38 AM Eastern on December 25, 2026, after our
+  6:00 AM pull, so the 8:00 PM one reads them too. On a Tuesday, the two teams that played on Monday night have no role
+  until then.
+- **The app stores games from 2020 on.** The test went back to 2014. That matters only for somebody who has hardly played
+  since.
+
+**The job against the test.** On December 25, 2026 the app's own loaders read the test's files into a throwaway database, and
+its projection and signal jobs ran as of 36 hours before weeks 2, 5, 12 and 17 of 2025. For the 1,361 players' games the test
+counts in those weeks, both kept the same 1,884 signals (483 line, 27 first game back, 935 role, 439 EPA). With both starting
+in 2020 no multiplier was more than 0.000000000000001 apart. With the test starting in 2014, the furthest was 0.03. Weather
+and teammates weren't in it: they were compared [when they were built](week-signals.md#the-job-against-the-test).

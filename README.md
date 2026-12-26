@@ -242,6 +242,8 @@ numbers) · [`docs/development.md`](docs/development.md) (commands and lessons l
 
 Player and statistical data comes from **[nflverse](https://github.com/nflverse/nflverse-data)**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data is redistributed here under those terms with attribution to the nflverse project and its contributors.
 
+Expected stats, what an average player makes of the same chances, come from **[ffopportunity](https://github.com/ffverse/ffopportunity)** by ffverse, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). What is made from them carries the same license, not this repository's MIT: [`week-signals-v2.json`](backend/src/main/resources/signals/week-signals-v2.json), the two reports in [`docs/perf/week-signals/`](docs/perf/week-signals/) whose names start with `v2`, and the [three rows used in a test](backend/src/test/resources/ffopportunity/). One test in those reports also uses first reads charted by **FTN Data**, via nflverse, licensed the same way.
+
 Player identifiers and ownership signals come from the **[Sleeper API](https://docs.sleeper.com/)**, which is free for **non-commercial use only**. This project is a non-commercial portfolio project and uses the API within those terms.
 
 Game forecasts come from the **[National Weather Service API](https://www.weather.gov/documentation/services-web-api)** (weather.gov), which is free and in the public domain.

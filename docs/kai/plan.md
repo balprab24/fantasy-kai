@@ -63,6 +63,8 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 | V14 | `player_week_call` | season, week, player | odds to play, the reason, next man. Locks at kickoff |
 | V15 | `player_week_call` | season, week, player | adds hurt players we list without odds: under 7 usual points, on half of Sleeper's teams or more |
 | V16 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
+| V17 | `player_game_role` | player, game | snaps, plays and expected points added, from 2020. For the role and EPA signals |
+| V17 | `player_game_expected_stats` | player, game | the stat line an average player makes of his chances (ffopportunity). Never points |
 | V17 | `kicker_game_stats`, `defense_game_stats` | player or team, game | raw kicks, sacks, picks, points allowed |
 | V17 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats. Locks at kickoff |
 | V18 | `player_draft` | player | season, round, pick, team |
@@ -70,13 +72,15 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 
 `player_game_stats` doesn't change.
 
+V17 is here twice because two branches were written side by side. Whichever merges second takes the next free number.
+
 ## Backend
 
 **How a number is built**
 
 ```
 usual stat line            his projection today (weighted average, unchanged)
-x line x weather x back x teammate     one multiplier each, from player_week_signal
+x line x weather x back x teammate x role x EPA     one multiplier each, from player_week_signal
 = this week's stat line    scored by ScoringEngine, for any rules
 ```
 
@@ -86,9 +90,9 @@ Points for each reason are the score after it minus the score before it, always 
 
 | When | What |
 |---|---|
-| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines |
+| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. ffopportunity: expected stats |
 | 6 AM, noon, 6 PM daily, plus 10 AM Sunday | weather.gov |
-| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper's one players call |
+| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper's one players call, then ffopportunity again |
 | 11:45 AM Sunday | Sleeper's one players call, so inactives are in before 1:00 |
 
 After each pull, rebuild the coming week's calls, signals and projections. Requests only read. That keeps the free server quick.
@@ -112,6 +116,7 @@ After each pull, rebuild the coming week's calls, signals and projections. Reque
 | Source | Cost | Rule to respect |
 |---|---|---|
 | nflverse | Free | Credit it (CC BY 4.0) |
+| ffopportunity, by ffverse | Free | Credit it, and share what is made from it under the same license (CC BY-SA 4.0) |
 | Sleeper | Free | Non-commercial only. One players call a day |
 | weather.gov | Free | US only. Send a contact in the User-Agent |
 | Fantasy Football Calculator (August drafts) | Free | Credit it |
