@@ -20,6 +20,7 @@ import type {
   RankingRow,
   ScoringProfile,
   Scope,
+  StreamerWeek,
 } from "./types";
 
 /**
@@ -155,6 +156,18 @@ export function useInjuryWeek(profileId: number | null, ready: boolean) {
     queryKey: ["injuries", profileId],
     enabled: ready,
     queryFn: () => api<InjuryWeek>(`/api/v1/injuries${profileId === null ? "" : `?profileId=${profileId}`}`),
+  });
+}
+
+/**
+ * The week's defenses and kickers, for `/streamers`: scored by the league's own rules and with who has
+ * each one, or by Sleeper's defaults without a league. `ready` holds it until the league is known.
+ */
+export function useStreamers(leagueId: number | null, ready: boolean) {
+  return useQuery({
+    queryKey: ["streamers", leagueId],
+    enabled: ready,
+    queryFn: () => api<StreamerWeek>(`/api/v1/streamers${leagueId === null ? "" : `?leagueId=${leagueId}`}`),
   });
 }
 
