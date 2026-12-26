@@ -1,0 +1,24 @@
+=== start: tried in turn ['Teammates out and coming back', 'Age and draft pick', 'Interception-worthy throws', 'Points the opponent allows, adjusted', 'Opponent EPA', 'Yards after catch over expected', 'Designed targets', 'Touchdowns over expected', 'Team pass rate over expected', 'Short week or extra rest', 'His own EPA']
+  in  Teammates out and coming back                +0.20% (+0.14 to +0.27), 6 of 7 seasons, 2025 +0.37%
+  in  Age and draft pick                           +0.13% (+0.05 to +0.21), 5 of 7 seasons, 2025 +0.22%
+  too few seasons to add: Interception-worthy throws
+  in  Points the opponent allows, adjusted         +0.12% (+0.06 to +0.19), 6 of 7 seasons, 2025 +0.03%
+  out Opponent EPA                                 -0.01% (-0.02 to +0.01), 3 of 7 seasons, 2025 -0.02%
+  out Yards after catch over expected              +0.01% (-0.02 to +0.03), 4 of 7 seasons, 2025 +0.03%
+  too few seasons to add: Designed targets
+  out Touchdowns over expected                     +0.01% (-0.01 to +0.03), 4 of 7 seasons, 2025 +0.04%
+  out Team pass rate over expected                 +0.02% (-0.01 to +0.05), 3 of 7 seasons, 2025 -0.00%
+  out Short week or extra rest                     +0.00% (-0.03 to +0.03), 5 of 7 seasons, 2025 +0.02%
+  out His own EPA                                  +0.00% (-0.00 to +0.00), 3 of 7 seasons, 2025 +0.00%
+set: ['gone', 'back', 'age', 'pick', 'd_adj']  all seasons +0.46% (+0.34 to +0.57) | 2025 +0.62% (+0.34 to +0.93)
+  right order of two within 2 of each other on usual/points so far, all seasons: that number 54.1% | + line or last season 54.5% | + role 57.4% | + the set 58.2%
+     role over none: +2.89 points (+2.42 to +3.34)
+     set over role: +0.82 points (+0.52 to +1.11)
+  right order of two within 2 of each other on usual/points so far, 2025: that number 54.2% | + line or last season 55.0% | + role 57.6% | + the set 58.7%
+     role over none: +2.59 points (+1.20 to +3.87)
+     set over role: +1.15 points (+0.52 to +1.84)
+  backs, nobody ahead of him just gone     n=  6374 +0.55% (+0.32 to +0.78)
+  backs, somebody is                       n=   466 +4.29% (+2.32 to +6.01)
+  receivers                                n=  9829 +0.33% (+0.16 to +0.49)
+  tight ends                               n=  3184 +0.14% (-0.09 to +0.37)
+  quarterbacks                             n=  4467 +0.35% (+0.16 to +0.55)

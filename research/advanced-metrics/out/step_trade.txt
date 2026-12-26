@@ -1,0 +1,15 @@
+=== trade: tried in turn ['Catchable target rate', 'Touchdowns over expected', 'His own EPA', 'Contested targets', 'First downs a play', 'Teammates coming back', 'Draft pick']
+  too few seasons to add: Catchable target rate
+  in  Touchdowns over expected                     +0.43% (+0.01 to +0.82), 4 of 7 seasons, 2025 +0.99%
+  out His own EPA                                  +0.22% (-0.21 to +0.60), 6 of 7 seasons, 2025 +0.22%
+  too few seasons to add: Contested targets
+  out First downs a play                           -0.00% (-0.45 to +0.40), 5 of 7 seasons, 2025 +0.19%
+  out Teammates coming back                        +0.05% (-0.05 to +0.16), 4 of 7 seasons, 2025 +0.22%
+  out Draft pick                                   +0.07% (-0.32 to +0.47), 5 of 7 seasons, 2025 +0.46%
+set: ['td_luck']  all seasons +0.43% (+0.01 to +0.82) | 2025 +0.99% (-0.12 to +2.13)
+  right order of two within 1.5 of each other on usual/points so far, all seasons: that number 53.3% | + line or last season 60.2% | + role 61.0% | + the set 61.4%
+     role over none: +0.83 points (+0.25 to +1.49)
+     set over role: +0.36 points (+0.08 to +0.63)
+  right order of two within 1.5 of each other on usual/points so far, 2025: that number 51.8% | + line or last season 60.0% | + role 62.7% | + the set 63.0%
+     role over none: +2.69 points (-0.25 to +5.28)
+     set over role: +0.32 points (-0.39 to +1.14)

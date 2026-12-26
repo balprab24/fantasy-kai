@@ -1,0 +1,9 @@
+=== playoffs: tried in turn ['His own EPA']
+  out His own EPA                                  +0.07% (-0.35 to +0.50), 4 of 7 seasons, 2025 +0.20%
+set: []  all seasons +0.00% (+0.00 to +0.00) | 2025 +0.00% (+0.00 to +0.00)
+  right order of two within 1.5 of each other on usual/points so far, all seasons: that number 51.6% | + line or last season 56.6% | + role 56.3% | + the set 56.3%
+     role over none: -0.30 points (-0.95 to +0.33)
+     set over role: +0.00 points (+0.00 to +0.00)
+  right order of two within 1.5 of each other on usual/points so far, 2025: that number 50.6% | + line or last season 55.5% | + role 55.4% | + the set 55.4%
+     role over none: -0.13 points (-1.76 to +1.67)
+     set over role: +0.00 points (+0.00 to +0.00)

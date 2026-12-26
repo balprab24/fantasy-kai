@@ -1,0 +1,56 @@
+=== start: 53 metrics, 24320 rows, typical miss 6.891. Percent smaller typical miss. Luck passes the rule 39 of 1325 times (3%)
+                                       metric    tested     n  gain    lo    hi  to2024 won  g2025  luck  passed    QB    RB    WR    TE
+                Teammates out and coming back 2018-2025 19853  0.27  0.18  0.35    0.23 6/7   0.51  0.00    True   NaN  0.47  0.15  0.10
+                                Teammates out 2018-2025 19853  0.17  0.09  0.24    0.14 7/7   0.37  0.00    True   NaN  0.32  0.06  0.12
+                           Age and draft pick 2018-2025 24320  0.14  0.05  0.22    0.12 5/7   0.21  0.00    True  0.03  0.25  0.16 -0.04
+                   Interception-worthy throws 2023-2025  1760  0.13 -0.02  0.28    0.14 2/2   0.11  0.00    True  0.13   NaN   NaN   NaN
+         Points the opponent allows, adjusted 2018-2025 24320  0.12  0.06  0.19    0.13 6/7   0.03  0.00    True  0.32  0.10  0.02  0.08
+                        Teammates coming back 2018-2025 19853  0.09  0.04  0.13    0.08 5/7   0.12  0.00    True   NaN  0.14  0.07 -0.02
+                                          Age 2018-2025 24320  0.08  0.03  0.13    0.07 6/7   0.14  0.00    True -0.00  0.11  0.13 -0.01
+                                   Draft pick 2018-2025 24320  0.07  0.01  0.12    0.06 4/7   0.09  0.00    True  0.03  0.14  0.05 -0.03
+                                 Opponent EPA 2018-2025 24320  0.05  0.01  0.11    0.06 5/7   0.02  0.00    True  0.22 -0.00 -0.00  0.03
+              Yards after catch over expected 2018-2025 19853  0.04 -0.00  0.07    0.04 5/7   0.05  0.00    True   NaN -0.01  0.04  0.19
+                          Yards per route run 2018-2025 19853  0.04  0.00  0.07    0.02 5/7   0.13  0.00    True   NaN -0.08  0.10  0.16
+                             Designed targets 2023-2025  7308  0.03 -0.03  0.09    0.04 2/2   0.01  0.04    True   NaN  0.01  0.06 -0.02
+     Teammates out and back, as known Tuesday 2018-2025 19853  0.02 -0.02  0.07    0.02 3/7   0.04  0.00   False   NaN  0.05  0.02 -0.04
+                     Touchdowns over expected 2018-2025 24320  0.01 -0.01  0.03    0.01 5/7   0.03  0.00    True -0.01  0.01  0.02  0.07
+                 Team pass rate over expected 2018-2025 24320  0.01 -0.01  0.04    0.01 4/7   0.01  0.00    True -0.03 -0.02  0.08 -0.02
+                                 Screen share 2023-2025  7308  0.01 -0.06  0.08    0.01 1/2   0.02  0.08   False   NaN -0.02  0.05 -0.06
+          Yards after contact, broken tackles 2019-2025  5953  0.01 -0.07  0.08   -0.00 3/6   0.09  0.08   False   NaN  0.01   NaN   NaN
+                            Contested targets 2023-2025  4826  0.01 -0.04  0.05    0.03 2/2  -0.03  0.08   False   NaN   NaN  0.01  0.02
+            Third down and two-minute targets 2018-2025 19853  0.01 -0.02  0.05    0.01 5/7  -0.03  0.04   False   NaN  0.00  0.03 -0.03
+                             First-read share 2023-2025  7308  0.01 -0.04  0.05    0.03 2/2  -0.02  0.24   False   NaN -0.02  0.03  0.01
+                             End zone targets 2018-2025 19853  0.01 -0.04  0.05   -0.01 3/7   0.11  0.00   False   NaN -0.02  0.01  0.07
+                                         Home 2018-2025 24320  0.01 -0.02  0.03    0.01 6/7  -0.02  0.08   False  0.05 -0.01 -0.01  0.00
+                  His targets on motion plays 2023-2025  7308  0.00 -0.10  0.12    0.01 1/2   0.00  0.16   False   NaN  0.03 -0.04  0.08
+                     Short week or extra rest 2018-2025 24320  0.00 -0.03  0.03    0.00 5/7   0.03  0.00    True  0.01 -0.03  0.03  0.01
+                                 Point spread 2018-2025 24320  0.00 -0.01  0.02    0.00 3/7  -0.00  0.04   False -0.02  0.04 -0.00 -0.02
+               Air yards that fell incomplete 2018-2025 13013  0.00 -0.02  0.02    0.00 4/7  -0.01  0.00   False   NaN   NaN -0.00  0.01
+                                  His own EPA 2018-2025 24320  0.00 -0.00  0.00    0.00 4/7   0.00  0.16    True  0.00 -0.00  0.00 -0.00
+                  Expected less actual points 2018-2025 24320 -0.00 -0.00  0.00   -0.00 3/7  -0.00  0.08   False -0.00 -0.00 -0.00  0.00
+                                  Route share 2018-2025 19853 -0.00 -0.03  0.03   -0.00 6/7  -0.00  0.08   False   NaN -0.02  0.01 -0.00
+                          Team pace and plays 2018-2025 24320 -0.00 -0.03  0.02   -0.01 2/7   0.07  0.00   False  0.03  0.01 -0.01 -0.07
+                         Yards before contact 2019-2025  5953 -0.01 -0.02  0.01   -0.01 1/6   0.01  0.36   False   NaN -0.01   NaN   NaN
+                            Play-action share 2023-2025  9068 -0.01 -0.05  0.04   -0.01 1/2  -0.00  0.04   False  0.04 -0.08  0.03 -0.08
+                        Targets per route run 2018-2025 19853 -0.01 -0.02  0.01   -0.01 4/7   0.04  0.32   False   NaN -0.06  0.03  0.00
+                                 Deep targets 2018-2025 13013 -0.01 -0.04  0.02   -0.01 2/7  -0.01  0.44   False   NaN   NaN -0.01 -0.01
+                           High-value touches 2018-2025  6840 -0.01 -0.04  0.02   -0.01 3/7  -0.00  0.60   False   NaN -0.01   NaN   NaN
+                                Ups and downs 2018-2025 24320 -0.01 -0.05  0.02   -0.01 4/7  -0.03  0.12   False -0.04 -0.01  0.03 -0.12
+                        Catchable target rate 2023-2025  7308 -0.01 -0.04  0.01   -0.01 0/2  -0.01  0.28   False   NaN -0.02 -0.02  0.02
+                   Pass rush against blocking 2019-2025 15393 -0.01 -0.04  0.01   -0.01 3/6  -0.01  0.60   False -0.04   NaN -0.01  0.05
+                           First downs a play 2018-2025 24320 -0.02 -0.04  0.01   -0.02 2/7   0.04  0.76   False -0.01 -0.06  0.01  0.01
+               Run blocking against the front 2019-2025  5953 -0.02 -0.04  0.00   -0.02 1/6  -0.00  0.64   False   NaN -0.02   NaN   NaN
+                              Long touchdowns 2018-2025 24320 -0.02 -0.05  0.01   -0.02 2/7  -0.01  0.84   False -0.02 -0.05  0.01 -0.02
+                             Team motion rate 2023-2025  9068 -0.02 -0.12  0.09   -0.01 1/2  -0.03  0.04   False -0.01  0.08 -0.08 -0.08
+                       Separation and cushion 2018-2025 13013 -0.02 -0.04  0.00   -0.02 4/7  -0.03  0.40   False   NaN   NaN -0.01 -0.08
+          Opponent's pace and pass rate faced 2018-2025 24320 -0.02 -0.09  0.05   -0.05 2/7   0.17  0.68   False -0.09  0.01  0.01 -0.07
+                         Contested catch rate 2023-2025  4826 -0.02 -0.05  0.00    0.01 2/2  -0.10  0.56   False   NaN   NaN -0.03 -0.01
+Man and zone split x this opponent's man rate 2019-2025 17404 -0.02 -0.07  0.02   -0.02 2/6  -0.04  0.80   False   NaN -0.01 -0.04 -0.02
+               Man and zone split, on its own 2019-2025 17404 -0.02 -0.06  0.01   -0.03 2/6   0.04  0.36   False   NaN -0.01 -0.00 -0.14
+                             Work in blowouts 2018-2025 19853 -0.03 -0.06 -0.00   -0.03 1/7   0.01  0.96   False   NaN -0.05 -0.01 -0.03
+                                    Drop rate 2023-2025  7308 -0.03 -0.07  0.01   -0.01 1/2  -0.06  0.72   False   NaN -0.01 -0.05 -0.01
+                            Goal line carries 2018-2025 11307 -0.03 -0.08  0.02   -0.01 4/7  -0.15  0.64   False -0.04 -0.02   NaN   NaN
+                     Rush yards over expected 2019-2025  5953 -0.04 -0.11  0.04   -0.05 3/6   0.05  0.64   False   NaN -0.04   NaN   NaN
+                  Scrambles and designed runs 2018-2025  4467 -0.04 -0.11  0.02   -0.04 2/7  -0.03  0.48   False -0.04   NaN   NaN   NaN
+                                  Light boxes 2023-2025  2482 -0.31 -0.56 -0.08   -0.49 0/2   0.01  1.00   False   NaN -0.31   NaN   NaN
+7s

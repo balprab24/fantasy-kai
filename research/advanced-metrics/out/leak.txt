@@ -1,0 +1,18 @@
+2016 on: newly out before a game, and played in it for that team anyway:
+                 size   mean
+why                         
+injury report    2128  0.003
+not on a roster    47  0.000
+other team        128  0.000
+roster CUT         54  0.000
+roster DEV        121  0.000
+roster NWT          1  0.000
+roster RES        896  0.000
+roster RET          3  0.000
+roster RSR          4  0.000
+roster SUS          7  0.000
+roster TRD          2  0.000
+share of all 'newly out' work that rests on the roster file alone: 0.36
+RB scored against usual: nobody newly out -0.75 | work of a fifth or more freed +1.68 (n=466) | the same by injury report alone +2.20 (n=302) | a fifth or more coming back -1.47 (n=998)
+WR scored against usual: nobody newly out -0.64 | work of a fifth or more freed +0.91 (n=497) | the same by injury report alone +0.84 (n=352) | a fifth or more coming back -1.10 (n=897)
+TE scored against usual: nobody newly out -0.66 | work of a fifth or more freed +0.21 (n=210) | the same by injury report alone +0.46 (n=148) | a fifth or more coming back -0.38 (n=293)

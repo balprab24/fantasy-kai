@@ -1,0 +1,8 @@
+1. HIS TEST, other ways to fit it. under 8 usual, weeks 3-13, ten a week, 2018-2025, hit rate %
+                                     role   +age  +pick  +both +both,new
+chance of a hit, one fit             24.9   25.7   25.0   25.5   25.9
+chance of a hit, fit a position      26.1   26.1   26.9   27.3   26.9
+points, one fit                      26.7   27.0   28.0   27.6   27.8
+points, fit a position               28.0   29.5   28.3   29.1   28.6
+chance of a hit, boosted trees       26.0   25.8   26.1   26.8   27.2
+points, boosted trees                28.7   27.4   26.0   26.0   25.6

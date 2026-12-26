@@ -1,0 +1,17 @@
+=== risk: tried in turn ['Teammates out and coming back', 'Catchable target rate', 'First downs a play', 'His own EPA', 'Touchdowns over expected', 'Opponent EPA', 'Points the opponent allows, adjusted', 'Age and draft pick', 'Air yards that fell incomplete']
+  in  Teammates out and coming back                +0.13% (+0.05 to +0.23), 5 of 7 seasons, 2025 +0.30%
+  too few seasons to add: Catchable target rate
+  in  First downs a play                           +0.09% (+0.01 to +0.16), 4 of 7 seasons, 2025 +0.17%
+  out His own EPA                                  +0.04% (-0.03 to +0.10), 4 of 7 seasons, 2025 +0.03%
+  out Touchdowns over expected                     +0.03% (-0.03 to +0.10), 4 of 7 seasons, 2025 +0.12%
+  out Opponent EPA                                 +0.06% (-0.00 to +0.12), 5 of 7 seasons, 2025 +0.06%
+  out Points the opponent allows, adjusted         +0.05% (-0.02 to +0.13), 6 of 7 seasons, 2025 +0.02%
+  out Age and draft pick                           +0.04% (-0.04 to +0.11), 4 of 7 seasons, 2025 +0.17%
+  out Air yards that fell incomplete               -0.02% (-0.05 to +0.02), 2 of 7 seasons, 2025 -0.00%
+set: ['gone', 'back', 'fd_play']  all seasons +0.22% (+0.10 to +0.33) | 2025 +0.46% (+0.13 to +0.85)
+  right order of two within 1 of each other on usual/points so far, all seasons: that number 52.5% | + line or last season 53.8% | + role 58.7% | + the set 59.8%
+     role over none: +4.84 points (+3.31 to +6.44)
+     set over role: +1.15 points (+0.36 to +1.89)
+  right order of two within 1 of each other on usual/points so far, 2025: that number 51.8% | + line or last season 55.2% | + role 59.9% | + the set 61.9%
+     role over none: +4.77 points (+0.41 to +9.20)
+     set over role: +1.93 points (-0.26 to +4.18)
