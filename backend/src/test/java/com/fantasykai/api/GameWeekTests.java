@@ -75,8 +75,13 @@ class GameWeekTests {
         forecast(game, THURSDAY_NIGHT, NOW.minusSeconds(3600), 58, 10, 97, NOW.minusSeconds(1800));
         forecast(game, THURSDAY_NIGHT, NOW.minusSeconds(9 * 3600), 40, 30, 5, NOW);
 
-        assertThat(only(16).forecast()).isEqualTo(
-                new GameWeek.Forecast(58, 10, 97, "Rain", NOW.minusSeconds(3600)));
+        GameWeek.Forecast newest = new GameWeek.Forecast(58, 10, 97, "Rain", NOW.minusSeconds(3600));
+        assertThat(only(16).forecast()).isEqualTo(newest);
+
+        // Once it is final too: the page shows the last forecast there was.
+        db.jdbc.update("UPDATE games SET away_score = 17, home_score = 20 WHERE id = ?", game);
+        assertThat(only(16).home().score()).isEqualTo(20);
+        assertThat(only(16).forecast()).isEqualTo(newest);
     }
 
     @Test
