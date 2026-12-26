@@ -3,7 +3,9 @@ import { LINK_QUIET } from "./ui/buttons";
 /**
  * Owed since Phase 0, and not optional: nflverse ships under CC BY 4.0, which
  * requires attribution wherever the data is shown, and Fantasy Football
- * Calculator asks for the same. This is the licence being honoured, not a
+ * Calculator asks for the same. ffopportunity's CC BY-SA 4.0 also asks that
+ * what is made from its data carries the same license, and says so: its line is
+ * word for word what deploy/README.md §7 has. This is the licence being honoured, not a
  * courtesy -- which is why both route-group layouts carry it, the product's
  * (via AppShell) and the public pages', rather than any one page.
  *
@@ -22,7 +24,15 @@ export function Attribution() {
         <a href="https://creativecommons.org/licenses/by/4.0/" className={LINK_QUIET}>
           CC BY 4.0
         </a>
-        . Forecasts from the{" "}
+        . Expected points from{" "}
+        <a href="https://github.com/ffverse/ffopportunity" className={LINK_QUIET}>
+          ffopportunity
+        </a>{" "}
+        by ffverse, used under{" "}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" className={LINK_QUIET}>
+          CC BY-SA 4.0
+        </a>
+        . Our projections are partly made from them, and that part carries the same license. Forecasts from the{" "}
         <a href="https://www.weather.gov/" className={LINK_QUIET}>
           National Weather Service
         </a>
