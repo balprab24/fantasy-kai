@@ -23,6 +23,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +33,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ForkJoinPool;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import tools.jackson.databind.MapperFeature;
@@ -39,14 +41,14 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code scripts/backtest.sh signals-v2-choose} and {@code signals-v2-test}: a role signal, the betting line's raises and cuts
+ * {@code scripts/backtest.sh signals-v2-choose}, {@code -test} and {@code -worth}: a role signal, the betting line's raises and cuts
  * apart, and four more things to know about a player's week. The bar and the rules are docs/perf/week-signals-v2.md, committed
  * before this was written.
  *
  * <p>choose grades every season from 2018 to 2025 with effects fitted on the seasons before it, keeps the pieces that pass,
  * fits those on 2015 to 2025, writes the file production loads ({@link SignalRates#CURRENT}) and makes sure that
  * {@link WeekSignals} says the same from it. test reads 2026 through that file, and {@code backtest.sh} refuses to run it until
- * the file is committed.
+ * the file is committed. worth came after both, and decides nothing.
  */
 final class SignalV2Backtest {
 
@@ -627,11 +629,7 @@ final class SignalV2Backtest {
         SignalData data = SignalData.load(cache, FIRST - 1, FIRST, LAST, false);
         RoleData role = RoleData.load(cache, data, FIRST - 1, LAST, true);
         List<Case> cases = SignalBacktest.counted(data, FIRST, LAST);
-        Map<Integer, InjuryRates> injuries = new HashMap<>();
-        for (int season = GRADED_FROM; season <= LAST; season++) {
-            // Only the next man's part is used. Three seasons are too few to count rest days apart, as production does.
-            injuries.put(season, InjuryBacktest.fit(data.injuries, FIRST, season - 1, false, true, true));
-        }
+        Map<Integer, InjuryRates> injuries = injuries(data);
         Map<String, Games> games = games(cases, role, true, injuries);
 
         StringBuilder md = SignalBacktest.header("version 2, chosen on 2015 to 2025", data);
@@ -673,6 +671,16 @@ final class SignalV2Backtest {
         Files.writeString(RATES, JSON.writeValueAsString(frozen) + "\n");
         md.append(line("%n## Frozen: `%s`, fitted on %d-%d, %,d games%n", ID, FIRST, LAST, cases.size())).append(table(frozen));
         SignalBacktest.finish("signals-v2-choose", md);
+    }
+
+    /** By season, from before it. */
+    private static Map<Integer, InjuryRates> injuries(SignalData data) {
+        Map<Integer, InjuryRates> injuries = new HashMap<>();
+        for (int season = GRADED_FROM; season <= LAST; season++) {
+            // Only the next man's part is used. Three seasons are too few to count rest days apart, as production does.
+            injuries.put(season, InjuryBacktest.fit(data.injuries, FIRST, season - 1, false, true, true));
+        }
+        return injuries;
     }
 
     private static boolean low(Case c) {
@@ -857,6 +865,136 @@ final class SignalV2Backtest {
         games.forEach((position, of) -> off.put(position, IntStream.range(0, of.size()).mapToDouble(i ->
                 of.season()[i] < GRADED_FROM ? Double.NaN : of.points()[i] - says.points(of, i)).toArray()));
         return new Off(off);
+    }
+
+    // ---- what the gain is made of ----------------------------------------------------
+
+    /**
+     * An average miss gets smaller when every number is only lower. So this puts the second version beside the first one's
+     * numbers made lower, and counts how often each has two players in the right order. It stops at 2025.
+     */
+    static void worth(Path cache) throws IOException {
+        SignalData data = SignalData.load(cache, FIRST - 1, FIRST, LAST, false);
+        RoleData role = RoleData.load(cache, data, FIRST - 1, LAST, false);
+        Map<Integer, InjuryRates> injuries = injuries(data);
+        Map<String, Games> games = games(SignalBacktest.counted(data, FIRST, LAST), role, false, injuries);
+        Pieces line = Pieces.all(Input.OLD).with(Set.of(Input.RAISE, Input.CUT));
+        for (String position : List.of("RB", "TE", "WR")) {
+            line = line.without(position, Input.RAISE);
+        }
+        Off before = current(games, games, injuries);
+        Off apart = forward(games, line);
+        Off now = forward(games, line.with(Set.of(Input.SNAPS, Input.SNAP_CHANGE, Input.CHANCES, Input.EPA)));
+        // With hindsight: what makes a position's average miss the smallest.
+        Map<String, Double> lowest = new TreeMap<>();
+        for (String position : ScoringPosition.ALL) {
+            lowest.put(position, IntStream.rangeClosed(200, 400).mapToObj(k -> k / 400.0).min(Comparator.comparingDouble(by ->
+                    compare(games, times(games, before, p -> by), before, List.of(position), c -> true).with())).orElseThrow());
+        }
+
+        Map<String, Off> each = new LinkedHashMap<>();
+        each.put("Usual points alone", usual(games));
+        each.put("The current signals", before);
+        each.put("Those, made as low on average as the second version", times(games, before, position ->
+                said(games.get(position), now) / said(games.get(position), before)));
+        each.put("Those, each position times what makes its average miss the smallest", times(games, before, lowest::get));
+        each.put("The line's raises and cuts apart", apart);
+        each.put("**All of the second version**", now);
+        StringBuilder md = SignalBacktest.header("version 2: what the gain is made of, 2018 to 2025", data);
+        md.append("""
+                Written after 2026 was read, so it decides nothing. Each season is graded with effects fitted on 2015 up to the
+                season before it. "In order" is how often, of two players at a position in the same week, the one with the higher
+                number scored more. "Close ones" are within 2 points of each other by the current signals.
+
+                | | Average miss | Smaller by | RMSE smaller by | Says too many | In order | Close ones |
+                |---|---:|---:|---:|---:|---:|---:|
+                """);
+        each.forEach((name, off) -> {
+            Verdict v = compare(games, off, before);
+            md.append(line("| %s | %.4f | %.2f%% | %.2f%% | %+.2f | %.2f%% | %.2f%% |", name, v.with(), 100 * v.cut(),
+                    100 * v.rmseCut(), v.biasWith(), 100 * inOrder(games, off, before, 1000), 100 * inOrder(games, off, before, 2)));
+        });
+
+        md.append("\nThose factors, picked with hindsight: ").append(lowest.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", "))).append(".\n");
+        String table = "\n" + TABLE.replace(" |\n|---|", " | Said too many before | Now |\n|---|---:|---:|");
+        md.append("\n## By usual points, against the current signals\n").append(table);
+        double[] usual = {5, 10, 15, 20, 1000};
+        for (int k = 0; k < usual.length - 1; k++) {
+            double least = usual[k];
+            double most = usual[k + 1];
+            md.append(high(most == 1000 ? "20 or more" : line("%.0f to %.0f", least, most).strip(),
+                    compare(games, now, before, ScoringPosition.ALL, c -> c.usual() >= least && c.usual() < most)));
+        }
+        md.append("\n## By what his role and EPA do to his number, against the line and the rest without them\n");
+        double[] moves = {-1000, -4, -2, 0, 2, 1000};
+        String[] names = {"Down 4 or more", "Down 2 to 4", "Down less than 2", "Up less than 2", "Up 2 or more"};
+        for (double least : new double[] {5, 15}) {
+            md.append(line("%n%.0f or more usual points:", least)).append(table);
+            for (int k = 0; k < names.length; k++) {
+                md.append(high(names[k], compare(games, moved(now, apart, moves[k], moves[k + 1]), apart, ScoringPosition.ALL,
+                        c -> c.usual() >= least)));
+            }
+        }
+        SignalBacktest.finish("signals-v2-worth", md);
+    }
+
+    private static String high(String name, Verdict v) {
+        return row(name, v).stripTrailing() + line(" %+.2f | %+.2f |", v.biasWithout(), v.biasWith());
+    }
+
+    /** The same numbers, each times its position's factor. */
+    private static Off times(Map<String, Games> games, Off then, ToDoubleFunction<String> factor) {
+        Map<String, double[]> off = new HashMap<>();
+        then.of().forEach((position, misses) -> {
+            double[] points = games.get(position).points();
+            double by = factor.applyAsDouble(position);
+            off.put(position, IntStream.range(0, misses.length)
+                    .mapToDouble(i -> points[i] - by * (points[i] - misses[i])).toArray());
+        });
+        return new Off(off);
+    }
+
+    /** Everything said about a position, added up. */
+    private static double said(Games games, Off off) {
+        double[] misses = off.of().get(games.position());
+        return IntStream.range(0, misses.length).filter(i -> !Double.isNaN(misses[i]))
+                .mapToDouble(i -> games.points()[i] - misses[i]).sum();
+    }
+
+    /** {@code now}, for the players it moves by {@code least} up to {@code most} points from {@code then}. */
+    private static Off moved(Off now, Off then, double least, double most) {
+        Map<String, double[]> off = new HashMap<>();
+        now.of().forEach((position, misses) -> off.put(position, IntStream.range(0, misses.length).mapToDouble(i -> {
+            double move = then.of().get(position)[i] - misses[i];
+            return move != 0 && move >= least && move < most ? misses[i] : Double.NaN;
+        }).toArray()));
+        return new Off(off);
+    }
+
+    /** How often the higher number scored more, over every two players {@code then} has within {@code close} points. */
+    private static double inOrder(Map<String, Games> games, Off off, Off then, double close) {
+        double right = 0;
+        double pairs = 0;
+        for (Games of : games.values()) {
+            double[] misses = off.of().get(of.position());
+            double[] old = then.of().get(of.position());
+            Collection<List<Integer>> weeks = IntStream.range(0, of.size()).filter(i -> !Double.isNaN(misses[i])).boxed()
+                    .collect(Collectors.groupingBy(i -> 100 * of.season()[i] + of.cases().get(i).week())).values();
+            for (List<Integer> week : weeks) {
+                for (int more : week) {
+                    for (int less : week) {
+                        double by = of.points()[more] - of.points()[less];
+                        if (by > 0 && Math.abs(by - old[more] + old[less]) < close) {
+                            double said = by - misses[more] + misses[less];
+                            right += said > 0 ? 1 : said == 0 ? 0.5 : 0;
+                            pairs++;
+                        }
+                    }
+                }
+            }
+        }
+        return right / pairs;
     }
 
     // ---- the report ------------------------------------------------------------------

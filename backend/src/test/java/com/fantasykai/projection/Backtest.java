@@ -94,6 +94,10 @@ public final class Backtest {
             SignalV2Backtest.choose(Path.of(env("NFLVERSE_CACHE")));
             return;
         }
+        if ("signals-v2-worth".equals(stage)) {
+            SignalV2Backtest.worth(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
         if ("signals-v2-test".equals(stage)) {
             SignalV2Backtest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
