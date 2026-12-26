@@ -8,6 +8,7 @@ import com.fantasykai.api.StreamerWeek.Kicker;
 import com.fantasykai.api.StreamerWeek.Moved;
 import com.fantasykai.api.StreamerWeek.Why;
 import com.fantasykai.projections.ProjectionDatabase;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.query.StreamerQueryRepository;
 import com.fantasykai.scoring.StreamerScore;
 import com.fantasykai.streamers.StreamerModel;
@@ -64,7 +65,8 @@ class StreamerWeekTests {
         StreamerWeek week = week();
         for (Defense defense : week.defenses()) {
             assertThat(defense.why().moved()).extracting(Moved::reason)
-                    .containsExactly(Reason.LINE, Reason.OPPONENT, Reason.FORM);
+                    .containsExactly(Reason.LINE, Reason.OPPONENT, Reason.PRESSURE, Reason.PACE, Reason.WEATHER,
+                            Reason.STARTERS_OUT, Reason.FORM);
             adds(defense.why(), defense.parts(), defense.points());
             assertThat(defense.why().moved()).filteredOn(m -> m.reason() != Reason.LINE).as("an average team, but for its line")
                     .allSatisfy(m -> assertThat(m.points()).isZero());
@@ -75,6 +77,43 @@ class StreamerWeekTests {
         adds(elliott.why(), elliott.parts(), elliott.points());
         assertThat(elliott.why().moved()).extracting(Moved::reason)
                 .containsExactly(Reason.LINE, Reason.WEATHER, Reason.FORM);
+    }
+
+    /** Two starters out cost it, a pressured quarterback helps it, and each is said on its own. */
+    @Test
+    void eachNewFactorIsAReasonWithItsPoints() {
+        long game = db.game(2026, 17, phi, hou, SUNDAY.plusSeconds(604_800));
+        new StreamerRows(2026).defense(17, phi, game, 22.0, 9, .20).defense(17, hou, game, 22.0, 16, 3).save(db.jdbc, THURSDAY);
+        StreamerQueryRepository rows = new StreamerQueryRepository(db.jdbc);
+        StreamerWeek week = StreamerWeek.of(2026, 17, rows.defenses(2026, 17, StreamerModel.CURRENT), List.of(), null);
+        assertThat(week.defenses()).extracting(Defense::team).containsExactly("PHI", "HOU");
+        assertThat(moved(week.defenses().getFirst(), Reason.PRESSURE)).isGreaterThan(.2);
+        assertThat(moved(week.defenses().getFirst(), Reason.STARTERS_OUT)).isZero();
+        assertThat(moved(week.defenses().getLast(), Reason.STARTERS_OUT)).isLessThan(-.4);
+        assertThat(moved(week.defenses().getLast(), Reason.PRESSURE)).isZero();
+        week.defenses().forEach(d -> adds(d.why(), d.parts(), d.points()));
+    }
+
+    /** Each fact goes out under a name that says it is not in the points, and moves none of them. */
+    @Test
+    void theFactsAreMarkedAsNotCounted() {
+        StreamerWeek before = week();
+        db.jdbc.update("UPDATE defense_week_projection SET opponent_backup_qb = TRUE");
+        db.jdbc.update("UPDATE kicker_week_projection SET goes_for_it = .4, goes_for_it_normal = .3,"
+                + " accuracy = '[{\"distance\": \"50-59\", \"made\": 3, \"tries\": 5, \"normal\": 0.68}]'");
+        StreamerWeek after = week();
+        assertThat(before.kickers().getFirst().notCounted()).isEqualTo(new KickerFacts(null, null, null));
+        assertThat(before.defenses().getFirst().notCounted().opponentBackupQuarterback()).isNull();
+        String json = tools.jackson.databind.json.JsonMapper.shared().writeValueAsString(after);
+        assertThat(json).contains("\"notCounted\":{\"opponentBackupQuarterback\":true}")
+                .contains("\"notCounted\":{\"goesForIt\":0.4,\"goesForItNormal\":0.3,"
+                        + "\"accuracy\":[{\"distance\":\"50-59\",\"made\":3,\"tries\":5,\"normal\":0.68}]}");
+        assertThat(after.kickers()).extracting(Kicker::points).isEqualTo(before.kickers().stream().map(Kicker::points).toList());
+        assertThat(after.defenses()).extracting(Defense::why).isEqualTo(before.defenses().stream().map(Defense::why).toList());
+    }
+
+    private static double moved(Defense defense, Reason reason) {
+        return defense.why().moved().stream().filter(m -> m.reason() == reason).findFirst().orElseThrow().points();
     }
 
     @Test

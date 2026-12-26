@@ -83,8 +83,10 @@ tail -f logs/ingest.log
 ./scripts/backtest.sh signals-validate | signals-test
 
 # Roadmap P9 kickers and defenses. No database. 2026 missed the bar and they are built anyway, on a smaller
-# claim: docs/perf/streamers.md. refit writes the model the app reads, streamers-v2.json, and grades nothing.
+# claim: docs/perf/streamers.md. refit writes streamers-v2.json and grades nothing.
 ./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test | streamers-refit
+# Eleven factors on 2018-2025, and the model the app reads, streamers-v3.json. docs/perf/streamers-factors.md
+./scripts/backtest.sh streamers-factors | streamers-refit-v3
 
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
@@ -124,7 +126,7 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 
 | When | Reads |
 |---|---|
-| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. Then the projections |
+| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. Then the projections |
 | 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
 | 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
 | 6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday | weather.gov: the coming week's forecasts |
@@ -139,6 +141,7 @@ projection job does, because both are about a projected player.
 Every pull, weather included, ends by projecting the kickers and defenses of the week being played and every
 regular-season week after it, behind the same switch. The first pull after a kickoff locks that game's rows. The morning pull also reads any past season
 that has games and no kicker or defense stats, so the first one after `V17` is its backfill (about 4 seconds).
+`V18`'s play-by-play and defensive snaps do the same for the two seasons before this one (5.5 seconds for all three).
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -236,6 +239,8 @@ and Phase 11 re-captures before it compares anything.
 - **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
   team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
   hurt are left out. After three missed games the first one names his stand-in.
+  The fact on `/streamers` leaves out the games that he or the man in his place missed. Leaving out only his own named Drew Lock,
+  on injured reserve, as Seattle's regular while Sam Darnold was healthy (2026-12-25).
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
   from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
   Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
@@ -248,6 +253,8 @@ and Phase 11 re-captures before it compares anything.
 - **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
   26 times from 2014 to 2025. `KickingDefenseIngestor` counts one only when he recovered the other side's fumble or does
   not play offense.
+- **An average of fractions can land just under one half.** A man with exactly half of the snaps over eight games was no starter
+  when his shares were added as .57 and .43, and is one when they are 57 and 43. Add whole percents.
 - **A test on points allowed can pass with the wrong number.** Leagues pay by tier, so 9 and 13 both pay 4. A test that got a safety's
   sign wrong stayed green until the score moved next to an edge.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on

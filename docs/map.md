@@ -33,12 +33,13 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Ingestor` | One source, pulled for one season. Every one is under the freshness check |
 | `IngestService` | Orchestrator. Says which sources each pull reads and in what order, and wraps each in an `ingest_runs` row. One failing stops no other |
 | `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls, then the week's signals, then kickers and defenses. Weather makes no calls, and every pull ends with the signals and the kickers and defenses |
-| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
+| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse, unzipped first when the name ends in `.gz`. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
 | `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
 | `KickingDefenseIngestor` | `stats_player_week` and `stats_team_week` → `kicker_game_stats` and `defense_game_stats` (`V17`): only what `player_game_stats` lacks. Also reads any past season with games and nothing stored, which is the backfill |
+| `DefenseFactorIngestor` · `PlayCounter` | `play_by_play_{season}.csv.gz` → `team_game_plays` and `team_game_fourth_downs`, and `snap_counts_{season}.csv` → `defense_game_snaps` (`V18`), this season's, and either of the two before it when nothing is stored for it. `PlayCounter` is shared with the backtest |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
@@ -148,9 +149,9 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 
 | Class | Does |
 |---|---|
-| `StreamerModel` · `StreamerConfig` | The frozen file, `resources/streamers/streamers-v2.json`, read at startup: a stat line from the inputs, the line after each reason, and the spread of points allowed. Pure, and shared with the backtest. Written by `backtest.sh streamers-refit`, never by hand; a new fit is a new file and id |
-| `StreamerForm` | Recent form: the weighted average of a team's or kicker's last 34 games. Shared with the backtest |
-| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
+| `StreamerModel` · `StreamerConfig` | The frozen file, `resources/streamers/streamers-v3.json`, read at startup; `streamers-v2.json` stays for games that kicked off under it: a stat line from the inputs, the line after each reason, and the spread of points allowed. Pure, and shared with the backtest. Written by `backtest.sh streamers-refit-v3`, never by hand; a new fit is a new file and id |
+| `StreamerForm` | Recent form: the weighted average of a team's or kicker's last 34 games, and who a defense's starters are. Shared with the backtest |
+| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, how many of a defense's starters are out (null when it can't be known), the facts shown under `notCounted`, and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
 | `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
 | `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
 
@@ -202,6 +203,7 @@ backend/src/main/resources/
   db/migration/                    V1 schema · V2 ingestion support · V3 presets · V4 Vegas
                                    columns · V5 auth · V6 birth date + team logo …
                                    V16 week signals · V17 kickers and defenses
+                                   V18 what streamers-v3 knows about a defense
 backend/
   Dockerfile                       multi-stage, Temurin 25, Alpine runtime. arm64 + amd64;
                                    3.82s from docker restart to a 200 on liveness

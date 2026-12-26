@@ -2,6 +2,9 @@
 
 Roadmap P9. Measured by `scripts/backtest.sh streamers-*`.
 
+**The application uses `streamers-v3`** since December 25, 2026: `streamers-v2` with four more things known about a defense's game.
+The rule, committed first, and what passed and missed: [`streamers-factors.md`](streamers-factors.md).
+
 ## The bar, committed before any model was built
 
 Each week, take the defense with the best projection among those nobody drafted.
@@ -114,8 +117,10 @@ Decided by the owner on December 25, 2026, **after** the result above was read. 
 and defenses are built anyway, on a smaller claim.
 
 **What the site may say:** our defense order predicted scores better than recent points did, both in 2018 to 2025 and
-in 2026. **What it may never say:** that our picks beat drafted ones. They did not in 2026, and 2018 to 2025 may not be
-quoted alone.
+in 2026. **What else it may say**, by an owner decision later the same day: that our defense pick led the drafted ones by 1.9 points a
+week from 2018 to 2025, but only next to the 1.5 it trailed them by in 2026, through week 15. Both are `streamers-v1`'s, and it
+picked from the defenses nobody drafted. **What it may never say:** either of those without the other, or that our kicker picks beat
+drafted ones.
 
 The claim is the correlation, over every team and week, between an order and the points that followed. Recent points
 are the same weighted average of past games the model uses. The range is the middle 95% over weeks drawn again and
@@ -133,7 +138,9 @@ level with recent points, and .09 predicts almost nothing.
 
 These are the numbers of the model that was graded, `streamers-v1`, mistakes included.
 
-## The model the application uses: `streamers-v2`
+## The model before this one: `streamers-v2`
+
+`streamers-v3` keeps its method, its settings and its fixes. A game that kicked off under it keeps the projection it made.
 
 **It has not been graded on a season it had not seen, and none is left before 2027.** It is the same method and the same
 two settings, with the mistakes above put right, fitted on 2015 to 2025 only. Nothing was chosen again. The report is
@@ -176,7 +183,7 @@ first kickoff.
 - **How:** the correlation of each with the points that followed, as in the table above.
 - **The decision:** if ours is higher, we keep the model. Level to three decimals or lower, we switch. There is no
   margin, and the 95% range is reported but does not decide.
-- **The model:** `streamers-v2`, as committed in `30aea67`. If a new fit replaces it before the season, its id goes here
+- **The model:** `streamers-v3`, as committed in `e1f4acf` (it was `streamers-v2`, `30aea67`, until later the same day). If a new fit replaces it before the season, its id goes here
   before the first kickoff. If one replaces it during the season, the test still grades the model in use at that
   kickoff, on the same games.
 - **If fewer than 90% of the team games are stored with a line,** both orders are worked out from nflverse's files and
@@ -187,7 +194,8 @@ first kickoff.
   order.
 - **Kickers** have no bar. The same comparison, with their own team's expected points, is reported next to it.
 
-**What to expect.** This is a closer race than the one against recent points, and one season can go either way by luck.
+**What to expect.** The table is the method before `streamers-v3`. With `streamers-v3`'s four factors, 2018 to 2025 together is
+.285, against .274 for the line fitted the same way. This is a closer race than the one against recent points, and one season can go either way by luck.
 Measured once on December 25, 2026, with no code kept, each season projected from the ones before it:
 
 | | Our order | The line alone | |

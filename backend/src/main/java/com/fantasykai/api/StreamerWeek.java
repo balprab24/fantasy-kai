@@ -3,7 +3,9 @@ package com.fantasykai.api;
 import com.fantasykai.leagues.LeagueRosters.Owned;
 import com.fantasykai.leagues.LeagueRosters.Owner;
 import com.fantasykai.leagues.LeagueStreamerRules;
+import com.fantasykai.query.StreamerQueryRepository.DefenseFacts;
 import com.fantasykai.query.StreamerQueryRepository.DefenseRow;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.query.StreamerQueryRepository.KickerRow;
 import com.fantasykai.query.StreamerQueryRepository.Projected;
 import com.fantasykai.query.StreamerQueryRepository.Step;
@@ -25,7 +27,8 @@ import java.util.stream.Stream;
  *
  * <p>What the order is worth was measured (docs/perf/streamers.md). For defenses it predicted scores better than recent
  * points did, in 2018 to 2025 and in 2026. For kickers it is close to a coin flip. Neither beat the ones that were
- * drafted in 2026, and nothing made from this may say so.
+ * drafted in 2026. The lead defenses had from 2018 to 2025 may only be given next to that, and no such claim may be
+ * made for kickers.
  *
  * @param week      null when the season has no week left to show. Empty lists are the playoffs, a week from before
  *                  there were any projections, or a job that has not run
@@ -47,10 +50,22 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
      *                            the projection assumes an average game
      * @param sacksGivenUp        what the opponent has allowed a game lately, the newest games counting most
      * @param interceptionsThrown the same
+     * @param pressureAllowed     the share of the opponent's dropbacks lately where its quarterback was hit or sacked. This
+     *                            and everything down to {@code startersOut} is null when it is not known, never 0
+     * @param opponentPace        seconds of clock between the opponent's snaps lately, in close games
+     * @param ownPace             the same for the defense's own offense
+     * @param indoors             a dome, or a moving roof that is closed or that nobody has called yet
+     * @param wind                the highest in the forecast, in miles an hour; null indoors, as are the next two
+     * @param temp                Fahrenheit
+     * @param rainChance          percent
+     * @param startersOut         its own starters listed Out or Doubtful, or on a reserve list
+     * @param notCounted          true, and in none of the points above or in {@code why}
      * @param owner               null when he is free, or no league was asked about
      */
     public record Defense(int rank, String team, Game game, double points, Double opponentPoints, double sacksGivenUp,
-            double interceptionsThrown, Why why, List<StreamerScore.Part> parts, Owner owner) {}
+            double interceptionsThrown, Double pressureAllowed, Double opponentPace, Double ownPace, Boolean indoors,
+            Double wind, Double temp, Double rainChance, Integer startersOut, DefenseFacts notCounted, Why why, List<StreamerScore.Part> parts,
+            Owner owner) {}
 
     /**
      * @param rosteredPct percent of Sleeper's leagues that have him. Null is that Sleeper did not list him, never 0.
@@ -58,9 +73,11 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
      * @param teamPoints  what the betting line says his team scores; null while there is no line
      * @param indoors     a dome, or a moving roof that is closed or that nobody has called yet
      * @param wind        the highest in the forecast, in miles an hour; null indoors and without a forecast
+     * @param notCounted  true, and in none of the points above or in {@code why}. Whether he kicks indoors is counted, in
+     *                    WEATHER, so it is not in here
      */
     public record Kicker(int rank, long playerId, String name, String team, BigDecimal rosteredPct, Game game,
-            double points, Double teamPoints, boolean indoors, Double wind, Why why, List<StreamerScore.Part> parts,
+            double points, Double teamPoints, boolean indoors, Double wind, KickerFacts notCounted, Why why, List<StreamerScore.Part> parts,
             Owner owner) {}
 
     /**
@@ -93,15 +110,16 @@ public record StreamerWeek(int season, Integer week, Instant updatedAt, League l
                 IntStream.range(0, d.size()).mapToObj(i -> {
                     DefenseRow row = d.get(i).row();
                     return new Defense(i + 1, row.projected().team(), game(row.projected()), d.get(i).points(),
-                            row.opponentPoints(), row.sacksGivenUp(), row.interceptionsThrown(), d.get(i).why(),
-                            d.get(i).score().parts(),
+                            row.opponentPoints(), row.sacksGivenUp(), row.interceptionsThrown(), row.pressureAllowed(),
+                            row.opponentPace(), row.ownPace(), row.indoors(), row.wind(), row.temp(), row.rainChance(),
+                            row.startersOut(), row.facts(), d.get(i).why(), d.get(i).score().parts(),
                             league == null ? null : league.defenses().get(row.projected().teamId()));
                 }).toList(),
                 IntStream.range(0, k.size()).mapToObj(i -> {
                     KickerRow row = k.get(i).row();
                     return new Kicker(i + 1, row.playerId(), row.name(), row.projected().team(), row.rosteredPct(),
                             game(row.projected()), k.get(i).points(), row.teamPoints(), row.indoors(), row.wind(),
-                            k.get(i).why(), k.get(i).score().parts(),
+                            row.facts(), k.get(i).why(), k.get(i).score().parts(),
                             league == null ? null : league.players().get(row.playerId()));
                 }).toList());
     }

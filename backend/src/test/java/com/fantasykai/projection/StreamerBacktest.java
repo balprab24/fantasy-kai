@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
  * from the seasons before it, and writes the model only if the first line of the bar is met. test reads 2026 with
  * that model. {@code backtest.sh} refuses each until the file before it is committed.
  *
- * <p>2026 missed the second line. {@code streamers-refit} fits {@code streamers-v2}, the one the application uses, on 2015
+ * <p>2026 missed the second line. {@code streamers-refit} fits {@code streamers-v2} on 2015
  * to 2025 with the data mistakes fixed. It grades nothing: every season has been read.
  */
 final class StreamerBacktest {
@@ -56,12 +56,13 @@ final class StreamerBacktest {
     private static final StreamerRules DEFAULT = StreamerRules.SLEEPER_DEFAULT;
     private static final Path CHOICES = Path.of("src", "test", "resources", "projection", "streamers-choices.json");
     static final Path MODEL = Path.of("src", "test", "resources", "projection", ID + ".json");
-    private static final Path REFIT = Path.of("src", "main", "resources", "streamers", StreamerModel.CURRENT + ".json");
+    private static final String V2 = "streamers-v2";
+    private static final Path REFIT = Path.of("src", "main", "resources", "streamers", V2 + ".json");
     /** Where {@link StreamerModel#KICKER_INPUTS} has them. */
     private static final int INDOORS = 2;
     private static final int WIND = 3;
 
-    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
+    static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT)
             .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
             .changeDefaultPropertyInclusion(i -> i.withValueInclusion(JsonInclude.Include.NON_NULL)).build();
 
@@ -92,7 +93,9 @@ final class StreamerBacktest {
         double[] typicalKicker = unknowns ? typical(k, r -> true) : null;
         if (unknowns) {
             // Indoors has no wind, so what stands in for a missing reading is the average outdoors.
-            typicalKicker[WIND] = typical(k, r -> r.inputs()[INDOORS] == 0)[WIND];
+            if (typicalKicker.length > WIND) {
+                typicalKicker[WIND] = typical(k, r -> r.inputs()[INDOORS] == 0)[WIND];
+            }
             d = known(d, typicalDefense);
             k = known(k, typicalKicker);
         }
@@ -184,7 +187,7 @@ final class StreamerBacktest {
         return new double[] {means[100], means[3899]};
     }
 
-    private static double correlation(List<Row> rows, ToDoubleFunction<Row> a, ToDoubleFunction<Row> b) {
+    static double correlation(List<Row> rows, ToDoubleFunction<Row> a, ToDoubleFunction<Row> b) {
         double ma = rows.stream().mapToDouble(a).average().orElseThrow();
         double mb = rows.stream().mapToDouble(b).average().orElseThrow();
         double ab = 0;
@@ -280,7 +283,7 @@ final class StreamerBacktest {
         StreamerData data = StreamerData.load(cache, VALIDATION_TO, true);
         List<Row> defenses = data.defenses(choices.halfLife());
         List<Row> kickers = data.kickers(choices.halfLife());
-        StreamerModel model = fit(StreamerModel.CURRENT, defenses, kickers, VALIDATION_TO, choices, true);
+        StreamerModel model = fit(V2, defenses, kickers, VALIDATION_TO, choices, true);
         Files.createDirectories(REFIT.getParent());
         Files.writeString(REFIT, JSON.writeValueAsString(model) + "\n");
 
@@ -426,15 +429,15 @@ final class StreamerBacktest {
                 .map(t -> t.upTo() == 20 ? new StreamerRules.Tier(20, 0) : t).toList(), DEFAULT.yardsAllowed());
     }
 
-    private static String files(StreamerData data) {
+    static String files(StreamerData data) {
         return "\n## Files\n\nHEAD " + System.getenv("BACKTEST_HEAD") + "\n\n- " + String.join("\n- ", data.files) + "\n";
     }
 
-    private static String line(String format, Object... args) {
+    static String line(String format, Object... args) {
         return String.format(Locale.ROOT, format, args) + "\n";
     }
 
-    private static void report(String stage, String markdown) throws IOException {
+    static void report(String stage, String markdown) throws IOException {
         Path file = Backtest.OUT.resolve(stage + ".md");
         Files.writeString(file, markdown);
         System.out.println(markdown.lines().limit(60).reduce("", (a, b) -> a + b + "\n") + "\nwritten to " + file);

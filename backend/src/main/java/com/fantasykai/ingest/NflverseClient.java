@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.zip.GZIPInputStream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -60,8 +61,8 @@ public class NflverseClient {
      * only covers the wait for response headers: a body that stalled, or
      * trickled, was read forever. Now the body is buffered ({@code ofByteArray})
      * and the future that delivers it is awaited for {@code fetchTimeout}. The
-     * largest asset is 8.7 MB (measured 2026-09-24), which is small next to the
-     * mapped rows this method already holds.
+     * largest asset is a season of play-by-play, 20 MB gzipped (measured
+     * 2026-12-25), and it is unzipped as it is parsed.
      *
      * <p><b>The deadline is monotonic on purpose.</b> {@code Future.get} counts
      * {@code System.nanoTime}, which on macOS does not advance while the machine
@@ -136,7 +137,9 @@ public class NflverseClient {
 
     private static <T> List<T> parse(URI uri, byte[] body, Set<String> required,
             Function<CSVRecord, T> mapper) {
-        try (var reader = new InputStreamReader(new ByteArrayInputStream(body), StandardCharsets.UTF_8);
+        try (var in = uri.getPath().endsWith(".gz") ? new GZIPInputStream(new ByteArrayInputStream(body))
+                        : new ByteArrayInputStream(body);
+                var reader = new InputStreamReader(in, StandardCharsets.UTF_8);
                 CSVParser parser = CSVFormat.DEFAULT.builder()
                         .setHeader()
                         .setSkipHeaderRecord(true)

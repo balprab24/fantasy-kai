@@ -308,6 +308,19 @@ rolling back the image works.
 counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
 pull once.
 
+**`V18` (what `streamers-v3` knows about a defense) does the same with one more source, `nflverse.play_by_play`,** and goes after
+`V17`. Its first pull reads three seasons of play-by-play, about 60 MB, and took 5.5 seconds. Upgraded on
+December 25, 2026 on a copy that a real `V17` pull had filled: every existing table and column came out identical.
+
+**Rolling back after `V18` works.** Tested on December 25, 2026 with the image production ran then, `700e7e1`, built from its commit,
+on a scratch copy it had filled itself at `V13`. On the `V18` database it started, and 29 reads of
+players, rankings, projections and rulesets came back byte for byte the same, as did a league's three on a second copy. It then saved and deleted a ruleset, ran a whole pull, restarted, and left everything the new build had stored alone. The new
+build then started and pulled again. Flyway logs one warning, that the schema is newer than the image. That is expected.
+
+- The older image has no `/streamers`, `/injuries` or `/games`, so a website that uses them has to go back too.
+- If the last run of a source that only the new build has is `FAILED` when you roll back, the older image reads aggregate health
+  as DOWN and can't run it again. Liveness stays up.
+
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`

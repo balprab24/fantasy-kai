@@ -38,6 +38,7 @@ public class IngestService {
     private final GameIngestor games;
     private final StatIngestor stats;
     private final KickingDefenseIngestor kickingDefense;
+    private final DefenseFactorIngestor defenseFactors;
     private final SnapCountIngestor snaps;
     private final RosterWeekIngestor rosters;
     private final InjuryReportIngestor injuries;
@@ -51,8 +52,8 @@ public class IngestService {
     private final Clock clock;
 
     public IngestService(TeamIngestor teams, PlayerIngestor players, GameIngestor games,
-            StatIngestor stats, KickingDefenseIngestor kickingDefense, SnapCountIngestor snaps,
-            RosterWeekIngestor rosters,
+            StatIngestor stats, KickingDefenseIngestor kickingDefense, DefenseFactorIngestor defenseFactors,
+            SnapCountIngestor snaps, RosterWeekIngestor rosters,
             InjuryReportIngestor injuries, InjuryDayIngestor injuryDay, LineDayIngestor lineDay,
             SleeperIngestor sleeper, ForecastIngestor forecasts, IntegrityChecks integrity,
             IngestRunRecorder recorder, IngestProperties props, Clock clock) {
@@ -61,6 +62,7 @@ public class IngestService {
         this.games = games;
         this.stats = stats;
         this.kickingDefense = kickingDefense;
+        this.defenseFactors = defenseFactors;
         this.snaps = snaps;
         this.rosters = rosters;
         this.injuries = injuries;
@@ -88,6 +90,7 @@ public class IngestService {
             pull.run(kickingDefense, season);
             pull.run(snaps, season);
         }
+        pull.run(defenseFactors, current); // and the two seasons before it
         // Availability is current information: who is on which roster, and this week's injury
         // report. Only the season being played is read -- by the daily pull and by a backfill
         // alike -- because nothing in production needs another (architecture section 6). After
@@ -101,8 +104,8 @@ public class IngestService {
 
     /** 6:00 AM: everything nflverse has for the current season. Not Sleeper, whose one call is later. */
     public List<IngestResult> ingestCurrentSeason() {
-        Pull pull = pull(teams, players, games, stats, kickingDefense, snaps, rosters, injuries, injuryDay,
-                lineDay);
+        Pull pull = pull(teams, players, games, stats, kickingDefense, defenseFactors, snaps, rosters, injuries,
+                injuryDay, lineDay);
         integrity.verifyAfterIngest();
         return pull.finish();
     }

@@ -204,8 +204,8 @@ public class RestOfSeason {
             return new Outlook(id, position, notProjected ? Status.NOT_MODELED : Status.NO_PROJECTION, null, weekly,
                     status, of);
         }
-        StreamerModel model = StreamerModel.load(StreamerModel.CURRENT);
-        his.forEach(week -> weekly.put(week.week(), (defense ? model.scoreDefense(rules.defenses(), week.line())
+        his.forEach(week -> weekly.put(week.week(), (defense
+                ? StreamerModel.load(week.provider()).scoreDefense(rules.defenses(), week.line())
                 : rules.kickers().kicker(week.line())).total()));
         return new Outlook(id, position, Status.PROJECTED, null, weekly, status, of);
     }

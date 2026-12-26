@@ -6,9 +6,16 @@ import com.fantasykai.projections.TargetWeek;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.query.GameQueryRepository;
 import com.fantasykai.query.GameRow;
+import com.fantasykai.query.StreamerQueryRepository.DefenseFacts;
+import com.fantasykai.query.StreamerQueryRepository.FromDistance;
+import com.fantasykai.query.StreamerQueryRepository.KickerFacts;
 import com.fantasykai.streamers.StreamerForm.Matchup;
+import com.fantasykai.streamers.StreamerInputs.BackupQuarterback;
 import com.fantasykai.streamers.StreamerInputs.Kickers;
+import com.fantasykai.streamers.StreamerInputs.People;
+import com.fantasykai.streamers.StreamerInputs.StartersOut;
 import com.fantasykai.streamers.StreamerRepository.DefenseRow;
+import com.fantasykai.streamers.StreamerRepository.Factors;
 import com.fantasykai.streamers.StreamerRepository.KickerRow;
 import com.fantasykai.streamers.StreamerRepository.Locked;
 import java.time.Clock;
@@ -31,7 +38,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the record of what was said, and stays.
  *
  * <p>The model's order was measured (docs/perf/streamers.md): better than recent points for defenses, close to a coin
- * flip for kickers. It did not beat drafted defenses in 2026, and nothing may say that it does.
+ * flip for kickers. Its lead over drafted defenses from 2018 to 2025 may only be given next to 2026, when it trailed
+ * them. No such claim may be made for kickers.
  */
 @Component
 public class StreamerJob {
@@ -104,8 +112,13 @@ public class StreamerJob {
                 gameDay.put(ids.get(game.awayTeam()), day);
             }
         }
-        Map<Integer, Kickers> kickers = inputs.kickers(new SeasonWeek(season, first), form, teams, gameDay);
-        Locked done = repository.locked(season, model.id());
+        People people = inputs.people(new SeasonWeek(season, first));
+        Map<Integer, Kickers> kickers = inputs.kickers(people, form, teams, gameDay);
+        Map<Integer, StartersOut> out = inputs.startersOut(people, season);
+        Map<Integer, BackupQuarterback> backups = inputs.backupQuarterbacks(people, new SeasonWeek(season, first), gameDay);
+        Map<Integer, KickerFacts> goesForIt = inputs.goesForIt(model.halfLife());
+        Map<Long, List<FromDistance>> accuracy = inputs.accuracy();
+        Locked done = repository.locked(season);
 
         int sides = 0;
         List<KickerRow> kicking = new ArrayList<>();
@@ -122,13 +135,19 @@ public class StreamerJob {
                     int id = ids.get(team);
                     Matchup matchup = StreamerInputs.matchup(game, home);
                     if (!done.defenses().contains(week + " team " + id)) {
-                        defense(form, week, game, id, team, opponent, matchup, defending);
+                        StartersOut starters = out.getOrDefault(id, StartersOut.UNKNOWN);
+                        BackupQuarterback across = backups.getOrDefault(ids.get(opponent), BackupQuarterback.UNKNOWN);
+                        defense(form, week, game, id, team, opponent, matchup,
+                                week == first ? starters.thisWeek() : starters.later(),
+                                new DefenseFacts(week == first ? across.thisWeek() : across.later()), defending);
                     }
                     Kickers his = kickers.getOrDefault(id, Kickers.NOBODY);
                     Long kicker = week == first ? his.thisWeek() : his.later();
                     if (kicker != null && !done.kickers().contains(week + " team " + id)
                             && !done.kickers().contains(week + " player " + kicker)) {
-                        kicker(form, week, game, id, team, kicker, matchup, kicking);
+                        KickerFacts fourths = goesForIt.getOrDefault(id, new KickerFacts(null, null, null));
+                        kicker(form, week, game, id, team, kicker, matchup, new KickerFacts(fourths.goesForIt(),
+                                fourths.goesForItNormal(), accuracy.getOrDefault(kicker, List.of())), kicking);
                     }
                 }
             }
@@ -139,19 +158,23 @@ public class StreamerJob {
 
     /** Not written for a team that has never played, or one whose opponent has not. */
     private void defense(StreamerForm<Long> form, int week, GameRow game, int id, String team, String opponent,
-            Matchup matchup, List<DefenseRow> rows) {
-        double[] x = form.defense(team, opponent, matchup);
+            Matchup matchup, Integer startersOut, DefenseFacts facts, List<DefenseRow> rows) {
+        double[] x = form.defense(team, opponent, matchup, startersOut == null ? Double.NaN : startersOut);
         if (x != null) {
-            rows.add(new DefenseRow(week, id, game.id(), model.defenseSteps(x), orNull(x[0]), x[3], x[4]));
+            boolean outdoors = !matchup.indoors();
+            rows.add(new DefenseRow(week, id, game.id(), model.defenseSteps(x), orNull(x[0]), x[3], x[4],
+                    new Factors(orNull(x[9]), orNull(x[10]), orNull(x[11]), matchup.indoors(),
+                            outdoors ? orNull(matchup.wind()) : null, outdoors ? orNull(matchup.temp()) : null,
+                            outdoors ? orNull(100 * matchup.rain()) : null, startersOut), facts));
         }
     }
 
     private void kicker(StreamerForm<Long> form, int week, GameRow game, int id, String team, long kicker,
-            Matchup matchup, List<KickerRow> rows) {
+            Matchup matchup, KickerFacts facts, List<KickerRow> rows) {
         double[] x = form.kicker(team, kicker, matchup);
         if (x != null) {
             rows.add(new KickerRow(week, kicker, game.id(), id, model.kickerSteps(x), orNull(x[0]), matchup.indoors(),
-                    matchup.indoors() ? null : orNull(matchup.wind())));
+                    matchup.indoors() ? null : orNull(matchup.wind()), facts));
         }
     }
 
