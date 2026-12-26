@@ -27,7 +27,7 @@ Your scoring engine stays. It's how a story becomes a number, for any league's r
 |---|---|---|
 | Injuries | Said 95 / 71 / 15% to play, got 94 / 73 / 18% on 2026 games it had never seen | Lead with it |
 | Next man up | 7.9 to 11.7 points when a starting back sits | Lead with it |
-| Defenses | 9.3 points a week against 7.1 for drafted ones in 2026. **Did not hold when refitted: 6.3 against 7.8** ([`../perf/streamers.md`](../perf/streamers.md)) | Build, and claim only that our order beats recent points |
+| Defenses | 9.3 points a week against 7.1 for drafted ones in 2026. **Did not hold when refitted: 6.3 against 7.8** ([`../perf/streamers.md`](../perf/streamers.md)) | Build. Claim that our order beats recent points, and give the 2018 to 2025 lead over drafted ones only next to the 2026 miss |
 | Rookies | No edge on draft day. 2.4 points a game better late than early | Build before the April draft |
 | Waivers | Ranking by work beats last week's points, 6.4 to 5.9 a week | Build |
 | Betting lines | Small, but there every week | Part of every number |

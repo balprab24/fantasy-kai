@@ -27,7 +27,8 @@ import java.util.stream.Stream;
  *
  * <p>What the order is worth was measured (docs/perf/streamers.md). For defenses it predicted scores better than recent
  * points did, in 2018 to 2025 and in 2026. For kickers it is close to a coin flip. Neither beat the ones that were
- * drafted in 2026, and nothing made from this may say so.
+ * drafted in 2026. The lead defenses had from 2018 to 2025 may only be given next to that, and no such claim may be
+ * made for kickers.
  *
  * @param week      null when the season has no week left to show. Empty lists are the playoffs, a week from before
  *                  there were any projections, or a job that has not run
