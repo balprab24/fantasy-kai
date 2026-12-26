@@ -41,9 +41,9 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code scripts/backtest.sh signals-v2-choose}, {@code -test} and {@code -worth}: a role signal, the betting line's raises and cuts
- * apart, and four more things to know about a player's week. The bar and the rules are docs/perf/week-signals-v2.md, committed
- * before this was written.
+ * {@code scripts/backtest.sh signals-v2-choose}, {@code -test} and {@code -worth}: a role signal, the betting line's raises
+ * and cuts apart, and four more things to know about a player's week. The bar and the rules are docs/perf/week-signals-v2.md,
+ * committed before this was written.
  *
  * <p>choose grades every season from 2018 to 2025 with effects fitted on the seasons before it, keeps the pieces that pass,
  * fits those on 2015 to 2025, writes the file production loads ({@link SignalRates#CURRENT}) and makes sure that
@@ -878,6 +878,7 @@ final class SignalV2Backtest {
         RoleData role = RoleData.load(cache, data, FIRST - 1, LAST, false);
         Map<Integer, InjuryRates> injuries = injuries(data);
         Map<String, Games> games = games(SignalBacktest.counted(data, FIRST, LAST), role, false, injuries);
+        // What choose settled on: raises for quarterbacks only, and three of the five role inputs.
         Pieces line = Pieces.all(Input.OLD).with(Set.of(Input.RAISE, Input.CUT));
         for (String position : List.of("RB", "TE", "WR")) {
             line = line.without(position, Input.RAISE);
