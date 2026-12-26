@@ -61,11 +61,12 @@
 # Week signals, second version (docs/perf/week-signals-v2.md): his role, and the line's raises and cuts apart.
 # Every season from 2018 to 2025 is graded with effects fitted on the ones before it. choose writes the file
 # production loads, backend/src/main/resources/signals/week-signals-v2.json; test reads 2026 once; worth says what
-# the gain is made of, on 2018 to 2025 again:
+# the gain is made of, on 2018 to 2025 again. limits is docs/perf/week-signals-limits.md: how far his role should be
+# allowed to move a player, on the same seasons. No limit helped, so it writes no file:
 #
-#     ./scripts/backtest.sh signals-v2-choose | signals-v2-test | signals-v2-worth
+#     ./scripts/backtest.sh signals-v2-choose | signals-v2-test | signals-v2-worth | signals-v2-limits
 #
-# These seven need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
+# These eight need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
 # more for a test; the signals add 20 MB of play-by-play a season, and the second version 5 MB of
 # ffopportunity's expected points), apart from the cache below, so nobody else's 2026 changes under them.
 #
@@ -87,8 +88,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth|signals-v2-limits) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth|signals-v2-limits]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"

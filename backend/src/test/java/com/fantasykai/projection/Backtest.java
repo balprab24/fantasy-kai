@@ -102,6 +102,10 @@ public final class Backtest {
             SignalV2Backtest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
         }
+        if ("signals-v2-limits".equals(stage)) {
+            RoleLimitBacktest.run(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
         try (Connection connection = DriverManager.getConnection(
                 env("DB_URL"), env("DB_USERNAME"), env("DB_PASSWORD"))) {
             if (stage.startsWith("v2-")) {

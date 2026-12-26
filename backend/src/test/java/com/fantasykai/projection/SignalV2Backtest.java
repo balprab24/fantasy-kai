@@ -58,9 +58,9 @@ final class SignalV2Backtest {
     /** The bar: this much smaller an average miss than the current signals, and no position worse. */
     private static final double MIN_CUT = 0.01;
 
-    private static final int FIRST = InjuryBacktest.FIRST;
-    private static final int GRADED_FROM = 2018;
-    private static final int LAST = InjuryBacktest.VALIDATION;
+    static final int FIRST = InjuryBacktest.FIRST;
+    static final int GRADED_FROM = 2018;
+    static final int LAST = InjuryBacktest.VALIDATION;
     /** The seasons ffopportunity's model was not trained on. */
     private static final int UNSEEN_FROM = 2021;
 
@@ -179,7 +179,7 @@ final class SignalV2Backtest {
      * @param next  what the next man's number multiplies him by; 1 for everybody else
      * @param input by {@link Input}, then by game. NaN is one nobody knows
      */
-    private record Games(String position, List<Case> cases, int[] season, double[] usual, double[] points, double[] next,
+    record Games(String position, List<Case> cases, int[] season, double[] usual, double[] points, double[] next,
             double[][] input) {
 
         int size() {
@@ -206,7 +206,7 @@ final class SignalV2Backtest {
     }
 
     /** @param injuries by season: the next man's effects, from before it */
-    private static Map<String, Games> games(List<Case> cases, RoleData role, boolean tried, Map<Integer, InjuryRates> injuries) {
+    static Map<String, Games> games(List<Case> cases, RoleData role, boolean tried, Map<Integer, InjuryRates> injuries) {
         Map<String, Games> all = new TreeMap<>();
         for (String position : ScoringPosition.ALL) {
             List<Case> of = cases.stream().filter(c -> c.position().equals(position)).toList();
@@ -253,7 +253,7 @@ final class SignalV2Backtest {
      * Least squares of what he scored on a start, his usual points, and each input times his usual points. An effect that is
      * the wrong way round, or that moves the players it touches by less than {@link #SMALLEST}, is dropped, the weakest first.
      */
-    private static Map<Input, Measure> fit(Games games, int from, int to, Collection<Input> pieces) {
+    static Map<Input, Measure> fit(Games games, int from, int to, Collection<Input> pieces) {
         int[] rows = games.in(from, to);
         List<Input> inputs = new ArrayList<>();
         List<Measure> measures = new ArrayList<>();
@@ -341,7 +341,7 @@ final class SignalV2Backtest {
     }
 
     /** What each signal multiplies his line by, by {@link Step}. */
-    private static double[] multipliers(Map<Input, Measure> effects, Games games, int i) {
+    static double[] multipliers(Map<Input, Measure> effects, Games games, int i) {
         double[] by = new double[Step.values().length];
         Arrays.fill(by, 1);
         effects.forEach((input, measure) ->
@@ -354,7 +354,7 @@ final class SignalV2Backtest {
     }
 
     /** One signal after another, up to {@code last}. One that moves him by less than {@link #SMALLEST} is not applied. */
-    private static double said(double usual, double[] by, Step last) {
+    static double said(double usual, double[] by, Step last) {
         double points = usual;
         for (int step = 0; step <= last.ordinal(); step++) {
             if (Math.abs(points * by[step] - points) >= SMALLEST) {
@@ -371,7 +371,7 @@ final class SignalV2Backtest {
     // ---- grading ---------------------------------------------------------------------
 
     /** Which inputs each position has. */
-    private record Pieces(Map<String, Set<Input>> of) {
+    record Pieces(Map<String, Set<Input>> of) {
 
         static Pieces all(Collection<Input> inputs) {
             return new Pieces(ScoringPosition.ALL.stream().collect(Collectors.toMap(p -> p, p -> Set.copyOf(inputs))));
@@ -673,8 +673,22 @@ final class SignalV2Backtest {
         SignalBacktest.finish("signals-v2-choose", md);
     }
 
+    /** What choose settled on: raises for quarterbacks only... */
+    private static Pieces chosenLine() {
+        Pieces line = Pieces.all(Input.OLD).with(Set.of(Input.RAISE, Input.CUT));
+        for (String position : List.of("RB", "TE", "WR")) {
+            line = line.without(position, Input.RAISE);
+        }
+        return line;
+    }
+
+    /** ...and three of the five role inputs, and his own EPA. */
+    static Pieces chosen() {
+        return chosenLine().with(Set.of(Input.SNAPS, Input.SNAP_CHANGE, Input.CHANCES, Input.EPA));
+    }
+
     /** By season, from before it. */
-    private static Map<Integer, InjuryRates> injuries(SignalData data) {
+    static Map<Integer, InjuryRates> injuries(SignalData data) {
         Map<Integer, InjuryRates> injuries = new HashMap<>();
         for (int season = GRADED_FROM; season <= LAST; season++) {
             // Only the next man's part is used. Three seasons are too few to count rest days apart, as production does.
@@ -878,14 +892,9 @@ final class SignalV2Backtest {
         RoleData role = RoleData.load(cache, data, FIRST - 1, LAST, false);
         Map<Integer, InjuryRates> injuries = injuries(data);
         Map<String, Games> games = games(SignalBacktest.counted(data, FIRST, LAST), role, false, injuries);
-        // What choose settled on: raises for quarterbacks only, and three of the five role inputs.
-        Pieces line = Pieces.all(Input.OLD).with(Set.of(Input.RAISE, Input.CUT));
-        for (String position : List.of("RB", "TE", "WR")) {
-            line = line.without(position, Input.RAISE);
-        }
         Off before = current(games, games, injuries);
-        Off apart = forward(games, line);
-        Off now = forward(games, line.with(Set.of(Input.SNAPS, Input.SNAP_CHANGE, Input.CHANCES, Input.EPA)));
+        Off apart = forward(games, chosenLine());
+        Off now = forward(games, chosen());
         // With hindsight: what makes a position's average miss the smallest.
         Map<String, Double> lowest = new TreeMap<>();
         for (String position : ScoringPosition.ALL) {
