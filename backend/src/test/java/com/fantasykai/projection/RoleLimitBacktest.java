@@ -215,7 +215,7 @@ final class RoleLimitBacktest {
             return rmse() <= other.rmse() && inOrder() >= other.inOrder();
         }
 
-        /** The bar for 2027. */
+        /** What each part of the bar for 2027 asks. */
         boolean beats(Tally alone) {
             return betterThan(alone) && averageMiss() < alone.averageMiss();
         }
@@ -322,14 +322,18 @@ final class RoleLimitBacktest {
         parts().forEach((name, in) -> md.append(against(name, graded.tally(limited, in), graded.tally(unlimited, in))));
         md.append(touched(graded, picked)).append(typical(games));
 
-        md.append("\n## The bar for 2027, on the seasons there are\n\n`week-signals-v2` has no limit here.\n");
+        md.append("\n## The bar for 2027, on the seasons there are\n\nIt has two parts, and both have to pass. `week-signals-v2` has"
+                + " no limit here.\n");
         double[] alone = graded.said(Row::alone);
         double[] rest = graded.said(Row::rest);
-        md.append(bar("Against his usual points and the line alone, which is the bar", "the line alone", graded, unlimited, alone,
+        md.append(bar("The first part, against his usual points and the line alone", "the line alone", graded, unlimited, alone,
                 row -> true));
-        md.append(bar("The same without the next men", "the line alone", graded, unlimited, alone, row -> !row.nextMan()));
-        md.append(bar("With his role and his EPA off, against the line alone", "the line alone", graded, rest, alone, row -> true));
-        md.append(bar("Against itself with his role and his EPA off", "without them", graded, unlimited, rest, row -> true));
+        md.append(bar("The first part without the next men", "the line alone", graded, unlimited, alone, row -> !row.nextMan()));
+        md.append(bar("The second part, against itself with his role and his EPA off", "without them", graded, unlimited, rest,
+                row -> true));
+        md.append(bar("The second part without the next men", "without them", graded, unlimited, rest, row -> !row.nextMan()));
+        md.append(bar("Why there is a second part: with his role and his EPA off, against the line alone", "the line alone", graded,
+                rest, alone, row -> true));
         SignalBacktest.finish("signals-v2-limits", md);
     }
 
