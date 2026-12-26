@@ -112,6 +112,15 @@ final class RoleLimitBacktest {
             return by[Step.ROLE.ordinal()];
         }
 
+        /** With his role and his EPA off. They are the last two. */
+        double rest() {
+            return SignalV2Backtest.said(c.usual(), by, Step.TEAMMATE);
+        }
+
+        boolean nextMan() {
+            return by[Step.TEAMMATE.ordinal()] > 1;
+        }
+
         double said(Limit limit) {
             double[] limited = by.clone();
             limited[Step.ROLE.ordinal()] = limit.role(role(), c.usual());
@@ -187,6 +196,15 @@ final class RoleLimitBacktest {
 
         double inOrder() {
             return right / pairs;
+        }
+
+        double tooMany() {
+            return over / games;
+        }
+
+        /** The standard error of {@link #tooMany}. */
+        double luck() {
+            return Math.sqrt((square / games - tooMany() * tooMany()) / games);
         }
 
         boolean betterThan(Tally other) {
@@ -299,21 +317,31 @@ final class RoleLimitBacktest {
         md.append(picking(tried, none));
 
         double[] unlimited = graded.said(Limit.NONE);
+        double[] limited = graded.said(picked);
         md.append("\n## The one picked on all eight seasons, against no limit\n\n").append(HEAD.formatted("no limit"));
-        parts().forEach((name, in) ->
-                md.append(against(name, graded.tally(graded.said(picked), in), graded.tally(unlimited, in))));
-        md.append(touched(graded, picked));
-        md.append(typical(games));
+        parts().forEach((name, in) -> md.append(against(name, graded.tally(limited, in), graded.tally(unlimited, in))));
+        md.append(touched(graded, picked)).append(typical(games));
 
-        md.append("\n## The bar for 2027, on the seasons there are\n\n`week-signals-v2` with no limit, against his usual points and"
-                + " the line alone.\n\n").append(HEAD.formatted("the line alone"));
+        md.append("\n## The bar for 2027, on the seasons there are\n\n`week-signals-v2` has no limit here.\n");
         double[] alone = graded.said(Row::alone);
-        parts().forEach((name, in) -> {
-            Tally now = graded.tally(unlimited, in);
-            Tally before = graded.tally(alone, in);
-            md.append(against(name + (now.beats(before) ? "" : " (**misses**)"), now, before));
-        });
+        double[] rest = graded.said(Row::rest);
+        md.append(bar("Against his usual points and the line alone, which is the bar", "the line alone", graded, unlimited, alone,
+                row -> true));
+        md.append(bar("The same without the next men", "the line alone", graded, unlimited, alone, row -> !row.nextMan()));
+        md.append(bar("With his role and his EPA off, against the line alone", "the line alone", graded, rest, alone, row -> true));
+        md.append(bar("Against itself with his role and his EPA off", "without them", graded, unlimited, rest, row -> true));
         SignalBacktest.finish("signals-v2-limits", md);
+    }
+
+    private static String bar(String title, String than, Graded graded, double[] said, double[] before, Predicate<Row> which) {
+        StringBuilder md = new StringBuilder(line("%n%s: %,d players' games.%n", title, graded.tally(said, which).games()))
+                .append(HEAD.formatted(than));
+        parts().forEach((name, in) -> {
+            Tally now = graded.tally(said, in.and(which));
+            Tally then = graded.tally(before, in.and(which));
+            md.append(against(name + (now.beats(then) ? "" : ": **misses**"), now, then));
+        });
+        return md.toString();
     }
 
     /** Step 7: each season with what the ones before it pick. */
@@ -422,24 +450,31 @@ final class RoleLimitBacktest {
         return md.toString();
     }
 
+    /** Said too many, by usual points, for the players whose role goes past the limit. */
     private static String touched(Graded graded, Limit limit) {
-        StringBuilder md = new StringBuilder("\nOnly the players whose role goes past it:\n\n| | Players' games | Said too many, with no"
-                + " role signal | No limit | Now | RMSE, with no role signal | No limit | Now |\n"
-                + "|---|---:|---:|---:|---:|---:|---:|---:|\n");
+        StringBuilder md = new StringBuilder("\nOnly the games where his role alone goes past it. \"Luck\" is how far off the average"
+                + " over that many games is by chance, about two times in three.\n\n| | Usual points | Players' games | Said too many,"
+                + " with no role signal | No limit | Now | Luck | RMSE, with no role signal | No limit | Now |\n"
+                + "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|\n");
         List<double[]> said = List.of(graded.said(Limit.NO_ROLE), graded.said(Limit.NONE), graded.said(limit));
-        for (boolean high : new boolean[] {false, true}) {
-            for (int way : new int[] {-1, 1}) {
-                double most = way < 0 ? limit.down() : limit.up();
-                if (most == NO_LIMIT) {
-                    continue;
-                }
-                List<Tally> of = said.stream().map(points -> graded.tally(points, row -> (row.high() || !high)
+        for (int way : new int[] {-1, 1}) {
+            double most = way < 0 ? limit.down() : limit.up();
+            if (most == NO_LIMIT) {
+                continue;
+            }
+            double[][] groups = {{0, 1000}, {0, HIGH}, {HIGH, 1000}, {HIGH, 20}, {20, 25}, {25, 1000}};
+            for (double[] usual : groups) {
+                List<Tally> of = said.stream().map(points -> graded.tally(points, row -> row.c().usual() >= usual[0]
+                        && row.c().usual() < usual[1]
                         && way * (row.role() - limit.role(row.role(), row.c().usual())) > 1e-9)).toList();
-                md.append(line("| %s more than %s%s | %,d | %s | %s |", way < 0 ? "It takes off" : "It adds", limit.text(most),
-                        high ? ", 15 or more usual points" : "", of.getFirst().games(),
-                        of.stream().map(one -> String.format(Locale.ROOT, "%+.2f", one.over() / one.games()))
-                                .collect(Collectors.joining(" | ")),
-                        of.stream().map(one -> String.format(Locale.ROOT, "%.4f", one.rmse())).collect(Collectors.joining(" | "))));
+                if (of.getFirst().games() > 0) {
+                    md.append(line("| %s more than %s | %s | %,d | %s | ±%.2f | %s |", way < 0 ? "It takes off" : "It adds",
+                            limit.text(most), usual[1] == 1000 ? usual[0] == 0 ? "all" : number(usual[0]) + " or more"
+                                    : usual[0] == 0 ? "under " + number(usual[1]) : number(usual[0]) + " to " + number(usual[1]),
+                            of.getFirst().games(), of.stream().map(one -> String.format(Locale.ROOT, "%+.2f", one.tooMany()))
+                                    .collect(Collectors.joining(" | ")), of.get(1).luck(),
+                            of.stream().map(one -> String.format(Locale.ROOT, "%.4f", one.rmse())).collect(Collectors.joining(" | "))));
+                }
             }
         }
         return md.toString();
