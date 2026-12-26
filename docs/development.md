@@ -81,6 +81,9 @@ tail -f logs/ingest.log
 # Roadmap P7 week signals, the same split and the same .cache/. validate writes
 # resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
 ./scripts/backtest.sh signals-validate | signals-test
+# The second version (docs/perf/week-signals-v2.md): choose writes week-signals-v2.json, and 2026 has been read once.
+# worth and limits only look at 2018 to 2025 again.
+./scripts/backtest.sh signals-v2-choose | signals-v2-test | signals-v2-worth | signals-v2-limits
 
 # Roadmap P9 kickers and defenses. No database. 2026 missed the bar and they are built anyway, on a smaller
 # claim: docs/perf/streamers.md. refit writes streamers-v2.json and grades nothing.
@@ -126,15 +129,18 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 
 | When | Reads |
 |---|---|
-| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. Then the projections |
-| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
+| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. ffopportunity: expected stats. Then the projections |
+| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper, then ffopportunity again |
 | 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
 | 6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday | weather.gov: the coming week's forecasts |
 
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
-The first three pulls then make the week's injury calls (`player_week_call`), and every pull ends by working
+ffopportunity makes its files again after our morning pull (7:38 AM Eastern on 2026-12-25), so that pull has no expected
+stats for last night's game and the evening one does. Until then its players' role is skipped (`GAMES_UNKNOWN`).
+
+The first three pulls then make the week's injury calls (`player_week_call`), and every pull then works
 out the week's signals (`player_week_signal`), whether or not the pull worked. Both run only where the
 projection job does, because both are about a projected player.
 
@@ -242,7 +248,8 @@ and Phase 11 re-captures before it compares anything.
   The fact on `/streamers` leaves out the games that he or the man in his place missed. Leaving out only his own named Drew Lock,
   on injured reserve, as Seattle's regular while Sam Darnold was healthy (2026-12-25).
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
-  from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
+  from a reading on the day of the game; before that, the official report decides. The board does the same for everybody,
+  and only once this week's official report covers his team. `StartingQuarterbacks` lets the man
   Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
   from any day: at worst, a regular quarterback who is healthy again is ranked a few days late.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon

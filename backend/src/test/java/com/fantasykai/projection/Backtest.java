@@ -103,6 +103,22 @@ public final class Backtest {
             SignalBacktest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
             return;
         }
+        if ("signals-v2-choose".equals(stage)) {
+            SignalV2Backtest.choose(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
+        if ("signals-v2-worth".equals(stage)) {
+            SignalV2Backtest.worth(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
+        if ("signals-v2-test".equals(stage)) {
+            SignalV2Backtest.test(Path.of(env("NFLVERSE_CACHE")), frozenCommit);
+            return;
+        }
+        if ("signals-v2-limits".equals(stage)) {
+            RoleLimitBacktest.run(Path.of(env("NFLVERSE_CACHE")));
+            return;
+        }
         try (Connection connection = DriverManager.getConnection(
                 env("DB_URL"), env("DB_USERNAME"), env("DB_PASSWORD"))) {
             if (stage.startsWith("v2-")) {

@@ -121,7 +121,7 @@ final class InjuryData {
     /** By player: Half PPR points in every game he played. */
     final Map<String, NavigableMap<When, Double>> played = new HashMap<>();
     final Map<String, String> positions = new HashMap<>();
-    private final Map<String, String> gsisByPfr = new HashMap<>();
+    final Map<String, String> gsisByPfr = new HashMap<>();
     /** Which team he played each of those games for. */
     final Map<PlayerWeek, String> teams = new HashMap<>();
     /** Who threw for each team, and how many times. */

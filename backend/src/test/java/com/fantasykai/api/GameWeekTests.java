@@ -200,7 +200,7 @@ class GameWeekTests {
     }
 
     private GameController controller(Instant now) {
-        IngestProperties ingest = new IngestProperties(null, null, 2020, null, false, false, false, null);
+        IngestProperties ingest = new IngestProperties(null, null, null, 2020, null, false, false, false, null);
         GameQueryRepository games = new GameQueryRepository(db.jdbc);
         return new GameController(games,
                 new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc), db.regularQuarterbacks()),

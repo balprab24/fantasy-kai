@@ -40,6 +40,8 @@ public class IngestService {
     private final KickingDefenseIngestor kickingDefense;
     private final DefenseFactorIngestor defenseFactors;
     private final SnapCountIngestor snaps;
+    private final PlayerRoleIngestor roles;
+    private final ExpectedStatsIngestor expected;
     private final RosterWeekIngestor rosters;
     private final InjuryReportIngestor injuries;
     private final InjuryDayIngestor injuryDay;
@@ -53,7 +55,8 @@ public class IngestService {
 
     public IngestService(TeamIngestor teams, PlayerIngestor players, GameIngestor games,
             StatIngestor stats, KickingDefenseIngestor kickingDefense, DefenseFactorIngestor defenseFactors,
-            SnapCountIngestor snaps, RosterWeekIngestor rosters,
+            SnapCountIngestor snaps, PlayerRoleIngestor roles, ExpectedStatsIngestor expected,
+            RosterWeekIngestor rosters,
             InjuryReportIngestor injuries, InjuryDayIngestor injuryDay, LineDayIngestor lineDay,
             SleeperIngestor sleeper, ForecastIngestor forecasts, IntegrityChecks integrity,
             IngestRunRecorder recorder, IngestProperties props, Clock clock) {
@@ -64,6 +67,8 @@ public class IngestService {
         this.kickingDefense = kickingDefense;
         this.defenseFactors = defenseFactors;
         this.snaps = snaps;
+        this.roles = roles;
+        this.expected = expected;
         this.rosters = rosters;
         this.injuries = injuries;
         this.injuryDay = injuryDay;
@@ -89,6 +94,8 @@ public class IngestService {
             pull.run(stats, season);
             pull.run(kickingDefense, season);
             pull.run(snaps, season);
+            pull.run(roles, season);
+            pull.run(expected, season);
         }
         pull.run(defenseFactors, current); // and the two seasons before it
         // Availability is current information: who is on which roster, and this week's injury
@@ -104,15 +111,15 @@ public class IngestService {
 
     /** 6:00 AM: everything nflverse has for the current season. Not Sleeper, whose one call is later. */
     public List<IngestResult> ingestCurrentSeason() {
-        Pull pull = pull(teams, players, games, stats, kickingDefense, defenseFactors, snaps, rosters, injuries,
-                injuryDay, lineDay);
+        Pull pull = pull(teams, players, games, stats, kickingDefense, defenseFactors, snaps, roles, expected, rosters,
+                injuries, injuryDay, lineDay);
         integrity.verifyAfterIngest();
         return pull.finish();
     }
 
-    /** 8:00 PM Monday to Saturday: the day's practice reports, the lines, and Sleeper. */
+    /** 8:00 PM Monday to Saturday: the day's practice reports, the lines, Sleeper and that morning's expected stats. */
     public List<IngestResult> ingestEvening() {
-        return pull(games, injuries, injuryDay, lineDay, sleeper).finish();
+        return pull(games, injuries, injuryDay, lineDay, sleeper, expected).finish();
     }
 
     /** 11:45 AM Sunday, once the 1:00 games' inactives are in, and part of a one-shot pull. */

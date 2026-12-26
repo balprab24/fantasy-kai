@@ -90,8 +90,8 @@ class IngestionTests {
     static class Fixtures {
 
         /**
-         * Serves release assets from src/test/resources/nflverse instead of
-         * GitHub -- and runs the same header check the real client does, so the
+         * Serves release assets from src/test/resources/nflverse, and
+         * ffopportunity's from the folder beside it, instead of GitHub -- and runs the same header check the real client does, so the
          * required-column contract is exercised here rather than only in
          * production.
          *
@@ -103,9 +103,10 @@ class IngestionTests {
         NflverseClient fixtureClient(IngestProperties props) {
             return new NflverseClient(props) {
                 @Override
-                public <T> List<T> read(String release, String asset, Set<String> required,
+                public <T> List<T> read(String baseUrl, String release, String asset, Set<String> required,
                         Function<CSVRecord, T> mapper) {
-                    try (var reader = new StringReader(fixtureText(asset));
+                    String folder = baseUrl.equals(props.ffopportunityBaseUrl()) ? "ffopportunity/" : "nflverse/";
+                    try (var reader = new StringReader(fixtureText(folder + asset));
                             CSVParser parser = CSVFormat.DEFAULT.builder()
                                     .setHeader().setSkipHeaderRecord(true).get().parse(reader)) {
                         NflverseClient.verifyHeader(
@@ -129,7 +130,7 @@ class IngestionTests {
 
         /** The fixture CSV, with {@link #renameInHeader} applied to the header row. */
         private static String fixtureText(String asset) throws java.io.IOException {
-            String text = new String(new ClassPathResource("nflverse/" + asset.replace(".csv.gz", ".csv"))
+            String text = new String(new ClassPathResource(asset.replace(".csv.gz", ".csv"))
                     .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             Map.Entry<String, String> rename = renameInHeader;
             if (rename == null) {
@@ -257,6 +258,32 @@ class IngestionTests {
         assertThatThrownBy(() -> ingestService.backfill())
                 .isInstanceOf(IngestException.class)
                 .hasMessageContaining("offense_snaps");
+    }
+
+    /**
+     * V19, from the same real rows. Chase was thrown at 17 times. Sample blocked: a share of the snaps and no plays.
+     * Walker played on special teams only, which is a share of 0 and not an unknown one. Karras is a center.
+     */
+    @Test
+    void storesTheSnapsPlaysAndEpaOfEveryPlayerInEitherFile() {
+        assertThat(jdbc.queryForList("""
+                SELECT p.full_name || ' ' || r.snap_pct || ' ' || r.plays || ' ' || r.epa
+                  FROM player_game_role r JOIN players p ON p.id = r.player_id ORDER BY p.full_name
+                """, String.class))
+                .containsExactly("Aidan Hutchinson 0.00 0 0", "Austin Seibert 0.00 0 0", "Devontez Walker 0.00 0 0",
+                        "Drew Sample 56.00 0 0", "Ja'Marr Chase 94.00 17 20.3861960099894", "Ted Karras 100.00 0 0");
+    }
+
+    /** An average receiver makes 10.26 catches, 171.2 yards and 1.37 touchdowns of what Chase had that night. */
+    @Test
+    void storesWhatAnAveragePlayerMakesOfHisChances() {
+        Map<String, Object> chase = jdbc.queryForMap("SELECT * FROM player_game_expected_stats");
+
+        assertThat(chase).containsEntry("rec", 10.26).containsEntry("rec_yd", 171.2).containsEntry("rec_td", 1.37)
+                .containsEntry("rec_2pt", 0.0).containsEntry("pass_yd", 0.0).containsEntry("rush_yd", 0.0);
+        assertThat(jdbc.queryForMap("SELECT rows_read, rows_upserted FROM ingest_runs WHERE source = ?",
+                ExpectedStatsIngestor.SOURCE)).as("Burrow is not in this players file, and the third row is nobody's")
+                .containsEntry("rows_read", 2).containsEntry("rows_upserted", 1);
     }
 
     private Map<String, Object> appearance(String gsisId) {
@@ -452,6 +479,7 @@ class IngestionTests {
                 .extracting(run -> run.get("source"))
                 .contains("nflverse.teams", "nflverse.players", "nflverse.schedules",
                         "nflverse.stats_player_week", "nflverse.snap_counts",
+                        "nflverse.player_role", "ffopportunity.ep_weekly",
                         "nflverse.weekly_rosters", "nflverse.injuries", "nflverse.kicking_defense",
                         "nflverse.play_by_play");
         assertThat(jdbc.queryForObject("SELECT snap_pct FROM defense_game_snaps", java.math.BigDecimal.class))

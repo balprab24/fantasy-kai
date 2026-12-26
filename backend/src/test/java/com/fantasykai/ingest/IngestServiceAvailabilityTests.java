@@ -35,6 +35,8 @@ class IngestServiceAvailabilityTests {
     private final KickingDefenseIngestor kickingDefense = mock(KickingDefenseIngestor.class);
     private final DefenseFactorIngestor defenseFactors = mock(DefenseFactorIngestor.class);
     private final SnapCountIngestor snaps = mock(SnapCountIngestor.class);
+    private final PlayerRoleIngestor roles = mock(PlayerRoleIngestor.class);
+    private final ExpectedStatsIngestor expected = mock(ExpectedStatsIngestor.class);
     private final RosterWeekIngestor rosters = mock(RosterWeekIngestor.class);
     private final InjuryReportIngestor injuries = mock(InjuryReportIngestor.class);
     private final InjuryDayIngestor injuryDay = mock(InjuryDayIngestor.class);
@@ -47,17 +49,17 @@ class IngestServiceAvailabilityTests {
     @BeforeEach
     void wire() {
         IngestResult nothing = new IngestResult("test", 0, 0, 0);
-        for (Ingestor source : List.of(teams, players, games, stats, kickingDefense, defenseFactors, snaps, rosters, injuries, injuryDay,
-                lineDay, sleeper, forecasts)) {
+        for (Ingestor source : List.of(teams, players, games, stats, kickingDefense, defenseFactors, snaps, roles, expected,
+                rosters, injuries, injuryDay, lineDay, sleeper, forecasts)) {
             when(source.source()).thenReturn("test");
             when(source.copiesFrom()).thenReturn(Optional.empty());
             when(source.ingest(anyInt())).thenReturn(nothing);
         }
         when(games.ingest(anyList())).thenReturn(nothing);
-        service = new IngestService(teams, players, games, stats, kickingDefense, defenseFactors, snaps, rosters, injuries, injuryDay,
-                lineDay, sleeper, forecasts,
+        service = new IngestService(teams, players, games, stats, kickingDefense, defenseFactors, snaps, roles, expected,
+                rosters, injuries, injuryDay, lineDay, sleeper, forecasts,
                 mock(IntegrityChecks.class), mock(IngestRunRecorder.class),
-                new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
+                new IngestProperties("https://example.invalid", "https://example.invalid", null, 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
                 OCTOBER);
     }
@@ -66,7 +68,9 @@ class IngestServiceAvailabilityTests {
     void aBackfillOfEverySeasonReadsAvailabilityForTheCurrentOneOnly() {
         service.backfill();
 
-        verify(stats, times(7)).ingest(anyInt());
+        for (Ingestor everySeason : List.of(stats, snaps, roles, expected)) {
+            verify(everySeason, times(7)).ingest(anyInt());
+        }
         verify(rosters, times(1)).ingest(2026);
         verify(injuries, times(1)).ingest(2026);
         verify(rosters, never()).ingest(2025);
@@ -78,6 +82,18 @@ class IngestServiceAvailabilityTests {
 
         verify(rosters).ingest(2026);
         verify(injuries).ingest(2026);
+    }
+
+    /** ffopportunity makes its file again after the morning pull has read it. nflverse's snaps and plays are in by then. */
+    @Test
+    void expectedStatsAreReadInTheEveningToo() {
+        service.ingestCurrentSeason();
+        verify(roles).ingest(2026);
+        verify(expected).ingest(2026);
+
+        service.ingestEvening();
+        verify(roles, times(1)).ingest(anyInt());
+        verify(expected, times(2)).ingest(2026);
     }
 
     /** weather.gov is read by its own pull, so no other pull can wait for it or fail with it. */

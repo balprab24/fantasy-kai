@@ -31,7 +31,8 @@ import org.springframework.stereotype.Component;
 /**
  * Fetches CSV assets from nflverse GitHub releases. No auth, no rate limit --
  * the data is CC BY 4.0 and published as plain files, which is the whole reason
- * it is the backbone rather than a scraper.
+ * it is the backbone rather than a scraper. ffverse publishes ffopportunity the
+ * same way, under CC BY-SA 4.0.
  */
 @Component
 public class NflverseClient {
@@ -76,14 +77,15 @@ public class NflverseClient {
      * is what tells "the Mac slept" apart from "the server failed". {@code last_modified} is the
      * asset's own header: when nflverse last replaced the file, which its schedule does not say.
      *
+     * @param baseUrl  whose releases
      * @param required source columns that must be present in the header. A
      *                 caller passes the columns it reads; see the class note on
      *                 why an absent one has to fail rather than default
      * @return the mapped rows, in file order
      */
-    public <T> List<T> read(String release, String asset, Set<String> required,
+    public <T> List<T> read(String baseUrl, String release, String asset, Set<String> required,
             Function<CSVRecord, T> mapper) {
-        URI uri = URI.create("%s/%s/%s".formatted(props.baseUrl(), release, asset));
+        URI uri = URI.create("%s/%s/%s".formatted(baseUrl, release, asset));
         log.info("nflverse fetch {}", uri);
 
         HttpRequest request = HttpRequest.newBuilder(uri)
@@ -133,6 +135,11 @@ public class NflverseClient {
             Thread.currentThread().interrupt();
             throw new IngestException("interrupted reading " + uri, e);
         }
+    }
+
+    /** One of nflverse's own. */
+    public <T> List<T> read(String release, String asset, Set<String> required, Function<CSVRecord, T> mapper) {
+        return read(props.baseUrl(), release, asset, required, mapper);
     }
 
     private static <T> List<T> parse(URI uri, byte[] body, Set<String> required,

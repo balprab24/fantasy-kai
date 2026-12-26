@@ -84,6 +84,7 @@ class DailyHistoryTests {
     private final KickingDefenseIngestor kickingDefense = mock(KickingDefenseIngestor.class);
     private final DefenseFactorIngestor defenseFactors = mock(DefenseFactorIngestor.class);
     private final SnapCountIngestor snaps = mock(SnapCountIngestor.class);
+    private final PlayerRoleIngestor roles = mock(PlayerRoleIngestor.class);
     private final RosterWeekIngestor rosters = mock(RosterWeekIngestor.class);
 
     @BeforeEach
@@ -131,8 +132,8 @@ class DailyHistoryTests {
         });
         server.start();
 
-        Map.of(teams, "teams", players, "players", stats, "stats", snaps, "snaps", rosters, "rosters", kickingDefense, "kickingDefense",
-                        defenseFactors, "defenseFactors")
+        Map.of(teams, "teams", players, "players", stats, "stats", snaps, "snaps", roles, "roles", rosters, "rosters",
+                        kickingDefense, "kickingDefense", defenseFactors, "defenseFactors")
                 .forEach((ingestor, source) -> {
                     when(ingestor.source()).thenReturn(source);
                     when(ingestor.copiesFrom()).thenReturn(Optional.empty());
@@ -304,6 +305,7 @@ class DailyHistoryTests {
                 .isInstanceOf(IngestException.class).hasMessageContaining("returned 500");
 
         assertThat(runs()).isEqualTo(Map.of(GameIngestor.SOURCE, "SUCCESS", InjuryReportIngestor.SOURCE, "SUCCESS",
+                ExpectedStatsIngestor.SOURCE, "SKIPPED",
                 InjuryDayIngestor.SOURCE, "SUCCESS", LineDayIngestor.SOURCE, "SUCCESS",
                 SleeperIngestor.SOURCE, "FAILED"));
         assertThat(days("injury_day", barkley)).containsExactly(WEDNESDAY);
@@ -467,7 +469,7 @@ class DailyHistoryTests {
     private IngestService at(Instant now) {
         NflverseClient nflverse = new NflverseClient(props());
         return new IngestService(teams, players, new GameIngestor(nflverse, db.jdbc), stats, kickingDefense, defenseFactors,
-                snaps, rosters,
+                snaps, roles, new ExpectedStatsIngestor(nflverse, db.jdbc, db.transaction, props()), rosters,
                 new InjuryReportIngestor(nflverse, db.jdbc, db.transaction, clock(now)),
                 new InjuryDayIngestor(db.jdbc, clock(now)), lineDay(now), sleeper(now),
                 mock(ForecastIngestor.class),
@@ -485,7 +487,7 @@ class DailyHistoryTests {
 
     private IngestProperties props() {
         String root = "http://127.0.0.1:" + server.getAddress().getPort();
-        return new IngestProperties(root, root, 2026, "-", false, false, false, timeout);
+        return new IngestProperties(root, root, root, 2026, "-", false, false, false, timeout);
     }
 
     private static Clock clock(Instant now) {

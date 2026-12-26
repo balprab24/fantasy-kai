@@ -197,7 +197,7 @@ Read docs/kai/findings.md: "Rookies".
 Two PRs.
 
 Backend:
-1. Migration V19: player_draft from nflverse's draft picks, and report_link.
+1. Migration V20: player_draft from nflverse's draft picks, and report_link.
 2. Compute open work on read: the share of last season's carries and targets that belonged to players no longer on the team.
 3. Recompute the starter odds by draft slot and the week-by-week curve. Freeze them as versioned JSON.
 4. GET /api/v1/rookies?season= returns this year's class week by week, the odds table, open work by team, and next year's class.

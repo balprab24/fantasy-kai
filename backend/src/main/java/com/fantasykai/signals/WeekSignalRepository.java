@@ -3,7 +3,9 @@ package com.fantasykai.signals;
 import com.fantasykai.projections.AvailabilityStatus;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.signals.SignalInputs.Back;
+import com.fantasykai.signals.SignalInputs.Epa;
 import com.fantasykai.signals.SignalInputs.Line;
+import com.fantasykai.signals.SignalInputs.Role;
 import com.fantasykai.signals.SignalInputs.Teammate;
 import com.fantasykai.signals.SignalInputs.Weather;
 import com.fantasykai.signals.WeekSignal.Skipped;
@@ -21,7 +23,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** {@code player_week_signal} (V16). Only ever writes an open row; the table's trigger holds that too. */
+/** {@code player_week_signal} (V16, V19). Only ever writes an open row; the table's trigger holds that too. */
 @Repository
 public class WeekSignalRepository {
 
@@ -48,8 +50,10 @@ public class WeekSignalRepository {
     private static final String INSERT = """
             INSERT INTO player_week_signal (season, week, provider, player_id, signal, game_id, rates, multiplier,
                                             skipped, team_points, recent_team_points, issued_at, temp, wind,
-                                            rain_chance, missed_week, teammate_id, listed, generated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            rain_chance, missed_week, teammate_id, listed, snap_share,
+                                            typical_snap_share, snap_change, chances_ratio, epa_per_play,
+                                            typical_epa, generated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String WEEK = """
@@ -91,6 +95,10 @@ public class WeekSignalRepository {
                     case BACK -> new Back(rs.getInt("missed_week"), listed(rs));
                     case TEAMMATE -> new Teammate(rs.getLong("teammate_id"), rs.getString("teammate"),
                             rs.getString("teammate_position"), listed(rs));
+                    case ROLE -> new Role(rs.getObject("snap_share", Double.class),
+                            rs.getObject("typical_snap_share", Double.class),
+                            rs.getObject("snap_change", Double.class), rs.getObject("chances_ratio", Double.class));
+                    case EPA -> new Epa(rs.getDouble("epa_per_play"), rs.getDouble("typical_epa"));
                 });
     }
 
@@ -123,6 +131,8 @@ public class WeekSignalRepository {
             Weather weather = s.inputs() instanceof Weather w ? w : null;
             Back back = s.inputs() instanceof Back b ? b : null;
             Teammate teammate = s.inputs() instanceof Teammate t ? t : null;
+            Role role = s.inputs() instanceof Role r ? r : null;
+            Epa epa = s.inputs() instanceof Epa e ? e : null;
             AvailabilityStatus listed = back != null ? back.status() : teammate != null ? teammate.status() : null;
             return new Object[] {week.season(), week.week(), provider, s.playerId(), s.signal().name(), s.gameId(),
                     rates, s.multiplier(), s.skipped() == null ? null : s.skipped().name(),
@@ -130,7 +140,10 @@ public class WeekSignalRepository {
                     weather == null ? null : utc(weather.issuedAt()), weather == null ? null : weather.temp(),
                     weather == null ? null : weather.wind(), weather == null ? null : weather.rainChance(),
                     back == null ? null : back.missedWeek(), teammate == null ? null : teammate.playerId(),
-                    listed == null ? null : listed.name(), utc(now)};
+                    listed == null ? null : listed.name(), role == null ? null : role.snapShare(),
+                    role == null ? null : role.typicalSnapShare(), role == null ? null : role.snapChange(),
+                    role == null ? null : role.chancesRatio(), epa == null ? null : epa.perPlay(),
+                    epa == null ? null : epa.typical(), utc(now)};
         }).toList());
     }
 

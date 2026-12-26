@@ -25,7 +25,8 @@ import java.util.List;
  * @param rank        1-based place in the week's whole ranked set under the member's ruleset, in
  *                    the board's order: before the position filter and the name search, so it does
  *                    not restart under either. Null for a line the board does not rank (Out, on a
- *                    reserve list, off the roster, a Doubtful quarterback, or see {@code starter}),
+ *                    reserve list, off the roster, a Doubtful quarterback, or see {@code starter} and
+ *                    {@code outOnSleeper}),
  *                    on the player's own page too: his line is shown and he has no place. The
  *                    unrounded total decides, so two lines whose displayed points are equal can differ
  *                    by a place (10.004 and 10.000 both read 10.0): a screen must not infer a tie from
@@ -47,10 +48,11 @@ import java.util.List;
  *                    is why he is not ranked, for a team's regular quarterback who is healthy again with no
  *                    game status, who is ranked beside the one the chart has first, and for one who keeps his
  *                    place with {@code outOnSleeper}
- * @param outOnSleeper Sleeper lists him first and has him Out, and the official report and the roster do not rule
- *                    him out. That Out can be left over from last week, so he keeps his place until this week's
- *                    report covers his team, and loses it then. A screen that ranks him says it beside his name
- * @param benched     whether the depth chart keeps him off the board; never serialized
+ * @param outOnSleeper Sleeper has him out, and the official report and the roster do not. Its Out can be left over
+ *                    from last week, so it counts from the day of his game, or from any day for a quarterback it
+ *                    lists first. It costs him his place once this week's report covers his team. Until then a
+ *                    screen that ranks him says it beside his name. A backup quarterback had no place anyway
+ * @param benched     whether the depth chart, or Sleeper alone, keeps him off the board; never serialized
  * @param rawPoints   the unrounded total the board sorts on; never serialized
  * @param dataThrough the newest game this line was built from; never serialized on a row, only
  *                    summarised on the board's envelope
@@ -76,7 +78,7 @@ public record ProjectionRow(long playerId, String name, String position, String 
      */
     public record Usage(double passAtt, double rushAtt, double targets) {}
 
-    /** Whether the board ranks him: his status and the depth chart both allow it. */
+    /** Whether the board ranks him: his status, the depth chart and Sleeper all allow it. */
     boolean ranked() {
         return AvailabilityRules.ranked(position, availability.status()) && !benched;
     }
