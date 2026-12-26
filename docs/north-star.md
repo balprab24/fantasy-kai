@@ -434,8 +434,8 @@ by number still point at something written down:
   put it here on 2026-12-25, and it isn't to be started before then. On 2018 to 2025, in the 192 games where his role adds
   more than 1.5 points to one of them, the numbers came out 2.27 too high, against 0.24 without it, and a limit didn't cure
   that ([`perf/week-signals-limits.md`](perf/week-signals-limits.md#what-happened)). Commit the rule before measuring
-  anything. Those seasons are where it was seen, so they can't prove it. To be graded on 2027, the new file has to be frozen
-  before that season's first kickoff.
+  anything. Those seasons are where it was seen, so they can't prove it, and 2026 has been read once already, so it isn't
+  unseen either. To be graded on 2027, the new file has to be frozen before that season's first kickoff.
 
 ### What Phase 3.5 found — and why it was worth doing first
 

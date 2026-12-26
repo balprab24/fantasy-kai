@@ -88,8 +88,8 @@ What his role gets wrong, from the games where it alone goes past that best limi
 ## The bar for 2027, written December 25, 2026
 
 **It has two parts, and both have to pass.** The numbers have to beat his usual points and the line alone, and they have to
-beat themselves with his role and EPA off. The first was committed before any limit was measured, and is word for word what
-it was. The owner added the second later that day.
+beat themselves with his role and EPA off. The first was committed before any limit was measured, and its rule is word for
+word what it was. The owner added the second later that day.
 
 ### The first part: against his usual points and the line alone
 
