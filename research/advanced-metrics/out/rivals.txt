@@ -1,0 +1,37 @@
+1. REAL AVAILABILITY, 2020-2025, weeks 2-13. 16758 free player weeks. points a week over his team's next three games, a missed one is 0
+  top 3 a week                         list 7.21 usual 6.41, list by +0.80 (+0.08 to +1.51) | most rostered 6.32, list by +0.89 (-0.07 to +1.80)
+  top 5 a week                         list 6.82 usual 6.32, list by +0.50 (+0.02 to +0.98) | most rostered 6.35, list by +0.47 (-0.22 to +1.14)
+  top 10 a week                        list 6.57 usual 6.06, list by +0.51 (+0.18 to +0.83) | most rostered 6.20, list by +0.37 (-0.06 to +0.81)
+  of the list's five, also in the rival's five: {'usual': '51%', 'most rostered': '21%'}
+  average 10 or more over the three weeks, top 5: {'list': '20%', 'usual': '18%', 'most rostered': '17%'}
+  against role alone, top 5: +0.11 (-0.12 to +0.35)
+  seasons:
+  2020                                 list 6.80 usual 7.48, list by -0.68 (-1.76 to +0.47) | most rostered 7.60, list by -0.80 (-2.43 to +0.94)
+  2021                                 list 6.33 usual 6.25, list by +0.08 (-1.14 to +1.16) | most rostered 5.98, list by +0.35 (-0.94 to +1.90)
+  2022                                 list 7.22 usual 5.89, list by +1.33 (+0.04 to +2.61) | most rostered 5.94, list by +1.28 (-0.47 to +2.83)
+  2023                                 list 7.55 usual 6.53, list by +1.03 (-0.22 to +2.38) | most rostered 5.96, list by +1.59 (+0.09 to +2.95)
+  2024                                 list 6.43 usual 5.60, list by +0.84 (-0.17 to +1.95) | most rostered 6.49, list by -0.06 (-2.04 to +1.75)
+  2025                                 list 6.57 usual 6.17, list by +0.41 (-0.67 to +1.53) | most rostered 6.12, list by +0.46 (-1.26 to +2.27)
+  list ahead in {'usual': np.int64(5), 'most rostered': np.int64(4)} of 6
+  weeks: list ahead 61%, level 0%, usual ahead 39% of 72
+  weeks: list ahead 58%, level 0%, most rostered ahead 42% of 72
+  RB, top 3                            list 6.76 usual 5.69, list by +1.07 (+0.43 to +1.70) | most rostered 6.26, list by +0.51 (-0.24 to +1.24)
+  WR, top 3                            list 6.71 usual 6.44, list by +0.26 (-0.31 to +0.85) | most rostered 6.03, list by +0.68 (-0.03 to +1.46)
+  TE, top 3                            list 6.50 usual 5.91, list by +0.58 (+0.07 to +1.16) | most rostered 5.99, list by +0.50 (-0.16 to +1.18)
+  under 60% of teams                   list 7.49 usual 6.54, list by +0.96 (+0.41 to +1.50) | most rostered 6.69, list by +0.80 (+0.17 to +1.44)
+  under 30%                            list 5.91 usual 5.52, list by +0.39 (-0.10 to +0.86) | most rostered 5.01, list by +0.90 (+0.31 to +1.51)
+  under 10%                            list 5.03 usual 4.22, list by +0.81 (+0.39 to +1.27) | most rostered 3.64, list by +1.39 (+0.81 to +1.95)
+  weeks 2-5                            list 6.82 usual 6.23, list by +0.58 (-0.27 to +1.43) | most rostered 6.75, list by +0.07 (-0.93 to +1.05)
+  weeks 6-9                            list 6.82 usual 6.28, list by +0.54 (-0.20 to +1.28) | most rostered 5.85, list by +0.98 (-0.13 to +2.06)
+  weeks 10-13                          list 6.81 usual 6.44, list by +0.37 (-0.39 to +1.13) | most rostered 6.45, list by +0.37 (-0.93 to +1.66)
+
+2. IF SLEEPER'S NUMBER CAME LATE: the same with the number from a week earlier, which nobody could have changed after the game
+  free, and rostered, a week earlier   list 7.71 usual 7.03, list by +0.68 (+0.14 to +1.24) | most rostered 6.19, list by +1.52 (+0.76 to +2.27)
+  free by both numbers                 list 6.76 usual 6.17, list by +0.59 (+0.09 to +1.11) | most rostered 5.99, list by +0.77 (+0.01 to +1.51)
+
+3. 2018 AND 2019: Sleeper has no numbers. Free is a guess, learned from 2020-2025
+  how good the guess is, on seasons it did not learn from: right 95% of the time; of the list's five by the guess, really free 71%
+  2020-2025 by the guess, to compare   list 7.08 usual 5.91, list by +1.18 (+0.65 to +1.75)
+  2018-2019 by the guess               list 6.76 usual 6.34, list by +0.42 (-0.41 to +1.28)
+  2018                                 list 7.89 usual 6.74, list by +1.16 (-0.16 to +2.59)
+  2019                                 list 5.62 usual 5.94, list by -0.32 (-1.39 to +0.67)

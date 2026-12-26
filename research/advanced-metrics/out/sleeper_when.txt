@@ -1,0 +1,34 @@
+Breakouts: under 30% of teams the week before, then 18+ points and 10+ over his usual. Average % of teams, week before / his week's number / the week after
+  all       n= 203    9.5 ->  18.3 ->  38.1
+  Thursday  n=  15    7.5 ->  14.5 ->  26.0
+  Saturday  n=   7   11.2 ->  16.0 ->  25.6
+  Sunday    n= 170    9.5 ->  18.7 ->  39.7
+  Monday    n=  10   10.8 ->  19.7 ->  40.0
+  same kind of player, under 5 points: n=16230  2.8 -> 3.2 -> 2.9
+correlation of points over usual in a week with the change INTO that week's number 0.057, and with the change after it 0.335 (n=19367)
+  Thursday: +0.073 into, +0.351 after
+  Sunday: +0.063 into, +0.345 after
+  Monday: +0.004 into, +0.324 after
+by season, breakouts: {2020: (np.float64(8.7), np.float64(16.8), np.float64(34.0), 47), 2021: (np.float64(10.2), np.float64(19.9), np.float64(35.7), 39), 2022: (np.float64(9.6), np.float64(15.2), np.float64(33.5), 31), 2023: (np.float64(9.0), np.float64(25.2), np.float64(48.2), 21), 2024: (np.float64(9.8), np.float64(16.6), np.float64(37.6), 34), 2025: (np.float64(10.0), np.float64(19.0), np.float64(45.6), 31)}
+breakouts whose own week's number had already jumped 25+: 32 of 203
+            name  season  week  weekday  prev  own  next  pts
+ Giovani Bernard    2020     7   Sunday  12.3 72.8  80.1 18.1
+     Trey Burton    2020     6   Sunday   1.3 34.5  30.5 19.9
+      Mike Davis    2020     3   Sunday   1.7 81.5  88.9 19.1
+   Curtis Samuel    2022     2   Sunday  11.5 72.2  81.4 19.4
+     Taysom Hill    2020    11   Sunday   2.6 45.2  59.7 24.2
+     Taysom Hill    2021    13 Thursday  10.9 41.1  57.1 20.7
+     Taysom Hill    2023     8   Sunday  12.1 42.5  58.8 22.0
+      Noah Brown    2023    10   Sunday   3.6 36.1  58.3 20.7
+   Robert Tonyan    2020     4   Monday   1.4 37.6  70.8 30.8
+     Jeff Wilson    2020     3   Sunday   0.0 28.2  58.1 20.4
+ Darrel Williams    2021     6   Sunday  19.0 80.9  85.2 22.4
+     Keke Coutee    2020    13   Sunday   0.0 41.2  25.9 18.1
+        DJ Chark    2022    14   Sunday  25.6 54.5  44.2 18.4
+D'Ernest Johnson    2021     7 Thursday  15.2 69.3  61.7 23.8
+
+No news beforehand. change into his own week's number / change after it, in points of a percent
+  breakout, 18+  n=   28   +0.6 (median -0.2)   +16.1 (median +6.9)
+  12 to 18       n=  105   +0.9 (median -0.4)    +8.7 (median +2.3)
+  under 5        n= 2225   -0.5 (median -0.3)    -0.1 (median -0.2)
+  12+ less under 5, change into his own week: +1.3 (+0.2 to +2.7)

@@ -9,6 +9,7 @@ catches, blocking and the playoff schedule added nothing we could see.
 
 - **Half PPR, 2015 to 2026.** Fitted through 2024, chosen on 2025. The pass mark was
   [committed](../../research/advanced-metrics/PASS-MARK.md) before 2026 was downloaded, and 2026 was read once.
+- **2026 is used up. The next clean test is the 2027 season.** Anything changed from here on can't be proven on 2026.
 - **Numbers in brackets are the 95% range.** If it includes zero, the gain could be luck.
 
 ## The first tests could not be run
@@ -48,7 +49,8 @@ the model is fitted: 30 ways gave 24.9% to 29.5%.
 
 ## 2. Who to pick up
 
-**Use: points and role together, then age, draft pick and who is out. The clearest win here.**
+**Use: points and role together, then age, draft pick and who is out.** It clearly beats chasing last week's points. It only just beats
+usual points, and it isn't proven to beat taking the most rostered player who is still free.
 
 **What broke in the first test:** most of those pickups weren't available. Of the full model's ten a week, 67% were already on at least half of
 Sleeper teams. Everything below counts only players on under half of teams before that week's games. Sleeper has that from 2020.
@@ -67,6 +69,61 @@ Sleeper teams. Everything below counts only players on under half of teams befor
 - **Role held at every cutoff** (under 60%, 30% and 10% of teams), for backs, receivers and tight ends, and in 5 of 6 seasons against last
   week's points. 2020 was even. Only 2022 is clear on its own: one season is few games.
 - **Who is out is worth three times as much on Friday as on Tuesday** (0.81% against 0.26%), because Tuesday doesn't have the injury report.
+
+### Against two harder rivals
+
+Added later on December 26, 2026, on seasons through 2025 only. "The list" is points, role, age, draft pick and teammates. Points a week
+over the next three games, free players only, 2020 to 2025, weeks 2 to 13:
+
+| Picks a week | The list | Usual points | The list by | Most rostered still free | The list by |
+|---|---:|---:|---:|---:|---:|
+| Top 3 | 7.21 | 6.41 | +0.80 (0.08 to 1.51) | 6.32 | +0.89 (-0.07 to +1.80) |
+| **Top 5** | **6.82** | 6.32 | **+0.50 (0.02 to 0.98)** | 6.35 | **+0.47 (-0.22 to +1.14)** |
+| Top 10 | 6.57 | 6.06 | +0.51 (0.18 to 0.83) | 6.20 | +0.37 (-0.06 to +0.81) |
+
+- **About half a point a week, not over a point.** That is against either rival. Last week's points was the easy one to beat.
+- **Usual points: ahead, only just.** The list won 5 of 6 seasons and 61% of weeks. Half of its five picks are the same players.
+- **Most rostered: ahead, not proven.** It won 4 of 6 seasons and 58% of weeks. Only a fifth of the picks are the same.
+- **2020 went the other way**, by 0.68 and 0.80.
+- **It leads most among players hardly anybody has.** On under 10% of teams it is ahead by 0.81 (0.39 to 1.27) and 1.39 (0.81 to 1.95).
+- **By position, top 3 a week:** backs +1.07 on usual points (0.43 to 1.70), tight ends +0.58 (0.07 to 1.16), receivers +0.26 (-0.31 to
+  +0.85). On the most rostered, no position is proven.
+- **These leads may be a little flattering.** The list's pieces were chosen on some of the same seasons.
+- **2018 and 2019 can't be tested properly.** Sleeper has no numbers for them, so there is no most rostered player to compare with, and who was
+  free has to be guessed. By that guess the list beat usual points by 0.42 (-0.41 to +1.28): ahead in 2018, behind in 2019. Only 71%
+  of the list's picks were really free when the same guess was tried on 2020 to 2025, so don't lean on it.
+
+Each range redraws the players, then the weeks, and shows the wider one.
+[Every number](../../research/advanced-metrics/out/rivals.txt).
+
+### Where the roster numbers come from
+
+- **They are Sleeper's own.** `api.sleeper.app/players/nfl/research/regular/{season}/{week}` gives the percent of Sleeper teams that have each player,
+  one number a player a week. It is free and needs no account. All of ours were downloaded on December 26, 2026.
+- **Past seasons go back to 2020.** Every week of 2018 and 2019 comes back empty.
+- **Sleeper doesn't document it.** Its [public API page](https://docs.sleeper.com/) doesn't mention it. So nothing says which leagues are
+  counted, what time of the week the number is from, or whether old weeks are ever changed.
+
+**Were they known before each week's games? Almost entirely, by our own check. Sleeper doesn't say so.** If a week's number were taken after its
+games, it would already show that week's surprises:
+
+| Players on under 30% of teams | Players' games | Change into that week's number | Change into the next week's |
+|---|---:|---:|---:|
+| Scored 18 or more, with nothing beforehand to add him for | 28 | +0.6 | +16.1 |
+| Scored 12 to 18, the same | 105 | +0.9 | +8.7 |
+| Scored under 5, the same | 2,225 | -0.5 | -0.1 |
+
+- **The surprise shows up a week later,** so the number is from before the games. Puka Nacua was at 9.9% for week 1 of 2023 and 80.6% for week 2.
+- **A small part could still be late.** Good games rose 1.3 points more than bad ones in their own week (0.2 to 2.7). That can be news we didn't
+  see, or a few teams adding him after the game.
+- **It wouldn't change the answer.** With the number from a week earlier, which no later game could have touched, the list is ahead of usual
+  points by 0.68 (0.14 to 1.24) and of the most rostered by 1.52 (0.76 to 2.27). The second is too kind, because that rival is a week out of
+  date.
+- **What we can't check is whether Sleeper changed old weeks afterwards.** The site has saved its own copy every day since December 2026
+  (`player_day`), so the 2027 test won't depend on this.
+
+"Nothing beforehand" means under 5 points the week before, no teammate newly out and no more snaps than usual.
+[Every number](../../research/advanced-metrics/out/sleeper_when.txt).
 
 ## 3. Who to trade for or away
 
@@ -179,7 +236,7 @@ Skip them.
 | Teammates out and coming back | nflverse injuries, rosters, snaps and targets | Yes | CC BY 4.0 | Yes. The final report is Friday for Sunday games |
 | Playoff schedule, opponent, pace, pass rate, end zone and goal line work | nflverse schedules and play by play | Yes | CC BY 4.0 | Yes |
 | Expected points | [ffopportunity](https://github.com/ffverse/ffopportunity) | Yes | CC BY-SA 4.0 | Yes |
-| Rostered by how many teams | Sleeper | Yes | Free, not for commercial use | Yes |
+| Rostered by how many teams | Sleeper, since 2020 | Yes | Free, not for commercial use | [Yes, by our own check](#where-the-roster-numbers-come-from) |
 
 **Not tested, because no free source with a history was found:**
 
@@ -212,6 +269,7 @@ Skip them.
   fit.
 - **Luck passes the rule 2 to 6% of the time.** Every metric was also dealt to the wrong players 25 times. So one to three of the 50 pass by
   luck on each question, and a bare pass with a range near zero means little.
+- **The two harder rivals came after that:** 44 comparisons, on seasons through 2025. Nothing was changed because of them.
 - **2026: 8 marks, read once.** With that many, one 95% range can miss by luck too.
 
 ## What could still be wrong
@@ -229,7 +287,8 @@ Skip them.
 ## The three best things to build
 
 1. **A pickup list that ranks free players by points and role, with age, draft pick and who is out.** Over a point a week better than chasing
-   last week's points in 2026. All the data is free.
+   last week's points in 2026, and about half a point better than usual points before that. Don't claim it beats the most rostered free
+   player until 2027 says so. All the data is free.
 2. **Teammates out and coming back, for receivers and tight ends as well as backs, in the week number.** Show who, and how much work he left. Small
    on average, big in the weeks it happens. Test the opponent for quarterbacks beside it.
 3. **A buy-low note for receivers on the trade page:** for example "his chances were worth 14 a game and he scored 11." A fact beside his name, from

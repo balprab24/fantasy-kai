@@ -11,10 +11,11 @@ python rebuild.py                              # the owner's first tests, made a
 python break_pickups.py 1; python break_pickups.py 2; python break_buylow.py; python break_bust.py
 python role.py start; python sweep.py start; python step.py start     # also pickup, trade, playoffs, risk
 python final.py 2025                           # dry run
+python sleeper_when.py; python rivals.py       # was the roster number known in time, and the list against harder rivals
 ```
 
-`PASS-MARK.md` was committed before 2026 was downloaded, and `final.py 2026` was run once. **Don't run it again to choose
-anything**: `out/final_2026.txt` is the result.
+`PASS-MARK.md` was committed before 2026 was downloaded, and `final.py 2026` was run once. **2026 is used up: don't run it
+again.** `out/final_2026.txt` is the result, and the next clean test is the 2027 season.
 
 The files in `out/` are made with [ffopportunity](https://github.com/ffverse/ffopportunity)'s expected points and with charting by
 FTN Data via nflverse, both [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so `out/` carries that license and not
