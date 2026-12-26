@@ -2,11 +2,12 @@ import { formatPoints } from "@/lib/board";
 import { accuracyLines, goodToKnow, pickReasons, type Pick, type PickReason } from "@/lib/streamers";
 import type { Game, InjuredPlayer } from "@/lib/types";
 
-const FIGURE: Record<PickReason["kind"], string> = { average: "", gained: "", lost: "text-soft", none: "text-soft" };
+const FIGURE: Record<PickReason["kind"], string> = { average: "", gained: "", lost: "text-soft", rounding: "text-soft" };
 
 /**
  * The reasons behind one pick's points, as a list that adds up: an average one, what each thing moved it
- * by, the total. Each piece of light starts where the one above it ended. Then what we know and don't count.
+ * by, the total. Each piece of light starts where the one above it ended. Then what we know and don't count, if
+ * there is any.
  *
  * It lays itself out by the room it is given, since it stands both in half a page and under a row.
  */
@@ -43,32 +44,31 @@ export function PickReasons({ pick, game, hurt, total, lead = false }: {
           <dd className={`type-big text-lit ${lead ? "text-[28px] leading-9" : "text-[22px] leading-7"}`}>{formatPoints(pick.points)}</dd>
         </div>
       </dl>
-      <div className={lead ? "mt-7" : "mt-5"}>
-        <h3 className="text-[16px] leading-6 font-semibold">Good to know, not counted</h3>
-        {facts.length > 0 && (
-          <ul className="mt-1 text-[16px] leading-6 text-pretty text-soft">
-            {facts.map((fact) => (
-              <li key={fact}>{fact}</li>
-            ))}
-          </ul>
-        )}
-        {kicks.length > 0 && (
-          <>
-            <h4 className="mt-3 text-[16px] leading-6 text-soft">Field goals he has made</h4>
-            <dl className="mt-1.5 max-w-[34em] text-[15.5px] leading-[22px] text-soft">
-              {kicks.map(({ from, made }) => (
-                <div key={from} className="flex justify-between gap-4 border-t border-line py-1.5">
-                  <dt className="whitespace-nowrap">{from}</dt>
-                  <dd className="text-right">{made}</dd>
-                </div>
+      {(facts.length > 0 || kicks.length > 0) && (
+        <div className={lead ? "mt-7" : "mt-5"}>
+          <h3 className="text-[16px] leading-6 font-semibold">Good to know, not counted</h3>
+          {facts.length > 0 && (
+            <ul className="mt-1 text-[16px] leading-6 text-pretty text-soft">
+              {facts.map((fact) => (
+                <li key={fact}>{fact}</li>
               ))}
-            </dl>
-          </>
-        )}
-        {facts.length === 0 && kicks.length === 0 && (
-          <p className="mt-1 text-[16px] leading-6 text-soft">Nothing else about this game.</p>
-        )}
-      </div>
+            </ul>
+          )}
+          {kicks.length > 0 && (
+            <>
+              <h4 className="mt-3 text-[16px] leading-6 text-soft">Field goals he has made</h4>
+              <dl className="mt-1.5 max-w-[34em] text-[15.5px] leading-[22px] text-soft">
+                {kicks.map(({ from, made }) => (
+                  <div key={from} className="flex justify-between gap-4 border-t border-line py-1.5">
+                    <dt className="whitespace-nowrap">{from}</dt>
+                    <dd className="text-right">{made}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -81,7 +81,7 @@ function Piece({ row, max }: { row: PickReason; max: number }) {
     average: "rounded-full bg-mute",
     gained: "min-w-1 rounded-[4px] bg-lit",
     lost: "min-w-1 rounded-[4px] border-[1.5px] border-dashed border-dash",
-    none: "min-w-0.5 bg-dash",
+    rounding: "min-w-0.5 bg-dash",
   }[row.kind];
   return (
     <span className="relative block h-3 overflow-hidden rounded-full bg-track">

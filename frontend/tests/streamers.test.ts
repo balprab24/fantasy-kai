@@ -139,22 +139,40 @@ describe("the reasons", () => {
     }
   });
 
-  it("start each piece where the last one ended", () => {
-    const rows = pickReasons(defense("HOU"), gameOf("HOU"));
-    rows.slice(1).forEach((r, i) => assert.equal(r.from, rows[i].to));
+  it("list no reason that prints as 0.0, on either side of it", () => {
+    for (const pick of [...week.defenses, ...week.kickers]) {
+      const rows = pickReasons(pick, undefined);
+      assert.ok(rows.every((r) => !/^[+−]?0\.0$/.test(r.figure)), pick.team);
+      const real = pick.why.moved.filter((m) => Math.abs(m.points) >= 0.051).map((m) => m.reason);
+      assert.ok(real.every((reason) => rows.some((r) => r.key === reason)), `${pick.team} lost a reason that counts`);
+    }
+    const tiny = (points: number) =>
+      pickReasons({ ...defense("NO"), points: 7, why: { average: 7, moved: [{ reason: "PACE", points }] } }, undefined).map((r) => r.key);
+    assert.deepEqual([0.04, -0.04, 0].map(tiny), [["average"], ["average"], ["average"]]);
+    assert.deepEqual(tiny(0.06), ["average", "PACE", "rounding"]);
+  });
+
+  it("start each piece where the last one ended, less any that is not listed", () => {
+    for (const pick of [...week.defenses, ...week.kickers]) {
+      let at = pick.why.average;
+      const starts = new Map(pick.why.moved.map(({ reason, points }) => [reason as string, (at += points) - points]));
+      for (const r of pickReasons(pick, undefined)) if (starts.has(r.key)) assert.ok(Math.abs(r.from - starts.get(r.key)!) < 1e-9, `${pick.team} ${r.key}`);
+    }
   });
 
   it("say what is not known, and never call it none", () => {
     const blank = {
       ...defense("NO"), opponentPoints: null, pressureAllowed: null, indoors: null, wind: null, temp: null, rainChance: null, startersOut: null,
     };
-    const labels = pickReasons(blank, undefined).map((r) => r.label).join("\n");
+    // Each worth something, so that each is listed.
+    const loud = <T extends DefensePick>(pick: T): T => ({ ...pick, why: { ...pick.why, moved: pick.why.moved.map((m) => ({ ...m, points: 1 })) } });
+    const labels = pickReasons(loud(blank), undefined).map((r) => r.label).join("\n");
     assert.match(labels, /no betting line yet/);
     assert.match(labels, /hit: not known yet/);
     assert.match(labels, /The weather: not known yet/);
     assert.match(labels, /Who is out: not known yet/);
-    assert.match(pickReasons({ ...blank, startersOut: 0 }, undefined).map((r) => r.label).join("\n"), /No starter of its own is out/);
-    assert.match(pickReasons({ ...blank, indoors: false }, undefined).map((r) => r.label).join("\n"), /Outdoors, and no forecast/);
+    assert.match(pickReasons(loud({ ...blank, startersOut: 0 }), undefined).map((r) => r.label).join("\n"), /No starter of its own is out/);
+    assert.match(pickReasons(loud({ ...blank, indoors: false }), undefined).map((r) => r.label).join("\n"), /Outdoors, and no forecast/);
   });
 
   it("say a roof nobody has called is counted as closed", () => {
@@ -282,17 +300,19 @@ describe("the page", () => {
     assert.match(page, /Pick up the Saints\. Keep your kicker\./);
     assert.match(page, /Saints defense this week 9\.1/);
     assert.match(page, /Brandon Aubrey this week 8\.4/);
-    assert.equal(page.match(/Good to know, not counted/g)!.length, 2);
+    // The Saints have no facts, so only the kicker has the heading.
+    assert.equal(page.match(/Good to know, not counted/g)!.length, 1);
+    assert.match(page, /Saints defense this week 9\.1 Kickers are close/);
     assert.match(page, /The Cowboys go for it on 31% of fourth downs in field goal range\. 29% is normal\./);
     assert.match(page, /60 yards or more 7 of 13/);
     assert.match(page, /a backup quarterback on the other team\. For a kicker, it is how often his team goes for it on fourth down, his accuracy,/);
   });
 
-  it("says there is nothing else, and draws no empty table, when no fact is known", () => {
+  it("has no heading and no empty table when no fact is known", () => {
     const blank = week.kickers.map((k) => ({ ...k, notCounted: { goesForIt: null, goesForItNormal: null, accuracy: null } }));
     const page = text(open({ data: { ...week, kickers: blank } }));
-    assert.doesNotMatch(page, /Field goals he has made|null|NaN/);
-    assert.match(page, /Brandon Aubrey this week 8\.4 Good to know, not counted Nothing else about this game\./);
+    assert.doesNotMatch(page, /Good to know, not counted|Field goals he has made|Nothing else|null|NaN/);
+    assert.match(page, /Brandon Aubrey this week 8\.4/);
   });
 
   it("lists everybody without a league, and never says who is free", () => {

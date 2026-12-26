@@ -194,12 +194,12 @@ export function streamersHeadline({ defense, kicker }: Answers): string {
 export interface PickReason {
   key: string;
   label: string;
-  /** "7.1", "+3.2", "−0.4", "0.0". */
+  /** "7.1", "+3.2", "−0.4". */
   figure: string;
   /** Where its piece of the bar starts and ends, in points. */
   from: number;
   to: number;
-  kind: "average" | "gained" | "lost" | "none";
+  kind: "average" | "gained" | "lost" | "rounding";
 }
 
 const atHome = (pick: StreamerPick, rest: string) => (pick.game.home ? `At home, and ${rest}` : rest[0].toUpperCase() + rest.slice(1));
@@ -253,7 +253,8 @@ function reasonWords(pick: Pick, reason: StreamerReason, game: Game | undefined)
 
 /**
  * The points as a list that adds up: an average one, each reason with its sign, and, when the printed
- * tenths don't quite make the total, what rounding left. Each piece of the bar starts where the last ended.
+ * tenths don't quite make the total, what rounding left. A reason that prints as 0.0 is not listed. Its
+ * hundredths still move the bar, so each piece stands where the points really are.
  */
 export function pickReasons(pick: Pick, game: Game | undefined): PickReason[] {
   const { average, moved } = pick.why;
@@ -264,15 +265,17 @@ export function pickReasons(pick: Pick, game: Game | undefined): PickReason[] {
   let shown = printed(average);
   for (const { reason, points } of moved) {
     const tenth = printed(points);
-    rows.push({
-      key: reason, label: reasonWords(pick, reason, game), figure: signed(points), from: at, to: at + points,
-      kind: tenth > 0 ? "gained" : tenth < 0 ? "lost" : "none",
-    });
+    if (tenth !== 0) {
+      rows.push({
+        key: reason, label: reasonWords(pick, reason, game), figure: signed(points), from: at, to: at + points,
+        kind: tenth > 0 ? "gained" : "lost",
+      });
+    }
     at += points;
     shown = printed(shown + tenth);
   }
   const left = printed(printed(pick.points) - shown);
-  if (left !== 0) rows.push({ key: "rounding", label: "Rounding each part to a tenth", figure: signed(left), from: at, to: at, kind: "none" });
+  if (left !== 0) rows.push({ key: "rounding", label: "Rounding each part to a tenth", figure: signed(left), from: at, to: at, kind: "rounding" });
   return rows;
 }
 
