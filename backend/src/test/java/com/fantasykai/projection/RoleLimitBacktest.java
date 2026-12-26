@@ -6,6 +6,7 @@ import com.fantasykai.projection.SignalV2Backtest.Games;
 import com.fantasykai.projection.SignalV2Backtest.Input;
 import com.fantasykai.projection.SignalV2Backtest.Step;
 import com.fantasykai.query.ScoringPosition;
+import com.fantasykai.signals.SignalRates;
 import com.fantasykai.signals.SignalRates.Measure;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -274,7 +275,9 @@ final class RoleLimitBacktest {
         SignalData data = SignalData.load(cache, FIRST - 1, FIRST, LAST, false);
         RoleData role = RoleData.load(cache, data, FIRST - 1, LAST, false);
         Map<Integer, InjuryRates> injuries = SignalV2Backtest.injuries(data);
-        List<Row> rows = rows(SignalV2Backtest.games(SignalBacktest.counted(data, FIRST, LAST), role, false, injuries));
+        Map<String, Games> games =
+                SignalV2Backtest.games(SignalBacktest.counted(data, FIRST, LAST), role, false, injuries);
+        List<Row> rows = rows(games);
         Graded graded = new Graded(rows, pairs(rows));
         Tried none = graded.tried(Limit.NONE);
         List<Tried> tried = Limit.all().parallelStream().map(graded::tried).toList();
@@ -300,6 +303,7 @@ final class RoleLimitBacktest {
         parts().forEach((name, in) ->
                 md.append(against(name, graded.tally(graded.said(picked), in), graded.tally(unlimited, in))));
         md.append(touched(graded, picked));
+        md.append(typical(games));
 
         md.append("\n## The bar for 2027, on the seasons there are\n\n`week-signals-v2` with no limit, against his usual points and"
                 + " the line alone.\n\n").append(HEAD.formatted("the line alone"));
@@ -436,6 +440,32 @@ final class RoleLimitBacktest {
                         of.stream().map(one -> String.format(Locale.ROOT, "%+.2f", one.over() / one.games()))
                                 .collect(Collectors.joining(" | ")),
                         of.stream().map(one -> String.format(Locale.ROOT, "%.4f", one.rmse())).collect(Collectors.joining(" | "))));
+            }
+        }
+        return md.toString();
+    }
+
+    /** Snap shares only. No score is read for it. */
+    private static String typical(Map<String, Games> games) {
+        SignalRates frozen = SignalRates.load(SignalV2Backtest.ID);
+        StringBuilder md = new StringBuilder(line("%n## What a typical snap share is%n%nIn `%s` it is a straight line on usual points."
+                + " On average over the games that was fitted on, %d to %d:%n%n| | Usual points | Players' games | They played | Called"
+                + " typical |%n|---|---|---:|---:|---:|", frozen.id(), FIRST, LAST));
+        double[] usual = {5, 10, 15, 20, 25, 1000};
+        for (String position : List.of("RB", "WR", "TE")) {
+            Games of = games.get(position);
+            double[] share = of.input()[Input.SNAPS.ordinal()];
+            for (int k = 0; k < usual.length - 1; k++) {
+                double least = usual[k];
+                double most = usual[k + 1];
+                int[] in = IntStream.range(0, of.size()).filter(i -> of.usual()[i] >= least && of.usual()[i] < most
+                        && !Double.isNaN(share[i])).toArray();
+                if (in.length > 0) {
+                    md.append(line("| %s | %s | %,d | %.0f%% | %.0f%% |", position, most == 1000 ? number(least) + " or more"
+                            : number(least) + " to " + number(most), in.length, 100 * Arrays.stream(in).mapToDouble(i -> share[i])
+                            .average().orElseThrow(), 100 * Arrays.stream(in).mapToDouble(i -> frozen.of(position).snaps()
+                            .typical(of.usual()[i])).average().orElseThrow()));
+                }
             }
         }
         return md.toString();
