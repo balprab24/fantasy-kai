@@ -613,3 +613,69 @@ export interface InjuryWeek {
   updatedAt: string | null;
   players: InjuredPlayer[];
 }
+
+// ---- Kickers and defenses: `GET /api/v1/streamers` (StreamerController) -------------------------
+
+/** What moved a projection off the average one, in the order the API works them out. */
+export type StreamerReason = "LINE" | "OPPONENT" | "PRESSURE" | "PACE" | "WEATHER" | "STARTERS_OUT" | "FORM";
+
+/** What both have: a place, a game, points under the league that asked, and where the points came from. */
+export interface StreamerPick {
+  rank: number;
+  /** nflverse's abbreviation. */
+  team: string;
+  /** `home` is false on a neutral field. `lockedAt` can be null for hours after a game has begun. */
+  game: { opponent: string; home: boolean; kickoff: string | null; lockedAt: string | null };
+  points: number;
+  /** What an average one is projected for under the same scoring, and what each thing moved it by. */
+  why: { average: number; moved: { reason: StreamerReason; points: number }[] };
+  /** Whose he is in the league that was asked about. Null when he is free, and without a league. */
+  owner: { team: string; mine: boolean } | null;
+}
+
+export interface DefensePick extends StreamerPick {
+  /** What the betting line says the opponent scores; null while there is no line. */
+  opponentPoints: number | null;
+  sacksGivenUp: number;
+  interceptionsThrown: number;
+  /** Null from here down is not known, never 0. The share of the opponent's dropbacks, 0 to 1. */
+  pressureAllowed: number | null;
+  /** Seconds of clock between snaps. */
+  opponentPace: number | null;
+  ownPace: number | null;
+  indoors: boolean | null;
+  wind: number | null;
+  temp: number | null;
+  rainChance: number | null;
+  startersOut: number | null;
+}
+
+export interface KickerPick extends StreamerPick {
+  playerId: number;
+  name: string;
+  /** Percent of Sleeper's leagues. Null is that Sleeper did not list him, never 0. */
+  rosteredPct: number | null;
+  /** What the betting line says his own team scores; null while there is no line. */
+  teamPoints: number | null;
+  /** True too for a roof that moves and that nobody has called yet. */
+  indoors: boolean;
+  wind: number | null;
+}
+
+export interface StreamerWeek {
+  season: number;
+  /** Null when the season has no week left to show. */
+  week: number | null;
+  updatedAt: string | null;
+  /** Null without a league: then the points are Sleeper's default scoring, and nobody has an owner. */
+  league: {
+    id: number;
+    /** False when the league pays nothing for them, and the points are Sleeper's defaults. */
+    ownDefenseScoring: boolean;
+    ownKickerScoring: boolean;
+    /** Roster spots we could not match to anybody. One may be a kicker who then looks free. */
+    unmatched: number;
+  } | null;
+  defenses: DefensePick[];
+  kickers: KickerPick[];
+}
