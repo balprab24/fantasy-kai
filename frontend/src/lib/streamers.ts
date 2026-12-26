@@ -123,7 +123,7 @@ export function pickWords(pick: Pick, game: Game | undefined, inLeague: boolean,
   const tag = tagOf(pick, inLeague, now);
   const about = isKicker(pick)
     ? kickerLine(pick, game)
-    : `${pick.opponentPoints === null ? "no betting line yet" : `the ${teamNickname(pick.game.opponent)} should score ${whole(pick.opponentPoints)}`} and give up ${defenseFigures(pick).sacks} sacks and ${defenseFigures(pick).picks} picks a game`;
+    : `${pick.opponentPoints === null ? "No betting line yet" : `The ${teamNickname(pick.game.opponent)} should score ${whole(pick.opponentPoints)}`}, and they allow ${defenseFigures(pick).sacks} sacks and ${defenseFigures(pick).picks} picks a game`;
   return [`${pickName(pick)}, ${formatPoints(pick.points)} points`, gameLine(pick), about, ...(tag ? [tag] : [])].join(". ") + ".";
 }
 

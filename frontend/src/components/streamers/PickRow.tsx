@@ -9,12 +9,17 @@ import type { DefensePick, Game, InjuredPlayer, KickerPick } from "@/lib/types";
 import { Beam } from "../ui/Beam";
 import { PickReasons } from "./PickReasons";
 
+/*
+ * The design's columns at 1440 and 390. From xl to 1440, where the two lists share a narrower page, and
+ * under 384px, the names take room from the light, or "outdoors" is cut off.
+ */
+
 /** The defenses' columns, shared by their labels and their rows. */
 export const DEFENSE_COLUMNS =
-  "grid grid-cols-[minmax(0,1.2fr)_54px_54px_54px_minmax(0,1fr)_44px] items-center gap-x-5";
+  "grid grid-cols-[minmax(0,1.2fr)_54px_54px_54px_minmax(0,1fr)_44px] items-center gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,1.5fr)_52px_52px_52px_minmax(0,1fr)_40px] xl:max-[89.99rem]:gap-x-4";
 
 const KICKER_COLUMNS =
-  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-x-3.5 md:gap-x-5";
+  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-x-3.5 max-[24rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_40px] md:gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_40px]";
 
 interface Around {
   game: Game | undefined;

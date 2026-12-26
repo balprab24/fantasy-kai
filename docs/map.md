@@ -230,6 +230,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
                                    "as it stands", the next man with or without a number, the
                                    days, my matchup, the backups to add
+  src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
+                                   listed, the headline, the reasons as a list that adds up, and
+                                   what is good to know but not in the points. It may not say our
+                                   picks beat drafted ones (docs/perf/streamers.md)
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together
@@ -257,12 +261,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    draws nothing; tests/look.test.ts fails on one
   src/app/(app)/@modal/            the overlay slot: (.)players/[id] shows a player over the board
                                    (an intercepted route on his own URL); rankings/, profiles/,
-                                   injuries/ and more/ clear it when the bar's links are followed; default.tsx for loads
+                                   injuries/, streamers/ and more/ clear it when the bar's links are followed; default.tsx for loads
   src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm,
                                    quality.ts (how bright a season is, and the words for it)
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
-                                   tab bar), TopNav (brand, the pages, AccountButton), TabBar (the
-                                   first four and More under the thumb, below md), Brand (five
+                                   tab bar), TopNav (brand, the pages, AccountButton; from md to lg
+                                   it has the tab bar's list), TabBar (four pages and More under
+                                   the thumb, below md), Brand (five
                                    lamps and the name), nav.ts -- one nav definition for both, of
                                    what exists only. RequireAccount -- the website's sign-in gate
     map/                           StadiumMap: the dark country with a light laid over it for every
@@ -275,6 +280,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
                                    InjuryRow, InjuryDetail (the open player: beside the list from
                                    80rem, under his row below that)
+    streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
+                                   flip), PickRow (one defense or kicker, opening its reasons),
+                                   PickReasons (the points as a list that adds up, then what is
+                                   not counted)
     landing/                       the public pages: SiteHeader, HeroMap (a captured week on the
                                    map and a card that reads one game out), PracticeBulbs (three
                                    bulbs as bright as the rates), StillPlate (the board
@@ -313,7 +322,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    seasons, or one season; dependency-free columns) and
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / /login /register -- the site header
-                                   (app): /week /injuries /games /rankings /players/[id] /teams
+                                   (app): /week /injuries /games /streamers /rankings /players/[id] /teams
                                    /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
@@ -516,6 +525,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | A quarterback's colour is almost `lit` | `DESIGN.md` gives QB `#ffe0a3` and light `#ffe2b4`. A quarterback's beam and a lit figure look the same colour. The letters say which is which, so nothing is lost without the hue, but the two meanings are not separated by it |
 | Practice days can be a day off | The Injuries page names the day we read a practice, not the day it was held, because `injury_day` stores the first and nflverse's file can carry the day before. The page says so |
 | Injuries: no number for some backups | `/injuries` names the next man and gives only his usual points at receiver and tight end, where the frozen odds did not beat them, and behind a starter who is on reserve with no practice on the report, which was never tested. `injury-odds-v2` owes that test ([`injury-odds.md`](perf/injury-odds.md)) |
+| Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. A hurt quarterback is named as good to know when he is worth more than the one starting, but the API does not say who the regular starter was, so one hurt since October is named too. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
 

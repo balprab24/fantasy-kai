@@ -61,6 +61,9 @@ describe("who is listed", () => {
     const rows = firstRows(listed(week.defenses, "free", THURSDAY));
     assert.equal(rows.length, 10);
     assert.equal(rows.at(-1)!.team, "DEN");
+    // Eleventh is the nearest miss: still listed, and in the last place.
+    const eleventh = week.defenses.map((d, i) => ({ ...d, owner: i === 10 ? mine : null }));
+    assert.deepEqual(firstRows(eleventh).map((d) => d.rank), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
     const kickers = firstRows(listed(week.kickers, "free", THURSDAY));
     assert.equal(kickers.filter((k) => k.name === "Brandon Aubrey").length, 1);
     assert.equal(kickers.length, 10);
@@ -92,7 +95,7 @@ describe("what a row says", () => {
   it("is one sentence for a screen reader", () => {
     assert.equal(
       pickWords(defense("NO"), gameOf("NO"), true, THURSDAY),
-      "Saints, 9.1 points. vs Cardinals, Sun 1:00 PM. the Cardinals should score 19 and give up 3.0 sacks and 1.0 picks a game. Free.",
+      "Saints, 9.1 points. vs Cardinals, Sun 1:00 PM. The Cardinals should score 19, and they allow 3.0 sacks and 1.0 picks a game. Free.",
     );
   });
 });
