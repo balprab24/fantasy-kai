@@ -9,8 +9,9 @@ import type { AvailabilityStatus, InjuredPlayer, ProjectionRow, Reason, ReasonSk
 
 /**
  * What the week did to a player's points, in figures and in words, read by every page that shows them:
- * Rankings, his own page, This week and Injuries. Nothing here scores anything: every part is the API's, which sends what he usually scores,
- * each reason, and what rounding left, so that they add up to his points. Pure: tests/week-changes.test.ts.
+ * Rankings, his own page, This week and Injuries. Nothing here scores anything: every part is the API's,
+ * which sends what he usually scores, each reason, and what rounding left, so that they add up to his
+ * points. Pure: tests/week-changes.test.ts.
  */
 
 /** To the tenth the pages print, so a difference is always between two numbers on screen. */

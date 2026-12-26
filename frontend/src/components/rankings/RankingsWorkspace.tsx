@@ -29,7 +29,8 @@ const FIND_DEBOUNCE_MS = 300;
 
 /**
  * Rankings: what `/rankings` shows, and where a member lands. It opens on this week -- what each
- * player usually scores, and what each thing we count did to it -- and the same page holds every season since 2020 (`BoardState.board`), on the same rows.
+ * player usually scores, and what each thing we count did to it -- and the same page holds every season
+ * since 2020 (`BoardState.board`), on the same rows.
  *
  * Every filter lives in the URL and is read back from it on each render --
  * never copied into state, which would be a second source of truth. That is
