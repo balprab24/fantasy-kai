@@ -35,7 +35,7 @@ export function ScoringLink({
           }
           onProfile(Number(e.currentTarget.value));
         }}
-        className="absolute inset-x-0 -inset-y-2.5 w-full cursor-pointer bg-board text-[16px] text-text opacity-0"
+        className="absolute inset-x-0 -inset-y-3 w-full cursor-pointer bg-board text-[16px] text-text opacity-0"
       >
         {!profiles && <option value="">Scoring…</option>}
         {profiles?.map((p) => (
