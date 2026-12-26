@@ -314,8 +314,8 @@ data. Its license asks for a credit where that is shown, and passes on to what i
 links included:
 
 > Expected points from [ffopportunity](https://github.com/ffverse/ffopportunity) by ffverse, used under
-> [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Our projections are partly made from them and carry the
-> same license.
+> [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Our projections are partly made from them, and that part
+> carries the same license.
 
 **`V17` adds two reasons, `ROLE` and `EPA`, and a new word in `skipped`, `GAMES_UNKNOWN`.** `main`'s website doesn't show
 reasons, so nothing breaks there. The new one, in #137 and #139, names the first four only: before it goes live it needs

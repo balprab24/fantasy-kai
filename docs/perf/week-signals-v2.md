@@ -154,8 +154,8 @@ players, 3.5% passed the rule and none did as well as the real one.
   by RMSE. His role and EPA give the rest. How much of the 1.32% is only lower isn't known: that means reading 2026 again.
 - **The points his role takes away are right, and the ones it adds to a top player are not.** On 2018 to 2025, for players
   with 15 or more usual points: the 375 it took 2 to 4 from had been 2.92 too high, and came out 0.20 too high. The 57 it
-  took more from had been 3.05 too high, and came out 2.20 too low: the right way, and too far. The 68 it gave 2 or more had
-  been 0.11 too low, and came out 2.43 too high. Limiting how far his role can move a player
+  took more from had been 3.05 too high, and came out 2.20 too low: the right way, and maybe too far, over few games. The 68
+  it gave 2 or more had been 0.11 too low, and came out 2.43 too high. Limiting how far his role can move a player
   [was tried for it](week-signals-limits.md), and helps too few of them to count.
 - **The numbers now run low.** In 2026 they are 0.38 points under what he scored, and the current signals' 0.01. On 2018 to
   2025 it was 0.05 under and 0.24 over. The step down is about the same. What changed is that players scored more against
