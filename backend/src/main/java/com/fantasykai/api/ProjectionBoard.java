@@ -49,10 +49,11 @@ public record ProjectionBoard(String state, Integer season, Integer week, Intege
      * not of what the member typed.
      *
      * @param unavailable players with a stored projection the board does not rank: Out, on a
-     *                    reserve list, or off the roster. Their line is kept, and their own
+     *                    reserve list, or off the roster. Also anybody but a quarterback whom only
+     *                    Sleeper has out on the day of his game. Their line is kept, and their own
      *                    page shows it
      * @param backups     the other quarterbacks with a stored projection the board does not rank: the
-     *                    depth chart keeps him off, or he is Doubtful. A hurt starter is here too, unless he
+     *                    depth chart or Sleeper keeps him off, or he is Doubtful. A hurt starter is here too, unless he
      *                    is Out in the official report or on a reserve list. Their own pages show the line,
      *                    and who starts if the chart says
      * @param noHistory   rostered players the job would have projected but for having no

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.fantasykai.auth.JwtService;
+import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.ingest.InjuryReportIngestor;
 import com.fantasykai.ingest.RosterWeekIngestor;
 import com.fantasykai.projections.ProjectionProvider;
@@ -1809,6 +1810,125 @@ class ProjectionApiTests {
         assertThat(page.get("starter").isNull()).as("nobody to name").isTrue();
     }
 
+    /** 8:15 PM in New York on the day of {@link #NOW}, which is already tomorrow in UTC. */
+    private static final Instant TONIGHT = Instant.parse("2030-11-21T01:15:00Z");
+
+    /**
+     * On the day of his game, whoever only Sleeper has out: with the word Out, or on a list. He comes off once anybody on
+     * his team is on this week's official report, as a quarterback does. Until then he keeps his place and says so.
+     */
+    @Test
+    void whoeverOnlySleeperHasOutOnGameDayIsRankedUntilTheReportCoversHisTeam() {
+        long game = game(WEEK, buf, bal, TONIGHT);
+        List<Long> out = List.of(player("Out Back", "RB", buf), player("Out Receiver", "WR", buf),
+                player("Out End", "TE", buf));
+        long behind = player("Healthy Back", "RB", buf);
+        long doubtful = player("Doubtful On Sleeper", "WR", buf);
+        store(WEEK, new Proj(out.get(0), game, buf, Map.of(StatKey.RUSH_YD, 90.0)),
+                new Proj(out.get(1), game, buf, Map.of(StatKey.REC_YD, 80.0)),
+                new Proj(out.get(2), game, buf, Map.of(StatKey.REC_YD, 70.0)),
+                new Proj(behind, game, buf, Map.of(StatKey.RUSH_YD, 60.0)),
+                new Proj(doubtful, game, buf, Map.of(StatKey.REC_YD, 50.0)));
+        for (long id : List.of(out.get(0), out.get(1), out.get(2), behind, doubtful)) {
+            roster(id, buf, "ACT");
+        }
+        Instant thisMorning = NOW.minusSeconds(3600);
+        onSleeper(out.get(0), thisMorning, "Out");
+        onSleeper(out.get(1), thisMorning, "IR");
+        onSleeper(out.get(2), thisMorning, "Sus");
+        onSleeper(behind, thisMorning, null);
+        onSleeper(doubtful, thisMorning, "Doubtful");
+        injury(player("Reported Opponent", "WR", bal), bal, "Out");
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1");
+        assertThat(ids(board)).containsExactly(out.get(0), out.get(1), out.get(2), behind, doubtful);
+        assertThat(ids(board).stream().filter(id -> rowOf(board, id).get("outOnSleeper").asBoolean()))
+                .containsExactlyElementsOf(out);
+        assertThat(board.get("excluded").get("unavailable").asInt()).isZero();
+
+        injury(player("Practiced Teammate", "WR", buf), buf, null);
+        JsonNode reported = getJson(rest, BOARD + "?profileId=1");
+        assertThat(ids(reported)).containsExactly(behind, doubtful);
+        assertThat(rowOf(reported, behind).get("rank").asInt()).as("they hold no place").isEqualTo(1);
+        assertThat(rowOf(reported, behind).get("positionRank").asInt()).isEqualTo(1);
+        assertThat(reported.get("excluded").get("unavailable").asInt()).as("and all three are counted").isEqualTo(3);
+        assertThat(reported.get("excluded").get("backups").asInt()).isZero();
+        assertThat(getJson(rest, BOARD + "?profileId=1&position=TE").get("excluded").get("unavailable").asInt()).isOne();
+
+        JsonNode page = getJson(rest, detailPath(out.get(0), 1)).get("projection");
+        assertThat(page.get("points").asDouble()).as("his line is kept").isEqualTo(9.0);
+        assertThat(page.get("rank").isNull()).isTrue();
+        assertThat(page.get("positionRank").isNull()).isTrue();
+        assertThat(page.get("outOnSleeper").asBoolean()).as("and this is why").isTrue();
+        assertThat(page.get("availability").get("status").asString()).as("nothing official").isEqualTo("AVAILABLE");
+        assertThat(page.get("starter").isNull()).isTrue();
+    }
+
+    /** From yesterday it can be about his last game, and from after the kickoff it is about something that came later. */
+    @Test
+    void sleepersOutFromBeforeTheDayOrAfterTheKickoffTakesNobodyOff() {
+        long game = game(WEEK, buf, bal, TONIGHT);
+        long back = player("Out Another Day", "RB", buf);
+        store(WEEK, new Proj(back, game, buf, Map.of(StatKey.RUSH_YD, 90.0)));
+        roster(back, buf, "ACT");
+        injury(player("Practiced Teammate", "WR", buf), buf, null);
+        // 11 PM on the 19th in New York, and the kickoff itself.
+        for (Instant seenAt : List.of(Instant.parse("2030-11-20T04:00:00Z"), TONIGHT)) {
+            onSleeper(back, seenAt, "Out");
+            JsonNode row = rowOf(getJson(rest, BOARD + "?profileId=1"), back);
+            assertThat(row).as("read at " + seenAt).isNotNull();
+            assertThat(row.get("rank").asInt()).isEqualTo(1);
+            assertThat(row.get("outOnSleeper").asBoolean()).isFalse();
+        }
+
+        jdbc.update("UPDATE player_day SET seen_at = ? WHERE seen_on = '2030-11-20'",
+                TONIGHT.minusSeconds(1).atOffset(ZoneOffset.UTC));
+        assertThat(ids(getJson(rest, BOARD + "?profileId=1"))).as("a second before it").isEmpty();
+        jdbc.update("UPDATE games SET kickoff_at = NULL WHERE id = ?", game);
+        assertThat(ids(getJson(rest, BOARD + "?profileId=1"))).as("no kickoff yet, so no game day").containsExactly(back);
+    }
+
+    /** Out in both: the official report is why, and he is counted once. */
+    @Test
+    void whoeverTheOfficialReportHasOutTooIsOutBecauseOfThat() {
+        long game = game(WEEK, buf, bal, TONIGHT);
+        long receiver = player("Out Everywhere", "WR", buf);
+        store(WEEK, new Proj(receiver, game, buf, Map.of(StatKey.REC_YD, 90.0)));
+        roster(receiver, buf, "ACT");
+        injury(receiver, buf, "Out");
+        onSleeper(receiver, NOW.minusSeconds(3600), "Out");
+
+        assertThat(getJson(rest, BOARD + "?profileId=1").get("excluded").get("unavailable").asInt()).isOne();
+        JsonNode page = getJson(rest, detailPath(receiver, 1)).get("projection");
+        assertThat(page.get("rank").isNull()).isTrue();
+        assertThat(page.get("outOnSleeper").asBoolean()).isFalse();
+    }
+
+    /** With two level at the top the chart names nobody and keeps nobody off. On game day Sleeper's Out still does. */
+    @Test
+    void aQuarterbackOutOnGameDayComesOffEvenWhenTheChartNamesNobody() {
+        long game = game(WEEK, buf, bal, TONIGHT);
+        List<Long> level = List.of(player("Level One", "QB", buf), player("Level Two", "QB", buf));
+        long out = player("Out And Third", "QB", buf);
+        store(WEEK, new Proj(level.get(0), game, buf, Map.of(StatKey.PASS_YD, 250.0)),
+                new Proj(level.get(1), game, buf, Map.of(StatKey.PASS_YD, 200.0)),
+                new Proj(out, game, buf, Map.of(StatKey.PASS_YD, 300.0)));
+        for (long id : List.of(level.get(0), level.get(1), out)) {
+            roster(id, buf, "ACT");
+            charted(id, id == out ? 3 : 1);
+        }
+        jdbc.update("UPDATE player_day SET injury_status = 'Out' WHERE player_id = ?", out);
+        injury(player("Practiced Teammate", "WR", buf), buf, null);
+
+        JsonNode board = getJson(rest, BOARD + "?profileId=1");
+        assertThat(ids(board)).containsExactlyElementsOf(level);
+        assertThat(board.get("excluded").get("backups").asInt()).as("every quarterback is counted there").isOne();
+        assertThat(board.get("excluded").get("unavailable").asInt()).isZero();
+        JsonNode page = getJson(rest, detailPath(out, 1)).get("projection");
+        assertThat(page.get("outOnSleeper").asBoolean()).isTrue();
+        assertThat(page.get("starter").isNull()).as("nobody to name").isTrue();
+    }
+
     // ------------------------------------------------------------------ shape
 
     /**
@@ -2028,6 +2148,12 @@ class ProjectionApiTests {
                 INSERT INTO player_day (player_id, seen_on, seen_at, depth_chart_position, depth_chart_order)
                 VALUES (?, ?, ?, 'QB', ?)
                 """, player, LocalDate.of(2030, 11, 20), NOW.minusSeconds(3600).atOffset(ZoneOffset.UTC), order);
+    }
+
+    /** What Sleeper said of him at {@code seenAt}; null for no status. */
+    private void onSleeper(long player, Instant seenAt, String injury) {
+        jdbc.update("INSERT INTO player_day (player_id, seen_on, seen_at, injury_status) VALUES (?, ?, ?, ?)", player,
+                seenAt.atZone(IngestProperties.EASTERN).toLocalDate(), seenAt.atOffset(ZoneOffset.UTC), injury);
     }
 
     private long ownedProfile(long owner, String name) {

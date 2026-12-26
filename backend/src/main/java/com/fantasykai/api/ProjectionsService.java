@@ -68,7 +68,8 @@ import org.springframework.stereotype.Service;
  * <p>Availability is read at request time and decides only whether the board ranks a line
  * ({@link ProjectionRow#ranked()}); the line itself is kept whatever the status. "Availability
  * decides the board, never the raw line". So does the depth chart, for a quarterback it has somebody
- * else starting ahead of ({@link StartingQuarterbacks#forBoard}).
+ * else starting ahead of ({@link StartingQuarterbacks#forBoard}). And so does Sleeper alone, for anybody it rules out on
+ * the day of his game: see {@link #WEEK_LINES}.
  *
  * <p><strong>Which week, and what state.</strong> The week is the resolver's
  * ({@link CurrentTargetWeek}, decision D1(a) of {@code docs/projections-slice-5-plan.md}): the
@@ -149,17 +150,26 @@ public class ProjectionsService {
     /**
      * A delisted game's open rows are withdrawn by the job; a locked one is
      * the record of what was projected, so it stays readable.
+     *
+     * <p>{@code sleeper_today} is what Sleeper said of him on the day of the game, before it kicked off. Its Out carries
+     * no week, so one from any other day can be about another game, as the injury calls have it ({@code InjuryCallJob}).
+     * {@code reported} is the rule quarterbacks have: a team is covered once anybody on it is on this week's official
+     * report, and until then nobody comes off the board on Sleeper's word.
      */
     private static final String WEEK_LINES = """
             SELECT p.*, who.full_name, who.position, who.external_ids ->> 'espn' AS espn_id,
                    own.abbr AS team, opp.abbr AS opponent, g.kickoff_at,
-                   g.home_team_id = p.team_id AS home
+                   g.home_team_id = p.team_id AS home, today.injury_status AS sleeper_today,
+                   p.team_id IN (SELECT team_id FROM injury_report WHERE season = ? AND week = ?) AS reported
               FROM player_week_projection p
               JOIN players who ON who.id = p.player_id
               JOIN games g ON g.id = p.game_id
               JOIN teams own ON own.id = p.team_id
               JOIN teams opp ON opp.id = CASE WHEN g.home_team_id = p.team_id
                                               THEN g.away_team_id ELSE g.home_team_id END
+              LEFT JOIN player_day today ON today.player_id = p.player_id
+                                        AND today.seen_on = (g.kickoff_at AT TIME ZONE 'America/New_York')::date
+                                        AND today.seen_at < g.kickoff_at
              WHERE p.provider = ? AND p.season = ? AND p.week = ?
                AND (g.delisted_at IS NULL OR p.locked_at IS NOT NULL)
             """;
@@ -257,8 +267,9 @@ public class ProjectionsService {
      */
     private ProjectionBoard.Excluded excluded(View view, List<ProjectionRow> inPosition,
             List<String> positions) {
-        int unavailable = (int) inPosition.stream().filter(row -> !row.availability().ranked()).count();
-        int backups = (int) inPosition.stream().filter(row -> !row.ranked()).count() - unavailable;
+        int backups = (int) inPosition.stream()
+                .filter(row -> !row.ranked() && row.availability().ranked() && "QB".equals(row.position())).count();
+        int unavailable = (int) inPosition.stream().filter(row -> !row.ranked()).count() - backups;
         if (!"READY".equals(view.state())) {
             return new ProjectionBoard.Excluded(unavailable, backups, null, null, null);
         }
@@ -469,7 +480,7 @@ public class ProjectionsService {
         WeekSignalRepository.Week moves = signals.forWeek(week, config.provider());
         List<ProjectionRow> rows = withRanks(jdbc.query(WEEK_LINES,
                 (rs, n) -> scored(rs, rules, week, statuses, chart, moves.byPlayer(), now),
-                config.provider(), week.season(), week.week()));
+                week.season(), week.week(), config.provider(), week.season(), week.week()));
         if (rows.isEmpty()) {
             return new View("UNAVAILABLE", target, week, rows, roster, null);
         }
@@ -497,17 +508,21 @@ public class ProjectionsService {
         boolean locked = rs.getTimestamp("locked_at") != null
                 || kickoff != null && !kickoff.isAfter(now);
         int gamesUsed = rs.getInt("games_used");
+        Availability known = statuses.getOrDefault(id, Availability.unknown(week));
+        boolean outToday = AvailabilityRules.ruledOut(rs.getString("sleeper_today"))
+                && AvailabilityRules.ranked(position, known.status());
         return new ProjectionRow(id, rs.getString("full_name"), position, rs.getString("team"),
                 rs.getString("opponent"), rs.getBoolean("home"), kickoff, locked, shown, gamesUsed,
                 gamesUsed < ESTABLISHED_GAMES ? "LIMITED" : "ESTABLISHED",
-                statuses.getOrDefault(id, Availability.unknown(week)), rs.getString("espn_id"),
+                known, rs.getString("espn_id"),
                 rs.getTimestamp("generated_at").toInstant(), explained.parts(), explained.bonuses(),
                 week.season(), week.week(), null, null,
                 new ProjectionRow.Usage(rs.getDouble("pass_att") * thisWeek.multiplier(),
                         rs.getDouble("rush_att") * thisWeek.multiplier(),
                         rs.getDouble("targets") * thisWeek.multiplier()),
                 usual, reasons, leftOver(shown, usual, reasons), chart.startingInstead().get(id),
-                chart.outOnSleeper().contains(id), chart.startingInstead().containsKey(id), points,
+                chart.outOnSleeper().contains(id) || outToday,
+                chart.startingInstead().containsKey(id) || outToday && rs.getBoolean("reported"), points,
                 new SeasonWeek(rs.getInt("data_through_season"), rs.getInt("data_through_week")),
                 thisWeek.line().values());
     }
