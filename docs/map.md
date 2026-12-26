@@ -239,6 +239,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together
+  src/lib/weekChanges.ts           what the week did to a player's points: every reason's name, its
+                                   figure and its words, and the list that adds up. Rankings, his
+                                   page, This week and Injuries all read it, so they say the same
   src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
                                    back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
@@ -307,9 +310,11 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    interception, measured 2026-10-20), BoardControls, BoardRow (the
                                    row, labels and skeleton both boards share: a table's columns
                                    from lg, two lines and a beam below, the whole row one link),
-                                   WeekChanges (usual, line, weather, injuries, total),
+                                   WeekChanges (usual, line, weather, injuries, usage, play,
+                                   total),
                                    SeasonBoard (tiers, usage, the movers strip), ShowMore,
-                                   CompactRow (/week's row; no board types)
+                                   CompactRow (/week's row, with what moved him in one line; no
+                                   board types)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the list), PlayerOverlay (the <dialog>, closed through
                                    history), PlayerHead (his name, his game, the chance he plays
