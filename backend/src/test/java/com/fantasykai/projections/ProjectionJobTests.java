@@ -285,7 +285,7 @@ class ProjectionJobTests {
                 + " AND week = 4 AND home_team_id = ? AND away_team_id = ?", String.class, cin, bal);
         DailyPull pull = new DailyPull(mock(IngestService.class), jobAt(FRIDAY), mock(InjuryCallJob.class),
                 mock(WeekSignalJob.class), new ProjectionProperties("weighted-average-v1", true), new IngestRunRecorder(db.jdbc),
-                new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
+                new IngestProperties("https://example.invalid", "https://example.invalid", null, 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
                 Clock.fixed(FRIDAY, ZoneOffset.UTC));
 

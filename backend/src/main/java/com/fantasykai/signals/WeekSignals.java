@@ -11,7 +11,7 @@ import java.util.OptionalDouble;
 
 /**
  * What each signal multiplies his usual stat line by. Pure: the job and the backtest both ask this class,
- * so what was tested (docs/perf/week-signals.md) is what is served.
+ * so what was tested (docs/perf/week-signals.md and week-signals-v2.md) is what is served.
  */
 public final class WeekSignals {
 
@@ -33,6 +33,9 @@ public final class WeekSignals {
 
     /** The effects were fitted and tested on players with this many games, so nobody with fewer has signals. */
     public static final int MIN_GAMES = 3;
+
+    /** Nobody with fewer usual points has a role signal or an EPA signal: there is nothing to multiply. */
+    public static final double MIN_USUAL_FOR_ROLE = 1;
 
     private WeekSignals() {}
 
@@ -68,7 +71,8 @@ public final class WeekSignals {
         return games.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey);
     }
 
-    private static double weight(int age) {
+    /** How much a game this many games ago counts, next to his newest. */
+    public static double weight(int age) {
         return Math.pow(0.5, age / HALF_LIFE_GAMES);
     }
 
@@ -90,7 +94,8 @@ public final class WeekSignals {
      * @param recentTeamPoints {@link #recentTeamPoints}
      */
     public static double line(Effects of, double teamPoints, double recentTeamPoints) {
-        return 1 + of.line() * (teamPoints - recentTeamPoints);
+        double more = teamPoints - recentTeamPoints;
+        return 1 + (more > 0 ? of.raise() : of.cut()) * more;
     }
 
     /**
@@ -118,6 +123,17 @@ public final class WeekSignals {
 
     public static double quarterbackOut(Effects of) {
         return 1 + of.quarterbackOut();
+    }
+
+    /** @param usualPoints in Half PPR, as {@link RecentRole#chances} are */
+    public static double role(Effects of, RecentRole recent, double usualPoints) {
+        return 1 + (recent.snapShare() == null ? 0 : of.snaps().change(recent.snapShare(), usualPoints))
+                + (recent.snapChange() == null ? 0 : of.snapChange().change(recent.snapChange(), usualPoints))
+                + of.chances().change(recent.chances() / usualPoints - 1, usualPoints);
+    }
+
+    public static double epa(Effects of, double epaPerPlay, double usualPoints) {
+        return 1 + of.epa().change(epaPerPlay, usualPoints);
     }
 
     /**

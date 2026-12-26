@@ -130,7 +130,7 @@ public class DailyPull {
         recorded(WeekSignalJob.SOURCE, "no regular-season week left in " + season, () -> {
             WeekSignalJob.Run run = signals.run(season);
             return run.week() == null ? null
-                    // A player has up to four, so what was written is not a share of what was read.
+                    // A player has up to six, so what was written is not a share of what was read.
                     : new IngestResult(WeekSignalJob.SOURCE, run.projected(), run.written(), 0);
         });
     }

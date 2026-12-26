@@ -17,10 +17,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 
-/** V16, held to what it promises: each promise proved by trying to break it. */
+/** V16 and V17's part of it, held to what they promise: each promise proved by trying to break it. */
 class WeekSignalSchemaTests {
 
     private static final Instant KICKOFF = Instant.parse("2026-12-27T18:00:00Z");
@@ -30,7 +31,9 @@ class WeekSignalSchemaTests {
             WeekSignal.LINE, "team_points = 14.75, recent_team_points = 23.1",
             WeekSignal.WEATHER, "issued_at = now(), temp = 31, wind = 18",
             WeekSignal.BACK, "missed_week = 15, listed = 'QUESTIONABLE'",
-            WeekSignal.TEAMMATE, "teammate_id = (SELECT max(id) FROM players), listed = 'OUT'");
+            WeekSignal.TEAMMATE, "teammate_id = (SELECT max(id) FROM players), listed = 'OUT'",
+            WeekSignal.ROLE, "snap_share = 0.7, typical_snap_share = 0.62, snap_change = -0.1, chances_ratio = 1.08",
+            WeekSignal.EPA, "epa_per_play = 0.31, typical_epa = 0.12");
 
     private final ProjectionDatabase db = ProjectionDatabase.get();
     private long player;
@@ -90,10 +93,22 @@ class WeekSignalSchemaTests {
             "WEATHER | issued_at = NULL", "WEATHER | temp = NULL, wind = NULL",
             "BACK | missed_week = NULL", "BACK | missed_week = 16", "BACK | missed_week = 0", "BACK | listed = NULL",
             "BACK | listed = 'AVAILABLE'", "TEAMMATE | teammate_id = player_id", "TEAMMATE | teammate_id = NULL",
-            "TEAMMATE | listed = NULL", "TEAMMATE | listed = 'QUESTIONABLE'", "TEAMMATE | teammate_id = 999999"})
+            "TEAMMATE | listed = NULL", "TEAMMATE | listed = 'QUESTIONABLE'", "TEAMMATE | teammate_id = 999999",
+            "ROLE | snap_share = NULL", "ROLE | typical_snap_share = NULL",
+            "ROLE | snap_share = NULL, typical_snap_share = NULL, snap_change = NULL, chances_ratio = NULL",
+            "EPA | epa_per_play = NULL", "EPA | typical_epa = NULL"})
     void aRowThatMakesNoSenseIsRefused(WeekSignal signal, String wrong) {
         insert(signal);
         refused(wrong);
+    }
+
+    /** A quarterback's snaps do not count, and a second game has nothing to be compared with. */
+    @ParameterizedTest
+    @ValueSource(strings = {"snap_share = NULL, typical_snap_share = NULL, snap_change = NULL", "snap_change = NULL",
+            "chances_ratio = NULL"})
+    void aRoleCanBeMadeOfLessThanAllOfIt(String without) {
+        insert(WeekSignal.ROLE);
+        assertThat(db.jdbc.update("UPDATE player_week_signal SET " + without)).isOne();
     }
 
     @Test
@@ -182,7 +197,7 @@ class WeekSignalSchemaTests {
         db.jdbc.update("""
                 INSERT INTO player_week_signal (season, week, provider, player_id, signal, game_id, rates, skipped,
                                                 generated_at)
-                VALUES (2026, 16, 'weighted-average-v1', ?, ?, ?, 'week-signals-v1', ?, now())
+                VALUES (2026, 16, 'weighted-average-v1', ?, ?, ?, 'week-signals-v2', ?, now())
                 """, player, signal.name(), game, why.name());
     }
 }

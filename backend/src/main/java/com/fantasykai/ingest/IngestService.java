@@ -38,6 +38,8 @@ public class IngestService {
     private final GameIngestor games;
     private final StatIngestor stats;
     private final SnapCountIngestor snaps;
+    private final PlayerRoleIngestor roles;
+    private final ExpectedStatsIngestor expected;
     private final RosterWeekIngestor rosters;
     private final InjuryReportIngestor injuries;
     private final InjuryDayIngestor injuryDay;
@@ -50,7 +52,8 @@ public class IngestService {
     private final Clock clock;
 
     public IngestService(TeamIngestor teams, PlayerIngestor players, GameIngestor games,
-            StatIngestor stats, SnapCountIngestor snaps, RosterWeekIngestor rosters,
+            StatIngestor stats, SnapCountIngestor snaps, PlayerRoleIngestor roles,
+            ExpectedStatsIngestor expected, RosterWeekIngestor rosters,
             InjuryReportIngestor injuries, InjuryDayIngestor injuryDay, LineDayIngestor lineDay,
             SleeperIngestor sleeper, ForecastIngestor forecasts, IntegrityChecks integrity,
             IngestRunRecorder recorder, IngestProperties props, Clock clock) {
@@ -59,6 +62,8 @@ public class IngestService {
         this.games = games;
         this.stats = stats;
         this.snaps = snaps;
+        this.roles = roles;
+        this.expected = expected;
         this.rosters = rosters;
         this.injuries = injuries;
         this.injuryDay = injuryDay;
@@ -83,6 +88,8 @@ public class IngestService {
         for (int season : seasons) {
             pull.run(stats, season);
             pull.run(snaps, season);
+            pull.run(roles, season);
+            pull.run(expected, season);
         }
         // Availability is current information: who is on which roster, and this week's injury
         // report. Only the season being played is read -- by the daily pull and by a backfill
@@ -97,14 +104,14 @@ public class IngestService {
 
     /** 6:00 AM: everything nflverse has for the current season. Not Sleeper, whose one call is later. */
     public List<IngestResult> ingestCurrentSeason() {
-        Pull pull = pull(teams, players, games, stats, snaps, rosters, injuries, injuryDay, lineDay);
+        Pull pull = pull(teams, players, games, stats, snaps, roles, expected, rosters, injuries, injuryDay, lineDay);
         integrity.verifyAfterIngest();
         return pull.finish();
     }
 
-    /** 8:00 PM Monday to Saturday: the day's practice reports, the lines, and Sleeper. */
+    /** 8:00 PM Monday to Saturday: the day's practice reports, the lines, Sleeper and that morning's expected stats. */
     public List<IngestResult> ingestEvening() {
-        return pull(games, injuries, injuryDay, lineDay, sleeper).finish();
+        return pull(games, injuries, injuryDay, lineDay, sleeper, expected).finish();
     }
 
     /** 11:45 AM Sunday, once the 1:00 games' inactives are in, and part of a one-shot pull. */

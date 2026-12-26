@@ -54,14 +54,21 @@
 #
 # Week signals (docs/kai/prompts.md 7; docs/perf/week-signals.md): what the betting line, the weather, a
 # first game back and a missing teammate do to a usual stat line. Fitted on 2015-2024, every choice made
-# on 2025. validate writes the file production loads,
-# backend/src/main/resources/signals/week-signals-v1.json; test reads 2026 once:
+# on 2025. validate writes backend/src/main/resources/signals/week-signals-v1.json; test reads 2026 once:
 #
 #     ./scripts/backtest.sh signals-validate | signals-test
 #
-# These four need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
-# more for a test; the signals add 20 MB of play-by-play a season), apart from the cache below, so
-# nobody else's 2026 changes under them.
+# Week signals, second version (docs/perf/week-signals-v2.md): his role, and the line's raises and cuts apart.
+# Every season from 2018 to 2025 is graded with effects fitted on the ones before it. choose writes the file
+# production loads, backend/src/main/resources/signals/week-signals-v2.json; test reads 2026 once; worth says what
+# the gain is made of, on 2018 to 2025 again. limits is docs/perf/week-signals-limits.md: how far his role should be
+# allowed to move a player, on the same seasons. No limit helped, so it writes no file:
+#
+#     ./scripts/backtest.sh signals-v2-choose | signals-v2-test | signals-v2-worth | signals-v2-limits
+#
+# These eight need no database. Their files are in .cache/nflverse-injuries/ (about 250 MB, and 100 MB
+# more for a test; the signals add 20 MB of play-by-play a season, and the second version 5 MB of
+# ffopportunity's expected points), apart from the cache below, so nobody else's 2026 changes under them.
 #
 # v2 reads two nflverse files per season from .cache/nflverse/ (gitignored), downloading
 # any that are missing exactly once. A cached file is never refreshed behind your back: the
@@ -81,8 +88,8 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 stage="${1:-validate}"
 case "$stage" in
-    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test) ;;
-    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test]" >&2; exit 2 ;;
+    validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth|signals-v2-limits) ;;
+    *) echo "usage: $0 [validate|test|prospective|v2-validate|v2-diagnostic|v2-prospective|parity|availability|uncertainty|calibration|calibration-v2|calibration-v3|injuries-validate|injuries-test|signals-validate|signals-test|signals-v2-choose|signals-v2-test|signals-v2-worth|signals-v2-limits]" >&2; exit 2 ;;
 esac
 
 frozen="backend/src/test/resources/projection/frozen-config.json"
@@ -95,8 +102,11 @@ fi
 if [[ "$stage" == signals-* ]]; then
     frozen="backend/src/main/resources/signals/week-signals-v1.json"
 fi
+if [[ "$stage" == signals-v2-* ]]; then
+    frozen="backend/src/main/resources/signals/week-signals-v2.json"
+fi
 frozen_commit=""
-if [[ "$stage" != validate && "$stage" != *-validate ]]; then
+if [[ "$stage" != validate && "$stage" != *-validate && "$stage" != *-choose ]]; then
     if ! git -C "$repo" ls-files --error-unmatch "$frozen" >/dev/null 2>&1; then
         echo "refusing the $stage stage: $frozen is not committed." >&2
         echo "run the matching validate, commit the file it writes, then run $stage." >&2
@@ -144,7 +154,8 @@ if [[ "$stage" == injuries-* || "$stage" == signals-* ]]; then
     cache="$repo/.cache/nflverse-injuries"
     mkdir -p "$cache"
     base="https://github.com/nflverse/nflverse-data/releases/download"
-    # validate never even downloads 2026.
+    ffverse="https://github.com/ffverse/ffopportunity/releases/download"
+    # validate and choose never even download 2026.
     last=2025
     [[ "$stage" == *-test ]] && last=2026
     assets="players/players.csv schedules/games.csv"
@@ -155,12 +166,17 @@ if [[ "$stage" == injuries-* || "$stage" == signals-* ]]; then
             assets+=" weekly_rosters/roster_weekly_$season.csv"
             [[ "$stage" == signals-* ]] && assets+=" pbp/play_by_play_$season.csv.gz"
         fi
+        [[ "$stage" == signals-v2-* ]] && assets+=" v1.0.0-data/ep_weekly_$season.csv"
+        # Only tried, on 2022 to 2025.
+        [[ "$stage" == signals-v2-choose && "$season" -ge 2022 ]] && assets+=" ftn_charting/ftn_charting_$season.csv"
     done
     for asset in $assets; do
         file="$cache/$(basename "$asset")"
         if [[ ! -s "$file" ]]; then
             echo "downloading $(basename "$asset") into the cache" >&2
-            curl -fsSL --retry 3 -o "$file.part" "$base/$asset"
+            from="$base"
+            [[ "$asset" == v1.0.0-data/* ]] && from="$ffverse"
+            curl -fsSL --retry 3 -o "$file.part" "$from/$asset"
             mv "$file.part" "$file"
         fi
     done
