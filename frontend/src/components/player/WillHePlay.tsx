@@ -94,6 +94,8 @@ function Hurt({ player: p }: { player: InjuredPlayer }) {
   const odds = oddsOf(p);
   const fork = p.afterPractice;
   const last = p.reason === "PRACTICE" || p.reason === "QUESTIONABLE" ? lastPractice(p)?.practice : null;
+  // The chance is under his name while he may sit. A man his team cleared has none there, so it is said here.
+  const lead = odds.kind === "chance" && !mayNotPlay(null, p) ? `${odds.percent}% ${odds.words}.` : reportNote(p);
   return (
     <>
       <Practice player={p} />
@@ -108,7 +110,7 @@ function Hurt({ player: p }: { player: InjuredPlayer }) {
         </>
       ) : (
         <p className={`mt-5 ${LINE}`}>
-          <b className="font-[560] text-text">{reportNote(p)}</b> {statusLine(p)}
+          <b className="font-[560] text-text">{lead}</b> {statusLine(p)}
         </p>
       )}
     </>

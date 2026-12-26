@@ -17,6 +17,7 @@ import type {
 
 const { AuthProvider } = await import("../src/lib/auth.tsx");
 const { PlayerWorkspace } = await import("../src/components/player/PlayerWorkspace.tsx");
+const { InjuryDetail } = await import("../src/components/injuries/InjuryDetail.tsx");
 
 interface Answers {
   player: PlayerDetail;
@@ -154,6 +155,39 @@ describe("a player who is out", () => {
 
   it("says so when the depth chart names nobody", () => {
     assert.match(text(open({ injuries: list({ ...out, nextMan: null }) })), /In his place His team’s depth chart doesn’t say who is next\./);
+  });
+});
+
+describe("a hurt player with no game status", () => {
+  /** Joe Burrow's call for Week 16, as the API sent it on 2026-12-26, under this page's player. */
+  const cleared: InjuredPlayer = {
+    ...real.injuries.players.find((p) => p.player.id === ID)!,
+    injury: "Ribs", status: "CLEARED", reason: "CLEARED", odds: 0.9734754024030832, cases: 4411, afterPractice: null,
+    practice: [{ seenOn: "2026-12-26", injury: "Ribs", practice: "LIMITED", status: null }],
+  };
+  const page = (over: Partial<InjuredPlayer> = {}) => text(open({ injuries: { ...healthy, players: [{ ...cleared, ...over }] } }));
+
+  it("has his chance in the sentence, because it isn't under his name", () => {
+    assert.match(
+      page(),
+      /Will he play\? .*97% chance he plays, cleared by his team\. He practiced and his team gave him no game status, from 4,411 cases since 2015\./,
+    );
+    assert.doesNotMatch(open({ injuries: { ...healthy, players: [cleared] } }), /\/bulb\//);
+    assert.match(page(), /Week 16 12\.3/, "he is expected to play, so his number has no if");
+  });
+
+  it("has the chance Injuries gives him, to the percent and the word", () => {
+    for (const over of [{}, { odds: 0.965 }, { odds: 0.9649 }, { lockedAt: "2026-12-26T21:30:00Z" }]) {
+      const card = text(render(InjuryDetail, { player: { ...cleared, ...over }, week: null, named: true }));
+      const [, percent, words] = /(\d+) % (chance he [a-z ,]+?) (?=[A-Z])/.exec(card)!;
+      assert.ok(page(over).includes(`${percent}% ${words}. He practiced`), `${percent}% ${words}`);
+    }
+  });
+
+  it("is the only one with it there: a man who may sit has it once, under his name", () => {
+    const doubtful = page({ status: "DOUBTFUL", reason: "DOUBTFUL", odds: 0.02, cases: 277 });
+    assert.equal(doubtful.match(/chance he plays/g)?.length, 1);
+    assert.match(doubtful, /From 277 other doubtful players since 2015\./);
   });
 });
 
