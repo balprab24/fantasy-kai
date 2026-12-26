@@ -73,6 +73,11 @@ were 4.04 too high. With it they are 0.90 too low, and stopping at 4 points woul
 the raise is wrong: they were 0.24 too high without it and are 2.27 too high with it. Stopping at 1.5 points leaves them 1.66
 too high, so a limit isn't the cure for that either.
 
+**A likelier cause is what counts as typical.** That is a straight line on usual points, and real snap shares level off near
+the top. Backs with 25 or more usual points played 82% of the snaps, and the line calls 95% typical. For receivers with 20 or
+more it is 90% against 101%, which nobody can play. So the best players are held to snaps that players like them don't get. A
+line that levels off would be a new definition, with a rule of its own and new effects. It has not been tried.
+
 ## The bar for 2027, written December 25, 2026
 
 2026 has been read for `week-signals-v2`, so 2027 is the first season left that nobody has looked at.
