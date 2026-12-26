@@ -88,6 +88,9 @@ export function lastPractice(p: Pick<InjuredPlayer, "practice">): PracticeReadin
   return p.practice.findLast((day) => day.practice !== null) ?? null;
 }
 
+/** What is under "Out". */
+export const OUT_WORDS = { RESERVE: "on injured reserve", OUT: "his team has ruled him out" } as const;
+
 export type Odds =
   /** Whole percent, and what it is a chance of. */
   | { kind: "chance"; percent: number; words: string }
@@ -100,24 +103,24 @@ export type Odds =
  * practice: his team has still to give him a game status, and it will move them.
  */
 export function oddsOf(p: InjuredPlayer): Odds {
+  // First, because a man who scores too little for odds can still be out.
+  if (p.status === "RESERVE" || p.status === "OUT") return { kind: "out", words: OUT_WORDS[p.status] };
   if (p.reason === "LOW_USUAL") {
     return { kind: "none", words: p.note ?? "He usually scores too little for us to give odds." };
   }
   if (p.odds === null) {
     return { kind: "early", words: "Too early to say. No practice has been reported for him yet this week." };
   }
-  if (p.reason === "RESERVE") return { kind: "out", words: "on injured reserve" };
-  if (p.reason === "OUT") return { kind: "out", words: "his team has ruled him out" };
   const percent = Math.round(p.odds * 100);
   if (p.lockedAt !== null) return { kind: "chance", percent, words: "chance he had at kickoff" };
-  const words = {
+  const words: Partial<Record<InjuredPlayer["reason"], string>> = {
     PRACTICE: "chance he plays, as it stands",
     NO_PRACTICE: "chance he plays, as it stands",
     QUESTIONABLE: "chance he plays, listed as questionable",
     DOUBTFUL: "chance he plays, listed as doubtful",
     CLEARED: "chance he plays, cleared by his team",
-  }[p.reason];
-  return { kind: "chance", percent, words };
+  };
+  return { kind: "chance", percent, words: words[p.reason] ?? "chance he plays" };
 }
 
 /** What stands over a day's odds: midweek ones can still move, and the list says so. */

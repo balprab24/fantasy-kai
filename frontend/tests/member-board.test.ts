@@ -61,7 +61,7 @@ describe("board display URL", () => {
     const limits = { first: 2020, current: 2026 };
     const state = parseBoardParams(new URLSearchParams("view=usage&profileId=2&pos=WR&q=chase"), limits);
     assert.equal(state.view, "usage");
-    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state, 2026)), limits), state);
+    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state)), limits), state);
     assert.equal(parseBoardParams(new URLSearchParams("view=bogus"), limits).view, undefined);
   });
 });

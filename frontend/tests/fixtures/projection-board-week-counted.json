@@ -1,0 +1,380 @@
+{
+  "state": "READY",
+  "season": 2026,
+  "week": 16,
+  "rowsWeek": 16,
+  "source": {
+    "id": "weighted-average-v1",
+    "label": "Fantasy-Kai Baseline",
+    "summary": "A weighted average of the player's recent games: the latest counts most, and a game four games older counts half as much.",
+    "typicalError": {
+      "metric": "PPR MAE",
+      "figures": [
+        {
+          "kind": "IF_HE_PLAYS",
+          "value": 5.5,
+          "population": "each week's most-used skill players (top 32 QB, 64 RB, 96 WR, 32 TE by opportunity) who played",
+          "measured": [
+            {
+              "season": 2024,
+              "mae": 5.48,
+              "n": 3808
+            },
+            {
+              "season": 2025,
+              "mae": 5.512,
+              "n": 3807
+            },
+            {
+              "season": 2026,
+              "weeks": "1-4",
+              "mae": 5.688,
+              "n": 896
+            }
+          ]
+        },
+        {
+          "kind": "BEFORE_KICKOFF",
+          "value": 5.9,
+          "population": "the same players, chosen before kickoff (those who played their team's previous game), counting each who then did not play as a zero",
+          "measured": [
+            {
+              "season": 2024,
+              "mae": 5.845,
+              "n": 3808
+            },
+            {
+              "season": 2025,
+              "mae": 5.887,
+              "n": 3808
+            },
+            {
+              "season": 2026,
+              "weeks": "1-4",
+              "mae": 5.934,
+              "n": 896
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "dataThrough": {
+    "season": 2026,
+    "week": 15
+  },
+  "generatedAt": "2026-12-26T06:02:13.028274Z",
+  "availabilityAsOf": "2026-12-26T06:02:12.596276Z",
+  "signalsAsOf": "2026-12-26T06:02:16.251938Z",
+  "excluded": {
+    "unavailable": 111,
+    "backups": 43,
+    "noHistory": 28,
+    "bye": 0,
+    "notProjected": 0
+  },
+  "page": {
+    "content": [
+      {
+        "playerId": 3167,
+        "name": "Joe Burrow",
+        "position": "QB",
+        "team": "CIN",
+        "opponent": "IND",
+        "home": false,
+        "kickoff": "2026-12-26T21:30:00Z",
+        "locked": false,
+        "points": 22.97,
+        "gamesUsed": 91,
+        "history": "ESTABLISHED",
+        "availability": {
+          "week": {
+            "season": 2026,
+            "week": 16
+          },
+          "status": "AVAILABLE",
+          "rosterStatus": "ACT",
+          "rosterDetail": "A01",
+          "rosterWeek": 16,
+          "teamId": 7,
+          "reportStatus": null,
+          "rosterAsOf": "2026-12-26T06:02:11.445613Z",
+          "reportAsOf": "2026-12-26T06:02:12.803232Z"
+        },
+        "espnId": "3915511",
+        "generatedAt": "2026-12-26T06:02:13.028274Z",
+        "parts": [
+          {
+            "stat": "pass_yd",
+            "value": 310.32971972155923,
+            "rate": 0.04,
+            "points": 12.413188788862369
+          },
+          {
+            "stat": "pass_td",
+            "value": 2.156515867916928,
+            "rate": 4.0,
+            "points": 8.626063471667711
+          },
+          {
+            "stat": "pass_int",
+            "value": 0.6176011729961114,
+            "rate": -2.0,
+            "points": -1.2352023459922228
+          },
+          {
+            "stat": "pass_2pt",
+            "value": 3.251443921786529e-05,
+            "rate": 2.0,
+            "points": 6.502887843573058e-05
+          },
+          {
+            "stat": "rush_yd",
+            "value": 10.663669203450848,
+            "rate": 0.1,
+            "points": 1.0663669203450847
+          },
+          {
+            "stat": "rush_td",
+            "value": 0.41170879183592224,
+            "rate": 6.0,
+            "points": 2.4702527510155337
+          },
+          {
+            "stat": "rush_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rec",
+            "value": 0.0,
+            "rate": 0.5,
+            "points": 0.0
+          },
+          {
+            "stat": "rec_yd",
+            "value": 0.0,
+            "rate": 0.1,
+            "points": 0.0
+          },
+          {
+            "stat": "rec_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rec_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "fum_lost",
+            "value": 0.18722406560776142,
+            "rate": -2.0,
+            "points": -0.37444813121552284
+          },
+          {
+            "stat": "ret_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          }
+        ],
+        "bonuses": [],
+        "season": 2026,
+        "week": 16,
+        "rank": 1,
+        "positionRank": 1,
+        "usage": {
+          "passAtt": 40.8095417309668,
+          "rushAtt": 3.386789547351914,
+          "targets": 0.0
+        },
+        "usual": 20.28,
+        "reasons": [
+          {
+            "signal": "LINE",
+            "points": 2.47,
+            "skipped": null,
+            "inputs": {
+              "teamPoints": 31.0,
+              "recentTeamPoints": 26.754503417157725
+            }
+          },
+          {
+            "signal": "WEATHER",
+            "points": null,
+            "skipped": "ROOF_UNKNOWN",
+            "inputs": null
+          },
+          {
+            "signal": "ROLE",
+            "points": 0.22,
+            "skipped": null,
+            "inputs": {
+              "snapShare": null,
+              "typicalSnapShare": null,
+              "snapChange": null,
+              "chancesRatio": 1.0315521850378415
+            }
+          }
+        ],
+        "other": 0.0,
+        "starter": null,
+        "outOnSleeper": false
+      },
+      {
+        "playerId": 7871,
+        "name": "Jahmyr Gibbs",
+        "position": "RB",
+        "team": "DET",
+        "opponent": "NYG",
+        "home": true,
+        "kickoff": "2026-12-29T01:15:00Z",
+        "locked": false,
+        "points": 21.48,
+        "gamesUsed": 62,
+        "history": "ESTABLISHED",
+        "availability": {
+          "week": {
+            "season": 2026,
+            "week": 16
+          },
+          "status": "AVAILABLE",
+          "rosterStatus": "ACT",
+          "rosterDetail": "A01",
+          "rosterWeek": 16,
+          "teamId": 11,
+          "reportStatus": null,
+          "rosterAsOf": "2026-12-26T06:02:11.445613Z",
+          "reportAsOf": null
+        },
+        "espnId": "4429795",
+        "generatedAt": "2026-12-26T06:02:13.028274Z",
+        "parts": [
+          {
+            "stat": "pass_yd",
+            "value": 0.0,
+            "rate": 0.04,
+            "points": 0.0
+          },
+          {
+            "stat": "pass_td",
+            "value": 0.0,
+            "rate": 4.0,
+            "points": 0.0
+          },
+          {
+            "stat": "pass_int",
+            "value": 0.0,
+            "rate": -2.0,
+            "points": -0.0
+          },
+          {
+            "stat": "pass_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rush_yd",
+            "value": 87.56696741349673,
+            "rate": 0.1,
+            "points": 8.756696741349673
+          },
+          {
+            "stat": "rush_td",
+            "value": 1.211872797363711,
+            "rate": 6.0,
+            "points": 7.271236784182266
+          },
+          {
+            "stat": "rush_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "rec",
+            "value": 3.361228675067229,
+            "rate": 0.5,
+            "points": 1.6806143375336144
+          },
+          {
+            "stat": "rec_yd",
+            "value": 34.51414818958699,
+            "rate": 0.1,
+            "points": 3.4514148189586993
+          },
+          {
+            "stat": "rec_td",
+            "value": 0.0746408863954028,
+            "rate": 6.0,
+            "points": 0.4478453183724168
+          },
+          {
+            "stat": "rec_2pt",
+            "value": 0.0,
+            "rate": 2.0,
+            "points": 0.0
+          },
+          {
+            "stat": "fum_lost",
+            "value": 0.06452508697275737,
+            "rate": -2.0,
+            "points": -0.12905017394551474
+          },
+          {
+            "stat": "ret_td",
+            "value": 0.0,
+            "rate": 6.0,
+            "points": 0.0
+          }
+        ],
+        "bonuses": [],
+        "season": 2026,
+        "week": 16,
+        "rank": 4,
+        "positionRank": 1,
+        "usage": {
+          "passAtt": 0.0,
+          "rushAtt": 16.80017437191393,
+          "targets": 4.0944332356202935
+        },
+        "usual": 27.18,
+        "reasons": [
+          {
+            "signal": "ROLE",
+            "points": -5.81,
+            "skipped": null,
+            "inputs": {
+              "snapShare": 0.740656180098816,
+              "typicalSnapShare": 0.9841778079062692,
+              "snapChange": -0.01730832278046235,
+              "chancesRatio": 0.7226587462303733
+            }
+          },
+          {
+            "signal": "EPA",
+            "points": 0.1,
+            "skipped": null,
+            "inputs": {
+              "perPlay": 0.11344729565050823,
+              "typical": 0.09636185945004365
+            }
+          }
+        ],
+        "other": 0.01,
+        "starter": null,
+        "outOnSleeper": false
+      }
+    ],
+    "page": 0,
+    "size": 200,
+    "total": 428,
+    "totalPages": 3
+  }
+}

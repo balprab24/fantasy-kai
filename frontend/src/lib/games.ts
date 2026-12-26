@@ -59,12 +59,18 @@ const quiet = (text: string): Weather => ({ loud: null, text, detail: null, tag:
 /** weather.gov's chance is of anything falling; its own words say when that is snow. */
 const falling = (short: string | null) => (/snow|flurr|sleet|blizzard|wintry/i.test(short ?? "") ? "snow" : "rain");
 
-export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast">): Weather {
-  if (game.abroad) return quiet("Played abroad, no forecast");
+/**
+ * A finished game keeps the last forecast saved for it. Null when it is over and none was: none is
+ * coming either, so there is nothing to say.
+ */
+export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast" | "home" | "away">): Weather | null {
+  const over = isOver(game);
+  const none = over ? null : quiet("No forecast yet");
+  if (game.abroad) return quiet(over ? "Played abroad" : "Played abroad, no forecast");
   if (game.roof === "INDOORS") return quiet("Indoors");
   if (game.roof === "RETRACTABLE") return quiet("Retractable roof");
   const f = game.forecast;
-  if (f === null) return quiet("No forecast yet");
+  if (f === null) return none;
 
   const temp = f.temp === null ? null : `${f.temp}°`;
   const kind = falling(f.shortText);
@@ -82,10 +88,11 @@ export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast">): Wea
     };
   }
   const sky = f.rainChance === null ? null : f.rainChance < DRY ? "dry" : `${f.rainChance}% chance of ${kind}`;
-  return quiet([temp, sky].filter(Boolean).join(", ") || "No forecast yet");
+  const said = [temp, sky].filter(Boolean).join(", ");
+  return said ? quiet(said) : none;
 }
 
-export const isOver = (game: Game) => game.home.score !== null && game.away.score !== null;
+export const isOver = (game: Pick<Game, "home" | "away">) => game.home.score !== null && game.away.score !== null;
 
 /** "Texans at Eagles". */
 export function gameTitle(game: Game): string {
@@ -114,12 +121,16 @@ export function wholePoints(side: GameSide): number | null {
 /** The points that fill a team's beam. The most a line gives one team is a little over 30. */
 export const FULL_TEAM = 32;
 
-/** A player under an open game. `row` is null for a quarterback who starts and has no projection. */
+/**
+ * A player under an open game. `row` is null for a quarterback who starts and has no projection.
+ * `returning` is the team's regular quarterback, shown beside the one the depth chart has first.
+ */
 export interface TeamPlayer {
   playerId: number;
   name: string;
   position: string;
   row: ProjectionRow | null;
+  returning: boolean;
 }
 
 /**
@@ -127,18 +138,38 @@ export interface TeamPlayer {
  *
  * One quarterback, because one plays: a projection comes from a player's own past games, so his
  * backup has one too. He is the one the depth chart names, projected or not, and only when it names
- * nobody the highest projected. `rows` is the week's board, most points first, and stays so; a
- * quarterback without a projection comes last.
+ * nobody the highest projected. Two while the team's regular one is healthy again with no game status
+ * and the chart hasn't caught up, because either could play. `rows` is the week's board, most points
+ * first, and stays so; a quarterback without a projection comes last.
  */
 export function teamPlayers(rows: readonly ProjectionRow[], side: GameSide, limit: number): TeamPlayer[] {
   const team = rows.filter((r) => r.team === side.team);
-  const named = side.quarterback;
-  const passer = named ? team.find((r) => r.playerId === named.playerId) : team.find((r) => r.position === "QB");
-  const others = team.filter((r) => r.position !== "QB" && r !== passer).slice(0, named || passer ? limit - 1 : limit);
-  const shown: TeamPlayer[] = team
-    .filter((r) => r === passer || others.includes(r))
-    .map((row) => ({ playerId: row.playerId, name: row.name, position: row.position, row }));
-  return named && !passer ? [...shown, { ...named, position: "QB", row: null }] : shown;
+  const named = [side.quarterback, side.returningQuarterback].filter((q) => q != null);
+  const passers = named.length
+    ? team.filter((r) => named.some((q) => q.playerId === r.playerId))
+    : team.filter((r) => r.position === "QB").slice(0, 1);
+  const unprojected = named.filter((q) => !passers.some((r) => r.playerId === q.playerId));
+  const others = team
+    .filter((r) => r.position !== "QB" && !passers.includes(r))
+    .slice(0, limit - passers.length - unprojected.length);
+  const player = (playerId: number, name: string, position: string, row: ProjectionRow | null): TeamPlayer =>
+    ({ playerId, name, position, row, returning: playerId === side.returningQuarterback?.playerId });
+  return [
+    ...team.filter((r) => passers.includes(r) || others.includes(r)).map((r) => player(r.playerId, r.name, r.position, r)),
+    ...unprojected.map((q) => player(q.playerId, q.name, "QB", null)),
+  ];
+}
+
+/**
+ * Whether an open game's points already take in its line and its forecast, so nobody counts them twice.
+ * The rules are the API's own: a line counts once it says what each team should score, and a forecast is
+ * only sent where it counts. Null for a game with neither.
+ */
+export function pointsCount({ home, forecast }: Pick<Game, "home" | "forecast">, weekCounted: boolean): string | null {
+  if (!weekCounted) return "They don’t count the betting line or the weather yet.";
+  const reading = forecast && (forecast.temp ?? forecast.wind ?? forecast.rainChance);
+  const counted = [home.expected !== null && "the betting line", reading !== null && "the forecast"].filter(Boolean);
+  return counted.length ? `They already count ${counted.join(" and ")}.` : null;
 }
 
 export type GameSort = "kickoff" | "points";
@@ -174,25 +205,31 @@ export interface GamesHead {
   rest: string | null;
 }
 
-/** The page's answer: how many of the games still to be played the weather touches. */
+/**
+ * The page's answer: how many of the games still to be played the weather touches. A finished game keeps
+ * its forecast on the page, so once one is over the words say which games they mean.
+ */
 export function gamesHead(games: readonly Game[]): GamesHead {
   if (games.length === 0) return { title: "No games left to play.", rest: null };
   const ahead = games.filter((g) => !isOver(g));
   if (ahead.length === 0) return { title: "Every game is final.", rest: null };
-  const loud = ahead.filter((g) => weatherOf(g).loud !== null).length;
+  const touched = (some: readonly Game[]) => some.filter((g) => weatherOf(g)?.loud).length;
+  const loud = touched(ahead);
   const others = ahead.length - loud;
+  const before = touched(games) > loud;
+  const left = ahead.length < games.length ? " still to play" : "";
   const unknown = ahead.some((g) => g.abroad || (g.forecast === null && g.roof !== "INDOORS" && g.roof !== "RETRACTABLE"));
   if (loud === 0) {
     const none = ahead.every((g) => g.forecast === null);
     if (none && unknown) return { title: "No forecasts yet.", rest: null };
     return {
-      title: "Weather sits this one out.",
-      rest: unknown ? "Some games have no forecast yet." : "Every game is calm or has a roof.",
+      title: before ? "Weather sits the rest out." : "Weather sits this one out.",
+      rest: unknown ? "Some games have no forecast yet." : `Every game${left} is calm or has a roof.`,
     };
   }
-  const title = `Weather matters in ${word(loud)} ${loud === 1 ? "game" : "games"}.`;
+  const title = `Weather matters in ${word(loud)} ${before ? "more " : ""}${loud === 1 ? "game" : "games"}.`;
   if (others === 0) return { title, rest: null };
-  const who = others === 1 ? "The other one" : `The other ${word(others)}`;
+  const who = `The other ${word(others)}${left}`;
   const [is, has] = others === 1 ? ["is", "has"] : ["are", "have"];
   return { title, rest: `${who} ${is} calm, or ${has} a roof${unknown ? " or no forecast yet" : ""}.` };
 }
@@ -204,7 +241,8 @@ export function gameSentence(game: Game, week: readonly Game[]): string {
   const alone = totals.filter((t) => t === total).length === 1 && totals.length > 1;
   const place = !alone ? "" : total === Math.max(...totals) ? ", the most this week" : total === Math.min(...totals) ? ", the fewest this week" : "";
   const weather = weatherOf(game);
-  return `${total === null ? "No betting line yet" : `${total} points expected${place}`}. ${[weather.text, weather.detail].filter(Boolean).join(", ")}.`;
+  const sky = weather ? ` ${[weather.text, weather.detail].filter(Boolean).join(", ")}.` : "";
+  return `${total === null ? "No betting line yet" : `${total} points expected${place}`}.${sky}`;
 }
 
 /** A row in words, for a screen reader: everything drawn in it. */
@@ -213,7 +251,7 @@ export function gameWords(game: Game): string {
   const side = (s: GameSide) => `${teamNickname(s.team)} ${wholePoints(s)}`;
   const expected =
     wholePoints(game.home) === null ? "no betting line yet" : `expected ${side(game.away)}, ${side(game.home)}, total ${game.totalLine}, ${favoriteText(game)}`;
-  const { text, detail } = weatherOf(game);
-  const final = isOver(game) ? [`final score ${game.away.score} to ${game.home.score}`] : [];
-  return [gameTitle(game), when, ...final, expected, text, ...(detail ? [detail] : [])].join(", ");
+  const weather = weatherOf(game);
+  const final = isOver(game) ? `final score ${game.away.score} to ${game.home.score}` : null;
+  return [gameTitle(game), when, final, expected, weather?.text, weather?.detail].filter(Boolean).join(", ");
 }

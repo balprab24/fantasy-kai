@@ -5,17 +5,23 @@
  * with the job run once (week 13, Half PPR), trimmed to two rows -- the first, and the first
  * Questionable one. Every key the UI reads is asserted with its type, and the page's own functions
  * run over it. If the API changes shape, this fails before a member sees a blank.
+ *
+ * `fixtures/projection-board-week-counted.json` is the same from an API that counts the week, captured
+ * 2026-12-26 (week 16, Half PPR, week-signals-v2) from a scratch copy of the database after one full pull: the
+ * first row, and the fourth, which his role moves most. The page has to describe both boards rightly, because an
+ * API that counts the week still sends usual points until its first pull.
  */
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { easternTime, kickoffLabel } from "../src/lib/kickoff.ts";
-import { availabilityBadge, boardNotice, excludedLine, typicalMiss, weekRowWords } from "../src/lib/projections.ts";
+import { availabilityBadge, boardNotice, excludedLine, methodNotes, typicalMiss, weekRowWords } from "../src/lib/projections.ts";
 import type { ProjectionBoard } from "../src/lib/types.ts";
 
-const board = JSON.parse(
-  readFileSync(new URL("./fixtures/projection-board.json", import.meta.url), "utf8"),
-) as ProjectionBoard;
+const captured = (name: string) =>
+  JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")) as ProjectionBoard;
+const board = captured("projection-board");
+const counted = captured("projection-board-week-counted");
 
 const isNullOr = (v: unknown, type: string) => v === null || typeof v === type;
 
@@ -56,9 +62,13 @@ describe("a captured projection board", () => {
   });
 
   it("goes through the page's own functions without a gap", () => {
-    assert.equal(typicalMiss(board.source).caption, "typical miss about 5.5 pts (PPR)");
+    assert.equal(typicalMiss(board.source, board.signalsAsOf != null).caption, "typical miss about 5.5 pts (PPR)");
     assert.equal(boardNotice(board.state, board.week, board.rowsWeek), null);
-    assert.match(excludedLine(board.excluded) ?? "", /^Not ranked: /);
+    // From an API that doesn't count backups yet: nothing is printed for a count it doesn't send.
+    assert.equal(
+      excludedLine(board.excluded),
+      "Not ranked: 48 out or inactive · 74 on bye · 25 with no games to project from · 282 without a projection this week",
+    );
     for (const row of board.page.content) {
       const spoken = row.kickoff === null ? null : easternTime(row.kickoff);
       const words = weekRowWords({ home: row.home, opponent: row.opponent, locked: row.locked, status: row.availability.status }, spoken);
@@ -67,5 +77,35 @@ describe("a captured projection board", () => {
     }
     const questionable = board.page.content.find((r) => r.availability.status === "QUESTIONABLE");
     assert.equal(availabilityBadge(questionable!.availability.status)?.short, "Q");
+  });
+});
+
+describe("a captured board that counts the week", () => {
+  it("says when it was counted, and how many quarterbacks are behind another", () => {
+    assert.ok(!Number.isNaN(Date.parse(counted.signalsAsOf ?? "")), String(counted.signalsAsOf));
+    assert.equal(typeof counted.excluded.backups, "number");
+    assert.match(excludedLine(counted.excluded) ?? "", / · 43 quarterbacks not expected to start · /);
+    for (const row of counted.page.content) assert.equal(row.outOnSleeper, false, row.name);
+  });
+
+  it("sends each reason with what it was made from, and they add up to his points", () => {
+    const [burrow, gibbs] = counted.page.content;
+    const signals = (row: typeof burrow) => (row.reasons ?? []).map((r) => r.signal);
+    assert.deepEqual(signals(burrow), ["LINE", "WEATHER", "ROLE"]);
+    assert.deepEqual(signals(gibbs), ["ROLE", "EPA"]);
+    for (const row of [burrow, gibbs]) {
+      const total = [row.usual!, ...row.reasons!.map((r) => r.points ?? 0), row.other!].reduce((sum, p) => sum + Math.round(100 * p), 0);
+      assert.equal(total, Math.round(100 * row.points), row.name);
+    }
+    const role = gibbs.reasons!.find((r) => r.signal === "ROLE")!;
+    const epa = gibbs.reasons!.find((r) => r.signal === "EPA")!;
+    assert.deepEqual(Object.keys(role.inputs!), ["snapShare", "typicalSnapShare", "snapChange", "chancesRatio"]);
+    assert.deepEqual(Object.keys(epa.inputs!), ["perPlay", "typical"]);
+  });
+
+  it("is described as what it is, and the one before it as what it was", () => {
+    assert.match(typicalMiss(counted.source, counted.signalsAsOf != null).caption ?? "", /on usual points$/);
+    assert.notEqual(methodNotes(counted.signalsAsOf != null).counts, null);
+    assert.equal(methodNotes(board.signalsAsOf != null).counts, null);
   });
 });

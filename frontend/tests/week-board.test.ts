@@ -63,7 +63,8 @@ function page(n: number, total: number, over: Partial<ProjectionBoard> = {}): Pr
     dataThrough: { season: 2026, week: 13 },
     generatedAt: "2026-12-09T11:05:00Z",
     availabilityAsOf: "2026-12-09T11:00:00Z",
-    excluded: { unavailable: 82, noHistory: 25, bye: 74, notProjected: 0 },
+    signalsAsOf: "2026-12-09T11:06:00Z",
+    excluded: { unavailable: 82, backups: 40, noHistory: 25, bye: 74, notProjected: 0 },
     page: { content, page: n, size: SIZE, total, totalPages: Math.ceil(total / SIZE) },
     ...over,
   };
@@ -107,11 +108,17 @@ describe("loadWeekBoard", () => {
     assert.equal(week.state, "READY");
     assert.equal(week.week, 14);
     assert.equal(week.availabilityAsOf, "2026-12-09T11:00:00Z");
-    assert.deepEqual(week.excluded, { unavailable: 82, noHistory: 25, bye: 74, notProjected: 0 });
+    assert.equal(week.signalsAsOf, "2026-12-09T11:06:00Z");
+    assert.deepEqual(week.excluded, { unavailable: 82, backups: 40, noHistory: 25, bye: 74, notProjected: 0 });
   });
 
   it("refuses to splice two boards when the job wrote new rows between pages", async () => {
     const later = page(1, 250, { generatedAt: "2026-12-10T11:05:00Z" });
+    await assert.rejects(loadWeekBoard(api([page(0, 250), later]).get), BoardChangedError);
+  });
+
+  it("refuses when a new forecast moved the points between pages", async () => {
+    const later = page(1, 250, { signalsAsOf: "2026-12-09T17:01:00Z" });
     await assert.rejects(loadWeekBoard(api([page(0, 250), later]).get), BoardChangedError);
   });
 

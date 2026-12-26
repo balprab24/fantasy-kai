@@ -233,11 +233,20 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
                                    "as it stands", the next man with or without a number, the
                                    days, my matchup, the backups to add
+  src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
+                                   listed, the headline, the reasons as a list that adds up, and
+                                   what is good to know but not in the points. The page gives the
+                                   test's result against drafted defenses, 2018 to 2025 and 2026
+                                   together, never one alone (owner decision 2026-12-25). It makes
+                                   no such claim for kickers (docs/perf/streamers.md)
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together
-  src/lib/weekProfile.ts           the ruleset last chosen on /week, which /games and /injuries
-                                   score by too
+  src/lib/weekChanges.ts           what the week did to a player's points: every reason's name, its
+                                   figure and its words, and the list that adds up. Rankings, his
+                                   page, This week and Injuries all read it, so they say the same
+  src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
+                                   back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
@@ -260,13 +269,14 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    draws nothing; tests/look.test.ts fails on one
   src/app/(app)/@modal/            the overlay slot: (.)players/[id] shows a player over the board
                                    (an intercepted route on his own URL); rankings/, profiles/,
-                                   injuries/ and more/ clear it when the bar's links are followed; default.tsx for loads
-  src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
-                                   Movement, Attribution, AuthForm (sign in and sign up) with its
-                                   PasswordField
+                                   injuries/, streamers/ and more/ clear it when the bar's links are followed; default.tsx for loads
+  src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm
+                                   (sign in and sign up) with its PasswordField, quality.ts (how
+                                   bright a season is, and the words for it)
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
-                                   tab bar), TopNav (brand, the pages, AccountButton), TabBar (the
-                                   first four and More under the thumb, below md), Brand (five
+                                   tab bar), TopNav (brand, the pages, AccountButton; from md to lg
+                                   it has the tab bar's list), TabBar (four pages and More under
+                                   the thumb, below md), Brand (five
                                    lamps and the name), nav.ts -- one nav definition for both, of
                                    what exists only. RequireAccount -- the website's sign-in gate
     map/                           StadiumMap: the dark country with a light laid over it for every
@@ -274,11 +284,15 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
                                    always written beside it
     games/                         GamesWorkspace (the headline, the map, the week), GameRow,
-                                   GamePlayers (who is projected to score in the open game, one
-                                   quarterback a team)
+                                   GamePlayers (who is projected to score in the open game, each
+                                   team's quarterback among them)
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
                                    InjuryRow, InjuryDetail (the open player: beside the list from
                                    80rem, under his row below that)
+    streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
+                                   flip), PickRow (one defense or kicker, opening its reasons),
+                                   PickReasons (the points as a list that adds up, then what is
+                                   not counted)
     landing/                       the landing page: SiteHeader, HeroMap (a captured week on the
                                    map and a card that reads one game out), PracticeBulbs (three
                                    bulbs as bright as the rates), heroData (every capture, written
@@ -286,33 +300,40 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
                                    and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
                                    page's one panel). Around them: PageHead, Section, Figure,
-                                   PosLabel, FormatBar (the scoring switch, each ruleset saying
-                                   what it pays a catch), Select + SeasonSelect, Tabs + TabPanel,
+                                   PosLabel, ScoringLink ("Change scoring": the browser's own menu
+                                   of rulesets under a link in a line of text), Select + SeasonSelect, Tabs + TabPanel,
                                    StatusMessage + Skeleton, FormError, Icon (inline SVG),
                                    buttons.ts (button, field and link looks)
     week/                          WeekWorkspace (the /week page), WeekList (the week's rows as
                                    CompactRows), WeekControls, AvailabilityChip
-    rankings/                      RankingsWorkspace (the /rankings page; its filters write the
-                                   URL through router.replace -- a bare replaceState broke the
-                                   overlay's interception, measured 2026-10-20),
-                                   FilterBar, PlayerRow, TierHeader, BoardColumns; below md the
-                                   board is CompactList (tiers as headings over ordered lists, a
-                                   sticky label band) of CompactRow (two lines and a beam, the
-                                   whole row one link; presentational, no board types: /week
-                                   reuses it)
+    rankings/                      RankingsWorkspace (the /rankings page, two boards on one route:
+                                   this week's, and a season's under any address that names a
+                                   season, a window or a view; its filters write the URL through
+                                   router.replace -- a bare replaceState broke the overlay's
+                                   interception, measured 2026-10-20), BoardControls, BoardRow (the
+                                   row, labels and skeleton both boards share: a table's columns
+                                   from lg, two lines and a beam below, the whole row one link),
+                                   WeekChanges (usual, line, weather, injuries, usage, play,
+                                   total),
+                                   SeasonBoard (tiers, usage, the movers strip), ShowMore,
+                                   CompactRow (/week's row, with what moved him in one line; no
+                                   board types)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
-                                   the board -- one column under a pinned bar of section links
-                                   that follows the scroll and picks up his name and the two
-                                   choices), PlayerOverlay (the <dialog>, closed through
-                                   history), PlayerOverview (his name and season, the four
-                                   figures, the scoring panel), PlayerTables + StatTable (the game
-                                   log and career, every figure on a tile as bright as it was
-                                   good; career per game or totals), PerformanceChart (last 17
-                                   games across seasons, or one season; dependency-free columns),
+                                   the list), PlayerOverlay (the <dialog>, closed through
+                                   history), PlayerHead (his name, his game, the chance he plays
+                                   and its bulb), WhyPoints (his number as a list that adds up),
+                                   WillHePlay (practice, the odds fork, who plays if he sits, the
+                                   report; and for a man ruled out, InHisPlace: the page leads
+                                   with who is in for him and that man's own number),
+                                   HisSeason (a lamp a week, byes told from missed games by
+                                   each week's schedule), and a tab each for PlayerTables +
+                                   StatTable (the game log and career, every figure on a tile as
+                                   bright as it was good), PerformanceChart (last 17 games across
+                                   seasons, or one season; dependency-free columns) and
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / -- the landing page and its header
                                    (auth): /login /register -- the form over the map picture
-                                   (app): /week /injuries /games /rankings /players/[id] /teams
+                                   (app): /week /injuries /games /streamers /rankings /players/[id] /teams
                                    /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
@@ -517,6 +538,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | A quarterback's colour is almost `lit` | `DESIGN.md` gives QB `#ffe0a3` and light `#ffe2b4`. A quarterback's beam and a lit figure look the same colour. The letters say which is which, so nothing is lost without the hue, but the two meanings are not separated by it |
 | Practice days can be a day off | The Injuries page names the day we read a practice, not the day it was held, because `injury_day` stores the first and nflverse's file can carry the day before. The page says so |
 | Injuries: no number for some backups | `/injuries` names the next man and gives only his usual points at receiver and tight end, where the frozen odds did not beat them, and behind a starter who is on reserve with no practice on the report, which was never tested. `injury-odds-v2` owes that test ([`injury-odds.md`](perf/injury-odds.md)) |
+| Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
 
@@ -525,7 +547,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | Every page renders per request | The nonce has to be minted per request, so no page is static HTML any more and none is cached at Vercel's edge. Measured locally (`next start`, 30 requests): p50 **0.7–1.1 ms static → 2.3–3.8 ms** per request. Production's baseline before the change: p50 **338–401 ms**, cache HITs, handshakes included. Production after the change is measured once it deploys |
-| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`PlayerRow`, `WeeklyChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
+| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`Beam`, `PerformanceChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
 | A script that runs can still navigate away | CSP limits where `fetch`, images and forms may go; it has no say over `location = …` with a token in the URL. The nonce is what stops a script from running in the first place |
 | The Vercel toolbar is gone from previews | It injects a script without the nonce. Accepted |
 | SRI is not a static alternative | Tried once, 2026-09-29: `experimental.sri` with `script-src 'self'` keeps pages static, but App Router pages carry inline RSC payload scripts (`self.__next_f.push`) that no integrity hash covers. On a page with no redirect the app did not hydrate. One page (`/`) still ran its client redirect with no violation reported — not explained |

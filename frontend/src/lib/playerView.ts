@@ -9,9 +9,8 @@ import type { CareerSeason, CareerWeek, GamelogWeek } from "./types";
  */
 
 /**
- * The player view's sections, in page order. They are one scrolling column,
- * not panes: `?tab=` names the section the view opens scrolled to, and
- * "overview" is the top of it.
+ * What `?tab=` can name. "overview" is the top of the view; each of the others is one of the tabs
+ * at the foot of it, and a link that names one opens scrolled to it.
  */
 export const PLAYER_TABS = ["overview", "log", "performance", "career", "scoring"] as const;
 export type PlayerTab = (typeof PLAYER_TABS)[number];
@@ -64,15 +63,43 @@ export function weekSlots(season: Pick<CareerSeason, "weeks">): { week: number; 
 }
 
 /**
- * A season as a row of lamps: each week's points and, under them, where they finished at his
- * position that week. A gap stays a gap, for the reason above.
+ * The weeks of a season with no game of his in them, for `seasonLamps` to ask about. `through` is
+ * the last week to look at when it is later than his last game, or null to stop there.
  */
-export function seasonLamps(season: Pick<CareerSeason, "weeks">, position: string): LampWeek[] {
-  return weekSlots(season).map(({ week, game }) =>
-    game === null
-      ? { week, state: "none" }
-      : { week, state: "played", points: game.points, note: game.posRank === null ? undefined : `${position}${game.posRank}` },
-  );
+export function quietWeeks(season: Pick<CareerSeason, "weeks">, through: number | null): number[] {
+  const played = new Set(season.weeks.map((w) => w.week));
+  const last = Math.max(lastWeekPlayed(season) ?? 0, through ?? 0);
+  return Array.from({ length: last }, (_, i) => i + 1).filter((week) => !played.has(week));
+}
+
+/**
+ * A season as a row of lamps: each week's points and, under them, his share of the snaps.
+ *
+ * A week without a game of his is a ring when his team played and a speck when it had the week off.
+ * `teams` is who played in each such week, and his team is the one he played for on either side of
+ * it. When they were two, and only one of them played, nobody can say which he was on; then, and
+ * while a week's games are still loading, it is only "no game".
+ */
+export function seasonLamps(
+  season: Pick<CareerSeason, "weeks">,
+  log: readonly Pick<GamelogWeek, "week" | "seasonType" | "snapPct" | "team">[],
+  teams: ReadonlyMap<number, ReadonlySet<string>>,
+  through: number | null,
+): LampWeek[] {
+  const games = log.filter((w) => w.seasonType === "REG").sort((a, b) => a.week - b.week);
+  const snaps = new Map(games.map((w) => [w.week, w.snapPct]));
+  const quiet = quietWeeks(season, through).map((week): LampWeek => {
+    const playing = teams.get(week);
+    const his = [games.findLast((g) => g.week < week), games.find((g) => g.week > week)].flatMap((g) => (g ? [g.team] : []));
+    if (!playing || his.length === 0) return { week, state: "none" };
+    const on = his.filter((team) => playing.has(team)).length;
+    return { week, state: on === his.length ? "out" : on === 0 ? "bye" : "none" };
+  });
+  const played = season.weeks.map((game): LampWeek => {
+    const snap = snaps.get(game.week) ?? null;
+    return { week: game.week, state: "played", points: game.points, note: snap === null ? undefined : `${Math.round(snap)}%` };
+  });
+  return [...played, ...quiet].sort((a, b) => a.week - b.week);
 }
 
 /** One game on the performance chart: his season and week, and the API's figures for it. */

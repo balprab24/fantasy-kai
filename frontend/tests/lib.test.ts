@@ -24,7 +24,7 @@ import {
   routeFor,
 } from "../src/lib/memberHint.ts";
 import { ageOn, lastName, pickSeason, playoffRound } from "../src/lib/player.ts";
-import { finishStep, lastGames, lastWeekPlayed, parseTab, recentGames, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
+import { finishStep, lastGames, lastWeekPlayed, parseTab, quietWeeks, recentGames, seasonLamps, starterShare, statStep, weekSlots } from "../src/lib/playerView.ts";
 import { HEAT_INVERTED, HEAT_PER_GAME, HEAT_RELEVANT, HEAT_WEEK } from "../src/lib/heatBands.ts";
 import { COLUMNS, columnsFor, formatCount, printedCount, type StatSource } from "../src/lib/playerStats.ts";
 import { profileCaption, profileLabel, profilesView } from "../src/lib/profiles.ts";
@@ -219,22 +219,32 @@ describe("board URL state", () => {
       new URLSearchParams("season=2024&pos=RB&scope=per_game&profileId=3&q=gibbs"),
       seasons,
     );
-    assert.deepEqual(s, { season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs" });
+    assert.deepEqual(s, { board: "season", sort: "points", season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs" });
   });
   it("drops anything off its whitelist back to the default", () => {
     const s = parseBoardParams(
       new URLSearchParams("season=1999&pos=K&scope=DROP+TABLE&profileId=-1"),
       seasons,
     );
-    assert.deepEqual(s, { season: 2026, position: null, scope: "season", profileId: null, q: "" });
+    assert.deepEqual(s, { board: "season", sort: "points", season: 2026, position: null, scope: "season", profileId: null, q: "" });
   });
   it("round-trips, and writes nothing for an untouched board", () => {
-    const state = { season: 2024, position: "WR" as const, scope: "last4" as const, profileId: 2, q: "a" };
-    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state, 2026)), seasons), state);
-    assert.equal(
-      boardSearch({ season: 2026, position: null, scope: "season", profileId: null, q: "" }, 2026),
-      "",
-    );
+    const state = {
+      board: "season" as const, sort: "points" as const,
+      season: 2024, position: "WR" as const, scope: "last4" as const, profileId: 2, q: "a",
+    };
+    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state)), seasons), state);
+    const week = { ...state, board: "week" as const, sort: "down" as const, season: 2026, scope: "season" as const };
+    assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(week)), seasons), week);
+    assert.equal(boardSearch({ ...week, sort: "points", position: null, profileId: null, q: "" }), "");
+  });
+  it("is this week's unless the address asks for something only a season has", () => {
+    const board = (query: string) => parseBoardParams(new URLSearchParams(query), seasons).board;
+    for (const query of ["", "pos=RB", "profileId=3&q=gibbs", "sort=up", "sort=DROP+TABLE"]) assert.equal(board(query), "week", query);
+    for (const query of ["season=2026", "season=2024", "scope=last4", "view=usage"]) assert.equal(board(query), "season", query);
+    // This season's board says so in its address, or a refresh would open this week.
+    const now = parseBoardParams(new URLSearchParams("scope=last4"), seasons);
+    assert.equal(boardSearch({ ...now, scope: "season" }), "?season=2026");
   });
 });
 
@@ -297,6 +307,38 @@ describe("the player view's derived facts", () => {
     assert.deepEqual(weekSlots({ weeks: [] }), []);
     assert.equal(lastWeekPlayed({ weeks: [wk(3), wk(9)] }), 9);
     assert.equal(lastWeekPlayed({ weeks: [] }), null);
+  });
+
+  it("tells a bye from a game he missed by who played that week", () => {
+    const season = { weeks: [wk(1), wk(4)] };
+    const log = [
+      { week: 1, seasonType: "REG" as const, snapPct: 70.6, team: "PHI" },
+      { week: 4, seasonType: "REG" as const, snapPct: null, team: "PHI" },
+      { week: 19, seasonType: "WC" as const, snapPct: 10, team: "PHI" },
+    ];
+    assert.deepEqual(quietWeeks(season, null), [2, 3]);
+    assert.deepEqual(quietWeeks(season, 5), [2, 3, 5], "hurt since his last game");
+    assert.deepEqual(quietWeeks(season, 3), [2, 3], "an older week than his last game adds none");
+    const teams = new Map([[2, new Set(["PHI", "DAL"])], [3, new Set(["DAL", "NYG"])]]);
+    assert.deepEqual(seasonLamps(season, log, teams, 5), [
+      { week: 1, state: "played", points: 10, note: "71%" },
+      { week: 2, state: "out" },
+      { week: 3, state: "bye" },
+      { week: 4, state: "played", points: 10, note: undefined },
+      { week: 5, state: "none" },
+    ], "week 5's games haven't loaded, so it says no more than that");
+  });
+
+  it("doesn't guess which team a traded player was on", () => {
+    const season = { weeks: [wk(1), wk(3)] };
+    const log = [
+      { week: 1, seasonType: "REG" as const, snapPct: 50, team: "PHI" },
+      { week: 3, seasonType: "REG" as const, snapPct: 50, team: "DAL" },
+    ];
+    const between = (...playing: string[]) => seasonLamps(season, log, new Map([[2, new Set(playing)]]), null)[1].state;
+    assert.equal(between("PHI", "DAL"), "out");
+    assert.equal(between("NYG", "SEA"), "bye");
+    assert.equal(between("PHI", "NYG"), "none");
   });
 
   it("charts his last games across seasons, oldest first, games only", () => {
