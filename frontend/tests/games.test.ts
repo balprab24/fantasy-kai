@@ -199,9 +199,22 @@ describe("the page's headline", () => {
     assert.equal(gamesHead([wet()]).rest, null);
   });
 
-  it("leaves out games that are over", () => {
-    const soaked = final({ forecast: forecast({ rainChance: 100 }) });
-    assert.equal(gamesHead([soaked, wet(), game()]).title, "Weather matters in one game.");
+  it("leaves out games that are over, and says so beside the forecasts they keep", () => {
+    const [soaked, dry] = [final({ forecast: forecast({ rainChance: 100 }) }), final()];
+    assert.deepEqual(gamesHead([soaked, wet(), game()]), {
+      title: "Weather matters in one more game.", rest: "The other one still to play is calm, or has a roof.",
+    });
+    assert.deepEqual(gamesHead([soaked, wet(), wet(), game(), dome()]), {
+      title: "Weather matters in two more games.", rest: "The other two still to play are calm, or have a roof.",
+    });
+    assert.deepEqual(gamesHead([soaked, game()]), {
+      title: "Weather sits the rest out.", rest: "Every game still to play is calm or has a roof.",
+    });
+    // Nothing touched the ones that are over, so there is no "more" and no "rest".
+    assert.equal(gamesHead([dry, wet(), game()]).title, "Weather matters in one game.");
+    assert.deepEqual(gamesHead([dry, game()]), {
+      title: "Weather sits this one out.", rest: "Every game still to play is calm or has a roof.",
+    });
     assert.equal(gamesHead([soaked]).title, "Every game is final.");
   });
 

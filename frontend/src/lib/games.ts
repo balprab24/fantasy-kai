@@ -205,25 +205,31 @@ export interface GamesHead {
   rest: string | null;
 }
 
-/** The page's answer: how many of the games still to be played the weather touches. */
+/**
+ * The page's answer: how many of the games still to be played the weather touches. A finished game keeps
+ * its forecast on the page, so once one is over the words say which games they mean.
+ */
 export function gamesHead(games: readonly Game[]): GamesHead {
   if (games.length === 0) return { title: "No games left to play.", rest: null };
   const ahead = games.filter((g) => !isOver(g));
   if (ahead.length === 0) return { title: "Every game is final.", rest: null };
-  const loud = ahead.filter((g) => weatherOf(g)?.loud).length;
+  const touched = (some: readonly Game[]) => some.filter((g) => weatherOf(g)?.loud).length;
+  const loud = touched(ahead);
   const others = ahead.length - loud;
+  const before = touched(games) > loud;
+  const left = ahead.length < games.length ? " still to play" : "";
   const unknown = ahead.some((g) => g.abroad || (g.forecast === null && g.roof !== "INDOORS" && g.roof !== "RETRACTABLE"));
   if (loud === 0) {
     const none = ahead.every((g) => g.forecast === null);
     if (none && unknown) return { title: "No forecasts yet.", rest: null };
     return {
-      title: "Weather sits this one out.",
-      rest: unknown ? "Some games have no forecast yet." : "Every game is calm or has a roof.",
+      title: before ? "Weather sits the rest out." : "Weather sits this one out.",
+      rest: unknown ? "Some games have no forecast yet." : `Every game${left} is calm or has a roof.`,
     };
   }
-  const title = `Weather matters in ${word(loud)} ${loud === 1 ? "game" : "games"}.`;
+  const title = `Weather matters in ${word(loud)} ${before ? "more " : ""}${loud === 1 ? "game" : "games"}.`;
   if (others === 0) return { title, rest: null };
-  const who = others === 1 ? "The other one" : `The other ${word(others)}`;
+  const who = `The other ${word(others)}${left}`;
   const [is, has] = others === 1 ? ["is", "has"] : ["are", "have"];
   return { title, rest: `${who} ${is} calm, or ${has} a roof${unknown ? " or no forecast yet" : ""}.` };
 }
