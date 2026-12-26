@@ -58,8 +58,8 @@ export function HeroMap({ week, captured, children }: {
       <div aria-hidden className={`pointer-events-none max-xl:hidden ${MAP_BOX}`}>
         {games.map((g) => {
           const at = placeOf(g.stadium?.id);
-          const { loud, tag } = weatherOf(g);
-          if (!at || !loud) return null;
+          const weather = weatherOf(g);
+          if (!at || !weather?.loud) return null;
           // Into open ground: the Northeast is crowded on its left, the rest on its right.
           const right = at.u > 85 && at.v < 45;
           return (
@@ -70,8 +70,8 @@ export function HeroMap({ week, captured, children }: {
               }`}
               style={{ left: `${at.u}%`, top: `${at.v}%` }}
             >
-              <Icon name={loud} size={17} />
-              {tag}
+              <Icon name={weather.loud} size={17} />
+              {weather.tag}
             </span>
           );
         })}

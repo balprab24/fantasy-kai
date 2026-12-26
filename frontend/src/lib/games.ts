@@ -59,12 +59,18 @@ const quiet = (text: string): Weather => ({ loud: null, text, detail: null, tag:
 /** weather.gov's chance is of anything falling; its own words say when that is snow. */
 const falling = (short: string | null) => (/snow|flurr|sleet|blizzard|wintry/i.test(short ?? "") ? "snow" : "rain");
 
-export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast">): Weather {
-  if (game.abroad) return quiet("Played abroad, no forecast");
+/**
+ * A finished game keeps the last forecast saved for it. Null when it is over and none was: none is
+ * coming either, so there is nothing to say.
+ */
+export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast" | "home" | "away">): Weather | null {
+  const over = isOver(game);
+  const none = over ? null : quiet("No forecast yet");
+  if (game.abroad) return quiet(over ? "Played abroad" : "Played abroad, no forecast");
   if (game.roof === "INDOORS") return quiet("Indoors");
   if (game.roof === "RETRACTABLE") return quiet("Retractable roof");
   const f = game.forecast;
-  if (f === null) return quiet("No forecast yet");
+  if (f === null) return none;
 
   const temp = f.temp === null ? null : `${f.temp}°`;
   const kind = falling(f.shortText);
@@ -82,10 +88,11 @@ export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast">): Wea
     };
   }
   const sky = f.rainChance === null ? null : f.rainChance < DRY ? "dry" : `${f.rainChance}% chance of ${kind}`;
-  return quiet([temp, sky].filter(Boolean).join(", ") || "No forecast yet");
+  const said = [temp, sky].filter(Boolean).join(", ");
+  return said ? quiet(said) : none;
 }
 
-export const isOver = (game: Game) => game.home.score !== null && game.away.score !== null;
+export const isOver = (game: Pick<Game, "home" | "away">) => game.home.score !== null && game.away.score !== null;
 
 /** "Texans at Eagles". */
 export function gameTitle(game: Game): string {
@@ -203,7 +210,7 @@ export function gamesHead(games: readonly Game[]): GamesHead {
   if (games.length === 0) return { title: "No games left to play.", rest: null };
   const ahead = games.filter((g) => !isOver(g));
   if (ahead.length === 0) return { title: "Every game is final.", rest: null };
-  const loud = ahead.filter((g) => weatherOf(g).loud !== null).length;
+  const loud = ahead.filter((g) => weatherOf(g)?.loud).length;
   const others = ahead.length - loud;
   const unknown = ahead.some((g) => g.abroad || (g.forecast === null && g.roof !== "INDOORS" && g.roof !== "RETRACTABLE"));
   if (loud === 0) {
@@ -228,7 +235,8 @@ export function gameSentence(game: Game, week: readonly Game[]): string {
   const alone = totals.filter((t) => t === total).length === 1 && totals.length > 1;
   const place = !alone ? "" : total === Math.max(...totals) ? ", the most this week" : total === Math.min(...totals) ? ", the fewest this week" : "";
   const weather = weatherOf(game);
-  return `${total === null ? "No betting line yet" : `${total} points expected${place}`}. ${[weather.text, weather.detail].filter(Boolean).join(", ")}.`;
+  const sky = weather ? ` ${[weather.text, weather.detail].filter(Boolean).join(", ")}.` : "";
+  return `${total === null ? "No betting line yet" : `${total} points expected${place}`}.${sky}`;
 }
 
 /** A row in words, for a screen reader: everything drawn in it. */
@@ -237,7 +245,7 @@ export function gameWords(game: Game): string {
   const side = (s: GameSide) => `${teamNickname(s.team)} ${wholePoints(s)}`;
   const expected =
     wholePoints(game.home) === null ? "no betting line yet" : `expected ${side(game.away)}, ${side(game.home)}, total ${game.totalLine}, ${favoriteText(game)}`;
-  const { text, detail } = weatherOf(game);
-  const final = isOver(game) ? [`final score ${game.away.score} to ${game.home.score}`] : [];
-  return [gameTitle(game), when, ...final, expected, text, ...(detail ? [detail] : [])].join(", ");
+  const weather = weatherOf(game);
+  const final = isOver(game) ? `final score ${game.away.score} to ${game.home.score}` : null;
+  return [gameTitle(game), when, final, expected, weather?.text, weather?.detail].filter(Boolean).join(", ");
 }

@@ -2,13 +2,14 @@
 import { strict as assert } from "node:assert";
 import { readFileSync, existsSync } from "node:fs";
 import { describe, it } from "node:test";
-import "./support/components.ts";
+import { render, text } from "./support/components.ts";
 import type { Game, GameForecast, GameSide, ProjectionRow } from "../src/lib/types.ts";
 
 const {
   favorite, favoriteText, gameAt, gameSentence, gameTitle, gameWords, gamesHead, groupGames, lightLevel, pointsCount, stadiumLights, teamPlayers, weatherOf, wholePoints,
 } = await import("../src/lib/games.ts");
 const { clockTime, kickoffDay } = await import("../src/lib/kickoff.ts");
+const { GameRow } = await import("../src/components/games/GameRow.tsx");
 
 const forecast = (over: Partial<GameForecast> = {}): GameForecast => ({
   temp: 47, wind: 5, rainChance: 2, shortText: "Partly Sunny", issuedAt: "2026-12-24T18:00:00Z", ...over,
@@ -78,7 +79,7 @@ describe("a stadium's light", () => {
 });
 
 describe("the weather", () => {
-  const say = (over: Partial<GameForecast>) => weatherOf(game({ forecast: forecast(over) }));
+  const say = (over: Partial<GameForecast>) => weatherOf(game({ forecast: forecast(over) }))!;
 
   it("is loud from 60% rain and from 15 mph, and not a step before", () => {
     assert.deepEqual([say({ rainChance: 59 }).loud, say({ rainChance: 60 }).loud], [null, "rain"]);
@@ -109,10 +110,40 @@ describe("the weather", () => {
   });
 
   it("never calls a roof it does not know shut, or a missing forecast calm", () => {
-    assert.equal(weatherOf(game({ roof: "INDOORS", forecast: null })).text, "Indoors");
-    assert.equal(weatherOf(game({ roof: "RETRACTABLE", forecast: null })).text, "Retractable roof");
-    assert.equal(weatherOf(game({ forecast: null })).text, "No forecast yet");
-    assert.equal(weatherOf(game({ roof: null, abroad: true, stadium: null, forecast: null })).text, "Played abroad, no forecast");
+    assert.equal(weatherOf(game({ roof: "INDOORS", forecast: null }))?.text, "Indoors");
+    assert.equal(weatherOf(game({ roof: "RETRACTABLE", forecast: null }))?.text, "Retractable roof");
+    assert.equal(weatherOf(game({ forecast: null }))?.text, "No forecast yet");
+    assert.equal(weatherOf(game({ roof: null, abroad: true, stadium: null, forecast: null }))?.text, "Played abroad, no forecast");
+  });
+});
+
+describe("the weather of a game that is over", () => {
+  const empty = forecast({ temp: null, wind: null, rainChance: null });
+  const row = (game: Game) => render(GameRow, { game, open: false, onToggle: () => {}, withDay: false });
+
+  it("is the last forecast saved for it, said as it was before the game", () => {
+    for (const over of [{}, { rainChance: 100, wind: 10, temp: 49 }, { wind: 20, temp: 29 }]) {
+      const saved = { forecast: forecast(over) };
+      assert.deepEqual(weatherOf(final(saved)), weatherOf(game(saved)));
+      assert.ok(text(row(final(saved))).includes(weatherOf(game(saved))!.text));
+    }
+  });
+
+  it("is nothing when none was saved, on the page and read out: none is coming", () => {
+    for (const none of [null, empty]) {
+      const over = final({ forecast: none });
+      assert.equal(weatherOf(over), null);
+      for (const said of [row(over), gameWords(over), gameSentence(over, [over])]) assert.doesNotMatch(said, /forecast|yet/i);
+      assert.equal(gameWords(over), "Texans at Eagles, Thursday 8:15 PM Eastern, final score 24 to 17, expected Texans 21, Eagles 15, total 36.5, Texans by 7");
+      assert.equal(gameSentence(over, [over]), "36.5 points expected.");
+      // Before the game it is still on its way, or this proves nothing.
+      assert.match(row(game({ forecast: none })), /No forecast yet/);
+    }
+  });
+
+  it("still says where it was played", () => {
+    const said = (over: Partial<Game>) => weatherOf(final({ forecast: null, ...over }))?.text;
+    assert.deepEqual([said({ roof: "INDOORS" }), said({ roof: "RETRACTABLE" }), said({ roof: null, abroad: true })], ["Indoors", "Retractable roof", "Played abroad"]);
   });
 });
 
