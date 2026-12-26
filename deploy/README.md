@@ -511,3 +511,120 @@ SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT N
 **Turn off:** `PROJECTIONS_JOB_ENABLED=false` (or remove it) and `$C up -d --wait backend`. Open rows
 stop regenerating, and the API reports `STALE` once every game of the stored week is at least 48
 hours old. Locked rows stay, and nothing is deleted: turning it off does not undo, it stops.
+
+## 10. Nightly backups
+
+**Not installed as of 2026-12-26: these are the steps, not a record.** They were tested on scratch
+databases and a stand-in server (`./scripts/backup-test.sh`), never on the real one.
+
+| Where | What runs | Keeps |
+|---|---|---|
+| The VM, 3:00 AM Eastern every night | `backup.sh`, by a systemd timer, into `~/backups/nightly/` | the last 14 |
+| The Mac, once a day while it is awake | `scripts/backup-pull.sh`, by launchd, into `~/fantasykai-backups/` | the last 30 |
+
+Both touch only files named `nightly-<UTC time>.dump`. The `pre-*` ones from section 7 are never
+counted or removed, and section 7 still takes its own: a deploy needs one from that minute.
+
+**A bad backup cannot replace a good one.** A dump gets its real name only after it has been read back
+from end to end, and old ones are removed only after that. If a backup is less than half the size of an
+older one, it is kept but nothing old is removed, and the run is marked failed.
+
+### On the VM
+
+**1. Get the scripts.** From `~/fantasy-kai`; `git status --short` must print nothing first. Pulling
+does not change the running site, but the checkout is then newer than the site: at the next redeploy,
+take `<running-sha>` from `/api/v1/version` and not from `git log`.
+
+```bash
+git status --short
+git pull --ff-only origin main
+```
+
+**2. Make one backup by hand.** It must end with a line like `backup: nightly-….dump, <n> bytes, <n> tables`.
+
+```bash
+./deploy/backup.sh
+ls -l ~/backups/nightly
+```
+
+**3. Install the timer, and run the job once the way the timer will:**
+
+```bash
+sudo install -m 644 deploy/fantasykai-backup.service deploy/fantasykai-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fantasykai-backup.timer
+sudo systemctl start fantasykai-backup.service
+journalctl -u fantasykai-backup.service -n 5 --no-pager    # the same line as in step 2
+systemctl list-timers fantasykai-backup.timer --no-pager   # NEXT: 08:00 UTC in winter, 07:00 in summer
+```
+
+### On the Mac
+
+**4. Make a key that can only read backups.** The job runs with nobody there, so the key has no
+passphrase. That is why it is not your own key, and why the server lets it do one thing.
+
+```bash
+ssh-keygen -t ed25519 -N '' -C fantasykai-backup -f ~/.ssh/fantasykai-backup
+printf '\nrestrict,command="/home/ubuntu/fantasy-kai/deploy/backup-serve.sh" %s\n' "$(cat ~/.ssh/fantasykai-backup.pub)" \
+  | ssh -i ~/.ssh/<your-key> ubuntu@<vm-ip> 'cat >> ~/.ssh/authorized_keys'
+```
+
+**5. Check the new key, and that your own still works.** Use the address you will give the job in step 6:
+it calls only a server this Mac already knows by that address.
+
+```bash
+K="ssh -i ~/.ssh/fantasykai-backup -o IdentitiesOnly=yes ubuntu@<vm-ip>"
+eval "$K latest"    # the newest backup's name, size and checksum
+eval "$K id"        # must say: backup-serve: this key can only read backups
+ssh -i ~/.ssh/<your-key> ubuntu@<vm-ip> id
+```
+
+**6. Install the job.** From an up-to-date checkout of `main`:
+
+```bash
+./scripts/install-backup-pull.sh ubuntu@<vm-ip> ~/.ssh/fantasykai-backup
+sleep 20; cat ~/Library/Logs/fantasykai-backup-pull.log    # "copied nightly-….dump, … checksum matches"
+./scripts/session-check.sh | grep backups                  # ok
+```
+
+It wakes every hour and does nothing while the newest copy is under 20 hours old, so a Mac that was
+asleep or offline catches up within the hour. The installer copies the script out of the repository, so
+run it again after `scripts/backup-pull.sh` changes.
+
+**7. Restore the copy.** A backup that has never been restored is a file, not a backup. Do it now, and
+again every month or so. The scratch database lives in memory, and is gone once it is stopped.
+
+```bash
+COUNTS="SELECT tablename, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', schemaname, tablename), false, true, '')))[1] AS rows FROM pg_tables WHERE schemaname = 'public' ORDER BY 1"
+f="$(ls ~/fantasykai-backups/nightly-*.dump | tail -n 1)"
+docker run -d --rm --name fk-restore --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_USER=fantasykai -e POSTGRES_PASSWORD=scratch -e POSTGRES_DB=fantasykai postgres:16-alpine
+sleep 10
+docker exec -i fk-restore pg_restore -U fantasykai -d fantasykai --exit-on-error < "$f" && echo "$f restored"
+diff <(docker exec fk-restore psql -U fantasykai -c "$COUNTS") \
+     <(echo "$COUNTS" | ssh -i ~/.ssh/<your-key> ubuntu@<vm-ip> 'cd fantasy-kai && docker compose --env-file deploy/.env -f deploy/compose.prod.yml exec -T postgres psql -U fantasykai') \
+  && echo "every table has the same count"
+docker stop fk-restore
+```
+
+Tables the site wrote to since the backup differ by those rows: sign-ins (`refresh_tokens`) any time,
+and more after a scheduled pull.
+
+### When something is wrong
+
+`session-check.sh` warns when the newest copy on the Mac is more than 3 days old, or suddenly less than
+half its old size. It is the only warning there is: nothing sends a message.
+
+- The Mac: `~/Library/Logs/fantasykai-backup-pull.log`. An hour that fails leaves a line there, and the
+  next hour tries again.
+- The VM: `systemctl status fantasykai-backup.service` and `journalctl -u fantasykai-backup.service`. A
+  failed night is tried twice more, 10 minutes apart. It refuses to start if it could leave less than
+  1 GB of disk, because Postgres is on the same one.
+
+**What this does not cover.** Up to a day of changes is lost if the VM is. `deploy/.env` is not in a
+backup: keep its secrets in a password manager. The files are not encrypted, only closed to other users,
+so a Mac without FileVault leaves them readable to whoever holds its disk.
+
+**To turn it off:** `sudo systemctl disable --now fantasykai-backup.timer` on the VM, and
+`launchctl bootout gui/$(id -u)/com.fantasykai.backup-pull` on the Mac, then delete
+`~/Library/LaunchAgents/com.fantasykai.backup-pull.plist`. The backups stay.

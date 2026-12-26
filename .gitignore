@@ -54,3 +54,7 @@ CLAUDE.local.md
 # Claude Code: private notes and runtime state (never commit)
 .claude/local/
 .claude/scheduled_tasks.lock
+
+# Database backups hold members' emails and password hashes. This repository is public.
+*.dump
+*.dump.*

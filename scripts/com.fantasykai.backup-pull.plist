@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Copies the newest database backup to this Mac once a day. A TEMPLATE: scripts/install-backup-pull.sh
+  fills in the four names between double underscores and loads it. Every hour, and not at one set time,
+  so a Mac that was asleep or offline catches up within the hour. The script decides if a copy is due.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.fantasykai.backup-pull</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__SCRIPT__</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>FK_BACKUP_HOST</key>
+        <string>__HOST__</string>
+        <key>FK_BACKUP_KEY</key>
+        <string>__KEY__</string>
+    </dict>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>__LOG__</string>
+    <key>StandardErrorPath</key>
+    <string>__LOG__</string>
+</dict>
+</plist>

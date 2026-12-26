@@ -82,6 +82,10 @@ tail -f logs/ingest.log
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
 
+# the nightly backups (deploy/README.md section 10). About a minute, all of it in containers and new temp
+# folders: failed dumps, full disks, a stolen key. Run it after touching any backup script.
+./scripts/backup-test.sh
+
 # is the pipeline fresh?  /actuator/health shows the status only, to everyone
 # (application.yml: show-details: never), so `jq .components.ingestFreshness` prints null.
 # Read what the indicator reads instead: the latest run per source. It goes DOWN when a
