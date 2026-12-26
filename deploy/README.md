@@ -295,11 +295,44 @@ never in the repository.
 
 **3. Tag the running image:** `docker tag fantasykai-backend:latest fantasykai-backend:<running-sha>`.
 
+**`V16` (PR #136) goes before `V17` (PR #138), or in the same release.** #138 is built on #136, so nothing that has
+`V17` lacks `V16`. Merge #136 first. Flyway refuses a migration numbered below one already applied: with `V17` alone in
+production, a backend with a new `V16` does not start. Do not turn on `out-of-order`.
+
+The upgrade from `V15` was run on December 25, 2026 on a copy of the local database, filled by one real pull at `V15`.
+`V16` and `V17` applied, every table that was there came out identical, and one pull then ran the projections, the
+injury calls, the signals, and the kickers and defenses. The `V15` build also started on the upgraded database, so
+rolling back the image works.
+
+**`V17` (kickers and defenses) makes aggregate health DOWN until its first morning pull**, because a source that has never run
+counts as stale in season. That pull is also the backfill. Liveness stays up. To not wait for 6:00 AM Eastern, run the one-shot
+pull once.
+
+**`V18` (what `streamers-v3` knows about a defense) does the same with one more source, `nflverse.play_by_play`,** and goes after
+`V17`. Its first pull reads three seasons of play-by-play, about 60 MB, and took 5.5 seconds. Upgraded on
+December 25, 2026 on a copy that a real `V17` pull had filled: every existing table and column came out identical.
+
+**Rolling back after `V18` works.** Tested on December 25, 2026 with the image production ran then, `700e7e1`, built from its commit,
+on a scratch copy it had filled itself at `V13`. On the `V18` database it started, and 29 reads of
+players, rankings, projections and rulesets came back byte for byte the same, as did a league's three on a second copy. It then saved and deleted a ruleset, ran a whole pull, restarted, and left everything the new build had stored alone. The new
+build then started and pulled again. Flyway logs one warning, that the schema is newer than the image. That is expected.
+
+- The older image has no `/streamers`, `/injuries` or `/games`, so a website that uses them has to go back too.
+- If the last run of a source that only the new build has is `FAILED` when you roll back, the older image reads aggregate health
+  as DOWN and can't run it again. Liveness stays up.
+
 **4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`
 command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONTACT`: put it in
 `deploy/.env` before this pull.
+
+**`V16` and the website have to change together.** With it, the points on `/week` take in the line and the weather,
+and quarterbacks who aren't expected to start come off the board. The page still says it doesn't look at either
+(`METHOD_IGNORES` in `frontend/src/lib/projections.ts`), its "Not ranked" line doesn't count those quarterbacks
+(`excluded.backups`), and it has no label for one who keeps his place while only Sleeper has him Out (`outOnSleeper`).
+PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge #137, then #130, which deploys
+the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
 **5. Build and swap the backend:**
 
@@ -353,7 +386,7 @@ default, because the checkout is the new code and a build from it would undo the
 Caddyfile moved too, `git checkout <running-sha> -- deploy/Caddyfile` and repeat step 6. The
 rollback's *image* half is proven by step 1; these two commands have not yet been run on the VM.
 
-## 8. Repairing a locked projection or injury call
+## 8. Repairing a locked projection, injury call or week signal
 
 A projection row **locks at its game's kickoff** and is from then on the record of what was
 projected before the game: the live-accuracy report compares it with what happened. A trigger on
@@ -406,6 +439,28 @@ $C exec -T postgres psql -U fantasykai fantasykai -c \
 ```
 
 `InjuryCallSchemaTests` checks all of it on every build. It has not been needed on production.
+
+**A week signal** (`player_week_signal`, `V16`) is the same again, with `fantasykai.signal_repair_reason` and
+`player_week_signal_repairs`. A player has up to four rows a week, so name the one:
+
+```bash
+$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
+BEGIN;
+SET LOCAL fantasykai.signal_repair_reason = '<why, one sentence, at least 10 characters>';
+DELETE FROM player_week_signal
+ WHERE season = <season> AND week = <week> AND provider = 'weighted-average-v1' AND player_id = <id>
+   AND signal = '<LINE, WEATHER, BACK or TEAMMATE>';
+COMMIT;
+SQL
+$C exec -T postgres psql -U fantasykai fantasykai -c \
+  "SELECT id, repaired_at, operation, reason, db_user, old_row FROM player_week_signal_repairs ORDER BY id DESC LIMIT 5;"
+```
+
+`WeekSignalSchemaTests` checks it on every build.
+
+**A kicker or defense projection** (`kicker_week_projection`, `defense_week_projection`, `V17`) works the same way. The setting
+is `fantasykai.streamer_repair_reason`, and both tables share one log, `streamer_projection_repairs`, whose `table_name`
+says which. A kicker's row is found by `player_id` and a defense's by `team_id`. `StreamerJobTests` checks it on every build.
 
 ## 9. Switching the projection job on (and off)
 
@@ -506,6 +561,18 @@ pulls. Their row is `fantasykai.injury-calls`, and a `FAILED` one turns health D
 ```sql
 SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked
   FROM player_week_call GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC, 3;
+```
+
+**And the week's signals** (since `V16`), at the end of every pull, the weather ones included. Their row is
+`fantasykai.week-signals`, and a `FAILED` one turns health DOWN too. `skipped` says what was missing: a few
+`NO_LINE` early in the week are normal. So is `ROOF_UNKNOWN` for both teams in every game at the five stadiums
+with a moving roof (101 rows on December 25, 2026): nobody says open or closed until the game is played.
+`INJURIES_UNKNOWN` on everyone means the injury calls haven't run.
+
+```sql
+SELECT season, week, signal, skipped, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked,
+       max(generated_at) AS as_of
+  FROM player_week_signal GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 2 DESC, 3, 4;
 ```
 
 **Turn off:** `PROJECTIONS_JOB_ENABLED=false` (or remove it) and `$C up -d --wait backend`. Open rows

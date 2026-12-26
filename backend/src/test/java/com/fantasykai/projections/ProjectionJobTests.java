@@ -10,6 +10,8 @@ import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.ingest.IngestRunRecorder;
 import com.fantasykai.ingest.IngestService;
 import com.fantasykai.scoring.StatKey;
+import com.fantasykai.signals.WeekSignalJob;
+import com.fantasykai.streamers.StreamerJob;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -283,7 +285,8 @@ class ProjectionJobTests {
         String first = db.jdbc.queryForObject("SELECT nflverse_game_id FROM games WHERE season = 2026"
                 + " AND week = 4 AND home_team_id = ? AND away_team_id = ?", String.class, cin, bal);
         DailyPull pull = new DailyPull(mock(IngestService.class), jobAt(FRIDAY), mock(InjuryCallJob.class),
-                new ProjectionProperties("weighted-average-v1", true), new IngestRunRecorder(db.jdbc),
+                mock(WeekSignalJob.class), mock(StreamerJob.class), new ProjectionProperties("weighted-average-v1", true),
+                new IngestRunRecorder(db.jdbc),
                 new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
                 Clock.fixed(FRIDAY, ZoneOffset.UTC));

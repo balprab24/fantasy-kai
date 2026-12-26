@@ -135,6 +135,18 @@ the blend dot-product, and the **signals-table column name**. Same three-jobs tr
 layer up: a recipe cannot name a signal that does not exist, the blend is a dot product rather than a
 hash lookup per signal, and the query is generated from the enum rather than maintained beside it.
 
+### 3.4 A week signal is a multiplier on the stat line
+
+What the betting line, the weather, a first game back or a missing teammate does to a player this week is
+one multiplier each on his usual stat line, stored in `player_week_signal` with what it was made from.
+Applied one after another in a fixed order, each is worth the score after it less the score before it. So the
+parts add up to the total under any league's rules, bonuses included, and nothing stored is a point.
+
+These are `WeekSignal`'s, not `SignalKey`'s (settled in P7, 2026-12-24). A `SignalKey` is an input a recipe
+weighs into a score that orders players. A week signal has no weight to choose: it was fitted, tested and frozen,
+and every recipe and league gets the same one. One enum for both would let a recipe name a multiplier it can't
+use, and would order the multipliers by whatever the blend needed.
+
 ---
 
 ## 4. Invariants — do not break these
@@ -150,7 +162,7 @@ New, on top of the ones in [`architecture.md`](architecture.md).
 | **A trade is valued in expected wins — until the win model passes its bar, in the points a week it adds to each team's best lineup — and never as a per-player number** | A context-free player value is precisely the thing every basic calculator gets wrong. §7. **Amended 2026-12-23 by owner decision:** until then this row said expected wins with no exception. The bar is Brier ≤ 0.225 and a reliability slope in [0.8, 1.2] ([`perf/trade-calibration.md`](perf/trade-calibration.md)) | never |
 | **Third-party league data is fetched as the user, with the user's own credentials, and never redistributed or aggregated** | This is the line that separates legitimate league import from scraping someone's product. It is what makes ESPN import defensible under handoff §2's warning. | never |
 | **No expert rankings ingested, ever.** Consensus means **market** consensus | Handoff §0. Real drafts (FFC), real roster rates (Sleeper), real betting lines (nflverse). Legal, ethical, and it survives being asked how it works. | never |
-| **A report is our one-line note plus a link. Nobody else's text is stored or shown** | Owner decision 2026-12-23. A reporter's post or article is their work; ours is the note and the pointer to it. `report_link` (V18 in [`kai/plan.md`](kai/plan.md)) holds the source, author, time, URL and our note — never their words. It is the line above drawn around news as well as rankings, and X's terms require deleted posts to come down, which a stored copy would not | never |
+| **A report is our one-line note plus a link. Nobody else's text is stored or shown** | Owner decision 2026-12-23. A reporter's post or article is their work; ours is the note and the pointer to it. `report_link` (V19 in [`kai/plan.md`](kai/plan.md)) holds the source, author, time, URL and our note — never their words. It is the line above drawn around news as well as rankings, and X's terms require deleted posts to come down, which a stored copy would not | never |
 | **No paywall, no ads, no sportsbook links, no affiliate** | The product promise — and it keeps Apple guideline 5.3 (real-money gaming) out of scope entirely. | never |
 | **`player_game_stats` stays unindexed past its primary key** | Existing invariant, now at much higher risk: every new phase adds compute on top of an uncaptured baseline. | Phase 11 |
 
@@ -276,7 +288,9 @@ Per the working agreement: report design gaps you are *not* fixing.
   positional-constant workaround is not built. The measurement is still owed here:
   [`kai/findings.md`](kai/findings.md) puts a defense's season average at .10 for predicting next
   week's points and its model at .29, but outside this repo's backtest harness, and P9 refits it in
-  the harness.
+  the harness. **Measured 2026-12-25:** its recent points .12 and
+  the model .28 on 2018–2025, .09 and .29 on 2026. P9 then missed its
+  bar and was built anyway on a smaller claim ([`perf/streamers.md`](perf/streamers.md)).
 - **`ScoringPosition` is a 4-constant whitelist** (QB/RB/WR/TE). League import introduces
   FLEX/SUPERFLEX/K/DST slot types that it cannot currently express.
 - **ESPN player mapping is already solved and nobody noticed.** `PlayerIngestor` packs `espn` into
@@ -316,7 +330,7 @@ Per the working agreement: report design gaps you are *not* fixing.
 | Anything real-money | Product promise, and it keeps Apple 5.3 out of scope |
 | Android | After iOS ships and is used |
 | Push notifications | Meaningless before the Expo app (Phase 10) |
-| ~~K/DST **scoring rulesets**~~ | ~~Still deferred per handoff §6. §8 covers the lineup-optimizer workaround.~~ **Reversed 2026-12-23 by owner decision:** kickers and defenses get stats, projections and scoring (roadmap P9). |
+| ~~K/DST **scoring rulesets**~~ | ~~Still deferred per handoff §6. §8 covers the lineup-optimizer workaround.~~ **Reversed 2026-12-23 by owner decision:** kickers and defenses get stats, projections and scoring (roadmap P9). **P9 missed its bar on 2026-12-25 and is built anyway on a smaller claim**, an owner decision made that day after seeing the result. |
 | A college-stats model for rookies | Owner decision 2026-12-23. Once the draft pick is known, college stats added almost nothing in [`kai/findings.md`](kai/findings.md) ("Rookies"): share of points explained went 28.1% → 28.6% for receivers and 42.4% → 43.8% for backs. Tight ends moved more, 30.8% → 37.5%, on few players. Measured outside this repo's harness. Rookies get a report built on draft pick and open work instead (roadmap P10). |
 
 ---
@@ -350,11 +364,11 @@ of injuries, lines and forecasts not saved cannot be got back.
 | **P4** | The new look | [`DESIGN.md`](../DESIGN.md)'s tokens in `globals.css`; Mona Sans and the zero font self-hosted, with `csp.ts` as strict as it is; the shared pieces (Beam, PracticeLamp, OddsFork, WeekLamps, Segmented, DetailPanel, the nav, the phone tab bar). Every current page restyled, keeping every feature, URL parameter and the player overlay. No new pages. Frontend only. **Until P4 merges, `DESIGN.md` describes the target and the live site still follows the one it replaced (`git show 738040a:DESIGN.md`)** | January 2027 |
 | **P5** | **Injury odds** | An `injuries` mode in `scripts/backtest.sh` — fit 2015–2024, choose on 2025, test once on 2026 — against a bar committed before the test: each practice group within 5 points of what happened, and a Brier score at least 40% below always guessing the average. Rates frozen as versioned JSON, by body part and last practice. Next man up as a multiplier on his stat line, never points. `V14`: `player_week_call`, locked at kickoff. `GET /api/v1/injuries`. **A miss is published to `docs/perf` and stops the phase; nothing is tuned until it passes** **Passed on 2026**, read once: Brier .094 against .201, 53% lower, and 66% lower once a game status is out; every group within 3.1 points ([`perf/injury-odds.md`](perf/injury-odds.md)). Odds are only for players with 7 or more usual points, which is who the rates were counted on. One under that who is on half of Sleeper's teams or more is listed without odds, and the response says why (`V15`, owner decision 2026-12-24). Behind a receiver or a tight end the next man is named without a number (owner decision 2026-12-24, after 2026 was read) | ⬅ **built 2026-12-24, not deployed** |
 | **P6** | Injuries page | The first new page, on `GET /api/v1/injuries`: odds now and after each kind of practice, practice by day, the next man up, and our note with the official report's link | January 2027 |
-| **P7** | Lines, weather and roles in every projection | `V16`: `player_week_signal` — one multiplier on the stat line per player, week and signal (line, weather, back, teammate), with the inputs behind it, never points. A signal's points are the score after it minus the score before it, in a fixed order, so the parts add up under every ruleset. Refit 2015–2024, choose on 2025, test once on 2026, against a bar committed first: no position worse, and players a signal touches at least 2% better. The depth chart keeps a healthy backup quarterback off the board. A missing line or forecast skips its signal and says so | February–March 2027 |
+| **P7** | Lines, weather and roles in every projection | `V16`: `player_week_signal` — one multiplier on the stat line per player, week and signal (line, weather, back, teammate), with the inputs behind it, never points. A signal's points are the score after it minus the score before it, in a fixed order, so the parts add up under every ruleset. Refit 2015–2024, choose on 2025, test once on 2026, against a bar committed first: no position worse, and players a signal touches at least 2% better. The depth chart keeps backup quarterbacks off the board. A team's regular one is ranked as soon as he is healthy with no game status, even while the chart still has somebody else first. A Doubtful one isn't ranked, even if the chart has him first (owner decision 2026-12-25): none of 36 like that played. One it has first who is Out only on Sleeper keeps his place, labelled, until this week's official report covers his team, because that Out can be last week's (same day). A missing line or forecast skips its signal and says so. **Passed on 2026**, read once: no position worse, and touched players 4.2% better, 3.4% without the next man, whose number had already been read ([`perf/week-signals.md`](perf/week-signals.md)). Being indoors turned out to be no signal. **The backend that carries this and what `/week` says have to change in one sitting:** its method note says it doesn't look at betting lines or weather, and both will be in the points it shows. The new text is PR #137, which merges once this server is live ([`deploy/README.md`](../deploy/README.md) §7) | ⬅ **built 2026-12-24, not deployed** |
 | **P8** | Games, Rankings and Player pages | `GET /api/v1/games` (each team's expected score, the line, the latest forecast, the players who change most) and the Games page with the stadium map; Rankings and Player in the new look, keeping every scoring profile, filter, URL parameter and the player overlay. Three PRs | February–March 2027. **The endpoint is built early (2026-12-24)**, without the players who change most, who wait for P7 |
-| **P9** | Kickers and defenses | `V17`: kicker and defense stats and projection tables, backfilled 2015–2026 from nflverse; `player_game_stats` untouched. Raw stats projected and scored on read under each league's Sleeper settings, or Sleeper's defaults; points allowed taken as a spread around the opponent's expected score, so any tier table works. A season-by-season backtest from 2018 against a bar committed first. A real slot in `LineupOptimizer`. `GET /api/v1/streamers` and its page. Reverses §9 | February–March 2027 |
-| **P10** | Rookies | `V18`: `player_draft` and `report_link`. Open work computed on read. Starter odds by draft slot and the week-by-week curve, frozen as versioned JSON. `GET /api/v1/rookies` and its page. Next year's class from CollegeFootballData, labelled a list, not a ranking. No college-stats model (§9) | before the draft, April 29, 2027 |
-| **P11** | Moves, waivers and This week | For a member's league: the best lineup, then the free player, kicker or defense that adds the most, then the next with the first one added, until a move adds under a point — each with who he replaces, both numbers and the reasons. `GET /leagues/{id}/moves` and `/waivers`; the This week and Waivers pages. Three PRs | May–July 2027 |
+| **P9** | Kickers and defenses | `V17`: kicker and defense stats and projection tables, backfilled 2020–2026 from nflverse (the fit reads 2015–2025 from the files); `player_game_stats` untouched. Raw stats projected and scored on read under each league's Sleeper settings, or Sleeper's defaults; points allowed taken as a spread around the opponent's expected score, so any tier table works. A season-by-season backtest from 2018 against a bar committed first. A real slot in `LineupOptimizer`. `GET /api/v1/streamers` and its page. Reverses §9. **Missed its bar on 2026:** the best undrafted defense averaged 10.0 a week from 2018 to 2025 against a bar of 8.5, then trailed the drafted ones by 1.47 in 2026, where it had to lead by 1.0. **Built anyway on a smaller claim, by an owner decision made after seeing 2026 (2026-12-25).** The bar stays missed, and the site may give the defenses' 2018–2025 lead over drafted ones only next to the 2026 miss (owner, later that day). It may make no such claim for kickers. It may say our defense order predicted scores better than recent points in both 2018–2025 (.28 against .12) and 2026 (.29 against .09). Kickers are called close to a coin flip. What the site uses, `streamers-v3`, fixes data mistakes found in the graded one and adds four things for defenses (`V18`: pressure the opponent allows, pace, weather, its own starters out), which took 0.4% off the average miss on 2018–2025; six tried for kickers and the backup quarterback missed ([`perf/streamers-factors.md`](perf/streamers-factors.md)). It is fitted on 2015–2025 only and has not been graded on a season it had not seen. **In 2027 our defense order must predict scores better than the opponent's expected points alone, or we switch to the betting line** (owner, 2026-12-25; [`perf/streamers.md`](perf/streamers.md)) | ⬅ **backend in review (PR #138)**, the page is next |
+| **P10** | Rookies | `V19`: `player_draft` and `report_link`. Open work computed on read. Starter odds by draft slot and the week-by-week curve, frozen as versioned JSON. `GET /api/v1/rookies` and its page. Next year's class from CollegeFootballData, labelled a list, not a ranking. No college-stats model (§9) | before the draft, April 29, 2027 |
+| **P11** | Moves, waivers and This week | For a member's league: the best lineup, then the free player, kicker or defense that adds the most, then the next with the first one added, until a move adds under a point — each with who he replaces, both numbers and the reasons. `GET /leagues/{id}/moves` and `/waivers`; the This week and Waivers pages. Three PRs. Kickers and defenses stay in it (owner, 2026-12-25) | May–July 2027 |
 | **P12** | Trades | `POST /api/v1/leagues/{id}/trades/evaluate`: both teams' best lineups solved before and after for every remaining week, the change per week and on average for both sides (§7, 2026-12-23), and up to four trades that help both, the search capped from a measurement on the server. The Trades page, with the trade in the URL. Never a value beside a single player | May–July 2027 |
 | **P13** | Track record, then the landing page | `GET /api/v1/record` grades every locked call against what happened — what didn't work included, nothing typed in by hand. Then the landing, sign-up and link preview: a section only for a feature that is live, and every number traced to the record or [`kai/findings.md`](kai/findings.md). Two PRs | August 2027 |
 | **P14** | Preseason dry run | Replay 2026 week 16 pull by pull from our own tables, and rank, with evidence, every number that changed, anything late, missing or wrong, response times while a pull runs, and what each source going down does. Fixes nothing | August 2027 |
@@ -380,12 +394,12 @@ by number still point at something written down:
   prompt names `SeasonSimulator`.
 - **P7 is the first table of signals.** The Phase 6 brief moved `SignalKey` to Phase 9, and §3.3
   and [`architecture.md`](architecture.md) make it the only place a blendable signal is named.
-  Whether P7's four multipliers are `SignalKey`'s is for P7 to settle against that invariant, not to
-  drift into.
+  Whether P7's four multipliers are `SignalKey`'s was for P7 to settle against that invariant.
+  **Settled 2026-12-24: they are not.** They are `WeekSignal`'s, and §3.4 says why.
 - **P9 adds scorable stats that `StatKey` does not name** — kicks by distance, team sacks and
-  takeaways, points allowed. [`architecture.md`](architecture.md) makes `StatKey` the only place a
-  scorable stat is named, so P9 has to settle how kicker and defense stats meet that rule before
-  `V17` is written.
+  takeaways, points allowed. **Settled 2026-12-25:** `StatKey` stays the only place a skill player's
+  scorable stat is named, and `StreamerStat` is the only place a kicker's or a defense's is. They are
+  separate because points allowed pay by a table, which `ScoringEngine`'s dot product cannot say.
 - **§7 still ranks waivers by ΔEW.** P11 ranks moves by the points they add to the best lineup, and
   no owner decision covers waivers yet; the 2026-12-23 one covers trades.
 - **The new `DESIGN.md` forbids things the live site ships, and P4 says keep every feature.** It
@@ -401,13 +415,16 @@ by number still point at something written down:
   A second copy of 2020–2026 kicks can disagree with the first after a stat correction. P9 should
   say why it needs new tables (the 2015–2019 backfill may be the reason) or read the existing
   columns. **Decided 2026-12-23 (owner): reuse the kicking and defense stats already stored, and
-  add only what is missing.**
+  add only what is missing.** What is missing is listed in
+  [`perf/streamers.md`](perf/streamers.md), measured 2026-12-25, and `V17` adds that and no more. It
+  goes back to 2020, where `games` starts, and not 2015: the model is fitted from nflverse's files.
 - **"The reasons always add up" and "one decimal" ([`DESIGN.md`](../DESIGN.md)) conflict on screen.**
   Rounded one at a time, the parts can miss the rounded total. In
   [`kai/design/source/Injuries.html`](kai/design/source/Injuries.html) 3 of 19 rows miss by 0.1 to
   0.2; Barkley shows 9.8 − 1.0 − 0.6 = 8.3. P6 and P7 need a display rule before they show parts.
   **Decided 2026-12-23 (owner): the parts shown must add up to the total shown, and any leftover
-  goes in a small "other" part.**
+  goes in a small "other" part.** `/projections` sends that part as `other`, to two decimals. A page that
+  shows one decimal has its own, bigger leftover to work out.
 - **[`kai/data/venues.csv`](kai/data/venues.csv), P2's seed, fixes the roof per stadium.** nflverse
   records `roof` per game, and five of these stadiums can open: ARI is `open`, and ATL, DAL, HOU and
   IND are `closed`. P2 has to decide what a retractable roof means for "outdoor games only". The

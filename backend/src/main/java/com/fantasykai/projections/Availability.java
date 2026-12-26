@@ -29,7 +29,7 @@ public record Availability(SeasonWeek week, AvailabilityStatus status, String ro
         return new Availability(week, AvailabilityStatus.UNKNOWN, null, null, null, null, null, null, null);
     }
 
-    /** Whether the projection board ranks him this week. */
+    /** Whether his status lets the board rank him. For a quarterback, ask {@link AvailabilityRules#ranked}. */
     public boolean ranked() {
         return status.ranked();
     }

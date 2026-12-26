@@ -32,12 +32,14 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 |---|---|
 | `Ingestor` | One source, pulled for one season. Every one is under the freshness check |
 | `IngestService` | Orchestrator. Says which sources each pull reads and in what order, and wraps each in an `ingest_runs` row. One failing stops no other |
-| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls. Weather makes no calls |
-| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
+| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls, then the week's signals, then kickers and defenses. Weather makes no calls, and every pull ends with the signals and the kickers and defenses |
+| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse, unzipped first when the name ends in `.gz`. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
 | `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
+| `KickingDefenseIngestor` | `stats_player_week` and `stats_team_week` → `kicker_game_stats` and `defense_game_stats` (`V17`): only what `player_game_stats` lacks. Also reads any past season with games and nothing stored, which is the backfill |
+| `DefenseFactorIngestor` · `PlayCounter` | `play_by_play_{season}.csv.gz` → `team_game_plays` and `team_game_fourth_downs`, and `snap_counts_{season}.csv` → `defense_game_snaps` (`V18`), this season's, and either of the two before it when nothing is stored for it. `PlayCounter` is shared with the backtest |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
@@ -57,7 +59,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `IngestOnceRunner` | One-shot current-season pull with Sleeper and the forecasts, `once=true`; exits 0 or 1 |
 | `IngestResult` · `IngestException` · `AssetNotPublishedException` | Result record and the two exception types. The 404 → `SKIPPED` path lives here |
 
-#### `scoring/` — Phase 2 · 12 files
+#### `scoring/` — Phase 2 · 15 files
 
 | Class | Does |
 |---|---|
@@ -70,15 +72,17 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ScoringProfiles` | Loads a profile, validates, compiles, caches by id |
 | `StatLine` · `Bonus` | Records: one player-week, one threshold bonus. `Bonus.reachedBy` is the one definition of "the line reaches the threshold" (at it, not past it): the engine pays by it and `ExplainedScore` reports by it |
 | `ExplainedScore` | A scored line with its parts: each stat as value × rate = points, and a `BonusLine` for each bonus that bears on the line (it has some of the stat, or the bonus was paid) with whether it was reached. Parts, then reached bonuses, summed in order, are the engine's total to the bit |
+| `StreamerStat` · `StreamerRules` · `StreamerScore` | Kickers and defenses: the only place their stats are named; a rate for each and a table for points and yards allowed, with Sleeper's defaults; a scored line with its parts. A table is averaged over a spread, so it works for any tiers |
 | `InvalidRulesetException` · `NoSuchProfileException` | Drive the 422-vs-404 split |
 
-#### `query/` — Phase 3 · 19 files
+#### `query/` — Phase 3 · 20 files
 
 | Class | Does |
 |---|---|
 | `PlayerQueryRepository` | Every read the API makes, as parameterized JDBC |
 | `InjuryQueryRepository` · `InjuryCallRow` | A week's stored calls, each with both men's projected stat lines, and practice by the day we read it, up to the day of the game |
-| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at` |
+| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at`. `GameRow` also says what the line expects of each side, what is overhead, and whether the forecast can reach the field: the Games page and the week's signals both ask it |
+| `StreamerQueryRepository` | A week's stored kicker and defense lines with their reasons, and the lines a lineup needs. How often a kicker is rostered comes from `player_day` |
 | `VenueSql` | The rule for a game played abroad but filed under the home team's stadium. Shared with `ForecastIngestor` |
 | `StatColumns` | Generates the `SELECT` list from `StatKey`; reads a `ResultSet` into `double[]` by name |
 | `PlayerSort` · `RankingScope` · `ScoringPosition` | **The three whitelists.** Each resolves a request string to an enum constant or throws |
@@ -89,19 +93,20 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 31 files
+#### `api/` — Phase 3 onward · 33 files
 
 | Class | Does |
 |---|---|
 | `RankingsController` · `PlayerController` · `ScoringProfileController` | **Nine endpoints** — 6 public `GET` plus, since Phase 5, three profile mutations behind `@PreAuthorize` |
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
-| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most arrive with P7 |
+| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say) and `returningQuarterback` (its regular one, healthy again with no game status but not back on top of the chart; nearly always null), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most are still to come (P8) |
 | `InjuryController` · `InjuryWeek` | `GET /api/v1/injuries?season=&week=&profileId=`, the week being played and Half PPR by default: each hurt player's odds, what they rest on and how many cases, the odds after each kind of practice, practice by day, his status, what he scores if he plays, the next man, his usual and (quarterbacks and backs only, and not behind a starter who is on reserve with no practice on the report) what it becomes if he sits, the percent of Sleeper's leagues that roster each of them, and the league's own report. The multipliers go on the stat line before it is scored, so bonuses move with it. No points in the playoffs, which have no projections. A `LOW_USUAL` player has his practice, status, usual points and report, no odds and no next man, and a `note` that says why |
-| `CurrentWeek` | The week being played, for `/games` and `/injuries` asked without one |
+| `StreamerController` · `StreamerWeek` | `GET /api/v1/streamers?season=&week=&leagueId=`, the week being played and Sleeper's default scoring by default: every kicker and defense, best first, with the parts of its points, and the average one's points and what the line, the opponent or the weather, and recent form added. With a league it is scored under that league's settings and says who has him; `league.unmatched` counts rostered players we could not match, any of whom can look free. 404 for a league that is not yours, 400 for a league of another season. **No field compares a pick with a drafted one, and none may** ([`perf/streamers.md`](perf/streamers.md)) |
+| `CurrentWeek` | The week being played, for `/games`, `/injuries` and `/streamers` asked without one |
 | `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
-| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
-| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
+| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), puts the week's signals on each raw line (`ThisWeek`) and scores it on request under the caller's ruleset; availability and, for quarterbacks, `StartingQuarterbacks` decide who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (`unavailable` and `backups` from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
+| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`), its `usage` (volume, never scored), and what moved it: `usual`, `reasons` and `other` add up to `points`. `starter` is who starts instead of him, on a quarterback the depth chart keeps off the board. `outOnSleeper` marks one Sleeper lists first and only Sleeper has Out: he keeps his place until this week's official report covers his team. Its `rawPoints` (the unrounded sort key), `dataThrough`, `stats` (this week's line, which the preset strip scores) and `benched` (whether the chart keeps him off) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
 | `ProjectionSource` | Which method made a projection: id (≤ 40 chars, versioned), label, `summary`, and a `TypicalError`: the metric (PPR MAE) and a list of `ErrorFigure`s, one per `FigureKind`: `IF_HE_PLAYS` (5.5, the research's population P) and `BEFORE_KICKOFF` (5.9, the same players with those who then sat counted as zeros, P0), each with its population and three measurements pinned to the committed reports. A headline is constructible only within 0.2 of every measurement of its own figure |
 | `RankingsService` | Scores every player-week in Java, aggregates per player, sorts, pages; then looks up the page's ESPN ids by primary key |
 | `PlayerService` | Player list, detail, the scored game log, and the **career** — regular-season totals plus season and weekly positional ranks from one position-wide scan |
@@ -124,6 +129,32 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `InjuryCallJob` | After each pull that can change one: a call for every hurt player with 7 usual points whose game has not started, in one transaction. One with fewer who is on half of Sleeper's teams or more is listed as `LOW_USUAL`, without odds. Picks the next man off Sleeper's chart. Recorded in `ingest_runs` as `fantasykai.injury-calls` |
 | `InjuryCallRepository` | Writes `player_week_call` (`V14`, `V15`), and locks each row at its kickoff |
 
+#### `signals/` — roadmap P7 · 9 files
+
+What moves a player off his usual numbers this week. How much each is worth, and the bar it had to pass, is
+[`perf/week-signals.md`](perf/week-signals.md).
+
+| Class | Does |
+|---|---|
+| `WeekSignal` | **The four signals, in the order they are applied**, and why one can be skipped. The names are the table's and the API's |
+| `WeekSignals` | What each one multiplies a stat line by. Pure, and what the backtest tested |
+| `SignalRates` · `SignalConfig` | The frozen file, `resources/signals/week-signals-v1.json`, read at startup. Written by `backtest.sh signals-validate`, never by hand; new effects are a new file and id |
+| `ThisWeek` | A usual line with its signals on it, and what each is worth under one league's rules: the score after it less the score before it |
+| `WeekSignalJob` | The last step of every pull: the signals of everyone projected whose game has not started, in one transaction, from what is stored. What it can't work out it skips and says why. Recorded in `ingest_runs` as `fantasykai.week-signals` |
+| `WeekSignalRepository` · `PlayerSignal` · `SignalInputs` | Reads and writes `player_week_signal` (`V16`), and locks each row at its kickoff. `SignalInputs` is what each multiplier was made from |
+
+#### `streamers/` — roadmap P9 · 6 files
+
+What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/streamers.md).
+
+| Class | Does |
+|---|---|
+| `StreamerModel` · `StreamerConfig` | The frozen file, `resources/streamers/streamers-v3.json`, read at startup; `streamers-v2.json` stays for games that kicked off under it: a stat line from the inputs, the line after each reason, and the spread of points allowed. Pure, and shared with the backtest. Written by `backtest.sh streamers-refit-v3`, never by hand; a new fit is a new file and id |
+| `StreamerForm` | Recent form: the weighted average of a team's or kicker's last 34 games, and who a defense's starters are. Shared with the backtest |
+| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, how many of a defense's starters are out (null when it can't be known), the facts shown under `notCounted`, and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
+| `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
+| `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
+
 #### `auth/` — Phase 5a/5b · 17 files
 
 | Class | Does |
@@ -143,7 +174,7 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
 | `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
 
-#### `leagues/` — League plan S1 · 20 files
+#### `leagues/` — League plan S1 · 29 files
 
 | Class | Does |
 |---|---|
@@ -157,9 +188,10 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored Sleeper id held by exactly one player |
 | `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to this controller |
 | `LeagueProperties` · five exceptions | Configuration; 404 / 409 / 429 / 502 / 503 |
-| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. Reads by player id (the stats PK), never the job's scan; stores nothing |
-| `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST listed, unfilled, equal for every team |
-| `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset |
+| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. His usual line every week: the week's signals (P7) are not in it. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
+| `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST are slots like any other since P9; individual defenders are listed, unfilled, equal for every team |
+| `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset. K and D/ST are `modeled` once anyone at that position has a projection |
+| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
 | `ProjectionUncertainty` | **S2.** σ = a + b·μ by position, fitted on production's own error 2021-2025 (`backtest.sh uncertainty`); the QB–pass-catcher correlation. Read by S3 |
 | `WinProbability` | **S3 held.** Normal matchup model and stack covariance. No trade endpoint or evaluator: three calibration attempts failed; see `perf/trade-calibration.md` |
 
@@ -169,7 +201,9 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 backend/src/main/resources/
   application.yml                  datasource, flyway, ingest config
   db/migration/                    V1 schema · V2 ingestion support · V3 presets · V4 Vegas
-                                   columns · V5 auth · V6 birth date + team logo
+                                   columns · V5 auth · V6 birth date + team logo …
+                                   V16 week signals · V17 kickers and defenses
+                                   V18 what streamers-v3 knows about a defense
 backend/
   Dockerfile                       multi-stage, Temurin 25, Alpine runtime. arm64 + amd64;
                                    3.82s from docker restart to a 200 on liveness
@@ -295,7 +329,7 @@ backend/src/test/
   java/com/fantasykai/             18 test classes + ApiFixture, Presets
   resources/application.properties test JWT secret, and Redis pointed at redis.invalid
                                    so a test that needs it has to declare a container
-  resources/nflverse/              6 fixture files — real rows, never invented
+  resources/nflverse/              fixture files — real rows, never invented
 docs/
   north-star.md                    scope, sequencing, product decisions
   fantasy-platform-handoff.md      engineering rationale (§1 and §11 superseded)

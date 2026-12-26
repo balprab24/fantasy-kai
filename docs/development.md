@@ -78,6 +78,16 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
+# Roadmap P7 week signals, the same split and the same .cache/. validate writes
+# resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
+./scripts/backtest.sh signals-validate | signals-test
+
+# Roadmap P9 kickers and defenses. No database. 2026 missed the bar and they are built anyway, on a smaller
+# claim: docs/perf/streamers.md. refit writes streamers-v2.json and grades nothing.
+./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test | streamers-refit
+# Eleven factors on 2018-2025, and the model the app reads, streamers-v3.json. docs/perf/streamers-factors.md
+./scripts/backtest.sh streamers-factors | streamers-refit-v3
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
@@ -116,7 +126,7 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 
 | When | Reads |
 |---|---|
-| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. Then the projections |
+| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. Then the projections |
 | 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
 | 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
 | 6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday | weather.gov: the coming week's forecasts |
@@ -124,8 +134,14 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
-The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
-worked. They run only where the projection job does, because a call is made on a projected player.
+The first three pulls then make the week's injury calls (`player_week_call`), and every pull ends by working
+out the week's signals (`player_week_signal`), whether or not the pull worked. Both run only where the
+projection job does, because both are about a projected player.
+
+Every pull, weather included, ends by projecting the kickers and defenses of the week being played and every
+regular-season week after it, behind the same switch. The first pull after a kickoff locks that game's rows. The morning pull also reads any past season
+that has games and no kicker or defense stats, so the first one after `V17` is its backfill (about 4 seconds).
+`V18`'s play-by-play and defensive snaps do the same for the two seasons before this one (5.5 seconds for all three).
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -133,6 +149,10 @@ the game's**: a game that moves keeps the rows made for its old time. Never go b
 weather.gov's caches can answer with an older forecast after a newer one (seen 2026-12-24). Domes, games abroad and games more than six and a
 half days out have none, which is normal. A stadium weather.gov fails on twice makes the run `FAILED` and turns
 aggregate health DOWN until the next pull. It touches nothing else.
+
+**Before the first kickoff of 2027: save the draft lists.** They can't be had afterwards. The command, and the test our
+defense order has to pass that season, are in
+[`perf/streamers.md`](perf/streamers.md#the-test-for-2027-written-december-25-2026).
 
 **Check on or after December 30, 2026: when does nflverse really update injuries?** Its schedule
 does not say, and a file that lands after Thursday's kickoff is no use for Thursday's games. Every
@@ -210,11 +230,33 @@ and Phase 11 re-captures before it compares anything.
 - **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
   2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
+- **Nobody has measured how late Sleeper moves a healthy starter back up its chart.** Until it does, the board ranks
+  a team's regular quarterback beside the one listed first, if he has no game status (`RegularQuarterbacks`). On
+  nflverse's charts for the week, 2015 to 2024, that man threw the most 50 times in 66. On its charts for the day,
+  since 2025, never in 5.
+  `player_day` began about 2026-12-23. Once it holds a few weeks, compare the man it had first before kickoff with
+  the one who threw the most, and drop the rule if Sleeper is that prompt ([`perf/week-signals.md`](perf/week-signals.md)).
+- **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
+  team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
+  hurt are left out. After three missed games the first one names his stand-in.
+  The fact on `/streamers` leaves out the games that he or the man in his place missed. Leaving out only his own named Drew Lock,
+  on injured reserve, as Seattle's regular while Sam Darnold was healthy (2026-12-25).
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
-  from a reading on the day of the game; before that, the official report decides.
+  from a reading on the day of the game; before that, the official report decides. `StartingQuarterbacks` lets the man
+  Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
+  from any day: at worst, a regular quarterback who is healthy again is ranked a few days late.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
+- **Sleeper calls the Rams `LAR` where our games have `LA`.** It names a defense by its team and nothing else, so an
+  unmapped one is a defense nobody owns, and never an error. `LeagueRepository` maps it.
+- **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
+  26 times from 2014 to 2025. `KickingDefenseIngestor` counts one only when he recovered the other side's fumble or does
+  not play offense.
+- **An average of fractions can land just under one half.** A man with exactly half of the snaps over eight games was no starter
+  when his shares were added as .57 and .43, and is one when they are 57 and 43. Add whole percents.
+- **A test on points allowed can pass with the wrong number.** Leagues pay by tier, so 9 and 13 both pay 4. A test that got a safety's
+  sign wrong stayed green until the score moved next to an edge.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.
@@ -290,6 +332,9 @@ and Phase 11 re-captures before it compares anything.
   `14.499999999999998`, and `Math.round` breaks ties toward positive infinity, so `-0.125` and
   `+0.125` rounded different distances — and `pass_int`/`fum_lost` carry negative rates.
   `roundForDisplay` uses `BigDecimal` `HALF_UP`.
+- **`Math.pow` can end in a different digit on another machine.** Java allows it. The weighted average of three
+  23s was 23 on an ARM Mac and 23.000000000000004 on CI, so a test that compared it exactly passed here and
+  failed there. Anything with a half-life in it is compared `within(1e-12)`.
 - **`ResultSet.wasNull()` reports on the last column *read*, and Java evaluates arguments left to
   right.** `new Cached(compile(rs.getString("rules")), rs.wasNull() ? null : owner)` asks whether
   `rules` was null, not `user_id` — so every preset's NULL owner became user 0, and all four

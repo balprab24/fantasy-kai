@@ -129,7 +129,7 @@ class IngestionTests {
 
         /** The fixture CSV, with {@link #renameInHeader} applied to the header row. */
         private static String fixtureText(String asset) throws java.io.IOException {
-            String text = new String(new ClassPathResource("nflverse/" + asset)
+            String text = new String(new ClassPathResource("nflverse/" + asset.replace(".csv.gz", ".csv"))
                     .getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             Map.Entry<String, String> rename = renameInHeader;
             if (rename == null) {
@@ -202,6 +202,17 @@ class IngestionTests {
                 .mapToInt(column -> ((Number) row.get(column)).intValue())
                 .sum();
         assertThat(bucketed).isEqualTo(7);
+    }
+
+    /** V17, from the same day: 27, 45, 26, 27, 29, 33 and 30 yards, and what his team's defense gave up. */
+    @Test
+    void storesWhatAKickerAndADefenseAreScoredOnThatTheStatLineLacks() {
+        assertThat(jdbc.queryForMap("SELECT k.* FROM kicker_game_stats k JOIN players p ON p.id = k.player_id"
+                + " WHERE p.gsis_id = ?", SEIBERT))
+                .containsEntry("fg_yards", 217).containsEntry("fg_yards_over_30", 18).containsEntry("fg_missed_30_39", 0);
+        assertThat(jdbc.queryForMap("SELECT d.* FROM defense_game_stats d JOIN teams t ON t.id = d.team_id"
+                + " WHERE t.abbr = 'WAS'")).containsEntry("yards_allowed", 304).containsEntry("safeties", 0)
+                .containsEntry("fumble_td", 0);
     }
 
     @Test
@@ -441,7 +452,11 @@ class IngestionTests {
                 .extracting(run -> run.get("source"))
                 .contains("nflverse.teams", "nflverse.players", "nflverse.schedules",
                         "nflverse.stats_player_week", "nflverse.snap_counts",
-                        "nflverse.weekly_rosters", "nflverse.injuries");
+                        "nflverse.weekly_rosters", "nflverse.injuries", "nflverse.kicking_defense",
+                        "nflverse.play_by_play");
+        assertThat(jdbc.queryForObject("SELECT snap_pct FROM defense_game_snaps", java.math.BigDecimal.class))
+                .as("Hutchinson's, the one defender in the fixture").isEqualByComparingTo("90");
+        assertThat(jdbc.queryForObject("SELECT sum(dropbacks) FROM team_game_plays", Integer.class)).isPositive();
     }
 
     @Test

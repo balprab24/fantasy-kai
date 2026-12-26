@@ -2,6 +2,7 @@ package com.fantasykai.injuries;
 
 import com.fantasykai.projections.AvailabilityStatus;
 import java.util.OptionalDouble;
+import java.util.Set;
 
 /**
  * The odds a hurt player plays, and what his absence does for the man behind him. Pure: the job, the
@@ -58,7 +59,26 @@ public final class InjuryOdds {
      */
     static final double SMALLEST_USUAL = 1.0;
 
+    /**
+     * Where the next man gets a number as well as a name. Receivers and tight ends have a fit too, but their
+     * usual points were the closer guess in 2026 (owner decision 2026-12-24, docs/perf/injury-odds.md).
+     */
+    public static final Set<String> NEXT_MAN_NUMBERED = Set.of("QB", "RB");
+
+    /** The next man's number needs this many games of his own. Usual points were counted from at least this many. */
+    public static final int MIN_GAMES = 3;
+
     private InjuryOdds() {}
+
+    /**
+     * On a reserve list, with no practice of his on this week's report. The next man's fit was never tested
+     * behind such a man, so his backup gets no number (owner decision 2026-12-24, docs/perf/injury-odds.md,
+     * "Not tested: a starter who is only on injured reserve"). One hurt too lately to be on the report is not
+     * among them: he will be on it.
+     */
+    public static boolean onlyOnReserve(Practice last, Reason reason) {
+        return last == null && reason == Reason.RESERVE;
+    }
 
     /**
      * @param status     from {@code AvailabilityRules}

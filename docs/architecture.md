@@ -19,13 +19,14 @@ Full PPR, half PPR, standard and TE premium stop being three code paths and beco
 | Flyway owns the schema; `ddl-auto` stays `validate` | Versioned schema from commit 1. **It must never become `update`** — that is the whole guarantee today. The drift check this setting is famous for is *vacuous here*: there are zero `@Entity` classes, so it validates nothing, and Phase 5's decision to stay on `JdbcTemplate` keeps it that way. Say the real guarantee, not the advertised one. | never |
 | `.env` is gitignored, `.env.example` is committed | No secret in `application.yml`. JWT secret comes from env (Phase 5). | never |
 | No string concatenation into SQL — including dynamic sort/filter | Whitelist sortable columns by name. §8. | never |
-| `StatKey` is the only place a scorable stat is named | It is the validation allowlist, the dot-product array index, and the `player_game_stats` column name at once. Adding a stat anywhere else breaks one of the three. | never |
+| `StatKey` is the only place a scorable stat is named | It is the validation allowlist, the dot-product array index, and the `player_game_stats` column name at once. Adding a stat anywhere else breaks one of the three. **A kicker's or a defense's stat is named in `StreamerStat`, and only there** (since P9): it is the array index and the column name of the two projection tables. It is apart from `StatKey` because points and yards allowed pay by a table, not a rate | never |
 | Round points once, at the API boundary | `ScoringEngine` never rounds. A season total must be the rounded sum of weeks, not the sum of rounded weeks. | never |
 | A ranking scores **each game, then sums** — never one score over summed stats | Threshold bonuses make `ScoringEngine` non-linear, so a 100-yard bonus belongs to a game. It also keeps §9 Step 4's matview meaningful: if Phase 3 pre-aggregated, the perf pass would have nothing left to collapse. | never |
 | Ingest every position, filter at query time | v1 scores QB/RB/WR/TE only, but storing only those rows would cut `player_game_stats` from 112K to 37K and gut the §9 baseline — and K/DST in v2 would then need a backfill after all. | never |
 | **Project the stat line, never the points** | A projection row carries the same 13 `StatKey` columns and is scored by the unmodified `ScoringEngine`. A projected point value is right for exactly one ruleset — the `fantasy_points` mistake, one layer up. north-star §3.1 | never |
 | **Store signal components, never a blended rank** | A rank is a function of (signals × recipe × league). Storing it freezes the recipe and turns a weight change into a backfill. north-star §3.2 | never |
 | `SignalKey` is the only place a blendable signal is named | Same three-jobs trick as `StatKey`, one level up: recipe allowlist, dot-product index, signals-table column name. north-star §3.3 | never |
+| `WeekSignal` is the only place a week signal is named, and **its order never changes** | A week signal (line, weather, first game back, teammate) is a multiplier on the usual stat line. It is worth the score after it less the score before it, so the parts add up under every ruleset, and another order would share the same total out differently. Not a `SignalKey`: no recipe weights it. north-star §3.4 | never |
 | **Every ranked number carries its parts** — `ExplainedScore`, not `double` | "Why is he ranked here" *is* the product. Explanation bolted on afterwards ends up absent or wrong. | never |
 | Every external signal is optional; a ranking computes without it | $0 budget, unlicensed sources, and ESPN will break mid-season. Degrade the explanation, never 500 the endpoint. | never |
 | A trade is valued in **expected wins** — until the win model passes its bar, in **the points a week it adds to each team's best lineup** — never a per-player number | A context-free player value is exactly what every basic calculator gets wrong. north-star §7. The interim is an owner decision of 2026-12-23; until then this row said expected wins with no exception | never |
@@ -44,12 +45,16 @@ backend/src/main/java/com/fantasykai/
   query/       JdbcTemplate reads, StatKey-generated SQL, the sort/filter whitelists
   api/         REST controllers, DTOs, RFC 7807 errors, scoring-profile writes
   injuries/    the odds a hurt player plays, from a frozen file, and the job that stores each week's calls
+  signals/     what moves a player off his usual numbers this week, from a frozen file, and the job that
+               stores each week's multipliers
+  streamers/   kickers and defenses: the frozen model and the job that projects every one of them
   auth/        security filter chain, JWT, rotating refresh tokens, Argon2id, Redis rate limiting
   leagues/     league import: the LeagueProvider seam, Sleeper, the scoring mapper, the one
                allowlisted outbound client, and every league table (one copy per member)
 backend/src/main/resources/db/migration/     Flyway migrations, V1 onward
 backend/src/test/java/com/fantasykai/projection/
-               the projection and injury backtests: test-scoped research code, never in the jar
+               the projection, injury and week-signal backtests: test-scoped research code, never in
+               the jar
 frontend/src/  Next.js App Router: app/(site) public pages, app/(app) the signed-in workspace,
                components/, lib/ (api.ts holds the only access token, in memory)
 deploy/        production Compose stack, Caddyfile, runbook, acceptance checks
@@ -91,6 +96,17 @@ Three whitelists stand between a request and the SQL — `PlayerSort`,
 `RankingScope`, `ScoringPosition`. Each resolves a request string to an enum
 constant or throws; `QuerySafetyTests` proves it by sending `DROP TABLE` through
 each one and then checking the table is still there.
+
+**Kickers and defenses take a second scoring path, on purpose.** A defense is paid by a table for the points
+it allows, so its projection is a line plus a spread of misses, and `StreamerRules.expected` averages the
+table over that spread. The rules are the league's own Sleeper settings, or Sleeper's defaults, and points are still computed on
+read and never stored:
+
+```
+league's unmodeled_scoring (JSONB) -> LeagueStreamerRules -> StreamerRules
+kicker_week_projection             -> StreamerRules.kicker                     -> StreamerScore (parts)
+defense_week_projection            -> StreamerModel.scoreDefense               -> StreamerScore (parts)
+```
 
 `/api/v1/scoring-profiles` serves `user_id IS NULL OR user_id = ?` bound to the JWT
 subject — **in the query, not the service**. Until 2026-09-29 a logged-out caller bound `null`,
