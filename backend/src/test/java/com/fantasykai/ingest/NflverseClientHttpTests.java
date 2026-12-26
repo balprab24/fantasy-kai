@@ -305,7 +305,7 @@ class NflverseClientHttpTests {
     }
 
     private NflverseClient client(int port) {
-        return new NflverseClient(new IngestProperties("http://127.0.0.1:" + port, null, 2020,
+        return new NflverseClient(new IngestProperties("http://127.0.0.1:" + port, null, null, 2020,
                 "-", false, false, false, FETCH_TIMEOUT));
     }
 

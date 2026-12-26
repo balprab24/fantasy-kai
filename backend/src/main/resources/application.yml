@@ -100,6 +100,7 @@ fantasykai:
   ingest:
     base-url: https://github.com/nflverse/nflverse-data/releases/download
     sleeper-base-url: https://api.sleeper.app
+    ffopportunity-base-url: https://github.com/ffverse/ffopportunity/releases/download
     # Six seasons. Volume is the point -- see the handoff doc section 9.
     first-season: 2020
     # All US Eastern, in season only: the jobs no-op from March to August. IngestScheduler says

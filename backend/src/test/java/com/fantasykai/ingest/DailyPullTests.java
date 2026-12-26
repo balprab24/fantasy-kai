@@ -283,7 +283,7 @@ class DailyPullTests {
     private DailyPull pull(boolean jobEnabled, Clock clock) {
         return new DailyPull(ingest, job, calls, signals, new ProjectionProperties("weighted-average-v1", jobEnabled),
                 new IngestRunRecorder(db.jdbc),
-                new IngestProperties("https://example.invalid", "https://example.invalid", 2020,
+                new IngestProperties("https://example.invalid", "https://example.invalid", null, 2020,
                         "0 0 6 * * *", false, false, false, Duration.ofMinutes(3)),
                 clock);
     }
