@@ -88,13 +88,14 @@ services:
       # preconditioned step (deploy/README.md section 9): a row the job writes locks at kickoff
       # and is never rewritten.
       PROJECTIONS_JOB_ENABLED: ${PROJECTIONS_JOB_ENABLED:-false}
-    # 1 GB because StatIngestor materialises a whole season of CSV records and
-    # then a second full-size batch: the daily pull sets the ceiling, not a
-    # request. The Dockerfile's -XX:MaxRAMPercentage=70 reads this limit from the
-    # cgroup, so changing the number here moves the heap with it. The VM has far
-    # more than this -- the limit is here to make the ingest's peak the thing
-    # that is sized, and to make an OOM say which process caused it.
-    mem_limit: 1g
+    # 1.5 GB, and the daily pull sets it, not a request: StatIngestor materialises a whole season
+    # of CSV records and then a second full-size batch. The Dockerfile's -XX:MaxRAMPercentage=70
+    # reads this limit from the cgroup, so changing the number here moves the heap with it: up to
+    # 1,076 MB. With all of that in use, a pull every minute and 200 reads at once, the container
+    # peaked at 1,430 MB. At 1 GB the same test ended with the backend killed (2026-12-26, README
+    # section 7). The VM has far more than this -- the limit is here to make the ingest's peak the
+    # thing that is sized, and to make an OOM say which process caused it.
+    mem_limit: 1536m
     depends_on:
       postgres:
         condition: service_healthy

@@ -256,8 +256,8 @@ phase, restated with a number.
 ## 7. Redeploy a running stack
 
 The procedure every backend change after the first deploy follows, written from the one that
-proved it: 2026-09-29, backend `6c2580b` → `366b0ad`, carrying `V6`. On the VM, from
-`~/fantasy-kai`, with
+proved it: 2026-09-29, backend `6c2580b` → `366b0ad`, carrying `V6`. [The launch](#the-launch-v13-to-v19-then-the-new-site)
+has its own order, checks and way back, at the end of this section. On the VM, from `~/fantasy-kai`, with
 
 ```bash
 C="docker compose --env-file deploy/.env -f deploy/compose.prod.yml"
@@ -295,11 +295,12 @@ never in the repository.
 
 **3. Tag the running image:** `docker tag fantasykai-backend:latest fantasykai-backend:<running-sha>`.
 
-**4. Pull:** `git status --short` must print nothing, then `git pull --ff-only origin main`.
+**4. Pull:** `git status --short` may print ` M backend/mvnw.cmd`, a line-ending quirk that every clone
+shows and that doesn't stop a pull. It must print nothing else. Then `git pull --ff-only origin main`.
 
 A pull can add a required variable to `compose.prod.yml`, and until `deploy/.env` has it every `$C`
-command stops and names it, `exec` and `logs` included. `V13` adds `WEATHER_CONTACT`: put it in
-`deploy/.env` before this pull.
+command stops and names it, `exec` and `logs` included. `V13` did that with `WEATHER_CONTACT`. Put a
+new one in `deploy/.env` before the pull.
 
 **5. Build and swap the backend:**
 
@@ -314,8 +315,8 @@ curl -s https://api.<domain>/api/v1/version    # "commit" must be the SHA you ju
 `.git`. Leave it off and the build still succeeds, but `/api/v1/version` reports `"commit": null`.
 
 119 s to build and 18 s from swap to healthy on 2026-09-29, of which the new JVM took ~12 s from
-container creation to *Started*. Caddy answers `502` while nothing listens — how long that window
-lasts from outside has not been measured.
+container creation to *Started*. Caddy answers `502` while nothing listens: for 12.4 s, seen from
+outside on 2026-12-24.
 The version check must say **11.0.30** for Tomcat, **3.1.9** and **2.21.9** for Jackson (both are
 there), **4.2.22.Final**, **42.7.15** and **2.26.1**, or newer — docs/development.md, "Spring Boot 4.2,
 and when its free support ends".
@@ -351,9 +352,190 @@ $C up -d --no-build --wait backend
 `up` does not rebuild an image that exists; `--no-build` makes that a guarantee rather than a
 default, because the checkout is the new code and a build from it would undo the rollback. If the
 Caddyfile moved too, `git checkout <running-sha> -- deploy/Caddyfile` and repeat step 6. The
-rollback's *image* half is proven by step 1; these two commands have not yet been run on the VM.
+rollback's *image* half is proven by step 1. The two commands were rehearsed on 2026-12-26 with this
+compose file, and have not yet been run on the VM.
 
-## 8. Repairing a locked projection or injury call
+### The launch: `V13` to `V19`, then the new site
+
+This is the first launch of the new look. On December 26, 2026 production ran `700e7e1`, at `V13`, and nothing newer had been
+deployed. So everything goes live together: the API with injuries, games, week signals, kickers and defenses, and Spring Boot 4.2.1,
+then the site with its new landing page, sign-in, This week, Rankings, Player, Injuries, Games, and Kickers and defenses.
+
+Three draft PRs hold it: #144 (the API), #130 (the site) and #145 (the site's second half, which merges into #130). #130's own
+description has an older list of steps. Use this one.
+
+**When:** Wednesday to Saturday, after the 8:00 PM Eastern pull, with part B's pull done before midnight. The 8:00 PM pull makes the
+day's one Sleeper call, so part B's leaves Sleeper alone, and no other pull runs until morning. Earlier in the day, part B would take
+that call and miss the evening's news. After midnight it would take the next day's, which on a Saturday night costs the inactives for
+Sunday's 1:00 games. The landing page's capture in part C works from Wednesday. To see that tonight's call was made, on the VM (it
+must say tonight, 20:00, `SUCCESS`):
+
+```bash
+$C exec -T postgres psql -U fantasykai -d fantasykai -Atc "SELECT started_at AT TIME ZONE 'America/New_York', status
+  FROM ingest_runs WHERE source = 'sleeper.players' ORDER BY id DESC LIMIT 1"
+```
+
+**Do it all in one sitting.** Between parts B and C the live site is wrong about its own numbers. The points on `/week` count six
+things, and the old page says it looks at none of them (`METHOD_IGNORES` in `frontend/src/lib/projections.ts`). Its "Not ranked" line
+leaves out the quarterbacks who aren't expected to start. And part of every number then comes from ffopportunity, whose license asks
+for a credit wherever it is shown. Only the new footer has it.
+
+**From #144's merge until you're sure of the launch, merge nothing else into `main`.** Every merge is a new build of the live site, and
+Vercel's free plan can only go back one. #146 and the Dependabot PRs can wait.
+
+#### A. Merge the code
+
+On the laptop, from a clean checkout:
+
+1. `gh pr ready 145 && gh pr merge 145 --merge`. It merges into #130's branch, so nothing goes live.
+2. `gh pr ready 144 && gh pr merge 144 --merge`. The API doesn't change until part B. The live site is built again, and two
+   sentences on My Teams say Fantasy Kai doesn't count *some* of a league's kicking and defense settings. Until part B it counts none.
+3. Bring `main` into #130's branch. One file conflicts, over the counts at the top of `scripts/session-check.sh`. `main`'s are
+   right, except the number of frontend files:
+
+   ```bash
+   git fetch origin && git switch feat/kai-new-look && git pull --ff-only
+   git merge origin/main
+   sed -i.bak -e '/^<<<<<<< /,/^=======$/d' -e '/^>>>>>>> /d' \
+     -e 's/^EXPECT_FRONTEND_FILES=[0-9]*/EXPECT_FRONTEND_FILES=142/' scripts/session-check.sh && rm scripts/session-check.sh.bak
+   ./scripts/session-check.sh       # under CLAIMS, five times "ok"
+   git add scripts/session-check.sh && git commit --no-edit && git push
+   ```
+
+4. Wait until every check on #130 is green. It is the first time CI runs the whole launch as one. If one is red, stop: only those two
+   sentences have changed for members.
+
+#### B. The API
+
+Steps 1 to 8 above, on the VM. What is different this time:
+
+- **Step 1** is done. The table at the end has the result.
+- **Step 3:** the running commit is `700e7e1`, so `docker tag fantasykai-backend:latest fantasykai-backend:700e7e1`. Going back
+  depends on this tag.
+- **Step 4:** `deploy/.env` needs nothing new.
+- **Before step 5,** save the old backend's log, because the swap deletes it. The injuries check in
+  [`docs/development.md`](../docs/development.md#why-the-pull-is-daily) reads it:
+
+  ```bash
+  $C logs --no-color backend > ~/backups/backend-700e7e1-$(date -u +%Y%m%dT%H%M%SZ).log
+  ```
+
+- **Step 5** can build for longer than December 24's 30 seconds: `pom.xml` changed, so every library is downloaded again.
+- **Step 6:** the Caddyfile hasn't changed, so skip it.
+- **Step 7 comes straight after step 5.** Until that pull has run, health reads DOWN, because four sources never have:
+  `nflverse.kicking_defense`, `nflverse.play_by_play`, `nflverse.player_role` and `ffopportunity.ep_weekly`. Nothing restarts, since
+  liveness is separate. There are no kickers, defenses or injury odds until then. It is also the backfill, back to 2020.
+- **Step 8** uses up your network's sign-ins. Wait a minute before part C, or its first command is refused.
+
+Between steps 7 and 8, check what the pull wrote. None of these may be 0:
+
+```bash
+for t in player_week_call player_week_signal kicker_game_stats defense_game_stats kicker_week_projection defense_week_projection \
+         team_game_plays team_game_fourth_downs defense_game_snaps player_game_role player_game_expected_stats; do
+  echo "$t $($C exec -T postgres psql -U fantasykai -d fantasykai -Atc "SELECT count(*) FROM $t")"
+done
+```
+
+Role and expected stats must have every season since 2020. On December 26, 2026, 2020 to 2025 came to 157,624 role rows and 33,613
+expected ones. A season it couldn't read makes the run `FAILED` and is named in `ingest_runs.error`. The others are stored, and
+running step 7 again tries it again:
+
+```sql
+SELECT g.season, 'role' AS kind, count(*) FROM player_game_role JOIN games g ON g.id = game_id GROUP BY 1
+UNION ALL
+SELECT g.season, 'expected', count(*) FROM player_game_expected_stats JOIN games g ON g.id = game_id GROUP BY 1
+ ORDER BY 1, 2;
+```
+
+#### C. The site
+
+On the laptop, on `feat/kai-new-look`:
+
+1. **Take the landing page's map and the shared link's picture again.** The commands are in
+   [`docs/development.md`](../docs/development.md) on that branch, under "Capture the landing page". They sign in to the new API with
+   any account and read the week's games, so they also prove `/games` works.
+2. Commit the three files and push, then wait until #130 is green again:
+
+   ```bash
+   git add frontend/src/components/landing/heroData.ts frontend/src/app/opengraph-image.jpg frontend/src/app/opengraph-image.alt.txt
+   git commit -m "chore(web): the landing page's week, on launch day" && git push
+   ```
+
+3. `gh pr ready 130 && gh pr merge 130 --merge`. Vercel puts it live by itself. On December 24, 2026 that took 18 seconds.
+4. **Look at it signed in, on a laptop and a phone.** This week, Rankings, a player, Injuries, Games, Kickers and defenses, and My
+   Teams each show numbers and no error. The landing page says today's date, and the footer credits ffopportunity. Reload: you are
+   still signed in. Players whose game had started before part B show only their usual points, because nothing is added after kickoff.
+
+**The next morning,** check that health is still UP after the 6:00 AM pull. Then close #136 to #142 if GitHub hasn't, because their
+commits are all in. #146 can go in. In the docs, "What works today" in the README and "not deployed" in the roadmap are then out of
+date.
+
+#### If it goes wrong
+
+| When | Put back |
+|---|---|
+| Before #130 is merged | The API |
+| After it, and only the pages are wrong | The site |
+| After it, and the API is wrong | The site, **then** the API. The old API has no `/games`, `/injuries` or `/streamers`, so the new pages would only show errors |
+
+**The site.** In Vercel, open the project and press **Instant Rollback** on the Production Deployment tile. On the free plan it offers
+one build, the one before. Check that its commit is #144's merge, press **Continue**, then **Confirm Rollback**. It is live at once, and
+nothing is built ([Vercel's page](https://vercel.com/docs/instant-rollback)).
+
+- The old site works on the new API, but says the wrong things about its numbers (above). If the fix will take more than a day, put
+  the API back too.
+- **From then on, merging into `main` puts nothing live.** To launch again, merge the fix, press **Manage** on the same tile, pick the
+  new build and press **Confirm**. After that, merges go live by themselves again.
+- If something else was merged after #130, that button can't reach the old site. Undo the merge instead, through a PR:
+  `git revert -m 1 <#130's merge commit>`. To launch again, revert that revert. Merging the branch a second time brings nothing back,
+  because git already has its commits.
+
+**The API.** On the VM, with the tag from step 3:
+
+```bash
+docker tag fantasykai-backend:700e7e1 fantasykai-backend:latest
+$C up -d --no-build --wait backend
+curl -s https://api.<domain>/api/v1/version    # 700e7e1 again
+```
+
+The database stays at `V19`. The old build logs one warning, that the schema is newer than it knows, and leaves the new tables alone.
+Members stay signed in both ways. If the last run of a source that only the new build has is `FAILED`, the old build reads health as
+DOWN and can't run it again. Liveness stays up. To go forward again, repeat step 5.
+
+**The data,** only if a migration or a pull wrote something wrong. It takes everything back to step 2's backup: whoever signed up since
+has to do it again, and whoever used the site since has to sign in again. The broken copy is kept:
+
+```bash
+$C stop backend
+$C exec -T postgres psql -U fantasykai -d postgres \
+  -c 'ALTER DATABASE fantasykai RENAME TO fantasykai_broken' -c 'CREATE DATABASE fantasykai'
+$C exec -T postgres pg_restore -U fantasykai -d fantasykai --exit-on-error < ~/backups/pre-<change>-<time>.dump    # step 2's file
+```
+
+Then put the API back as above.
+
+#### What was tested on December 26, 2026
+
+Parts A to C and the ways back were run in this order on a laptop, with these commands and this compose file: `700e7e1` on its own
+database, a member with a league, a copy standing in for GitHub, and saved answers standing in for Sleeper and weather.gov. Vercel's
+buttons and the server itself were not part of it.
+
+| What | Result |
+|---|---|
+| `V13` to `V19`, after `700e7e1` | 0.12 seconds. All 24 tables came out identical, column by column |
+| `V15` to `V19`, after `main` at `94557e4` | 0.09 seconds. All 26 tables came out identical, column by column |
+| The swap in step 5, seen from outside | 6 seconds without an answer. A member who was signed in stayed signed in |
+| The pull in step 7 | 43 seconds, 48 files, 263 MB. Every source worked, and health went from DOWN to UP |
+| The old site on the new API | Every page loaded without an error |
+| The API put back, then forward again | 5 to 6 seconds without an answer each time. The new build's tables didn't change |
+| The backend's memory, at 1.5 GB and 2 CPUs. Every pull once a minute, 20 members reading, then 1,200 reads 200 at a time | At most 1,416 MB of 1,536. With Java's whole heap of 1,076 MB in use from the start, 1,430 MB. Every source worked and every read was answered |
+| The same at 1 GB, the limit until then, with the whole heap in use | Killed for memory after 3 minutes, when the 200 reads came at once |
+| All containers together, during the pull in step 7 with members reading | At most 3,068 MB: backend 1,287, the pull 1,258, Postgres 433, Caddy 79, Redis 11. The server has 11,927 MB |
+| Back to `94557e4` before that pull | 56 reads came back byte for byte the same as on `V15` |
+| Back to `94557e4`, and to `700e7e1`, after that pull | Each started, showed the new build's usual points, ran a whole pull, and left alone everything that only the new build stores |
+| Forward again after each | It started, pulled, and health was UP |
+
+## 8. Repairing a locked projection, injury call or week signal
 
 A projection row **locks at its game's kickoff** and is from then on the record of what was
 projected before the game: the live-accuracy report compares it with what happened. A trigger on
@@ -406,6 +588,28 @@ $C exec -T postgres psql -U fantasykai fantasykai -c \
 ```
 
 `InjuryCallSchemaTests` checks all of it on every build. It has not been needed on production.
+
+**A week signal** (`player_week_signal`, `V16`) is the same again, with `fantasykai.signal_repair_reason` and
+`player_week_signal_repairs`. A player has up to six rows a week, so name the one:
+
+```bash
+$C exec -T postgres psql -U fantasykai fantasykai <<'SQL'
+BEGIN;
+SET LOCAL fantasykai.signal_repair_reason = '<why, one sentence, at least 10 characters>';
+DELETE FROM player_week_signal
+ WHERE season = <season> AND week = <week> AND provider = 'weighted-average-v1' AND player_id = <id>
+   AND signal = '<LINE, WEATHER, BACK, TEAMMATE, ROLE or EPA>';
+COMMIT;
+SQL
+$C exec -T postgres psql -U fantasykai fantasykai -c \
+  "SELECT id, repaired_at, operation, reason, db_user, old_row FROM player_week_signal_repairs ORDER BY id DESC LIMIT 5;"
+```
+
+`WeekSignalSchemaTests` checks it on every build.
+
+**A kicker or defense projection** (`kicker_week_projection`, `defense_week_projection`, `V17`) works the same way. The setting
+is `fantasykai.streamer_repair_reason`, and both tables share one log, `streamer_projection_repairs`, whose `table_name`
+says which. A kicker's row is found by `player_id` and a defense's by `team_id`. `StreamerJobTests` checks it on every build.
 
 ## 9. Switching the projection job on (and off)
 
@@ -506,6 +710,20 @@ pulls. Their row is `fantasykai.injury-calls`, and a `FAILED` one turns health D
 ```sql
 SELECT season, week, reason, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked
   FROM player_week_call GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2 DESC, 3;
+```
+
+**And the week's signals** (since `V16`), at the end of every pull, the weather ones included. Their row is
+`fantasykai.week-signals`, and a `FAILED` one turns health DOWN too. `skipped` says what was missing: a few
+`NO_LINE` early in the week are normal. So is `ROOF_UNKNOWN` for both teams in every game at the five stadiums
+with a moving roof (101 rows on December 25, 2026): nobody says open or closed until the game is played.
+`INJURIES_UNKNOWN` on everyone means the injury calls haven't run. `GAMES_UNKNOWN` means a game he has played isn't in
+`player_game_role` or `player_game_expected_stats`: normal in the morning for whoever played last night, until the 8:00 PM
+pull. On everyone it means one of those two sources isn't being read.
+
+```sql
+SELECT season, week, signal, skipped, count(*), count(*) FILTER (WHERE locked_at IS NOT NULL) AS locked,
+       max(generated_at) AS as_of
+  FROM player_week_signal GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 2 DESC, 3, 4;
 ```
 
 **Turn off:** `PROJECTIONS_JOB_ENABLED=false` (or remove it) and `$C up -d --wait backend`. Open rows

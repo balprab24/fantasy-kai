@@ -169,6 +169,8 @@ Show me 1440 and 390 each time.
 
 ## 9. Kickers and defenses
 
+**The backtest missed its bar on December 25, 2026, and the owner decided that day to build it anyway with a smaller claim** (`docs/perf/streamers.md`). For the page: the lead our defense picks had over drafted ones from 2018 to 2025 may only appear next to the 2026 miss (owner, later that day). Nothing may say our kicker picks beat drafted ones, so the design's week-by-week chart of our kicker against drafted kickers, and its "9.9 against 9.4", don't ship. It may say our defense order predicted scores better than recent points, in 2018 to 2025 and in 2026. Kickers are close to a coin flip. **Both halves are built** (`launch-2-api` and `launch-2-web`), with stats back to 2020 and not 2015.
+
 ```
 Read docs/kai/findings.md: "Defenses" and "Kickers".
 
@@ -195,7 +197,7 @@ Read docs/kai/findings.md: "Rookies".
 Two PRs.
 
 Backend:
-1. Migration V18: player_draft from nflverse's draft picks, and report_link.
+1. Migration V20: player_draft from nflverse's draft picks, and report_link.
 2. Compute open work on read: the share of last season's carries and targets that belonged to players no longer on the team.
 3. Recompute the starter odds by draft slot and the week-by-week curve. Freeze them as versioned JSON.
 4. GET /api/v1/rookies?season= returns this year's class week by week, the odds table, open work by team, and next year's class.

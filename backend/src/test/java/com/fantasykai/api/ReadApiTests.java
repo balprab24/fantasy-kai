@@ -181,6 +181,7 @@ class ReadApiTests {
         assertThat(game.path("away").path("team").asString("")).isEqualTo("BAL");
         assertThat(game.path("home").path("expected").isNull()).isTrue();
         assertThat(game.path("home").path("quarterback").isNull()).isTrue();
+        assertThat(game.path("home").path("returningQuarterback").isNull()).isTrue();
         assertThat(game.path("forecast").isNull()).isTrue();
 
         for (String bad : List.of("week=0", "week=23", "season=2025&week=one", "season=99999")) {
@@ -202,6 +203,24 @@ class ReadApiTests {
                 .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         for (String bad : List.of("week=0", "week=23", "season=2025&week=one", "season=99999", "profileId=x")) {
             assertThat(rest.getForEntity("/api/v1/injuries?" + bad, String.class).getStatusCode()).as(bad)
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /** Nobody is projected in the fixture. A week, a season and a league are all optional. */
+    @Test
+    void aWeekOfStreamersIsReadBySeasonWeekAndLeague() {
+        for (String good : List.of("season=2025&week=1", "season=2025&week=22", "season=2025")) {
+            JsonNode week = rest.getForObject("/api/v1/streamers?" + good, JsonNode.class);
+            assertThat(week.path("season").asInt(0)).as(good).isEqualTo(2025);
+            assertThat(week.path("defenses").isArray()).as(good).isTrue();
+            assertThat(week.path("league").isNull()).as(good).isTrue();
+        }
+        assertThat(rest.getForEntity("/api/v1/streamers", String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(rest.getForEntity("/api/v1/streamers?leagueId=999999", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        for (String bad : List.of("week=0", "week=23", "season=2025&week=one", "season=99999", "leagueId=x")) {
+            assertThat(rest.getForEntity("/api/v1/streamers?" + bad, String.class).getStatusCode()).as(bad)
                     .isEqualTo(HttpStatus.BAD_REQUEST);
         }
     }
@@ -250,6 +269,7 @@ class ReadApiTests {
                 "/api/v1/projections?profileId=1",
                 "/api/v1/games?season=2025&week=1",
                 "/api/v1/injuries?season=2025&week=1",
+                "/api/v1/streamers?season=2025&week=1",
                 "/api/v1/players/" + allen + "/projection?profileId=1",
                 "/api/v1/scoring-profiles")) {
             ResponseEntity<String> response = anonymous.getForEntity(path, String.class);

@@ -20,8 +20,8 @@ import java.util.Map;
  *   <li>a player starts only where {@link RosterSlot#eligible()} allows;</li>
  *   <li>a slot may stay empty, at 0 -- a short roster never forces a player in out of position,
  *       and a player expected to score below 0 is better left out;</li>
- *   <li>K and DST are not modelled (north-star §8): their slots are listed, unfilled, at the same
- *       0 for every team, so they cancel out of any comparison between lineups;</li>
+ *   <li>a kicker and a defense fill their own slots and no flex. A defense has no player id, so it
+ *       is a candidate under {@link TeamDefense#candidate};</li>
  *   <li>candidates are ordered by player id before solving, so equal projections always resolve
  *       the same way whatever order they arrived in.</li>
  * </ul>
@@ -31,13 +31,8 @@ public final class LineupOptimizer {
     /** @param points expected points this week, unrounded */
     public record Candidate(long playerId, String position, double points) {}
 
-    /**
-     * One starting slot, filled or not.
-     *
-     * @param playerId null for an empty slot or an unmodelled one
-     * @param modeled  false for K and DST
-     */
-    public record Spot(RosterSlot slot, Long playerId, double points, boolean modeled) {}
+    /** One starting slot. {@code playerId} is null when it is empty. */
+    public record Spot(RosterSlot slot, Long playerId, double points) {}
 
     public record Lineup(List<Spot> spots, double total) {}
 
@@ -48,7 +43,7 @@ public final class LineupOptimizer {
 
     /** @param slots starting-slot counts; BENCH and IR are ignored */
     public static Lineup solve(Map<RosterSlot, Integer> slots, List<Candidate> candidates) {
-        List<RosterSlot> modeled = new ArrayList<>();
+        List<RosterSlot> starting = new ArrayList<>();
         List<Spot> spots = new ArrayList<>();
         for (RosterSlot slot : RosterSlot.values()) {
             int count = slots.getOrDefault(slot, 0);
@@ -56,23 +51,19 @@ public final class LineupOptimizer {
                 continue;
             }
             for (int i = 0; i < count; i++) {
-                if (slot == RosterSlot.K || slot == RosterSlot.DST) {
-                    spots.add(new Spot(slot, null, 0, false));
-                } else {
-                    modeled.add(slot);
-                }
+                starting.add(slot);
             }
         }
         List<Candidate> players = candidates.stream()
                 .sorted(Comparator.comparingLong(Candidate::playerId)).toList();
 
-        int rows = modeled.size();
+        int rows = starting.size();
         int cols = players.size() + rows; // one "nobody" column per slot
         double[][] cost = new double[rows][cols];
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < players.size(); c++) {
                 Candidate player = players.get(c);
-                cost[r][c] = modeled.get(r).eligible().contains(player.position()) && Double.isFinite(player.points())
+                cost[r][c] = starting.get(r).eligible().contains(player.position()) && Double.isFinite(player.points())
                         ? -player.points() : FORBIDDEN;
             }
             // columns players.size().. are empty slots, worth 0 anywhere
@@ -84,10 +75,10 @@ public final class LineupOptimizer {
             int c = column[r];
             if (c < players.size() && cost[r][c] < FORBIDDEN) {
                 Candidate player = players.get(c);
-                spots.add(new Spot(modeled.get(r), player.playerId(), player.points(), true));
+                spots.add(new Spot(starting.get(r), player.playerId(), player.points()));
                 total += player.points();
             } else {
-                spots.add(new Spot(modeled.get(r), null, 0, true));
+                spots.add(new Spot(starting.get(r), null, 0));
             }
         }
         spots.sort(Comparator.comparing(Spot::slot));

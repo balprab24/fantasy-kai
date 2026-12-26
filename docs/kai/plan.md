@@ -27,7 +27,7 @@ Your scoring engine stays. It's how a story becomes a number, for any league's r
 |---|---|---|
 | Injuries | Said 95 / 71 / 15% to play, got 94 / 73 / 18% on 2026 games it had never seen | Lead with it |
 | Next man up | 7.9 to 11.7 points when a starting back sits | Lead with it |
-| Defenses | 9.3 points a week against 7.1 for drafted ones in 2026 | Build early |
+| Defenses | 9.3 points a week against 7.1 for drafted ones in 2026. **Did not hold when refitted: 6.3 against 7.8** ([`../perf/streamers.md`](../perf/streamers.md)) | Build. Claim that our order beats recent points, and give the 2018 to 2025 lead over drafted ones only next to the 2026 miss |
 | Rookies | No edge on draft day. 2.4 points a game better late than early | Build before the April draft |
 | Waivers | Ranking by work beats last week's points, 6.4 to 5.9 a week | Build |
 | Betting lines | Small, but there every week | Part of every number |
@@ -63,10 +63,17 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 | V14 | `player_week_call` | season, week, player | odds to play, the reason, next man. Locks at kickoff |
 | V15 | `player_week_call` | season, week, player | adds hurt players we list without odds: under 7 usual points, on half of Sleeper's teams or more |
 | V16 | `player_week_signal` | season, week, provider, player, signal | one multiplier on his stat line, plus its inputs. Locks at kickoff |
-| V17 | `kicker_game_stats`, `defense_game_stats` | player or team, game | raw kicks, sacks, picks, points allowed |
-| V17 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats. Locks at kickoff |
-| V18 | `player_draft` | player | season, round, pick, team |
-| V18 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
+| V17 | `kicker_game_stats`, `defense_game_stats` | player or team, game | only what `player_game_stats` lacks: missed kicks by distance and yards of made ones; fumble touchdowns, safeties and yards allowed |
+| V17 | `kicker_week_projection`, `defense_week_projection` | season, week, provider, player or team | projected raw stats, and the line after each reason. Locks at kickoff |
+| V18 | `team_game_plays`, `defense_game_snaps` | team or player, game | an offense's dropbacks, pressures and clock between snaps; each defender's share of the snaps. This season and the two before |
+| V18 | `team_game_fourth_downs` | team, game, situation | fourth downs in range, and how many were not kicked. Only shown |
+| V18 | `defense_week_projection` | season, week, provider, team | adds what the new reasons name: pressure, pace, weather, starters out. And a fact that is not counted: the opponent's backup quarterback |
+| V18 | `kicker_week_projection` | season, week, provider, player | adds two facts that are not counted: how often his team goes for it, and his accuracy by distance |
+| V19 | `player_game_role` | player, game | snaps, plays and expected points added, from 2020. For the role and EPA signals |
+| V19 | `player_game_expected_stats` | player, game | the stat line an average player makes of his chances (ffopportunity). Never points |
+| V19 | `player_week_signal` | season, week, provider, player, signal | adds what the role and EPA signals were made from |
+| V20 | `player_draft` | player | season, round, pick, team |
+| V20 | `report_link` | id | player, source, author, time, URL, our one-line note. Never their text |
 
 `player_game_stats` doesn't change.
 
@@ -76,7 +83,7 @@ Every new table keeps your rules: raw facts only, no stored points, no stored ra
 
 ```
 usual stat line            his projection today (weighted average, unchanged)
-x line x weather x back x teammate     one multiplier each, from player_week_signal
+x line x weather x back x teammate x role x EPA     one multiplier each, from player_week_signal
 = this week's stat line    scored by ScoringEngine, for any rules
 ```
 
@@ -86,9 +93,9 @@ Points for each reason are the score after it minus the score before it, always 
 
 | When | What |
 |---|---|
-| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines |
+| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. ffopportunity: expected stats |
 | 6 AM, noon, 6 PM daily, plus 10 AM Sunday | weather.gov |
-| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper's one players call |
+| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper's one players call, then ffopportunity again |
 | 11:45 AM Sunday | Sleeper's one players call, so inactives are in before 1:00 |
 
 After each pull, rebuild the coming week's calls, signals and projections. Requests only read. That keeps the free server quick.
@@ -112,6 +119,7 @@ After each pull, rebuild the coming week's calls, signals and projections. Reque
 | Source | Cost | Rule to respect |
 |---|---|---|
 | nflverse | Free | Credit it (CC BY 4.0) |
+| ffopportunity, by ffverse | Free | Credit it, and share what is made from it under the same license (CC BY-SA 4.0) |
 | Sleeper | Free | Non-commercial only. One players call a day |
 | weather.gov | Free | US only. Send a contact in the User-Agent |
 | Fantasy Football Calculator (August drafts) | Free | Credit it |

@@ -45,9 +45,27 @@ public class LeagueRepository {
     public record TeamRow(String externalTeamId, String name, String managerName,
             int wins, int losses, int ties) {}
 
-    /** A roster spot with what our player master knows about it; null fields when unmatched. */
+    /**
+     * A roster spot with what our player master knows about it; null fields when unmatched.
+     *
+     * @param defenseTeamId our id for the team, when the spot is a team defense
+     */
     public record RosterRow(String externalTeamId, String externalPlayerId, String slot,
-            Long playerId, String name, String position, String team, String espnId) {}
+            Long playerId, String name, String position, String team, String espnId, Integer defenseTeamId) {
+
+        /** Whom a lineup is solved with; null when he is matched to nobody. */
+        Long candidate() {
+            return defenseTeamId == null ? playerId : (Long) TeamDefense.candidate(defenseTeamId);
+        }
+
+        String candidatePosition() {
+            return defenseTeamId == null ? position : TeamDefense.POSITION;
+        }
+
+        String candidateName() {
+            return defenseTeamId == null ? name : TeamDefense.name(externalPlayerId);
+        }
+    }
 
     public record MatchupRow(int week, String externalTeamId, String opponentExternalTeamId) {}
 
@@ -192,16 +210,21 @@ public class LeagueRepository {
     public List<RosterRow> roster(long leagueId, long userId) {
         return jdbc.query("""
                 SELECT r.external_team_id, r.external_player_id, r.slot, p.id AS player_id,
-                       p.full_name, p.position, t.abbr, p.external_ids->>'espn' AS espn_id
+                       p.full_name, p.position, t.abbr, p.external_ids->>'espn' AS espn_id,
+                       defense.id AS defense_team_id
                   FROM league_rosters r
                   LEFT JOIN players p ON p.id = r.player_id
                   LEFT JOIN teams t ON t.id = p.team_id
+                  -- Sleeper names a defense by its team, and calls the Rams LAR where our games have LA.
+                  LEFT JOIN teams defense ON r.player_id IS NULL
+                       AND defense.abbr = CASE r.external_player_id WHEN 'LAR' THEN 'LA' ELSE r.external_player_id END
                  WHERE r.league_id = ? AND r.user_id = ?
                  ORDER BY r.external_team_id, r.external_player_id
                 """, (rs, n) -> new RosterRow(rs.getString("external_team_id"),
                 rs.getString("external_player_id"), rs.getString("slot"),
                 rs.getObject("player_id", Long.class), rs.getString("full_name"),
-                rs.getString("position"), rs.getString("abbr"), rs.getString("espn_id")),
+                rs.getString("position"), rs.getString("abbr"), rs.getString("espn_id"),
+                rs.getObject("defense_team_id", Integer.class)),
                 leagueId, userId);
     }
 

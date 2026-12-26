@@ -19,6 +19,7 @@ import com.fantasykai.leagues.LeagueSnapshot.Team;
 import com.fantasykai.query.ScoringProfileWriteRepository;
 import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.ScoringProfiles;
+import com.fantasykai.scoring.StreamerRules;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -205,7 +206,7 @@ public class LeagueService {
         return new LeagueView(row.id(), row.platform(), row.externalLeagueId(), row.season(), row.name(),
                 row.numTeams(), row.leagueType(), row.scoringProfileId(), row.scoringNote(),
                 stored.approximations(), readSlots(row.rosterSlots()),
-                Unmodeled.describe(stored.scoring(), stored.slots()), row.playoffTeams(),
+                Unmodeled.describe(notScored(stored.scoring()), stored.slots()), row.playoffTeams(),
                 row.playoffWeekStart(), row.tradeDeadline(), row.myTeamExternalId(), row.syncedAt(),
                 teams, schedule, unmatched);
     }
@@ -285,7 +286,7 @@ public class LeagueService {
                 snapshot.tradeDeadline(), myTeam, write(stored), Instant.now(clock));
     }
 
-    /** {@code leagues.unmodeled_scoring}: everything the member is told we do not model. */
+    /** {@code leagues.unmodeled_scoring}: what the ruleset has no place for, kicking and defense included. */
     record Stored(Map<String, Double> scoring, Map<String, Integer> slots, List<String> approximations) {}
 
     private Stored read(String text) {
@@ -297,6 +298,13 @@ public class LeagueService {
         } catch (JacksonException e) {
             throw new IllegalStateException("unreadable leagues.unmodeled_scoring", e);
         }
+    }
+
+    /** Kicking and defense are kept with the settings we do not score, and scored from there (P9). */
+    private static Map<String, Double> notScored(Map<String, Double> settings) {
+        Map<String, Double> left = new TreeMap<>(settings);
+        left.keySet().removeIf(StreamerRules::reads);
+        return left;
     }
 
     private Map<String, Integer> readSlots(String text) {
@@ -327,7 +335,7 @@ public class LeagueService {
         }
         if (TEAM_DEFENSE.matcher(spot.externalPlayerId()).matches()) {
             return new RosterView(spot.externalPlayerId(), spot.slot(), "TEAM_DEFENSE", null,
-                    spot.externalPlayerId() + " D/ST", "DST", spot.externalPlayerId(), null);
+                    TeamDefense.name(spot.externalPlayerId()), TeamDefense.POSITION, spot.externalPlayerId(), null);
         }
         return new RosterView(spot.externalPlayerId(), spot.slot(), "UNMATCHED", null, null, null,
                 null, null);

@@ -7,6 +7,7 @@ import com.fantasykai.leagues.LineupOptimizer.Lineup;
 import com.fantasykai.leagues.LineupOptimizer.Spot;
 import com.fantasykai.leagues.RestOfSeason.Outlook;
 import com.fantasykai.leagues.RestOfSeason.Projection;
+import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.scoring.ExplainedScore;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
@@ -45,10 +46,12 @@ public class TeamNeeds {
             RosterSlot.SUPERFLEX, "Superflex", RosterSlot.K, "K", RosterSlot.DST, "D/ST");
 
     /**
+     * @param modeled false for a slot nobody projects, and for K and D/ST until their first projections
      * @param mine    the member's average expected points in this slot; null when not modelled
      * @param median  the league median of the same slot
      * @param diff    {@code mine - median}
-     * @param starter who fills it most often over the remaining weeks; null if no one does
+     * @param starterPlayerId who fills it most often over the remaining weeks; null if no one does, and for a
+     *                defense, which has a name and no player id
      */
     public record SlotNeed(String slot, String label, boolean modeled, Double mine, Double median,
             Double diff, Long starterPlayerId, String starterName) {}
@@ -61,7 +64,9 @@ public class TeamNeeds {
      * @param status       PROJECTED, NO_PROJECTION or NOT_MODELED
      * @param availability what is known about the first remaining week
      * @param perWeek      the mean over the remaining weeks, byes and absences counted as 0
-     * @param perGame      his projected line scored, when he plays
+     * @param perGame      his projected line scored, when he plays; for a kicker or a defense, its average week
+     * @param parts        what {@code perGame} is made of. Empty for a kicker or a defense, whose line changes
+     *                     every week: {@code /streamers} has each one's
      */
     public record PlayerOutlookView(String externalPlayerId, Long playerId, String status,
             String availability, Double perWeek, Double perGame, List<WeekPoints> weeks,
@@ -99,9 +104,10 @@ public class TeamNeeds {
         ResolvedRuleset rules = profiles.byId(league.scoringProfileId(), userId);
         List<RosterRow> roster = leagues.roster(leagueId, userId);
         Map<Long, String> positions = new HashMap<>();
-        roster.stream().filter(r -> r.playerId() != null && r.position() != null)
-                .forEach(r -> positions.put(r.playerId(), r.position()));
-        Projection projection = restOfSeason.project(league.season(), league.playoffWeekStart(), positions, rules);
+        roster.stream().filter(r -> r.candidate() != null && r.candidatePosition() != null)
+                .forEach(r -> positions.put(r.candidate(), r.candidatePosition()));
+        Projection projection = restOfSeason.project(league.season(), league.playoffWeekStart(), positions, rules,
+                LeagueStreamerRules.of(json, league.unmodeled()));
         Map<RosterSlot, Integer> slots = slots(league.rosterSlots());
 
         // team -> instance key -> points per week; and who filled it each week
@@ -116,9 +122,9 @@ public class TeamNeeds {
             for (int week : projection.weeks()) {
                 List<Candidate> candidates = new ArrayList<>();
                 for (RosterRow spot : team.getValue()) {
-                    Outlook outlook = spot.playerId() == null ? null : projection.players().get(spot.playerId());
+                    Outlook outlook = spot.candidate() == null ? null : projection.players().get(spot.candidate());
                     if (outlook != null && !"IR".equals(spot.slot()) && !"TAXI".equals(spot.slot())) {
-                        candidates.add(new Candidate(spot.playerId(), outlook.position(), outlook.week(week)));
+                        candidates.add(new Candidate(spot.candidate(), outlook.position(), outlook.week(week)));
                     }
                 }
                 Lineup lineup = LineupOptimizer.solve(slots, candidates);
@@ -138,11 +144,12 @@ public class TeamNeeds {
         List<SlotNeed> needs = new ArrayList<>();
         if (mine != null && !projection.weeks().isEmpty()) {
             Map<Long, String> names = new HashMap<>();
-            roster.stream().filter(r -> r.playerId() != null).forEach(r -> names.put(r.playerId(), r.name()));
+            roster.stream().filter(r -> r.candidate() != null)
+                    .forEach(r -> names.put(r.candidate(), r.candidateName()));
             for (String key : instanceKeys(slots)) {
                 RosterSlot slot = RosterSlot.valueOf(key.substring(0, key.indexOf('#')));
                 String label = label(slot, key, slots.get(slot));
-                if (slot == RosterSlot.K || slot == RosterSlot.DST) {
+                if (projection.notProjected().containsAll(slot.eligible())) {
                     needs.add(new SlotNeed(slot.name(), label, false, null, null, null, null, null));
                     continue;
                 }
@@ -157,7 +164,8 @@ public class TeamNeeds {
                                 .thenComparing(Map.Entry::getKey, Comparator.reverseOrder()))
                         .map(Map.Entry::getKey).orElse(null);
                 needs.add(new SlotNeed(slot.name(), label, true, round(myAverage), round(median),
-                        round(myAverage - median), starter, starter == null ? null : names.get(starter)));
+                        round(myAverage - median), starter == null ? null : TeamDefense.playerId(starter),
+                        starter == null ? null : names.get(starter)));
             }
         }
 
@@ -173,7 +181,7 @@ public class TeamNeeds {
         List<PlayerOutlookView> players = new ArrayList<>();
         if (mine != null) {
             for (RosterRow spot : byTeam.getOrDefault(mine, List.of())) {
-                Outlook outlook = spot.playerId() == null ? null : projection.players().get(spot.playerId());
+                Outlook outlook = spot.candidate() == null ? null : projection.players().get(spot.candidate());
                 if (outlook == null) {
                     continue;
                 }
@@ -181,14 +189,15 @@ public class TeamNeeds {
                 players.add(new PlayerOutlookView(spot.externalPlayerId(), spot.playerId(),
                         outlook.status().name(), outlook.availability().name(),
                         outlook.status() == RestOfSeason.Status.PROJECTED ? round(outlook.mean()) : null,
-                        perGame == null ? null : round(perGame.total()),
+                        outlook.typical() == null ? null : round(outlook.typical()),
                         outlook.weekly().entrySet().stream().map(e -> new WeekPoints(e.getKey(), round(e.getValue()))).toList(),
                         perGame == null ? List.of() : perGame.parts(),
                         perGame == null ? null : perGame.bonusPoints()));
             }
         }
         int noProjection = (int) projection.players().values().stream()
-                .filter(o -> o.status() == RestOfSeason.Status.NO_PROJECTION).count();
+                .filter(o -> o.status() == RestOfSeason.Status.NO_PROJECTION && ScoringPosition.ALL.contains(o.position()))
+                .count();
         return new View(league.season(), projection.weeks(), mine, needs, players, noProjection);
     }
 

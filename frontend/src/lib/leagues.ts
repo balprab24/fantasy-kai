@@ -55,7 +55,7 @@ export function lineupSentence(slots: Record<string, number>): string {
 
 /**
  * What the league scores or starts that Fantasy Kai does not, one sentence per
- * kind, so a member reads "kicking isn't modelled yet" instead of 30 keys.
+ * kind, so a member reads "some kicking settings aren't counted" instead of raw keys.
  * Nothing is dropped: every item lands in exactly one sentence.
  */
 export function unmodeledNotices(items: UnmodeledItem[]): string[] {
@@ -65,9 +65,9 @@ export function unmodeledNotices(items: UnmodeledItem[]): string[] {
   if (offense.length) {
     notices.push(`This league also scores ${list(offense.map((i) => lowerFirst(i.label)))}, which Fantasy Kai doesn't model yet.`);
   }
-  if (by("KICKING").length) notices.push("Kickers are scored here, and Fantasy Kai doesn't model kicking yet.");
+  if (by("KICKING").length) notices.push("Fantasy Kai doesn't count some of this league's kicking settings yet.");
   if (by("TEAM_DEFENSE").length) {
-    notices.push("Team defenses are scored here, and Fantasy Kai doesn't model defense and special teams yet.");
+    notices.push("Fantasy Kai doesn't count some of this league's defense and special teams settings yet.");
   }
   if (by("DEFENSIVE_PLAYERS").length) {
     notices.push("Individual defensive players are scored here, and Fantasy Kai doesn't model them yet.");

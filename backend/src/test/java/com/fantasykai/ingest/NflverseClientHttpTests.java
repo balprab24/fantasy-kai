@@ -113,6 +113,24 @@ class NflverseClientHttpTests {
         assertThat(ids).isNotEmpty().isEqualTo(parseLocally(games));
     }
 
+    /** Play-by-play is only published gzipped. */
+    @Test
+    void unzipsAnAssetThatIsGzipped() throws Exception {
+        byte[] games = fixture("games.csv");
+        java.io.ByteArrayOutputStream zipped = new java.io.ByteArrayOutputStream();
+        try (OutputStream out = new java.util.zip.GZIPOutputStream(zipped)) {
+            out.write(games);
+        }
+        serve("/pbp/plays.csv.gz", exchange -> {
+            exchange.sendResponseHeaders(200, zipped.size());
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(zipped.toByteArray());
+            }
+        });
+        assertThat(client().read("pbp", "plays.csv.gz", REQUIRED, r -> r.get("game_id"))).isNotEmpty()
+                .isEqualTo(parseLocally(games));
+    }
+
     /** When nflverse last replaced the file: the only way to learn when injuries really update. */
     @Test
     void logsTheAssetsOwnLastModifiedTime() throws Exception {
@@ -305,7 +323,7 @@ class NflverseClientHttpTests {
     }
 
     private NflverseClient client(int port) {
-        return new NflverseClient(new IngestProperties("http://127.0.0.1:" + port, null, 2020,
+        return new NflverseClient(new IngestProperties("http://127.0.0.1:" + port, null, null, 2020,
                 "-", false, false, false, FETCH_TIMEOUT));
     }
 
