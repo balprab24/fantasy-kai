@@ -33,7 +33,8 @@ const ASKING = "Who should you pick up?";
  * Kickers and defenses: who to add this week, and the reasons behind each one's points
  * (docs/kai/design/source/Streamers.html). The filter and the league live in the URL.
  *
- * Nothing here may say that our picks beat drafted ones: in 2026 they did not (docs/perf/streamers.md).
+ * Against drafted defenses it gives both results, 2018 to 2025 and 2026, and never one alone. They are those
+ * of `streamers-v1`, which picked from the defenses nobody drafted (docs/perf/streamers.md).
  */
 export function StreamersWorkspace() {
   const params = useSearchParams();
@@ -186,6 +187,10 @@ function Week({ data, week, now, league, choices, show, write, leaguesFailed, ca
             <h2 id="opponent" className="type-section">Pick the opponent, not the defense.</h2>
             <p className="mt-4 max-w-[30em] text-[17px] leading-[26px] text-soft md:text-[18px] md:leading-7">
               What a defense has scored so far barely tells you what it will score next. Who it plays tells you more.
+            </p>
+            <p className="mt-4 max-w-[30em] text-[17px] leading-[26px] text-soft md:text-[18px] md:leading-7">
+              From 2018 to 2025, an earlier version’s top undrafted pick beat the average drafted defense by 1.9 points a week.
+              In 2026, through Week 15, it trailed by 1.5. Next season is the real test, against the betting line alone.
             </p>
           </div>
           <PickReasons pick={defense} game={gameOf(defense)} hurt={hurt} now={now} total={`${pickName(defense)} defense this week`} lead />

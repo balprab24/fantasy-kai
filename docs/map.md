@@ -232,8 +232,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    days, my matchup, the backups to add
   src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
                                    listed, the headline, the reasons as a list that adds up, and
-                                   what is good to know but not in the points. It may not say our
-                                   picks beat drafted ones (docs/perf/streamers.md)
+                                   what is good to know but not in the points. The page gives the
+                                   test's result against drafted defenses, 2018 to 2025 and 2026
+                                   together, never one alone (owner decision 2026-12-25). It makes
+                                   no such claim for kickers (docs/perf/streamers.md)
   src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
                                    frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
                                    the two together

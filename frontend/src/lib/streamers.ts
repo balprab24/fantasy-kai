@@ -11,8 +11,8 @@ import type {
 /**
  * What the Kickers and defenses page lists and says. Pure, so tests/streamers.test.ts can pin every word.
  *
- * Two limits on the words, from docs/perf/streamers.md: nothing here may say that our picks beat drafted
- * ones, because in 2026 they did not, and kickers are called close to a coin flip.
+ * Two limits on the words, from docs/perf/streamers.md: the lead over drafted defenses from 2018 to 2025 is
+ * never given without 2026, when they trailed, and kickers are called close to a coin flip.
  */
 
 export type Pick = DefensePick | KickerPick;

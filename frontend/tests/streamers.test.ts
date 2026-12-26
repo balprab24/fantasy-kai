@@ -323,9 +323,15 @@ describe("the page", () => {
   };
   const none = { ...week, league: null, defenses: week.defenses.map((d) => ({ ...d, owner: null })), kickers: week.kickers.map((k) => ({ ...k, owner: null })) };
 
-  it("never says our picks beat drafted ones, and says kickers are close to a coin flip", () => {
+  // The numbers are docs/perf/streamers.md's: +1.93 a week over 133 weeks, then -1.47 over 15.
+  const RECORD =
+    "From 2018 to 2025, an earlier version’s top undrafted pick beat the average drafted defense by 1.9 points a week. " +
+    "In 2026, through Week 15, it trailed by 1.5. Next season is the real test, against the betting line alone.";
+
+  it("gives both results against drafted defenses and claims no more, and says kickers are close to a coin flip", () => {
     for (const html of [open({}), open({ query: "show=everyone" }), open({ leagues: [], data: none })]) {
-      assert.doesNotMatch(text(html), /drafted|beat|average[ds]? \d/i);
+      assert.equal(text(html).split(RECORD).length, 2);
+      assert.doesNotMatch(text(html).replace(RECORD, ""), /drafted|beat|average[ds]? \d/i);
       assert.match(text(html), /Kickers are close to a coin flip\./);
     }
   });
