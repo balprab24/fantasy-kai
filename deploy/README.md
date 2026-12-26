@@ -308,6 +308,10 @@ and quarterbacks who aren't expected to start come off the board. The page still
 PR #137 changes that, on `feat/kai-new-look`. So, in one sitting: this deploy, then merge #137, then #130, which deploys
 the website. If #130 isn't ready, `main`'s `/week` needs its own version of #137 first.
 
+**Before `V17` goes live, the website has to credit ffopportunity.** Every number on `/week` is then partly made from its
+data, and its license (CC BY-SA 4.0) asks for a credit where that is shown. The footer
+(`frontend/src/components/Attribution.tsx`) doesn't name it yet, on any branch.
+
 **`V17` adds two reasons, `ROLE` and `EPA`, and a new word in `skipped`, `GAMES_UNKNOWN`.** `main`'s website doesn't show
 reasons, so nothing breaks there. The new one, in #137 and #139, names the first four only: before it goes live it needs
 these too, or Rankings' columns won't add up to the points and a player's page has two rows with no name.
@@ -316,7 +320,8 @@ these too, or Rankings' columns won't add up to the points and a player's page h
 (`nflverse.player_role` and `ffopportunity.ep_weekly`). Nothing restarts, since liveness is separate. That pull reads every
 season from 2020 for both, about 110 MB, and until it has, everybody's role and EPA are skipped with `GAMES_UNKNOWN`. The
 points are then what the first four signals make them. Check afterwards that both have every season. On December 25, 2026,
-2020 to 2025 came to 43,121 role rows and 33,613 expected ones:
+2020 to 2025 came to 157,624 role rows and 33,613 expected ones. A season it couldn't read makes the run `FAILED` and is
+named in `ingest_runs.error`. The others are stored, and the next pull tries it again:
 
 ```sql
 SELECT g.season, 'role' AS kind, count(*) FROM player_game_role JOIN games g ON g.id = game_id GROUP BY 1

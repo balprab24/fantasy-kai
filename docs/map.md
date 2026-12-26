@@ -39,9 +39,9 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
-| `PlayerRoleIngestor` | The stat and snap files again → `player_game_role` (`V17`): snaps, plays and expected points added of every QB, RB, WR and TE in either |
+| `PlayerRoleIngestor` | The stat and snap files again → `player_game_role` (`V17`): snaps, plays and expected points added of everybody in either, at every position |
 | `ExpectedStatsIngestor` | ffopportunity's `ep_weekly_{season}.csv` → `player_game_expected_stats` (`V17`): what an average player makes of the chances he had. CC BY-SA 4.0, so it is credited and kept apart. Read at 6:00 AM and again at 8:00 PM, because its files are made again in between |
-| `PastSeasons` | Makes the first pull of a source added late its own backfill: every stored season it has nothing for, then the current one |
+| `PastSeasons` | Makes the first pull of a source added late its own backfill: the current season, then every earlier one with a played game that isn't stored. One season failing costs the others nothing, and the run is still `FAILED` |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
 | `SleeperIngestor` | Sleeper, once a day → `player_day` (`V12`), and hands the player file to the crosswalk. Enforces one player call a day |

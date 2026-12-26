@@ -1,10 +1,12 @@
 # Week signals, second version: his role, and the line's raises and cuts apart
 
 Asked for by the owner on December 25, 2026. It changes two things in [`week-signals.md`](week-signals.md), which defines
-every word used here, and tries four more. Measured by `scripts/backtest.sh signals-v2-choose` and `signals-v2-test`.
+every word used here, and tries four more. Measured by `scripts/backtest.sh signals-v2-choose`, `signals-v2-test` and
+`signals-v2-worth`.
 
 **It passed, and the site uses it.** The average miss on 2026 is 1.32% smaller than with the signals before it, and no
-position is worse. Read [what that is worth](#what-that-is-worth) before saying more than that.
+position is worse. But an average miss also shrinks when every number is only lower, and about half of the gain on the
+seasons before was that. [What that is worth](#what-that-is-worth) has both halves.
 
 ## The bar, committed before 2026 was read
 
@@ -31,7 +33,7 @@ On every finished 2026 week, over the same players' games `week-signals-v1` was 
 
 **The line.** What his team should score, above or below what it was due to in his recent games, had one effect. Now a raise
 and a cut have one each, and each has to pass at each position, against the same signals without it. By position, because
-the owner's own count had already found backs worse with raises.
+an earlier count on 2015 to 2025, of the players the line moved by two points or more, had found backs worse with raises.
 
 **His role.** One signal, applied after the other four. It is made from his games before that week, weighted as his usual
 points are (half-life four games). Five inputs are tried, and one that the others don't need goes:
@@ -106,7 +108,7 @@ quarterbacks 0.66%, backs 2.30%, receivers 2.22%, tight ends 3.45%.
 | Line, raises: QB | 0.26% | 6 of 8 | in |
 | Line, raises: RB, WR, TE | -1.31%, -0.36%, -0.54% | 0 of 8 each | **out** |
 | Snap share | 0.14% | 5 of 8 | in, but dropped for quarterbacks |
-| Its change | 0.15% | 6 of 8 | in, but dropped for quarterbacks |
+| Its change | 0.15% | 6 of 8 | in, but dropped for quarterbacks. Alone it misses (4 of 8): it only helps beside the others |
 | Expected points | 0.53% | 8 of 8 | in |
 | Target share | -0.06% | 3 of 8 | **out**: it helps alone, and the others don't need it |
 | Air yards share | -0.01% | 2 of 8 | **out**, the same way |
@@ -136,16 +138,32 @@ players, 3.5% passed the rule and none did as well as the real one.
 
 - **It is 0.07 of a point a game.** The bar was 1%, and with luck this could have missed it: smaller in 12 of 15 weeks,
   and with the weeks drawn again 4,000 times the middle 95% runs from 0.72% to 1.92%.
-- **More than half of it is the line.** Raises and cuts apart give 0.71%, his role takes that to 1.26%, and his own EPA to
-  1.32%.
-- **On the average miss, the gain is in the cuts.** Players his role takes points from: 2.72% smaller. Players it adds
-  points to: 0.07%. By squared error, which counts big misses most, it is the other way round: 0.26% and 1.07%.
-- **The numbers now run low.** On average they are 0.38 points under what he scored. Before, 0.01. A few huge games pull an
-  average up, and the best guess at one game sits below it. So the number is closer to what usually happens, and nine of
-  them added up come out about 3.4 points short.
+- **The bar had a hole.** The best guess at one game sits below the average, because a few huge games pull an average up. So
+  numbers that are only lower have a smaller average miss. On 2018 to 2025, the current signals' own numbers cut by up to 20%,
+  by a different amount for each position, would pass the whole bar at 2.75%. And they are worse: 1.2 points too low, with an
+  RMSE 1.15% bigger.
+- **About half of the gain there is a better number, and half only a lower one.** The new numbers are 0.29 lower on average.
+  The current signals' numbers made as low get 1.08% of the 2.09%, and 0.21% of the 1.23% by RMSE.
+- **What being lower can't do is put two players in the right order.** Of every two at a position in the same week, the one
+  with the higher number scored more 65.06% of the time, up from 64.40%. Of two within 2 points of each other, 56.39%, up
+  from 54.31%. That is his role and EPA: with only the raises and cuts apart it is 64.41% and 54.35%. Dropping the raises
+  made numbers that ran high come out right, and changed next to nothing about who is ahead of whom.
+- **2026 says the same by RMSE.** Raises and cuts apart give 0.71% of the 1.32% on the average miss, and 0.08% of the 0.59%
+  by RMSE. His role and EPA give the rest. How much of the 1.32% is only lower isn't known: that means reading 2026 again.
+- **The points his role takes away are right, and the ones it adds to a top player are not.** On 2018 to 2025, for players
+  with 15 or more usual points: the 375 it took 2 to 4 from had been 2.92 too high, and came out 0.20 too high. The 57 it
+  took more from had been 3.05 too high, and came out 2.20 too low: the right way, and too far. The 68 it gave 2 or more had
+  been 0.11 too low, and came out 2.43 too high. Nothing was changed for it, because 2026 had been read by then.
+- **The numbers now run low.** In 2026 they are 0.38 points under what he scored, and the current signals' 0.01. On 2018 to
+  2025 it was 0.05 under and 0.24 over. The step down is about the same. What changed is that players scored more against
+  either number this season. Nine of the new ones added up come out about 3.4 points short.
 - **It isn't chance that it is his.** His role and EPA dealt to other players at his position, 200 times: 0.04% smaller, not
   1.32%.
 - **Quarterbacks and backs gain little** (0.42% and 0.65%). Receivers and tight ends carry it.
+
+So the next version's bar needs RMSE, or how often two players are in the right order, beside the average miss. 2027 is the
+first season nobody has looked at. The numbers for 2018 to 2025 are in
+[`week-signals/v2-worth-2018-2025.md`](week-signals/v2-worth-2018-2025.md), made after 2026 was read, from no 2026 file.
 
 ## What the site does with it
 
