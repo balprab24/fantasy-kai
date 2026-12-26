@@ -37,8 +37,10 @@ const inside = (words: string) => words.charAt(0).toLowerCase() + words.slice(1)
 
 /** Everything the week can move, inside a sentence. Every page that lists it reads this. */
 export const COUNTED = `the betting line, the weather, injuries, ${inside(USED)} and ${inside(PLAYING)}`;
+const first = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** The same to start one with. */
-export const COUNTED_FIRST = COUNTED.charAt(0).toUpperCase() + COUNTED.slice(1);
+export const COUNTED_FIRST = first(COUNTED);
 
 const SKIPPED: Record<ReasonSkipped, string> = {
   NO_LINE: "No betting line is out yet",
@@ -128,16 +130,20 @@ export function weekWords(row: ProjectionRow, place: number, status: string | nu
  * What moved him in one line, for a page with no room for the reasons: "Betting line −1.0, how he’s being used
  * +2.6 (snap share up)". Every change that prints as more than 0.0 is in it. "Nothing new" when there is none,
  * and what we are waiting for when that could still change.
+ *
+ * @param addsUp his usual and his points are beside it, so it names the tenth that rounding left as well
  */
-export function movedBy(row: ProjectionRow): string {
+export function movedBy(row: ProjectionRow, addsUp = false): string {
   const reasons = row.reasons ?? [];
   const moved = reasons
     .filter((r) => r.points !== null && printed(r.points) !== 0)
-    .map((r, i) => {
+    .map((r) => {
       const { label, brief } = reasonRow(row, r);
-      return `${i === 0 ? label : inside(label)} ${signed(r.points!)}${brief ? ` (${brief})` : ""}`;
+      return `${inside(label)} ${signed(r.points!)}${brief ? ` (${brief})` : ""}`;
     });
-  if (moved.length > 0) return moved.join(", ");
+  const left = addsUp ? roundingLeft(row) : 0;
+  if (left !== 0) moved.push(`rounding ${signed(left)}`);
+  if (moved.length > 0) return first(moved.join(", "));
   const waiting = reasons.find((r) => r.skipped !== null)?.skipped;
   return waiting ? SKIPPED[waiting] : "Nothing new";
 }
@@ -285,6 +291,12 @@ function reasonRow(row: ProjectionRow, reason: Reason): Pick<WhyRow, "label" | "
   }
 }
 
+/** What is left between his points and the figures printed for his usual and each reason. */
+function roundingLeft(row: ProjectionRow): number {
+  const parts = (row.reasons ?? []).reduce((sum, r) => sum + printed(r.points ?? 0), printed(usualOf(row)));
+  return printed(printed(row.points) - parts);
+}
+
 /**
  * His points as a list that adds up: his usual, each reason, and, when the printed tenths don't quite
  * make the total, the tenth that rounding left. Each reason's piece of the beam starts where the one
@@ -299,7 +311,6 @@ export function whyRows(row: ProjectionRow): WhyRow[] {
     },
   ];
   let at = usual;
-  let shown = printed(usual);
   (row.reasons ?? []).forEach((reason, i) => {
     const { label, reason: because } = reasonRow(row, reason);
     const words = { label, reason: because };
@@ -311,9 +322,8 @@ export function whyRows(row: ProjectionRow): WhyRow[] {
     const to = at + reason.points;
     rows.push({ key, ...words, figure: signed(reason.points), from: at, to, kind: reason.points >= 0 ? "gained" : "lost" });
     at = to;
-    shown = printed(shown + printed(reason.points));
   });
-  const left = printed(printed(row.points) - shown);
+  const left = roundingLeft(row);
   if (left !== 0) {
     rows.push({
       key: "rounding", label: "Rounding", reason: "Each part is rounded to a tenth",

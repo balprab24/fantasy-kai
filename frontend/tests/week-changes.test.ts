@@ -307,6 +307,22 @@ describe("what moved him, in one line", () => {
     assert.ok(reasons);
     assert.equal(movedBy(old), "Nothing new");
   });
+
+  it("names the tenth that rounding left, where his usual and his points are beside it", () => {
+    // Antonio Williams, Week 16 of 2026: 8.8 − 1.0 − 1.1 + 0.1 is 6.8, and he is due 6.9.
+    const williams: ProjectionRow = {
+      ...gibbs, position: "WR", usual: 8.85, points: 6.87,
+      reasons: [
+        { ...line, points: -0.98 },
+        { signal: "ROLE", points: -1.14, skipped: null, inputs: { snapShare: 0.68, typicalSnapShare: 0.72, snapChange: -0.17, chancesRatio: 0.82 } },
+        { signal: "EPA", points: 0.13, skipped: null, inputs: { perPlay: 0.4, typical: 0.23 } },
+      ],
+    };
+    const moved = "Betting line −1.0, how he’s being used −1.1 (chances low for his points), how well he’s playing +0.1";
+    assert.equal(movedBy(williams), moved);
+    assert.equal(movedBy(williams, true), `${moved}, rounding +0.1`);
+    assert.equal(movedBy(gibbs, true), movedBy(gibbs), "and nothing when they add up");
+  });
 });
 
 describe("the list of what the points count", () => {

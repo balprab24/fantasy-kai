@@ -55,8 +55,15 @@ describe("the number a hurt player has if he plays", () => {
     const role: ProjectionRow["reasons"] = [
       { signal: "ROLE", points: 2.3, skipped: null, inputs: { snapShare: 0.71, typicalSnapShare: 0.58, snapChange: 0.02, chancesRatio: 1.01 } },
     ];
-    assert.match(open({ line: { ...row, reasons: role } }), /usually 13\.0 How he’s being used \+2\.3 \(snap share high for his points\)/);
+    const up = open({ line: { ...row, points: 15.3, usual: 13, reasons: role } });
+    assert.match(up, /If he plays 15\.3 usually 13\.0 How he’s being used \+2\.3 \(snap share high for his points\) /);
     assert.doesNotMatch(open({ line: { ...row, reasons: [] } }), /Nothing new/, "the page has no room to say so");
+  });
+
+  it("adds up on the card, down to the tenth that rounding left", () => {
+    const [line] = row.reasons!;
+    const card = open({ line: { ...row, points: 6.87, usual: 8.85, reasons: [{ ...line, points: -0.98 }, { ...line, points: -1.14 }] } });
+    assert.match(card, /If he plays 6\.9 usually 8\.8 Betting line −1\.0, betting line −1\.1, rounding \+0\.2/);
   });
 
   it("is never another week's", () => {

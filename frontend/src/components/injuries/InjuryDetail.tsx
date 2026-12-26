@@ -149,7 +149,7 @@ function IfHePlays({ player: p, week }: { player: InjuredPlayer; week: HisWeek }
         <b className="type-big text-[28px]">{now}</b>
         <span className="text-[14.5px] text-soft">{now === usual ? "his usual" : `usually ${usual}`}</span>
       </p>
-      {!nothingNew(week) && <p className={`mt-[7px] ${ASIDE}`}>{movedBy(week)}</p>}
+      {!nothingNew(week) && <p className={`mt-[7px] ${ASIDE}`}>{movedBy(week, true)}</p>}
       {costs && (
         <p className={`mt-[7px] ${ASIDE}`}>Questionable players who play score about {QUESTIONABLE_COST}% less. His number doesn’t count that.</p>
       )}
