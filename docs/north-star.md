@@ -20,6 +20,9 @@ logos anywhere, the heat tables in [`DESIGN.md`](../DESIGN.md)'s palette instead
 My Teams and Scoring stay in the nav. The first reverses 2026-10-20's. What each replaced is kept in
 §10's open points.
 
+**2026-12-27: the owner chose a second look for the signed-in site (§10, the same open point):** dark and
+light, green, amber and red boxes for how good a figure is, and Rankings with This week folded into it.
+
 ---
 
 ## 1. What this is
@@ -425,6 +428,20 @@ by number still point at something written down:
     red for good or bad any more.
   - **My Teams and Scoring stay in the nav**, confirming 2026-12-23's. They come after Rankings, and
     both are in the phone's tab bar.
+
+  **Changed 2026-12-27 (owner), from a prototype that is not in the repo.** Player photos and team logos stay
+  out. What is different:
+  - **Green, amber and red are back**, in stat boxes only, for how good a figure is. This reverses the second of
+    the three above. The tables keep their four bands and cut-offs, except that a quarterback's snaps are not
+    judged. A gain is still lit and a loss still soft.
+  - **There is a light theme**, and Auto. Dark is what a new visitor gets. The landing page, the shared link's
+    picture and the map are always dark.
+  - **This week is part of Rankings.** `/week` sends you there. Kickers and defenses are two more positions on it,
+    and their own page stays, with what your league has free.
+  - **The nav starts with My Teams**, then Rankings, Games and Injuries. Those four are the phone's tabs, with More.
+  - **Games is a map you choose the light of**: points, weather, who is hurt, stars or your own team. **Injuries
+    is a table** with a panel about one player. Both keep every fact and address they had.
+  - **Stadium photos and team colours are allowed.** All thirty stadiums have a photo with a free licence.
 - **P9's `V17` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
   and PATs, and individual defensive stats that add up to a team line for everything but points
   and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).

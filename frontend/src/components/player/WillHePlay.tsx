@@ -210,7 +210,7 @@ export function IfHeSits({ player: p }: { player: InjuredPlayer }) {
       {next.kind === "number" && (
         <dl className="grid gap-y-2.5 text-[16.5px]">
           <Sits label="Usually" figure={formatPoints(usual)} quiet>
-            <Beam value={usual} max={max} hue={`color-mix(in srgb, ${hue} 55%, var(--color-night))`} className="h-3" />
+            <Beam value={usual} max={max} hue={`color-mix(in srgb, ${hue} 55%, var(--night))`} className="h-3" />
           </Sits>
           <Sits label="If he starts" figure={next.points}>
             <Beam value={man.ifHeSits!} usual={usual} max={max} hue={hue} className="h-3" />

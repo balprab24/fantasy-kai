@@ -43,7 +43,7 @@ export function PracticeBulbs() {
                   chance={row[after] / 100}
                   lazy
                   className="relative text-[56px] lg:text-[92px]"
-                  cord="h-[58px] w-[2.6px] bg-[linear-gradient(transparent,var(--color-cord))] lg:h-[110px]"
+                  cord="h-[58px] w-[2.6px] bg-[linear-gradient(transparent,var(--cord))] lg:h-[110px]"
                 />
                 <p className="type-big mt-2.5 text-[34px] lg:mt-5 lg:text-[64px]">
                   {row[after]}
@@ -62,7 +62,7 @@ export function PracticeBulbs() {
               aria-pressed={r.key === key}
               onClick={() => setKey(r.key)}
               className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-[16px] whitespace-nowrap hover:transition-colors lg:px-4 ${
-                r.key === key ? "border-lit bg-lit font-semibold text-on-lit" : "border-edge text-soft hover:border-soft hover:text-text"
+                r.key === key ? "border-fill bg-fill font-semibold text-on-fill" : "border-edge text-soft hover:border-soft hover:text-text"
               }`}
             >
               {r.label}
@@ -97,7 +97,7 @@ function NextBack({ label, points, usual = null }: { label: string; points: numb
         value={points}
         max={REACH}
         usual={usual}
-        hue={plain ? "color-mix(in srgb, var(--color-pos-rb) 51%, var(--color-night))" : "var(--color-pos-rb)"}
+        hue={plain ? "color-mix(in srgb, var(--pos-rb) 51%, var(--night))" : "var(--pos-rb)"}
         className="h-[11px] lg:h-3"
       />
       <b className={`text-right ${plain ? "font-[560]" : "font-semibold"}`}>

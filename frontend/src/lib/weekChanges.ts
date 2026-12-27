@@ -1,15 +1,15 @@
 import { formatPoints } from "./board";
 import { LOUD_RAIN, LOUD_WIND } from "./games";
 import { OUT_WORDS, gainOf, isOut, lastPractice, oddsOf, type Odds } from "./injuries";
+import { easternTime } from "./kickoff";
 import { positionName } from "./positions";
 import { matchup, teamNickname } from "./teams";
 import { availabilityBadge } from "./projections";
-import type { WeekSort } from "./boardParams";
 import type { AvailabilityStatus, InjuredPlayer, ProjectionRow, Reason, ReasonSkipped, RoleInputs } from "./types";
 
 /**
  * What the week did to a player's points, in figures and in words, read by every page that shows them:
- * Rankings, his own page, This week and Injuries. Nothing here scores anything: every part is the API's,
+ * Rankings, his own page and Injuries. Nothing here scores anything: every part is the API's,
  * which sends what he usually scores, each reason, and what rounding left, so that they add up to his
  * points. Pure: tests/week-changes.test.ts.
  */
@@ -82,11 +82,27 @@ export function changesOf(row: ProjectionRow): Changes {
   return { line: of("LINE"), weather: of("WEATHER"), injuries: of("BACK", "TEAMMATE"), usage: of("ROLE"), play: of("EPA") };
 }
 
-/** The API's order is most points first. The others are by change, and a tie keeps that order. */
-export function sortWeek(rows: readonly ProjectionRow[], sort: WeekSort): ProjectionRow[] {
-  if (sort === "points") return [...rows];
-  const by = (row: ProjectionRow) => (sort === "up" ? -1 : 1) * changeOf(row);
-  return [...rows].sort((a, b) => by(a) - by(b));
+/** What each reason column is called, where there is room for a word and not for a sentence. */
+export const REASON_LABELS: Record<keyof Changes, string> = {
+  line: "Betting line",
+  weather: "Weather",
+  injuries: "Injuries",
+  usage: "Usage",
+  play: "Play",
+};
+
+/** The one that moved him most, either way, by the figure that is printed. Null when nothing prints. */
+export function biggestReason(row: ProjectionRow): { label: string; points: number; why: string } | null {
+  const changes = changesOf(row);
+  let most: { label: string; points: number; why: string } | null = null;
+  for (const key of Object.keys(REASON_LABELS) as (keyof Changes)[]) {
+    const change = changes[key];
+    if (change === null || "skipped" in change || printed(change.points) === 0) continue;
+    if (most === null || Math.abs(printed(change.points)) > Math.abs(printed(most.points))) {
+      most = { label: REASON_LABELS[key], ...change };
+    }
+  }
+  return most;
 }
 
 /**
@@ -105,6 +121,14 @@ export function rowStatus(row: ProjectionRow, hurt: InjuredPlayer | undefined): 
   return availabilityBadge(row.availability.status)?.label ?? null;
 }
 
+/** The same for the mark beside his name, which has room for less: "65%", with the whole of it for a pointer. */
+export function statusMark(row: ProjectionRow, hurt: InjuredPlayer | undefined): { short: string; words: string } | null {
+  const words = rowStatus(row, hurt);
+  // Once his game has begun the column beside him says so, and his chances of playing in it are old news.
+  if (words === null || row.locked) return null;
+  return { short: words.replace(" to play", "").replace(", no odds yet", ""), words: words.replace("to play", "chance he plays") };
+}
+
 /** The row in words, for someone who cannot see its columns. */
 export function weekWords(row: ProjectionRow, place: number, status: string | null): string {
   const { line, weather, injuries, usage, play } = changesOf(row);
@@ -116,6 +140,8 @@ export function weekWords(row: ProjectionRow, place: number, status: string | nu
         : [`${name} ${signed(value.points)}`];
   return [
     `${place}, ${row.name}, ${row.position}, ${teamNickname(row.team)} ${matchup(row.opponent, row.home)}`,
+    // A game that has begun is in `status`.
+    ...(row.locked ? [] : [row.kickoff === null ? "kickoff time to be decided" : `kicks off ${easternTime(row.kickoff)}`]),
     ...(status ? [row.outOnSleeper ? `${status}, not official yet` : status] : []),
     `${formatPoints(row.points)} points, usually ${formatPoints(usualOf(row))}`,
     ...part("betting line", line),

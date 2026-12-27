@@ -232,6 +232,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    on the request (Next stamps its scripts from it) and response
   src/lib/csp.ts                   the Content-Security-Policy as one pure, tested function --
                                    and why a nonce, and why none in style-src
+  src/lib/theme.ts                 dark, light or Auto, kept in the browser. THEME_SCRIPT runs in
+                                   <head> with the request's nonce, so a light page is never dark
+                                   first; useTheme.ts is the choice inside the app. / is always dark
   src/lib/apiBase.ts               API_BASE, the one definition api.ts fetches from and the
                                    policy's connect-src allows
   src/lib/memberHint.ts            the fk_member hint: a non-secret "has signed in here" cookie
@@ -245,8 +248,18 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    % of leader, tiers (natural breaks over the top 60), and a
                                    per-game quality band against 12-team starter lines; the
                                    two figures' names (figureLabels), one definition for the
-                                   table's label band and the phone's
-  src/lib/compactRow.ts            what a phone row says: its accessible name, one line
+                                   board and his page. Any list of points can be cut into tiers
+  src/lib/bands.ts                 which box a figure is printed in: a game's points at 20, 14 and
+                                   8 in PPR and moved with any other scoring, a box-score figure by
+                                   heatBands' quarters, a kicker's or a defense's by quarters of the
+                                   list. Judged as it is printed. usePointBands (queries.ts) works
+                                   a member's own scoring out from last season
+  src/lib/boardColumns.ts          Rankings' columns, each figure in them and what it is sorted by
+  src/lib/usePreviousRanks.ts      where everybody stood under the last ruleset, for the moves
+  src/lib/teamColors.ts            each team's colour (nflverse) and the ink that reads on it
+  src/lib/stadiumPhotos.ts         the photo of each of the thirty stadiums, and whose it is
+                                   (public/stadium, licences in its CREDITS.md)
+  src/lib/compactRow.ts            a season's row said out loud: its accessible name, one line
                                    ("1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game")
   src/lib/headlines.ts             every page's headline, read off what the API returned: the
                                    answer, never the page's name (DESIGN.md)
@@ -255,8 +268,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/positions.ts             a position's name, plural and colour; ordinals
   src/lib/teams.ts                 "Lions" for DET, "at Bills" for a matchup
   src/lib/useSettled.ts            keeps a headline on the rows still on screen while the next load
-  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
-                                   picks table or compact list with it, at Tailwind's md (48rem)
+  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); a list's panel
+                                   is beside it or a sheet by it, at `wide` (1180px)
+  src/lib/useModalDialog.ts        a <dialog> that opens with its component, for the player view
+                                   and a list's sheet
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
@@ -275,9 +290,15 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
                                    expected in it, when weather is loud, the wording, the headline.
                                    Read by the Games page and the landing alike
+  src/lib/gameLayers.ts            what can light the Games map (points, weather, hurt, stars, the
+                                   member's own team), who each counts, and its words
+  src/lib/useMyLeague.ts           the member's league with its rosters, for whose player is whose
+                                   on Games and Injuries. Both are whole without it
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
                                    "as it stands", the next man with or without a number, the
-                                   days, my matchup, the backups to add
+                                   days, my matchup, the backups to add, the order they are in,
+                                   and what to do about a player off his odds
+  src/lib/bodyParts.ts             which part of the body a report's injury means, for BodyFigure
   src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
                                    listed, the headline, the reasons as a list that adds up, and
                                    what is good to know but not in the points. The page gives the
@@ -289,7 +310,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    the two together
   src/lib/weekChanges.ts           what the week did to a player's points: every reason's name, its
                                    figure and its words, and the list that adds up. Rankings, his
-                                   page, This week and Injuries all read it, so they say the same
+                                   page and Injuries all read it, so they say the same
   src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
                                    back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
@@ -302,13 +323,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/playerView.ts            the player view's derived facts: ?tab= (the section opened
                                    on), week slots and gaps, the last 17 games across seasons,
                                    starter weeks, the season as lamps, a figure's step on the
-                                   four-step scale the tables are lit by
+                                   four-step scale its box is coloured by
   src/lib/authErrors.ts            one wording for a failed sign-in or sign-up
   src/app/fonts/                   Mona Sans with both axes (Fontsource latin subset, OFL) and
                                    kai-zero, the one plain zero that goes first in the stack;
                                    self-hosted through next/font/local
-  src/app/globals.css              the design tokens (DESIGN.md): its colour table and the pieces'
-                                   own parts, type roles and lamps as @utility, the page's width,
+  src/app/globals.css              the design tokens (DESIGN.md): the dark and the light palette and
+                                   the pieces' own parts, type roles and lamps as @utility, the page's width,
                                    and the four animations, all off under reduced motion.
                                    Tailwind's palette is removed, so a colour that is not a token
                                    draws nothing; tests/look.test.ts fails on one
@@ -319,8 +340,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    (sign in and sign up) with its PasswordField, quality.ts (how
                                    bright a season is, and the words for it)
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
-                                   tab bar), TopNav (brand, the pages, AccountButton; from md to lg
-                                   it has the tab bar's list), TabBar (four pages and More under
+                                   tab bar), TopNav (brand, the pages, the theme from lg, AccountButton; from
+                                   md to xl it has the tab bar's list), TabBar (four pages and More under
                                    the thumb, below md), Brand (five
                                    lamps and the name), nav.ts -- one nav definition for both, of
                                    what exists only. RequireAccount -- the website's sign-in gate
@@ -328,12 +349,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    game (public/map, placed by layers.json; both copied from
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
                                    always written beside it
-    games/                         GamesWorkspace (the headline, the map, the week), GameRow,
-                                   GamePlayers (who is projected to score in the open game, each
-                                   team's quarterback among them)
+    games/                         GamesWorkspace (the days, the layers, the map, "Play the week"),
+                                   GameStrip (every game to choose from: the map's keyboard and
+                                   screen reader way in), GamePanel (the open game: where, the line,
+                                   the weather, whose players are in it, each team's best five)
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
-                                   InjuryRow, InjuryDetail (the open player: beside the list from
-                                   80rem, under his row below that)
+                                   InjuryTable, InjuryPanel (the open player: beside the list from
+                                   `wide`, a sheet over it below that)
     streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
                                    flip), PickRow (one defense or kicker, opening its reasons),
                                    PickReasons (the points as a list that adds up, then what is
@@ -343,26 +365,26 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    bulbs as bright as the rates), heroData (every capture, written
                                    by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
-                                   and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
-                                   page's one panel). Around them: PageHead, Section, Figure,
-                                   PosLabel, ScoringLink ("Change scoring": the browser's own menu
-                                   of rulesets under a link in a line of text), Select + SeasonSelect, Tabs + TabPanel,
+                                   and OddsFork, Bulb (a chance as light), BodyFigure (where he is hurt), WeekLamps, Segmented (native radios),
+                                   StatBox, TeamChip, StadiumPhoto, SidePanel (a list page's panel: beside
+                                   the list, or a sheet over it below `wide`), PageBar (a list page's
+                                   name and controls), ListTable (what every list's table is made of:
+                                   the frame, the heads, the rows, the arrow keys), DetailPanel (the older
+                                   pages' one panel), ThemeSwitch. Around them: PageHead, Section, Figure,
+                                   PosLabel, PosTag, ScoringLink ("Change scoring": the browser's own menu
+                                   of rulesets under a link in a line of text) and ScoringSelect, Select + SeasonSelect, Tabs + TabPanel,
                                    StatusMessage + Skeleton, FormError, Icon (inline SVG),
                                    buttons.ts (button, field and link looks)
-    week/                          WeekWorkspace (the /week page), WeekList (the week's rows as
-                                   CompactRows), WeekControls, AvailabilityChip
-    rankings/                      RankingsWorkspace (the /rankings page, two boards on one route:
-                                   this week's, and a season's under any address that names a
+    rankings/                      RankingsWorkspace (the /rankings page: this week's players, its
+                                   kickers and defenses, or a season's under any address that names a
                                    season, a window or a view; its filters write the URL through
                                    router.replace -- a bare replaceState broke the overlay's
-                                   interception, measured 2026-10-20), BoardControls, BoardRow (the
-                                   row, labels and skeleton both boards share: a table's columns
-                                   from lg, two lines and a beam below, the whole row one link),
-                                   WeekChanges (usual, line, weather, injuries, usage, play,
-                                   total),
-                                   SeasonBoard (tiers, usage, the movers strip), ShowMore,
-                                   CompactRow (/week's row, with what moved him in one line; no
-                                   board types)
+                                   interception, measured 2026-10-20), BoardControls, BoardTable (one
+                                   table for every list: sticky sortable headers, tiers, a link or a
+                                   button per row, up and down arrows), rows.tsx (each list's row in
+                                   the table's terms), Panels + PanelParts (the chosen row: his number
+                                   and what it is made of, his role, his last four weeks), Method (how
+                                   the points are made and what the colours mean), MoversStrip, ShowMore
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the list), PlayerOverlay (the <dialog>, closed through
                                    history), PlayerHead (his name, his game, the chance he plays
@@ -372,13 +394,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    with who is in for him and that man's own number),
                                    HisSeason (a lamp a week, byes told from missed games by
                                    each week's schedule), and a tab each for PlayerTables +
-                                   StatTable (the game log and career, every figure on a tile as
-                                   bright as it was good), PerformanceChart (last 17 games across
+                                   StatTable (the game log and career, every figure in a box
+                                   coloured by how good it was), PerformanceChart (last 17 games across
                                    seasons, or one season; dependency-free columns) and
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / -- the landing page and its header
                                    (auth): /login /register -- the form over the map picture
-                                   (app): /week /injuries /games /streamers /rankings /players/[id] /teams
+                                   (app): /rankings /games /injuries /streamers /players/[id] /teams; /week goes to /rankings
                                    /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX

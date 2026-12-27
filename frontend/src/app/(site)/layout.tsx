@@ -7,10 +7,9 @@ import { SiteHeader } from "@/components/landing/SiteHeader";
  * landing page shows nflverse figures and the licence asks for credit wherever
  * they appear. The sign-in pages have a frame of their own, `app/(auth)`.
  *
- * The same dark ground as the product (owner brief 2026-10-19): the public
- * pages are the product's front room, so a visitor sees the product's own
- * colours, type and parts before they join -- and signing in changes the page,
- * not the world.
+ * The product's own colours, type and parts (owner brief 2026-10-19): this is
+ * its front room. Always its dark palette, whatever theme was chosen (owner
+ * decision 2026-12-27, `lib/theme.ts`): the page is about lights at night.
  */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (

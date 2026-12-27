@@ -665,6 +665,8 @@ export interface StreamerPick {
   points: number;
   /** What an average one is projected for under the same scoring, and what each thing moved it by. */
   why: { average: number; moved: { reason: StreamerReason; points: number }[] };
+  /** Its projected line, a stat at a time: "sacks", 2.8 of them. The allowed points are paid by a table and are not here. */
+  parts: { stat: string; value: number; points: number }[];
   /** Whose he is in the league that was asked about. Null when he is free, and without a league. */
   owner: { team: string; mine: boolean } | null;
 }

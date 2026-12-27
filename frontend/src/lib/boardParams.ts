@@ -18,10 +18,15 @@ import type { Position, Scope } from "./types";
  */
 export interface BoardState {
   board: "week" | "season";
-  /** The week's board only. */
-  sort: WeekSort;
+  /** Which of the week's figures are the columns. */
+  columns: WeekColumns;
+  /** Which column the list is in the order of. */
+  sort: Sort;
+  /** The week's board only: leave out everybody whose game has begun. */
+  left: boolean;
   season: number;
-  position: Position | null;
+  /** Kickers and defenses are on the week's board alone: nobody projects them for a season. */
+  position: BoardPosition | null;
   scope: Scope;
   /** Requested, not resolved -- `useSelectedProfile` decides whether it may be used. */
   profileId: number | null;
@@ -29,15 +34,60 @@ export interface BoardState {
   view?: "overview" | "usage";
 }
 
-/** Most points first, or whoever the week moved up or down the most. */
-export type WeekSort = "points" | "up" | "down";
+export type BoardPosition = Position | "K" | "DEF";
 
-const POSITIONS: Position[] = ["QB", "RB", "WR", "TE"];
-const SCOPES: Scope[] = ["season", "per_game", "last4"];
+export const isPick = (position: BoardPosition | null): position is "K" | "DEF" => position === "K" || position === "DEF";
+/** The position the API's boards know; null for everybody, and for the two that have a board of their own. */
+export const ranked = (position: BoardPosition | null): Position | null => (isPick(position) ? null : position);
+
+export const WEEK_COLUMNS = ["overview", "reasons", "advanced", "weeks"] as const;
+export type WeekColumns = (typeof WEEK_COLUMNS)[number];
+
+/**
+ * What a column is sorted by. `w0` to `w3` are the last four weeks, oldest first: the week's own number is not in
+ * the address, so a link sent in Week 12 still means "three weeks ago" in Week 16.
+ */
+export const SORT_KEYS = [
+  "points", "usual", "change", "reason", "average", "last4", "line", "weather", "injuries", "usage", "play",
+  "snaps", "targets", "carries", "passes", "games", "total", "allowed", "sacks", "picks", "team", "rostered", "w0", "w1", "w2", "w3",
+] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+
+/**
+ * A column, most first; `-asc` is least first. Two have names of their own, which links have had since before there
+ * were columns to press: `up` is whoever the week moved up the most, `down` whoever it moved down.
+ */
+export type Sort = SortKey | `${SortKey}-asc` | "up" | "down";
+
+export function sortOf(sort: Sort): { key: SortKey; ascending: boolean } {
+  if (sort === "up" || sort === "down") return { key: "change", ascending: sort === "down" };
+  const ascending = sort.endsWith("-asc");
+  return { key: (ascending ? sort.slice(0, -4) : sort) as SortKey, ascending };
+}
+
+export function sortBy(key: SortKey, ascending = false): Sort {
+  if (key === "change") return ascending ? "down" : "up";
+  return ascending ? `${key}-asc` : key;
+}
+
+/** What pressing a column's name does: sort by it, most first, and turn it round when it already is. */
+export function pressed(sort: Sort, key: SortKey): Sort {
+  const now = sortOf(sort);
+  return sortBy(key, now.key === key && !now.ascending);
+}
+
+const POSITIONS: BoardPosition[] = ["QB", "RB", "WR", "TE", "K", "DEF"];
+export const SCOPES: readonly Scope[] = ["season", "per_game", "last4"];
 const SEASON_ONLY = ["season", "scope", "view"];
 
 function int(raw: string | null): number | null {
   return raw !== null && /^[1-9][0-9]{0,9}$/.test(raw) ? Number(raw) : null;
+}
+
+function sortFrom(raw: string | null): Sort {
+  if (raw === "up" || raw === "down") return raw;
+  const key = raw?.replace(/-asc$/, "") as SortKey;
+  return SORT_KEYS.includes(key) ? sortBy(key, raw!.endsWith("-asc")) : "points";
 }
 
 export function parseBoardParams(
@@ -45,18 +95,22 @@ export function parseBoardParams(
   seasons: { first: number; current: number },
 ): BoardState {
   const season = int(params.get("season"));
-  const pos = params.get("pos");
-  const scope = params.get("scope");
-  const sort = params.get("sort");
+  const pos = params.get("pos") as BoardPosition;
+  const scope = params.get("scope") as Scope;
+  const columns = params.get("cols") as WeekColumns;
+  const board = SEASON_ONLY.some((key) => params.has(key)) ? "season" : "week";
+  const known = POSITIONS.includes(pos) && !(board === "season" && isPick(pos));
   return {
-    board: SEASON_ONLY.some((key) => params.has(key)) ? "season" : "week",
-    sort: sort === "up" || sort === "down" ? sort : "points",
+    board,
+    columns: board === "week" && WEEK_COLUMNS.includes(columns) ? columns : "overview",
+    sort: sortFrom(params.get("sort")),
+    left: board === "week" && params.get("left") === "1",
     season:
       season !== null && season >= seasons.first && season <= seasons.current
         ? season
         : seasons.current,
-    position: POSITIONS.includes(pos as Position) ? (pos as Position) : null,
-    scope: SCOPES.includes(scope as Scope) ? (scope as Scope) : "season",
+    position: known ? pos : null,
+    scope: SCOPES.includes(scope) ? scope : "season",
     profileId: int(params.get("profileId")),
     q: (params.get("q") ?? "").slice(0, 60),
     ...(params.get("view") === "usage" ? { view: "usage" as const } : {}),
@@ -70,12 +124,15 @@ export function parseBoardParams(
  */
 export function boardSearch(state: BoardState): string {
   const out = new URLSearchParams();
-  if (state.board === "season") out.set("season", String(state.season));
-  if (state.position) out.set("pos", state.position);
-  if (state.board === "season" && state.scope !== "season") out.set("scope", state.scope);
-  if (state.board === "week" && state.sort !== "points") out.set("sort", state.sort);
+  const season = state.board === "season";
+  if (season) out.set("season", String(state.season));
+  if (state.position && !(season && isPick(state.position))) out.set("pos", state.position);
+  if (season && state.scope !== "season") out.set("scope", state.scope);
+  if (!season && state.columns !== "overview") out.set("cols", state.columns);
+  if (state.sort !== "points") out.set("sort", state.sort);
+  if (!season && state.left) out.set("left", "1");
   if (state.profileId !== null) out.set("profileId", String(state.profileId));
-  if (state.board === "season" && state.view === "usage") out.set("view", "usage");
+  if (season && state.view === "usage") out.set("view", "usage");
   if (state.q.trim()) out.set("q", state.q);
   const text = out.toString();
   return text ? `?${text}` : "";
