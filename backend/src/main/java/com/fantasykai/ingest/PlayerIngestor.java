@@ -37,6 +37,9 @@ public class PlayerIngestor implements Ingestor {
             "nfl_id", "nfl",
             "esb_id", "esb");
 
+    /** The same keys as a Postgres array, for the upsert to replace and nothing else. */
+    private static final String NFLVERSE_KEYS = "{" + String.join(",", EXTERNAL_IDS.values()) + "}";
+
     /**
      * Every source column this ingestor reads -- the identity columns plus
      * whatever {@link #EXTERNAL_IDS} maps, so adding a crosswalk id adds itself
@@ -57,12 +60,18 @@ public class PlayerIngestor implements Ingestor {
         return Set.copyOf(required);
     }
 
+    /**
+     * Replaces only the ids nflverse sends: its own keys go, then this file's come in, so an id it stops
+     * sending goes too. The Sleeper and Yahoo ids are {@link SleeperCrosswalk}'s to change. Replacing the
+     * whole object lost them from every 6:00 AM until the day's Sleeper pull, and a league synced in between
+     * found almost none of our players.
+     */
     private static final String UPSERT = """
             INSERT INTO players (gsis_id, external_ids, full_name, position, team_id, status,
                                  birth_date, updated_at)
             VALUES (?, ?::jsonb, ?, ?, (SELECT id FROM teams WHERE abbr = ?), ?, ?, now())
             ON CONFLICT (gsis_id) DO UPDATE
-               SET external_ids = EXCLUDED.external_ids,
+               SET external_ids = (players.external_ids - CAST(? AS text[])) || EXCLUDED.external_ids,
                    full_name = EXCLUDED.full_name,
                    position = EXCLUDED.position,
                    team_id = EXCLUDED.team_id,
@@ -114,7 +123,8 @@ public class PlayerIngestor implements Ingestor {
                 position != null ? position : "UNK",
                 CsvValues.text(record, "latest_team", 4),
                 CsvValues.text(record, "status", 16),
-                born
+                born,
+                NFLVERSE_KEYS
             };
         });
         if (noBirthDateColumn.get() > 0) {

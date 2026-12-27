@@ -51,7 +51,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ForecastIngestor` | weather.gov → `game_forecast` (`V13`): one row per forecast issued, for the coming week's games in the US without a fixed roof. Keeps each stadium's forecast address in `venues` |
 | `GameWindowForecast` | The lowest temperature, highest wind and highest rain chance over the three hours from kickoff. Null is unknown; a changed format throws |
 | `WeatherClient` · `ForecastProperties` | One bounded GET of a weather.gov JSON document, with the site and a contact in the User-Agent |
-| `SleeperCrosswalk` | Sleeper's player file → `players.external_ids.sleeper`, matched by `PlayerMatcher` |
+| `SleeperCrosswalk` | Sleeper's player file → the `sleeper` and `yahoo` ids in `players.external_ids`, matched from the start every time by `PlayerMatcher`. Adds, changes and removes them; `PlayerIngestor` leaves them alone |
 | `CsvValues` | Null-safe typed accessors over a `CSVRecord`. **`shortValue` defaults to 0, `shortOrNull` doesn't** — the distinction matters |
 | `IntegrityChecks` | Post-ingest invariant: `player_game_stats.season/week` vs the joined game |
 | `IngestRunRecorder` | `start` / `succeed` / `skip` / `fail` writes to `ingest_runs` |

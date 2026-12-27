@@ -299,6 +299,13 @@ and Phase 11 re-captures before it compares anything.
 - **The Rams abbreviate as `LA`, not `LAR`,** in some nflverse files.
 - **Sleeper pads `gsis_id` with a leading space:** `" 00-0035057"`. Trim before matching.
 - **nflverse `players.csv` has no Sleeper id at all** — only espn, pfr, nfl, esb. The crosswalk has to come from Sleeper's own API, matching on gsis.
+- **Two pulls write `players.external_ids`, and each was right by itself.** The 6:00 AM nflverse pull replaced the
+  whole object, so every Sleeper and Yahoo id was gone until the day's Sleeper pull, and a league connected or synced
+  in between found almost none of our players. No test ran one pull after the other; `PlayerIdsKeptTests` does.
+  The morning now replaces only the four ids nflverse sends. The wipe had also been undoing every wrong match, so the
+  Sleeper pull has to: `SleeperCrosswalk` matches every record from the start, and a stored id never confirms itself.
+  With 5,000 real players given each other's ids (2026-12-27), one run put all 5,000 right. The matcher that looked a
+  stored id up first put right none. A league saved without its players needs one refresh.
 - **pgjdbc maps `smallint` to `Integer`, not `Short`.** Test assertions must use ints.
 - **`JdbcTemplate` reads a jsonb `?` operator as a bind placeholder.** `external_ids ? 'pfr'` will not work; use `external_ids ->> 'pfr' IS NOT NULL`.
 - **nflverse's `fantasy_points` penalises only *offensive* fumbles.** We score `fumbles_lost_total`, which also counts a muffed punt or kickoff — 39 rows of 19,422 in 2025, each worth exactly 2 points. This is a deliberate disagreement (real leagues penalise any fumble the roster player loses), pinned exactly in `NflverseOracleTests` rather than hidden behind a tolerance. Do not "fix" it toward nflverse.
