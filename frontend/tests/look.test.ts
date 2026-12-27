@@ -43,7 +43,7 @@ describe("the rulebook's colours", () => {
       });
     }
     for (const [table, tokenOf] of [[tables[0], dark], [tables[1], light]]) {
-      assert.equal(table.size, 23, `read ${[...table.keys()].join(", ")}`);
+      assert.equal(table.size, 25, `read ${[...table.keys()].join(", ")}`);
       for (const [name, value] of table) assert.equal(tokenOf.get(name), value, name);
       assert.ok(rulebook.includes(`text on it \`${tokenOf.get("on-fill")}\``), "the primary button's text");
     }

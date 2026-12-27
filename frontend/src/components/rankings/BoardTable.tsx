@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { BoardColumn, Cell } from "@/lib/boardColumns";
 import { sortOf, type Sort, type SortKey } from "@/lib/boardParams";
+import { GroupHead, LIST_HEAD, LIST_ROW, LIST_TABLE, ListFrame, plainPress, pressRow, rowLinkId } from "../ui/ListTable";
 import { StatBox } from "../ui/StatBox";
 import { TeamChip } from "../ui/TeamChip";
 
@@ -54,19 +55,9 @@ const LAMPS: Record<TableGroup["lamp"], string> = {
 const shows = (column: BoardColumn) =>
   column.lead ? "" : column.minor ? "max-full:hidden" : column.wide ? "max-lg:hidden" : "max-md:hidden";
 
-/** Which row a list's keys act on, and the link in it that has the focus. */
-export const rowLinkId = (id: string) => `row-${id}`;
-
-/** A press that means "here", not "in a new tab". */
-const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-
 /**
  * The list every board is drawn as: a row a player, a box a figure, his tier over him. A real table, so a screen
  * reader can go down a column and hear its name, and pressing a column's name sorts by it.
- *
- * From md the list scrolls inside its own frame with its column names at the top of it, and a phone scrolls the
- * page. The frame is a named region and a Tab stop, for a keyboard to scroll; up and down in it move the chosen
- * row, which is what the panel beside it is about.
  */
 export function BoardTable({
   label,
@@ -116,33 +107,20 @@ export function BoardTable({
 }) {
   const now = sort === null ? null : sortOf(sort);
   const span = columns.length + (withGames ? 3 : 2);
-  const ids = groups.flatMap((g) => g.rows.map((r) => r.id));
-
-  const move = (e: KeyboardEvent<HTMLDivElement>) => {
-    const by = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    if (by === 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || ids.length === 0) return;
-    e.preventDefault();
-    const at = selected === null ? -1 : ids.indexOf(selected);
-    const next = ids[Math.max(0, Math.min(ids.length - 1, at + by))];
-    onSelect(next);
-    document.getElementById(rowLinkId(next))?.focus({ preventScroll: true });
-    document.getElementById(rowLinkId(next))?.closest("tr")?.scrollIntoView({ block: "nearest" });
-  };
-
   return (
-    <div
-      ref={frame}
-      role="region"
-      aria-label={`${label}. Up and down arrows choose a row`}
-      tabIndex={0}
-      onKeyDown={move}
-      aria-busy={busy}
-      className="relative min-h-0 bg-list focus-visible:-outline-offset-2 max-md:-mx-3 max-md:border-t max-md:border-line md:overflow-auto md:rounded-list md:border md:border-line"
+    <ListFrame
+      label={label}
+      ids={groups.flatMap((g) => g.rows.map((r) => r.id))}
+      selected={selected}
+      onSelect={onSelect}
+      busy={busy}
+      frame={frame}
+      foot={children}
     >
-      <table className={`w-full border-separate border-spacing-0 transition-opacity duration-200 ${stale ? "opacity-60" : ""}`}>
+      <table className={`${LIST_TABLE} transition-opacity duration-200 ${stale ? "opacity-60" : ""}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-[2] [&>th]:h-[42px] max-md:[&>th]:h-11 [&>th]:bg-board [&>th]:px-1 [&>th]:text-[14px] [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-mute">
+          <tr className={LIST_HEAD}>
             <th scope="col" className="w-[30px] md:w-[46px]">
               <span className="sr-only">Place</span>
             </th>
@@ -184,15 +162,12 @@ export function BoardTable({
         {groups.map((group) => (
           <tbody key={group.key}>
             {group.name !== null && (
-              <tr>
-                <th scope="rowgroup" colSpan={span} className="h-11 border-t border-line bg-tier px-[18px] text-left font-[420]">
-                  <span className="flex flex-wrap items-baseline gap-x-3">
-                    <span aria-hidden className={`size-[15px] flex-none self-center rounded-full ${LAMPS[group.lamp]}`} />
-                    <h2 className="-ml-0.5 text-[17px] font-semibold [font-stretch:116%]">{group.name}</h2>
-                    <span className="text-[14px] text-mute">{group.note}</span>
-                  </span>
-                </th>
-              </tr>
+              <GroupHead
+                name={group.name}
+                note={group.note}
+                span={span}
+                lamp={<span aria-hidden className={`size-[15px] flex-none self-center rounded-full ${LAMPS[group.lamp]}`} />}
+              />
             )}
             {group.rows.map((row) => (
               <Row
@@ -216,8 +191,7 @@ export function BoardTable({
           </tbody>
         ))}
       </table>
-      {children && <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px]">{children}</div>}
-    </div>
+    </ListFrame>
   );
 }
 
@@ -245,11 +219,8 @@ function Row({ row, columns, withGames, selected, beside, onPress, onOpen }: {
     <tr
       data-player-row
       data-selected={selected || undefined}
-      // Anywhere on the row will do for a pointer. A keyboard has the link, and the arrow keys.
-      onClick={(e) => {
-        if (plain(e) && !(e.target as HTMLElement).closest("a, button")) onPress(row.id);
-      }}
-      className="cursor-pointer scroll-mt-[46px] [&>td]:h-[60px] [&>td]:border-t [&>td]:border-line [&>td]:p-1 md:[&>td]:h-14 hover:[&>td]:bg-hover data-selected:[&>td]:bg-raise"
+      onClick={pressRow(() => onPress(row.id))}
+      className={LIST_ROW}
     >
       <td className="text-right text-soft md:pr-3!">
         <span className="text-mute">{row.place}</span>
@@ -279,7 +250,9 @@ function Row({ row, columns, withGames, selected, beside, onPress, onOpen }: {
                 aria-label={row.words}
                 aria-current={selected || undefined}
                 onClick={(e) => {
-                  if (!plain(e)) return;
+                  if (!plainPress(e)) return;
+                  // Safari leaves the focus where it was, and a sheet gives it back to whatever had it.
+                  e.currentTarget.focus({ preventScroll: true });
                   // The panel already has him, so pressing his name again is asking for the rest.
                   if (beside && selected) {
                     onOpen(row.id);
@@ -337,22 +310,5 @@ function CellBox({ cell, column }: { cell: Cell; column: BoardColumn }) {
         <span className={gained ? "text-lit" : ""}>{figure}</span>
       )}
     </StatBox>
-  );
-}
-
-/** The board's shape before it has rows, at the rows' own heights, so the answer lands without moving anything. */
-export function BoardSkeleton() {
-  return (
-    <div role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
-      <div className="h-[42px] bg-board" />
-      {Array.from({ length: 14 }, (_, i) => (
-        <div key={i} className="flex h-[60px] items-center gap-3 border-t border-line px-3 md:h-14 md:pl-[50px]">
-          <span className="size-[34px] flex-none rounded-control bg-board" />
-          <span className="h-4 w-36 rounded-segment bg-board md:w-44" />
-          <span className="ml-auto h-[46px] w-[62px] flex-none rounded-control bg-board md:w-24" />
-          <span className="h-[46px] w-[45%] flex-none rounded-control bg-board max-lg:hidden" />
-        </div>
-      ))}
-    </div>
   );
 }

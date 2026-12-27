@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { deedOf, stadiumPhoto } from "@/lib/stadiumPhotos";
 import { teamColor } from "@/lib/teamColors";
 
-const CREDIT = "underline decoration-edge underline-offset-2 hover:text-lit hover:transition-colors";
+const CREDIT = "relative after:absolute after:-inset-x-1 after:-inset-y-3.5 underline decoration-edge underline-offset-2 hover:text-lit hover:transition-colors";
 
 /**
  * Where a game is played, at the top of a panel, with what the panel is about written over its foot. The photo's

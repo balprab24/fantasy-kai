@@ -1,7 +1,8 @@
+import { CHANCE_BANDS } from "./bands";
 import { formatPoints } from "./board";
 import { kickoffDay, kickoffLabel } from "./kickoff";
 import { matchup, teamNickname } from "./teams";
-import type { InjuredPlayer, League, LeagueSummary, PracticeReading } from "./types";
+import type { InjuredPlayer, League, LeagueSummary, PracticeReading, ProjectionRow } from "./types";
 
 /**
  * What the Injuries page says about a hurt player, and who it lists. Pure, so tests/injuries.test.ts
@@ -59,7 +60,9 @@ export function injuryWord(injury: string | null): string | null {
     if (!detail || /rest/i.test(detail)) return detail ? "Day off" : "Not an injury";
     return /personal/i.test(detail) ? "Personal" : "Not an injury";
   }
-  return /^quadriceps?$/i.test(part.trim()) ? "Quad" : part.trim();
+  // A report that gives the side writes "right Shoulder".
+  const said = part.trim().replace(/^(left|right) (.)/i, (_, side: string, first: string) => `${side[0].toUpperCase()}${side.slice(1).toLowerCase()} ${first.toLowerCase()}`);
+  return /^quadriceps?$/i.test(said) ? "Quad" : said;
 }
 
 /** Words that are not a part of the body, so nobody has "an illness injury". */
@@ -133,12 +136,34 @@ export function oddsLabel(players: readonly InjuredPlayer[]): string {
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** The line over the three chances: how many players like him they are counted from. Null when there are none. */
-export function forkLine({ afterPractice, reason }: InjuredPlayer): string | null {
+/** How many players like him the three chances are counted from: "95 cases like his". Null when there are none. */
+export function forkCases({ afterPractice, reason }: InjuredPlayer): string | null {
   if (afterPractice === null) return null;
   const { full, limited, none } = afterPractice;
-  const like = reason === "QUESTIONABLE" ? "other questionable players" : "cases like his";
-  return `Chance he plays after each kind of last practice, from ${count(full.cases + limited.cases + none.cases)} ${like}:`;
+  return `${count(full.cases + limited.cases + none.cases)} ${reason === "QUESTIONABLE" ? "other questionable players" : "cases like his"}`;
+}
+
+/** The line over the three chances. */
+export function forkLine(p: InjuredPlayer): string | null {
+  const cases = forkCases(p);
+  return cases && `Chance he plays after each kind of last practice, from ${cases}:`;
+}
+
+/**
+ * What to do about him, off his odds and nothing else. Null when there is no question left, or no number to answer
+ * it with.
+ */
+export function planFor(p: InjuredPlayer): string | null {
+  const odds = oddsOf(p);
+  if (p.lockedAt !== null || odds.kind !== "chance") return null;
+  const { percent } = odds;
+  if (percent >= CHANCE_BANDS[0]) return "Start him as normal. Nearly every player like him plays.";
+  if (percent >= CHANCE_BANDS[1]) {
+    return `Plan to start him, but have a backup from a later game ready. About ${Math.round((100 - percent) / 10)} in 10 players like him sit.`;
+  }
+  return percent >= CHANCE_BANDS[2]
+    ? "It could go either way. Have a real plan for your lineup without him."
+    : "Expect him to miss this game.";
 }
 
 /** Where a chance comes from when there are no three to show. Null for one that is a rule, such as Out. */
@@ -238,6 +263,28 @@ export function practiceDays(p: Pick<InjuredPlayer, "practice">) {
     }));
 }
 
+/** One day's reports, as the list's columns are named: "Thu". */
+export interface ReportDay {
+  /** "2026-12-24". */
+  on: string;
+  day: string;
+}
+
+/**
+ * The last days we read a report that named a practice, over everybody whose game is still to come, oldest first: the
+ * columns of the list. A player on a Thursday can have other days than one on a Sunday; the panel has all of his.
+ */
+export function reportDays(players: readonly InjuredPlayer[], most = 3): ReportDay[] {
+  const days = new Set(players.flatMap((p) => (p.lockedAt === null ? p.practice.filter((d) => d.practice !== null).map((d) => d.seenOn) : [])));
+  return [...days].sort().slice(-most).map((on) => ({ on, day: SHORT.format(new Date(on)) }));
+}
+
+/** How he practiced by one day's report; null when it didn't name him. */
+export function practiceOn(p: Pick<InjuredPlayer, "practice">, on: string) {
+  const practice = p.practice.find((d) => d.seenOn === on)?.practice;
+  return practice ? ({ FULL: "full", LIMITED: "limited", NONE: "none" } as const)[practice] : null;
+}
+
 /** Our own line about the newest report. The link beside it goes to the report itself. */
 export function reportNote(p: InjuredPlayer): string {
   const day = lastPractice(p);
@@ -308,7 +355,20 @@ export interface DayGroup {
   players: InjuredPlayer[];
 }
 
-/** By the day they play, in the API's order. A game that has kicked off goes to the end: it is settled. */
+/** The likeliest to sit first, which is who the list is for. One with no number comes last: we can't say. */
+export const byDoubt = (players: readonly InjuredPlayer[]) => [...players].sort((a, b) => (a.odds ?? 2) - (b.odds ?? 2));
+
+/**
+ * The backups by what adding each is worth today: the points he gains if the starter sits, times the chance that
+ * happens. A chance nobody can give yet counts as one that he plays.
+ */
+export function byWorth(players: readonly InjuredPlayer[]): InjuredPlayer[] {
+  // The hundredth keeps two who can't sit in the order of what they would gain.
+  const worth = (p: InjuredPlayer) => (gainOf(p) ?? 0) * (1.01 - (isOut(p) ? 0 : (p.odds ?? 1)));
+  return [...players].sort((a, b) => worth(b) - worth(a));
+}
+
+/** By the day they play, in the order given. A game that has kicked off goes to the end: it is settled. */
 export function groupByDay(players: readonly InjuredPlayer[]): DayGroup[] {
   const groups = new Map<string, InjuredPlayer[]>();
   const started: InjuredPlayer[] = [];
@@ -354,6 +414,26 @@ export function matchupOf(league: League, week: number): Matchup {
     opponent: theirs?.name ?? game?.opponentName ?? null,
     sideOf: (playerId) => (ours.has(playerId) ? "mine" : others.has(playerId) ? "theirs" : null),
   };
+}
+
+/** Who in a league has a player: "You have him.", "Gridiron Gang has him.", "Free in Home League." */
+export function whoHas(league: League, playerId: number): string {
+  const team = league.teams.find((t) => t.roster.some((spot) => spot.playerId === playerId));
+  if (!team) return `Free in ${league.name}.`;
+  return team.externalTeamId === league.myTeamExternalId ? "You have him." : `${team.name} has him.`;
+}
+
+/**
+ * For a player of the member's own who might sit: the best they have at his position who is still to play, by the
+ * week's board, which is in order. Null for somebody else's player, one who isn't in doubt, or without the board.
+ */
+export function standIn(p: InjuredPlayer, league: League | null, board: readonly ProjectionRow[] | null): string | null {
+  const roster = league?.teams.find((t) => t.externalTeamId === league.myTeamExternalId)?.roster;
+  const has = (id: number) => roster?.some((spot) => spot.playerId === id) ?? false;
+  if (!board || !has(p.player.id) || p.lockedAt !== null || (p.odds ?? 0) * 100 >= CHANCE_BANDS[0]) return null;
+  const { position } = p.player;
+  const best = board.find((r) => r.position === position && r.rank !== null && !r.locked && r.playerId !== p.player.id && has(r.playerId));
+  return best ? `${best.name} is your best ${position} still to play.` : `You have no other ${position} still to play.`;
 }
 
 /** Without a league to ask, a backup on fewer than half of Sleeper's teams is probably there to add. */

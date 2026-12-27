@@ -48,6 +48,7 @@
 
   /* Parts of the pieces, each with one job. */
   --fill-hover: #fff0d6; /* the primary button under the pointer */
+  --fill-foot: #8b7447; /* the foot of a practice's bar */
   --list: #0f1714; /* a list that scrolls inside the page */
   --hover: #131c18; /* a row under the pointer */
   --field: #131d19; /* the ground of a text field */
@@ -63,9 +64,10 @@
   --ring: #5f7268; /* a lamp that is out */
   --later: #26342d; /* a practice still to come */
   --speck: #3d4d45; /* a bye */
-  --ember: #5f4e35; /* the middle of an odds lamp at no chance at all, */
-  --ember-rim: #322c20; /* and its rim */
   --cord: #2f3a34; /* what a bulb hangs from */
+  --figure: #3b4d44; /* the drawing of a hurt player, */
+  --ache: #ff9a42; /* the light where he is hurt, */
+  --hot-spot: #fff3dd; /* and the middle of it */
   --thumb: #3b4a43; /* a scrollbar */
   --tier: #121b17; /* the row a tier's name is in, */
   --tier-1: #fff3dd; /* and its lamp, brightest first */
@@ -111,6 +113,7 @@
   --plain: #edf2ee;
 
   --fill-hover: #ffbb33;
+  --fill-foot: #e79a1e;
   --list: #ffffff;
   --hover: #f3f7f4;
   --field: #ffffff;
@@ -126,9 +129,10 @@
   --ring: #78877e;
   --later: #c3cfc7;
   --speck: #b3c0b8;
-  --ember: #d9d3c0;
-  --ember-rim: #c5c1ae;
   --cord: #c3cfc7;
+  --figure: #c3cfc7;
+  --ache: #f07a1a;
+  --hot-spot: #fff3dd;
   --thumb: #c3cfc7;
   --tier: #eaf0ec;
   --tier-1: #f0a21c;

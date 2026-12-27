@@ -3,7 +3,9 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
-import { SidePanel, useWide } from "@/components/ui/SidePanel";
+import { ListSkeleton } from "@/components/ui/ListTable";
+import { PageBar } from "@/components/ui/PageBar";
+import { LIST_ALONE, LIST_AND_PANEL, LIST_PAGE, SidePanel, useWide } from "@/components/ui/SidePanel";
 import { ApiError } from "@/lib/api";
 import { TIER_NAMES, assignTiers, formatPoints, toMemberOrLegacyRows, type Placed } from "@/lib/board";
 import {
@@ -29,7 +31,7 @@ import { usePreviousRanks } from "@/lib/usePreviousRanks";
 import { COUNTED_FIRST } from "@/lib/weekChanges";
 import { rememberProfile } from "@/lib/weekProfile";
 import { BoardControls } from "./BoardControls";
-import { BoardSkeleton, BoardTable, type TableGroup, type TableRow } from "./BoardTable";
+import { BoardTable, type TableGroup, type TableRow } from "./BoardTable";
 import { Method } from "./Method";
 import { MoversStrip } from "./MoversStrip";
 import { OutPanel, PickPanel, SeasonPanel, WeekPanel } from "./Panels";
@@ -41,10 +43,6 @@ const FIND_DEBOUNCE_MS = 300;
 
 /** The best of those who are out, by what they usually score: enough to answer "where did he go". */
 const OUT_SHOWN = 10;
-
-/** Room for the list to be a list: under this the page scrolls instead of squeezing it. */
-const FRAME = "md:h-[calc(100dvh-57px)] md:min-h-[540px]";
-const COLUMNS = "wide:grid wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_372px]";
 
 /**
  * Rankings: what `/rankings` shows, and where a member lands. It opens on this week, which had a page of its own
@@ -398,7 +396,7 @@ export function RankingsWorkspace() {
       </StatusMessage>
     );
   } else if (waiting || !list) {
-    main = <BoardSkeleton />;
+    main = <ListSkeleton />;
   } else if (list.all === 0) {
     main = onWeek ? (
       <StatusMessage
@@ -484,7 +482,7 @@ export function RankingsWorkspace() {
   }
 
   return (
-    <div className={`app-width flex flex-col md:pb-4 ${FRAME}`}>
+    <div className={LIST_PAGE}>
       <BoardControls
         state={state}
         week={shownWeek}
@@ -507,7 +505,7 @@ export function RankingsWorkspace() {
       {movers && prior && (movers.up.length > 0 || movers.down.length > 0) && (
         <MoversStrip from={labelFor(prior.key)} to={labelFor(String(profileId))} movers={movers} hrefFor={hrefFor} onOpen={leaving} />
       )}
-      <div className={`min-h-0 flex-1 max-wide:flex max-wide:flex-col ${chosen || waiting ? COLUMNS : ""}`}>
+      <div className={chosen || waiting ? LIST_AND_PANEL : LIST_ALONE}>
         {main}
         {chosen && (
           <SidePanel label={`About ${chosen.name}`} wide={wide} open={sheet} onClose={() => setSheet(false)}>
@@ -616,13 +614,12 @@ function groupsOf(list: List, rows: TableRow[], outs: TableRow[], perGame: boole
  */
 export function RankingsWorkspaceFallback() {
   return (
-    <div className={`app-width flex flex-col md:pb-4 ${FRAME}`} aria-busy>
-      <div className="flex items-center gap-3 pt-2.5 pb-3 md:py-3.5">
-        <h1 className="text-[26px] leading-tight font-[620] tracking-[-0.02em] [font-stretch:118%] max-md:sr-only">Rankings</h1>
+    <div className={LIST_PAGE} aria-busy>
+      <PageBar title="Rankings">
         <Skeleton className="h-[140px] flex-1 md:h-10" />
-      </div>
-      <div className={`min-h-0 flex-1 max-wide:flex max-wide:flex-col ${COLUMNS}`}>
-        <BoardSkeleton />
+      </PageBar>
+      <div className={LIST_AND_PANEL}>
+        <ListSkeleton />
       </div>
     </div>
   );

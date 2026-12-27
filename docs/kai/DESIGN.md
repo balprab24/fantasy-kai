@@ -2,7 +2,7 @@
 
 Fantasy Kai turns what changed this week into points. **Points are light.** More points, more light. A player who isn't playing is dark. How good a figure is, against what is normal, is the color of its box: green, amber or red.
 
-Pictures of the pages from before 2026-12-27: `docs/kai/design/`, with their exact CSS in `docs/kai/design/source/`. Rankings was redrawn after them. When this file and a picture disagree, this file wins.
+Pictures of the pages from before 2026-12-27: `docs/kai/design/`, with their exact CSS in `docs/kai/design/source/`. Rankings, Games and Injuries were redrawn after them. When this file and a picture disagree, this file wins.
 
 ## Color
 
@@ -21,6 +21,8 @@ Dark, Light and Auto, in the header of every page. Dark is what a new visitor ge
 | lit | `#ffe2b4` | `#8a4b00` | Words and lines that are light: points gained, the page you are on |
 | fill | `#ffe2b4` | `#ffc95c` | Grounds that are light: the primary button (text on it `#1b1509`), a lamp |
 | hot | `#fff3dd` | `#e79a1e` | The part of a beam gained this week |
+| figure | `#3b4d44` | `#c3cfc7` | The drawing of a hurt player |
+| ache | `#ff9a42` | `#f07a1a` | The light where he is hurt, and nothing else |
 | RB | `#ff8f3d` | `#ad4300` | A position, never a status |
 | QB | `#ffe0a3` | `#7d5a00` | The same |
 | TE | `#d9c6ff` | `#6a41c4` | The same |
@@ -28,12 +30,12 @@ Dark, Light and Auto, in the header of every page. Dark is what a new visitor ge
 
 A stat box, its ground and then the figure on it:
 
-| Box | Dark | Light | A game's points |
-|---|---|---|---|
-| great, on-great | `#1f5b39` `#c9f5d6` | `#9fdcb4` `#0b3a1e` | 20 or more |
-| good, on-good | `#27432f` `#aee0bd` | `#d3efdb` `#1a4a2d` | 14 or more |
-| fair, on-fair | `#4d4120` `#f2dca4` | `#fbe6a9` `#574000` | 8 or more |
-| poor, on-poor | `#4c2628` `#f3bdb8` | `#f8d0cb` `#7a1f18` | Under 8 |
+| Box | Dark | Light | A game's points | Chance to play |
+|---|---|---|---|---|
+| great, on-great | `#1f5b39` `#c9f5d6` | `#9fdcb4` `#0b3a1e` | 20 or more | 90% or more |
+| good, on-good | `#27432f` `#aee0bd` | `#d3efdb` `#1a4a2d` | 14 or more | 60% or more |
+| fair, on-fair | `#4d4120` `#f2dca4` | `#fbe6a9` `#574000` | 8 or more | 30% or more |
+| poor, on-poor | `#4c2628` `#f3bdb8` | `#f8d0cb` `#7a1f18` | Under 8 | Under 30%, and Out |
 
 - Green, amber and red are for stat boxes and nothing else. The figure is always in the box, so the color is never the only cue, and the page says once what the colors mean. An error is said in words, in `lit`.
 - A change is not graded. A gain is lit. A loss is soft, with a minus sign.
@@ -62,8 +64,9 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 ## Layout
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
-- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it. Rankings is the first.
+- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it. Rankings and Injuries.
 - Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, and a row keeps one figure. The rest is in the sheet.
+- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one. Under 1180px the panel comes after the strip and the page scrolls.
 - Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
 - Nav: My Teams, Rankings, Waivers, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings.
 - Anything you tap is at least 44px tall on phones.
@@ -76,10 +79,12 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 - **Stadium photo.** The top of a panel: where he plays this week, under his team's color, with his name over it. The photo's author and license are always under it. No photo, no picture: the panel starts on plain ground.
 - **Beam.** A bar from zero. Position color fades in from the left. Points gained this week are `hot`. Points lost are an empty dashed end.
 - **Practice lamp.** Full is lit, limited is half lit, none is a ring, today is a dashed ring, later days are dark.
-- **Odds fork.** Three cells for full, limited and none, each with a chance to play. The current one sits on `raise`.
+- **Practice bars.** A bar a day in a hurt player's panel: tall for full, half for limited, a sliver for none, with the word under it.
+- **Body figure.** A plain figure with a light where he is hurt. The injury is always in words beside it. Both sides are lit unless the report says which. A rest day, or an injury that names no part of the body, is the figure alone.
+- **Odds fork.** On a player's page. Three cells for full, limited and none, each with a chance to play. The current one sits on `raise`. The Injuries panel says the same with three stat boxes, his outlined.
 - **Week lamps.** One lamp a week. Brighter and bigger for more points, a ring when he didn't play, a speck for the bye.
-- **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. For the one chance that matters on the page, never as decoration. On a light page it hangs on a small dark plate.
-- **Map.** Stadiums lit by how many points are expected there. Landing and Games only.
+- **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. On the landing and a hurt player's own page, for the one chance that matters there, never as decoration. On a light page it hangs on a small dark plate.
+- **Map.** Stadiums lit by how many points are expected there. Landing and Games only. On Games the member picks what lights it: points, weather, who is hurt, stars (16 points or more) or their own team. A stadium the layer isn't about is nearly out. What it counts is written by the stadium, and one sentence under the map says what the lights mean.
 - **Change list.** Usual, each reason with its sign, total. The reasons always add up to the total.
 
 Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
@@ -87,6 +92,7 @@ Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
 ## Motion
 
 - 350ms or less, and only in answer to the person. Nothing moves on load or on scroll.
+- "Play the week" on Games goes through the days, 1.5 seconds each, because it was pressed. It turns into Stop, and choosing anything stops it.
 - Turn it all off for `prefers-reduced-motion`.
 
 ## Words

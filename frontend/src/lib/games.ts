@@ -234,6 +234,39 @@ export function gamesHead(games: readonly Game[]): GamesHead {
   return { title, rest: `${who} ${is} calm, or ${has} a roof${unknown ? " or no forecast yet" : ""}.` };
 }
 
+/** Under this a player's number has barely moved, and the page says so instead of a tenth or two. */
+const REAL_MOVE = 0.5;
+
+/**
+ * What the weather does to the people in a game, for its panel. How much is read off their own projections, which
+ * have it already, so it is never a rule of thumb: without them only what is known for sure is said. Null for a game
+ * that is over, and for one with nothing sure to say.
+ */
+export function weatherSay(game: Game, rows: readonly ProjectionRow[] | null): string | null {
+  if (isOver(game)) return null;
+  if (game.abroad) return "We have no forecasts for games abroad, so weather isn’t counted.";
+  if (game.roof === "INDOORS") return "It’s indoors, so weather doesn’t matter.";
+  if (game.roof === "RETRACTABLE") return "The roof can close. Nobody has said yet, so weather isn’t counted.";
+  const f = game.forecast;
+  if (f === null || (f.temp ?? f.wind ?? f.rainChance) === null) return "The forecast isn’t out yet, so weather isn’t counted.";
+  const moves = (rows ?? []).flatMap((r) => {
+    const points = r.team === game.home.team || r.team === game.away.team ? r.reasons?.find((why) => why.signal === "WEATHER")?.points : null;
+    return points == null || r.rank === null ? [] : [{ name: r.name, points }];
+  });
+  if (moves.length === 0) return null;
+  const most = moves.reduce((a, b) => (Math.abs(b.points) > Math.abs(a.points) ? b : a));
+  if (Math.abs(most.points) < REAL_MOVE) return "Weather barely moves anyone’s number here.";
+  const by = Math.abs(most.points).toFixed(1);
+  return `${most.points < 0 ? `It takes ${by} points off ${most.name}` : `It adds ${by} points for ${most.name}`}, the most of anyone here.`;
+}
+
+/** Over a team's players: what the line expects of it, or how that went. */
+export function teamSay(side: GameSide): string {
+  const [name, points] = [teamNickname(side.team), wholePoints(side)];
+  if (side.score !== null) return `${name} scored ${side.score}${points === null ? "" : `, ${points} expected`}`;
+  return points === null ? `${name}, no line yet` : `${name} should score ${points}`;
+}
+
 /** One game in a sentence or two: what the line expects, where that stands in the week, the weather. */
 export function gameSentence(game: Game, week: readonly Game[]): string {
   const totals = week.flatMap((g) => (g.totalLine === null ? [] : [g.totalLine]));
