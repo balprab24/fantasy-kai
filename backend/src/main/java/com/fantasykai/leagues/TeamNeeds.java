@@ -107,7 +107,7 @@ public class TeamNeeds {
         roster.stream().filter(r -> r.candidate() != null && r.candidatePosition() != null)
                 .forEach(r -> positions.put(r.candidate(), r.candidatePosition()));
         Projection projection = restOfSeason.project(league.season(), league.playoffWeekStart(), positions, rules,
-                LeagueStreamerRules.of(json, league.unmodeled()));
+                LeagueStreamerRules.of(json, league));
         Map<RosterSlot, Integer> slots = slots(league.rosterSlots());
 
         // team -> instance key -> points per week; and who filled it each week

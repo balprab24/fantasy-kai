@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
  * <p>Sleeper is free for non-commercial use only, which this project is.
  */
 @Component
-public class SleeperLeagueProvider implements LeagueProvider {
+public class SleeperLeagueProvider implements LeagueProvider.WithAccounts {
 
     public static final String PLATFORM = "sleeper";
 
@@ -60,6 +60,19 @@ public class SleeperLeagueProvider implements LeagueProvider {
     }
 
     @Override
+    public String label() {
+        return "Sleeper";
+    }
+
+    /** The season is the league's own: a Sleeper league id belongs to one season. */
+    @Override
+    public Reading read(String leagueId, int season) {
+        LeagueSnapshot snapshot = fetch(leagueId);
+        return new Reading(snapshot, stored -> schedule(leagueId,
+                snapshot.remainingWeeks().stream().filter(week -> !stored.contains(week)).toList()), false);
+    }
+
+    @Override
     public Account account(String username) {
         require(USERNAME, username, "username");
         JsonNode user = get("/v1/user/" + username);
@@ -85,8 +98,7 @@ public class SleeperLeagueProvider implements LeagueProvider {
         return result;
     }
 
-    @Override
-    public LeagueSnapshot fetch(String leagueId) {
+    LeagueSnapshot fetch(String leagueId) {
         require(LEAGUE_ID, leagueId, "league id");
         JsonNode league = get("/v1/league/" + leagueId);
         if (league.isNull() || !"nfl".equals(text(league, "sport"))) {
@@ -174,8 +186,8 @@ public class SleeperLeagueProvider implements LeagueProvider {
                 teams, new ArrayList<>(roster.values()));
     }
 
-    @Override
-    public Map<Integer, List<Pairing>> schedule(String leagueId, Collection<Integer> weeks) {
+    /** The given weeks. One that Sleeper has not paired yet is absent from the result. */
+    Map<Integer, List<Pairing>> schedule(String leagueId, Collection<Integer> weeks) {
         require(LEAGUE_ID, leagueId, "league id");
         Map<Integer, List<Pairing>> schedule = new TreeMap<>();
         for (int week : weeks) {

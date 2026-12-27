@@ -36,6 +36,7 @@ class LeagueHttpTests {
         respond("/busy", 429, "{}");
         respond("/broken", 500, "{}");
         respond("/forbidden", 403, "{}");
+        respond("/private", 401, "{}");
         respond("/notjson", 200, "<html>");
         respond("/huge", 200, "[" + "1,".repeat(CAP) + "1]");
         respond("/secret", 200, "{\"stolen\":true}");
@@ -58,8 +59,8 @@ class LeagueHttpTests {
         });
         server.start();
         base = "http://127.0.0.1:" + server.getAddress().getPort();
-        http = new LeagueHttp(new ObjectMapper(), new LeagueProperties(base, 600, Duration.ofMinutes(5),
-                Duration.ofMillis(500), CAP, false), Set.of("127.0.0.1"), false);
+        http = new LeagueHttp(new ObjectMapper(), new LeagueProperties(base, 600, base, 120, 4 * CAP,
+                Duration.ofMinutes(5), Duration.ofMillis(500), CAP, false), Set.of("127.0.0.1"), false);
     }
 
     @AfterEach
@@ -123,6 +124,14 @@ class LeagueHttpTests {
         assertThatThrownBy(() -> http.get(URI.create(base + "/broken"))).isInstanceOf(LeagueUnavailableException.class);
         assertThatThrownBy(() -> http.get(URI.create(base + "/forbidden"))).isInstanceOf(LeagueDataException.class);
         assertThatThrownBy(() -> http.get(URI.create(base + "/notjson"))).isInstanceOf(LeagueDataException.class);
+    }
+
+    /** ESPN's 401 means something, so the status is carried. To anybody else it is still bad data. */
+    @Test
+    void aStatusNobodyPlannedForIsCarried() {
+        assertThatThrownBy(() -> http.get(URI.create(base + "/private"))).isInstanceOf(LeagueDataException.class)
+                .hasMessage("The league platform answered 401.")
+                .satisfies(e -> assertThat(((LeagueStatusException) e).status()).isEqualTo(401));
     }
 
     @Test

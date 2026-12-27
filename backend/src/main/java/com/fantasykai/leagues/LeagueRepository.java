@@ -36,8 +36,12 @@ public class LeagueRepository {
         this.jdbc = jdbc;
     }
 
-    /** A stored league's own columns; JSON columns stay text for the service to read. */
-    public record LeagueRow(long id, long connectionId, String platform, String externalLeagueId,
+    /**
+     * A stored league's own columns; JSON columns stay text for the service to read.
+     *
+     * @param externalUserId whose account on the platform it was read through, or how it was read without one
+     */
+    public record LeagueRow(long id, String externalUserId, String platform, String externalLeagueId,
             int season, String name, int numTeams, String leagueType, Long scoringProfileId,
             String scoringNote, String rosterSlots, Integer playoffTeams, Integer playoffWeekStart,
             Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
@@ -75,14 +79,16 @@ public class LeagueRepository {
             Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
 
     private static final String LEAGUE_COLUMNS = """
-            id, connection_id, platform, external_league_id, season, name, num_teams, league_type,
+            id, (SELECT c.external_user_id FROM league_connections c
+                  WHERE c.id = leagues.connection_id AND c.user_id = leagues.user_id) AS external_user_id,
+            platform, external_league_id, season, name, num_teams, league_type,
             scoring_profile_id, scoring_note, roster_slots::text AS roster_slots, playoff_teams,
             playoff_week_start, trade_deadline, my_team_external_id,
             unmodeled_scoring::text AS unmodeled_scoring, synced_at
             """;
 
     private static final RowMapper<LeagueRow> LEAGUE = (rs, n) -> new LeagueRow(
-            rs.getLong("id"), rs.getLong("connection_id"), rs.getString("platform"),
+            rs.getLong("id"), rs.getString("external_user_id"), rs.getString("platform"),
             rs.getString("external_league_id"), rs.getInt("season"), rs.getString("name"),
             rs.getInt("num_teams"), rs.getString("league_type"),
             rs.getObject("scoring_profile_id", Long.class), rs.getString("scoring_note"),
@@ -137,6 +143,24 @@ public class LeagueRepository {
                 f.myTeamExternalId(), f.unmodeled(), Timestamp.from(f.syncedAt()), leagueId, userId) == 1;
     }
 
+    /** How many of the member's leagues are read through that connection. */
+    public int countThrough(long userId, String platform, String externalUserId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM leagues l JOIN league_connections c ON c.id = l.connection_id
+                 WHERE l.user_id = ? AND c.user_id = l.user_id AND c.platform = ? AND c.external_user_id = ?
+                """, Integer.class, userId, platform, externalUserId);
+    }
+
+    /** From now on the league is read through this connection. The one it leaves goes too, with no league left on it. */
+    public void reconnect(long leagueId, long userId, long connectionId) {
+        jdbc.update("UPDATE leagues SET connection_id = ? WHERE id = ? AND user_id = ?", connectionId, leagueId, userId);
+        jdbc.update("""
+                DELETE FROM league_connections c WHERE c.user_id = ? AND c.id <> ?
+                   AND c.platform = (SELECT l.platform FROM leagues l WHERE l.id = ? AND l.user_id = ?)
+                   AND NOT EXISTS (SELECT 1 FROM leagues l WHERE l.connection_id = c.id)
+                """, userId, connectionId, leagueId, userId);
+    }
+
     /** Teams and rosters as one snapshot: the old one is gone only if the new one is written. */
     public void replaceSnapshot(long leagueId, long userId, List<Team> teams,
             List<RosterEntry> roster, Map<String, Long> playerIds) {
@@ -156,7 +180,17 @@ public class LeagueRepository {
                 r.externalPlayerId(), playerIds.get(r.externalPlayerId()), r.slot()}).toList());
     }
 
-    /** Pairings are fixed once published, so a stored week is kept and only gaps are filled. */
+    /** For a platform whose commissioners can move a game: these weeks are about to be written again. */
+    public void removeMatchups(long leagueId, long userId, Collection<Integer> weeks) {
+        jdbc.update("DELETE FROM league_matchups WHERE league_id = ? AND user_id = ? AND week = ANY (?)",
+                ps -> {
+                    ps.setLong(1, leagueId);
+                    ps.setLong(2, userId);
+                    ps.setArray(3, ps.getConnection().createArrayOf("integer", weeks.toArray()));
+                });
+    }
+
+    /** A stored week is kept and only gaps are filled. */
     public void addMatchups(long leagueId, long userId, Map<Integer, List<LeagueProvider.Pairing>> schedule) {
         List<Object[]> rows = new ArrayList<>();
         schedule.forEach((week, pairings) -> pairings.forEach(p -> rows.add(new Object[] {
@@ -272,29 +306,44 @@ public class LeagueRepository {
     }
 
     /**
-     * Our player id for each Sleeper id that resolves unambiguously: a reviewed
+     * By platform, written out whole: a key bound as a parameter would not use the index each of them has, and a
+     * platform that is not here has no players of ours to find.
+     */
+    private static final Map<String, String> PLAYERS_BY_ID = Map.of(
+            "sleeper", """
+                SELECT external_ids->>'sleeper' AS external_id, min(id) AS player_id
+                  FROM players WHERE external_ids->>'sleeper' = ANY (?)
+                 GROUP BY 1 HAVING count(*) = 1
+                """,
+            "espn", """
+                SELECT external_ids->>'espn' AS external_id, min(id) AS player_id
+                  FROM players WHERE external_ids->>'espn' = ANY (?)
+                 GROUP BY 1 HAVING count(*) = 1
+                """);
+
+    /**
+     * Our player id for each of the platform's ids that resolves unambiguously: a reviewed
      * override first (S0's order), then the id the daily crosswalk stored --
      * refused when two players carry it, which the crosswalk's write guard can
      * leave behind (PR #75 review).
      */
-    public Map<String, Long> resolveSleeperIds(Collection<String> sleeperIds) {
+    public Map<String, Long> resolvePlayerIds(String platform, Collection<String> externalIds) {
         Map<String, Long> resolved = new HashMap<>();
-        if (sleeperIds.isEmpty()) {
+        if (externalIds.isEmpty()) {
             return resolved;
         }
-        Object[] ids = sleeperIds.toArray();
-        jdbc.query("""
-                SELECT external_ids->>'sleeper' AS sleeper_id, min(id) AS player_id
-                  FROM players WHERE external_ids->>'sleeper' = ANY (?)
-                 GROUP BY 1 HAVING count(*) = 1
-                """, ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
+        Object[] ids = externalIds.toArray();
+        jdbc.query(PLAYERS_BY_ID.get(platform), ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
                 rs -> {
-                    resolved.put(rs.getString("sleeper_id"), rs.getLong("player_id"));
+                    resolved.put(rs.getString("external_id"), rs.getLong("player_id"));
                 });
         jdbc.query("""
                 SELECT external_id, player_id FROM player_id_overrides
-                 WHERE platform = 'sleeper' AND external_id = ANY (?)
-                """, ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
+                 WHERE platform = ? AND external_id = ANY (?)
+                """, ps -> {
+                    ps.setString(1, platform);
+                    ps.setArray(2, textArray(ps.getConnection(), ids));
+                },
                 rs -> {
                     resolved.put(rs.getString("external_id"), rs.getLong("player_id"));
                 });

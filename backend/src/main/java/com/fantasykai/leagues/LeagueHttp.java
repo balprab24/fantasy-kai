@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Set;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,13 +27,13 @@ import tools.jackson.databind.node.NullNode;
  * redirects are refused rather than followed, and a body past the cap is an
  * error rather than a truncation that parses as something else.
  *
- * <p>Logs a host and a status, never a URL or a header: a URL carries a
- * member's username, and from S4 a header carries an ESPN cookie.
+ * <p>Logs a host and a status, never a URL: a URL carries a member's
+ * username or league id.
  */
 @Component
 public class LeagueHttp {
 
-    /** Plan S1. ESPN and Yahoo hosts are listed now so S4/S5 add a provider, not a hole. */
+    /** Plan S1. Yahoo's hosts are listed now so S5 adds a provider, not a hole. */
     static final Set<String> ALLOWED_HOSTS = Set.of(
             "api.sleeper.app",
             "lm-api-reads.fantasy.espn.com",
@@ -71,6 +72,15 @@ public class LeagueHttp {
      *     answers an unknown user with {@code 200 null} -- so "not there" has one shape
      */
     public JsonNode get(URI uri) {
+        return get(uri, props.maxBodyBytes(), json::readTree);
+    }
+
+    /**
+     * The same, for an answer that is mostly things we do not keep.
+     *
+     * @param reader what to make of the body; a {@link JacksonException} from it is "not JSON"
+     */
+    public JsonNode get(URI uri, int maxBytes, Function<byte[], JsonNode> reader) {
         if (uri.getHost() == null || !allowedHosts.contains(uri.getHost())) {
             throw new IllegalArgumentException("host not on the league allowlist: " + uri.getHost());
         }
@@ -96,13 +106,13 @@ public class LeagueHttp {
                 if (status != 200) {
                     // 3xx lands here too: a redirect is refused, not followed.
                     log.warn("league request to {} returned {}", uri.getHost(), status);
-                    throw new LeagueDataException("The league platform answered " + status + ".");
+                    throw new LeagueStatusException(status);
                 }
-                byte[] bytes = body.readNBytes(props.maxBodyBytes() + 1);
-                if (bytes.length > props.maxBodyBytes()) {
+                byte[] bytes = body.readNBytes(maxBytes + 1);
+                if (bytes.length > maxBytes) {
                     throw new LeagueDataException("The league platform's response was too large.");
                 }
-                JsonNode node = json.readTree(bytes);
+                JsonNode node = reader.apply(bytes);
                 return node == null || node.isMissingNode() ? NullNode.getInstance() : node;
             }
         } catch (JacksonException e) {

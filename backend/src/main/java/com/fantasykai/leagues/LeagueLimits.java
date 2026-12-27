@@ -33,15 +33,21 @@ public class LeagueLimits {
         this.props = props;
     }
 
-    /**
-     * Spends one call of Sleeper's shared budget, or refuses. ESPN and Yahoo get
-     * their own buckets with their slices (S4, S5), sized from their own limits.
-     */
+    /** Spends one call of Sleeper's shared budget, or refuses. */
     public void sleeperCall() {
+        outboundCall("rl:outbound:sleeper", props.sleeperCallsPerMinute());
+    }
+
+    /** The same for ESPN, which publishes no limit. Yahoo gets its own bucket with its slice (S5). */
+    public void espnCall() {
+        outboundCall("rl:outbound:espn", props.espnCallsPerMinute());
+    }
+
+    private void outboundCall(String key, int perMinute) {
         if (!props.limitsEnabled()) {
             return;
         }
-        if (!tryConsume("rl:outbound:sleeper", props.sleeperCallsPerMinute(), Duration.ofMinutes(1))) {
+        if (!tryConsume(key, perMinute, Duration.ofMinutes(1))) {
             throw new LeagueUnavailableException(
                     "Too many league imports at once. Please try again in a minute.");
         }

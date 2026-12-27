@@ -26,7 +26,7 @@ class FixtureLeagueHttp extends LeagueHttp {
     static final String USERNAME = "fk_fixture_owner";
 
     static final LeagueProperties PROPS = new LeagueProperties("https://api.sleeper.app", 600,
-            Duration.ofMinutes(5), Duration.ofSeconds(10), 2_097_152, false);
+            "https://lm-api-reads.fantasy.espn.com", 120, 8_388_608, Duration.ofMinutes(5), Duration.ofSeconds(10), 2_097_152, false);
 
     private final ObjectMapper json;
     private final Map<String, JsonNode> overrides = new HashMap<>();

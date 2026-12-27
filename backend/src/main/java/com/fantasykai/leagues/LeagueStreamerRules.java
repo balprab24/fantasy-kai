@@ -1,5 +1,6 @@
 package com.fantasykai.leagues;
 
+import com.fantasykai.leagues.LeagueRepository.LeagueRow;
 import com.fantasykai.scoring.StreamerRules;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,16 +18,25 @@ public record LeagueStreamerRules(StreamerRules kickers, boolean kickersOwn, Str
     public static final LeagueStreamerRules DEFAULT =
             new LeagueStreamerRules(StreamerRules.SLEEPER_DEFAULT, false, StreamerRules.SLEEPER_DEFAULT, false);
 
-    /** @param unmodeled {@code leagues.unmodeled_scoring}, which keeps every setting a ruleset has no place for */
-    static LeagueStreamerRules of(ObjectMapper json, String unmodeled) {
+    /** A stored league's, from {@code leagues.unmodeled_scoring}: it keeps every setting a ruleset has no place for. */
+    static LeagueStreamerRules of(ObjectMapper json, LeagueRow league) {
         Map<String, Double> settings = new HashMap<>();
-        json.readTree(unmodeled).path("scoring").properties()
+        json.readTree(league.unmodeled()).path("scoring").properties()
                 .forEach(e -> settings.put(e.getKey(), e.getValue().asDouble(0)));
-        return of(settings);
+        return of(EspnLeagueProvider.PLATFORM.equals(league.platform())
+                ? StreamerRules.fromEspn(settings) : StreamerRules.fromSleeper(settings));
     }
 
-    static LeagueStreamerRules of(Map<String, Double> settings) {
-        StreamerRules own = StreamerRules.fromSleeper(settings);
+    /** Whether the settings of a league on this platform are scored from there, and so are not "not scored". */
+    static boolean reads(String platform, String key) {
+        return EspnLeagueProvider.PLATFORM.equals(platform) ? StreamerRules.readsEspn(key) : StreamerRules.reads(key);
+    }
+
+    static LeagueStreamerRules of(Map<String, Double> sleeperSettings) {
+        return of(StreamerRules.fromSleeper(sleeperSettings));
+    }
+
+    static LeagueStreamerRules of(StreamerRules own) {
         return new LeagueStreamerRules(
                 own.scoresKickers() ? own : StreamerRules.SLEEPER_DEFAULT, own.scoresKickers(),
                 own.scoresDefenses() ? own : StreamerRules.SLEEPER_DEFAULT, own.scoresDefenses());
