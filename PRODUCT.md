@@ -68,9 +68,10 @@ enough to act on it, because every number can be traced to the stat lines that p
   figure is, only in a stat box, and always with the figure (since 2026-12-27).
 - Position colours are semantic data colours (RB orange, QB pale gold, TE lilac, WR blue), never
   decoration and never a status.
-- Dark, light, or whichever the computer is on: the same choice on every page, public and member alike, and dark
-  until somebody chooses (since 2026-12-27). A night picture stays night on a light page. Lists are rows with one
-  line between them, and a page has one panel at most. The landing is the product's front room.
+- Dark, light, or whichever the computer is on: one choice for every page, the sign-in pages too, and dark until
+  somebody chooses (since 2026-12-27). The landing is always dark, and so is the picture a shared link shows. A
+  night picture stays night on a light page. Lists are rows with one line between them, and a page has one panel at
+  most. The landing is the product's front room.
 - Identity, in this order: premium fantasy analytics, sports broadcast / data terminal, subtle anime
   energy. The anime influence stays subtle enough that someone unfamiliar with anime still reads the
   product as a sports product; no copyrighted characters.

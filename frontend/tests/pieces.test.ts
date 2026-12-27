@@ -24,6 +24,7 @@ const { PosLabel } = await import("../src/components/ui/PosLabel.tsx");
 const { Select } = await import("../src/components/ui/Select.tsx");
 const { Section } = await import("../src/components/ui/Section.tsx");
 const { TopNav } = await import("../src/components/shell/TopNav.tsx");
+const { default: MorePage } = await import("../src/app/(app)/more/page.tsx");
 const { TabBar } = await import("../src/components/shell/TabBar.tsx");
 const { MORE_NAV, PRIMARY_NAV, isActive } = await import("../src/components/shell/nav.ts");
 const { Providers } = await import("../src/app/providers.tsx");
@@ -234,13 +235,22 @@ describe("TeamChip", () => {
 });
 
 describe("ThemeSwitch", () => {
-  it("is three radios where there is room, and one button that says what is on and what is next where there isn't", () => {
+  it("is three buttons with their names on them, each saying whether it is on (owner decision 2026-12-27)", () => {
     const html = render(ThemeSwitch, {});
-    assert.equal(text(html), "Theme Dark Light Auto Dark");
-    assert.match(tags(html, "fieldset")[0], /\bmax-lg:hidden\b/);
-    const [button] = tags(html, "button");
-    assert.equal(attribute(button, "aria-label"), "Theme: Dark. Change to Light");
-    assert.match(button, /\blg:hidden\b/);
+    assert.equal(text(html), "Dark Light Auto");
+    assert.equal(attribute(tags(html, "div")[0], "aria-label"), "Theme");
+    // The browser hasn't been asked yet, so none of them is.
+    assert.deepEqual(tags(html, "button").map((b) => attribute(b, "aria-pressed")), ["false", "false", "false"]);
+    assert.ok(tags(html, "button").every((b) => attribute(b, "aria-label") === null), "a label would hide the name that is on it");
+  });
+
+  it("is in the header where that has room for it, and on More below that, so there is always one and never two", () => {
+    visit("/more");
+    const header = render(Providers, { children: createElement(TopNav) });
+    assert.match(tags(header, "div").find((d) => attribute(d, "aria-label") === "Theme")!, /\bmax-lg:hidden\b/);
+    const more = render(MorePage, {});
+    assert.match(text(more), /Theme Auto follows this device Dark Light Auto$/);
+    assert.match(tags(more, "section").at(-1)!, /\blg:hidden\b/);
   });
 
   it("keeps its place and says nothing until the browser has been asked what was chosen", () => {

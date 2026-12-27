@@ -35,7 +35,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               <Brand large />
             </span>
             <div data-theme="dark">
-              <ThemeSwitch />
+              <ThemeSwitch className="max-lg:hidden" />
             </div>
           </div>
         </header>

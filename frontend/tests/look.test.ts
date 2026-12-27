@@ -102,6 +102,21 @@ describe("the rulebook's don'ts", () => {
     for (const file of ["off", "lit"]) assert.ok(existsSync(new URL(`frontend/public/bulb/${file}.webp`, repo)), file);
   });
 
+  it("keeps the landing page dark, with nothing on it for a light one and no switch", () => {
+    const landing = hits(/ThemeSwitch|data-theme|in-data-/g).filter((hit) => /^(components\/landing|app\/\(site\))\//.test(hit));
+    assert.deepEqual(landing, []);
+  });
+
+  it("sticks a list's column names right under a phone's top bar, whose height three files count on", () => {
+    const read = (path: string) => readFileSync(new URL(`frontend/src/${path}`, repo), "utf8");
+    const bar = read("components/shell/TopNav.tsx");
+    // 56px and the line under it.
+    assert.match(bar, /<header className="[^"]*\bborder-b\b[^"]*\bmax-md:sticky max-md:top-0\b/);
+    assert.match(bar, /\bflex h-14\b/);
+    assert.match(read("components/rankings/BoardTable.tsx"), /\[&>th\]:sticky \[&>th\]:top-0 max-md:\[&>th\]:top-\[57px\]/);
+    assert.match(read("app/globals.css"), /@media \(width < 48rem\) \{\s*scroll-padding-top: 57px;/);
+  });
+
   it("shows a stadium's photo only with its author and licence under it", async () => {
     // Every one of these licences asks for that. The photo and its credit are drawn by one component.
     const { PHOTOGRAPHED, deedOf, stadiumPhoto } = await import("../src/lib/stadiumPhotos.ts");

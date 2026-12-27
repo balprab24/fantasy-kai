@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
 import type { BoardColumn, Cell } from "@/lib/boardColumns";
 import { sortOf, type Sort, type SortKey } from "@/lib/boardParams";
+import { ListCredits } from "../Attribution";
 import { StatBox } from "../ui/StatBox";
 import { TeamChip } from "../ui/TeamChip";
 
@@ -142,7 +143,7 @@ export function BoardTable({
       <table className={`w-full border-separate border-spacing-0 transition-opacity duration-200 ${stale ? "opacity-60" : ""}`}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-[2] [&>th]:h-[42px] max-md:[&>th]:h-11 [&>th]:bg-board [&>th]:px-1 [&>th]:text-[14px] [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-mute">
+          <tr className="[&>th]:sticky [&>th]:top-0 max-md:[&>th]:top-[57px] [&>th]:z-[2] [&>th]:h-[42px] max-md:[&>th]:h-11 [&>th]:bg-board [&>th]:px-1 [&>th]:text-[14px] [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-mute">
             <th scope="col" className="w-[30px] md:w-[46px]">
               <span className="sr-only">Place</span>
             </th>
@@ -216,7 +217,10 @@ export function BoardTable({
           </tbody>
         ))}
       </table>
-      {children && <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px]">{children}</div>}
+      <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px]">
+        {children}
+        <ListCredits />
+      </div>
     </div>
   );
 }
@@ -340,10 +344,13 @@ function CellBox({ cell, column }: { cell: Cell; column: BoardColumn }) {
   );
 }
 
-/** The board's shape before it has rows, at the rows' own heights, so the answer lands without moving anything. */
+/**
+ * The board's shape before it has rows, at the rows' own heights, so the answer lands without moving anything. It is
+ * marked as the list is, so the page is one screen already; there is nothing on it yet to credit anybody for.
+ */
 export function BoardSkeleton() {
   return (
-    <div role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
+    <div data-list-credits role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
       <div className="h-[42px] bg-board" />
       {Array.from({ length: 14 }, (_, i) => (
         <div key={i} className="flex h-[60px] items-center gap-3 border-t border-line px-3 md:h-14 md:pl-[50px]">

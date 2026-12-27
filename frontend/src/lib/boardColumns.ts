@@ -1,5 +1,5 @@
 import { formatPoints, type BoardRow } from "./board";
-import { perGameTone, placeAmong, pointsTone, quarterTone, snapTone, totalTone, type BoxTone } from "./bands";
+import { perGameTone, placeAmong, pointsTone, quarterTone, snapTone, totalTone, type BoxTone, type PointBands } from "./bands";
 import type { SortKey, WeekColumns } from "./boardParams";
 import { isKicker, type Pick as Pickup } from "./streamers";
 import type { MemberBoardRow, Position, ProjectionRow, Scope } from "./types";
@@ -141,7 +141,7 @@ export function weekValue({ row, season }: WeekItem, key: SortKey): number | nul
 /** Only quarterbacks throw, and nobody throws to one. */
 const NOT_HIS = "Not part of his position";
 
-export function weekCell(item: WeekItem, key: SortKey): Cell {
+export function weekCell(item: WeekItem, key: SortKey, bands: PointBands | null): Cell {
   const { row, season } = item;
   const change = CHANGES[key];
   if (change) {
@@ -152,7 +152,7 @@ export function weekCell(item: WeekItem, key: SortKey): Cell {
   switch (key) {
     case "points":
       // His game has begun: the number is what we said, and no longer a reason to do anything.
-      return { tone: row.locked ? "none" : pointsTone(row.points), figure: formatPoints(row.points) };
+      return { tone: row.locked ? "none" : pointsTone(row.points, bands), figure: formatPoints(row.points) };
     case "usual":
       return { tone: "plain", figure: formatPoints(usualOf(row)) };
     case "change":
@@ -170,7 +170,7 @@ export function weekCell(item: WeekItem, key: SortKey): Cell {
         : { tone: snapTone(row.position, share), figure: `${Math.round(share)}%` };
     }
     default:
-      return seasonCell(season, row.position, key);
+      return seasonCell(season, row.position, key, bands);
   }
 }
 
@@ -231,14 +231,14 @@ export function seasonBoardValue(row: BoardRow & MemberBoardRow, key: SortKey): 
 }
 
 /** The columns both boards have, off a season's row: his average, his last four weeks, each week, his usage a game. */
-export function seasonCell(row: MemberBoardRow | undefined, position: string, key: SortKey): Cell {
+export function seasonCell(row: MemberBoardRow | undefined, position: string, key: SortKey, bands: PointBands | null): Cell {
   const value = seasonValue(row, key);
   const none = row ? "No game to count" : "No games this season";
   switch (key) {
     case "average": case "last4":
-      return value === null ? missing(none) : { tone: pointsTone(value), figure: formatPoints(value) };
+      return value === null ? missing(none) : { tone: pointsTone(value, bands), figure: formatPoints(value) };
     case "w0": case "w1": case "w2": case "w3":
-      return value === null ? missing("No game that week") : { tone: pointsTone(value), figure: formatPoints(value) };
+      return value === null ? missing("No game that week") : { tone: pointsTone(value, bands), figure: formatPoints(value) };
     case "targets": case "carries": case "passes": {
       if ((key === "passes") !== (position === "QB") && key !== "carries") return missing(NOT_HIS);
       const stat = ({ targets: "targets", carries: "rush_att", passes: "pass_att" } as const)[key];
@@ -249,15 +249,15 @@ export function seasonCell(row: MemberBoardRow | undefined, position: string, ke
   }
 }
 
-export function seasonBoardCell(row: BoardRow & MemberBoardRow, key: SortKey, scope: Scope): Cell {
+export function seasonBoardCell(row: BoardRow & MemberBoardRow, key: SortKey, scope: Scope, bands: PointBands | null): Cell {
   switch (key) {
     case "points":
       return {
         figure: formatPoints(row.value),
-        tone: scope === "per_game" ? pointsTone(row.value) : totalTone(row.value, scope === "last4" ? row.recentWeeks.length : row.dataThrough),
+        tone: scope === "per_game" ? pointsTone(row.value, bands) : totalTone(row.value, scope === "last4" ? row.recentWeeks.length : row.dataThrough, bands),
       };
     case "total":
-      return { tone: totalTone(row.points, row.dataThrough), figure: formatPoints(row.points) };
+      return { tone: totalTone(row.points, row.dataThrough, bands), figure: formatPoints(row.points) };
     case "games":
       return { tone: "plain", figure: String(row.gamesPlayed) };
     case "change":
@@ -270,7 +270,7 @@ export function seasonBoardCell(row: BoardRow & MemberBoardRow, key: SortKey, sc
       return { tone, figure: String(total) };
     }
     default:
-      return seasonCell(row, row.position, key);
+      return seasonCell(row, row.position, key, bands);
   }
 }
 

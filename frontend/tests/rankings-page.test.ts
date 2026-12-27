@@ -41,12 +41,16 @@ interface With {
   played?: MemberBoardRow[];
   games?: Partial<GameWeek>;
   streamers?: StreamerWeek;
+  /** The scoring is the member's own, and this is what it pays against PPR: null when that couldn't be worked out. */
+  own?: number | null;
 }
 
-function open(query = "", { board = counted, injuries, played = [gibbsSeason], games, streamers }: With = {}): string {
+function open(query = "", { board = counted, injuries, played = [gibbsSeason], games, streamers, own }: With = {}): string {
   const client = new QueryClient();
   const { page, ...envelope } = board;
-  client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
+  const ours = own === undefined;
+  client.setQueryData(["profiles"], [{ id: HALF_PPR, name: ours ? "Half PPR" : "My league", preset: ours }, { id: 3, name: "Full PPR", preset: true }]);
+  if (own !== undefined) client.setQueryData(["point-scale", HALF_PPR, NOW - 1], own);
   if (injuries) client.setQueryData(["injuries", HALF_PPR], injuries);
   if (games) client.setQueryData(["games"], games);
   if (streamers) {
@@ -97,6 +101,22 @@ describe("Rankings, this week", () => {
     assert.match(text(rowsOf(open("cols=advanced"))[1]), /21\.5 74% 4\.6 15\.5 – Not part of his position 29\.5$/);
     assert.match(headOf(open("cols=weeks")), /Average Last 4 Wk 17 Wk 18$/);
     assert.match(text(rowsOf(open("cols=weeks"))[1]), /29\.5 14\.0 – No game that week 21\.0$/);
+  });
+
+  it("colors its points by the scoring they are in, and says where the colors change", () => {
+    const boxes = (html: string) => rowsOf(html).slice(0, 2).map((row) => /\bbg-(great|good|fair|poor|plain)\b/.exec(row)![1]);
+    const legend = (html: string) => /What the colors mean (.*?) These move with the scoring/.exec(text(html))![1];
+    // 23.0 and 21.5, by Half PPR's 18, 12 and 7.
+    assert.deepEqual(boxes(open()), ["great", "great"]);
+    assert.equal(legend(open()), "18+ 12+ 7+ Under 7 Points in a game under Half PPR.");
+    // A league that pays more for the same games.
+    assert.deepEqual(boxes(open("", { own: 1.1 })), ["great", "good"]);
+    assert.equal(legend(open("", { own: 1.1 })), "22+ 15+ 9+ Under 9 Points in a game under My league.");
+    assert.equal(legend(open("", { own: null })), "20+ 14+ 8+ Under 8 Points in a game under My league.");
+  });
+
+  it("ends with the data's credits, on every board there is", () => {
+    for (const html of [open(), open(`season=${SEASON}`)]) assert.match(html, /<\/table><div[^>]*>.*<div data-list-credits="true"[^>]*><p[^>]*>Stats, injuries and lines from/);
   });
 
   it("opens each player over the board, scored the same way", () => {
@@ -202,7 +222,8 @@ describe("what Rankings says its points are", () => {
   });
 
   it("says it looks at neither the line nor the weather until then", () => {
-    const page = text(open("", { board: before }));
+    // All of it but the credits, which name Sleeper for its ids.
+    const page = text(open("", { board: before }).replace(/<div data-list-credits[^]*?<\/div>/, ""));
     assert.match(page, /Typical miss about 5\.5 pts \(PPR\), availability checked/);
     assert.match(page, /How far off it has been About 5\.5 points/);
     assert.match(page, /doesn.t look at matchups, betting lines, weather/);

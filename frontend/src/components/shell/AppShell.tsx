@@ -5,6 +5,7 @@ import { TopNav } from "./TopNav";
 /**
  * The frame every product page sits in: the header, the page, the credits -- which are here, and
  * not on any one page, because the licence requires them everywhere -- and on a phone the tab bar.
+ * A list page on a laptop has them at the end of its list instead (Attribution.tsx).
  * A page sets its own width inside it: `page-width` for one that is read, `app-width` for one that is worked in.
  *
  * The skip link is the first thing a keyboard reaches, so it gets past the header with one Tab and

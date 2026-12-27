@@ -230,7 +230,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    and why a nonce, and why none in style-src
   src/lib/theme.ts                 dark, light or Auto, kept in the browser. THEME_SCRIPT runs in
                                    <head> with the request's nonce, so a light page is never dark
-                                   first; useTheme.ts is the choice inside the app
+                                   first; useTheme.ts is the choice inside the app. / is always dark
   src/lib/apiBase.ts               API_BASE, the one definition api.ts fetches from and the
                                    policy's connect-src allows
   src/lib/memberHint.ts            the fk_member hint: a non-secret "has signed in here" cookie
@@ -246,8 +246,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    two figures' names (figureLabels), one definition for the
                                    board and his page. Any list of points can be cut into tiers
   src/lib/bands.ts                 which box a figure is printed in: a game's points at 20, 14 and
-                                   8, a box-score figure by heatBands' quarters, a kicker's or a
-                                   defense's by quarters of the list. Judged as it is printed
+                                   8 in PPR and moved with any other scoring, a box-score figure by
+                                   heatBands' quarters, a kicker's or a defense's by quarters of the
+                                   list. Judged as it is printed. usePointBands (queries.ts) works
+                                   a member's own scoring out from last season
   src/lib/boardColumns.ts          Rankings' columns, each figure in them and what it is sorted by
   src/lib/usePreviousRanks.ts      where everybody stood under the last ruleset, for the moves
   src/lib/teamColors.ts            each team's colour (nflverse) and the ink that reads on it
@@ -328,7 +330,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    (sign in and sign up) with its PasswordField, quality.ts (how
                                    bright a season is, and the words for it)
     shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
-                                   tab bar), TopNav (brand, the pages, the theme, AccountButton; from
+                                   tab bar), TopNav (brand, the pages, the theme from lg, AccountButton; from
                                    md to xl it has the tab bar's list), TabBar (four pages and More under
                                    the thumb, below md), Brand (five
                                    lamps and the name), nav.ts -- one nav definition for both, of

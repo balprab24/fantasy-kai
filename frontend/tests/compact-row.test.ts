@@ -95,8 +95,11 @@ describe("a row of the table", () => {
       onSelect: () => {}, onPress: () => {}, onOpen: () => {}, busy: false, stale: false, ...over,
     } as Parameters<typeof BoardTable>[0]);
 
+  /** The table without what is under it, which has the credits' links. */
+  const rows = (html: string) => /<table[^]*<\/table>/.exec(html)![0];
+
   it("is one link to his page, named by the whole row in words", () => {
-    const links = tags(table(), "a");
+    const links = tags(rows(table()), "a");
     assert.equal(links.length, 1);
     assert.equal(attribute(links[0], "href"), "/players/7?season=2026&amp;profileId=2");
     assert.equal(attribute(links[0], "aria-label"), "3, Bijan Robinson, in words");
@@ -106,7 +109,7 @@ describe("a row of the table", () => {
 
   it("is a button for a defense, which has no page", () => {
     const html = table({ onSort: undefined }, [{ ...player, id: "dATL", href: null }]);
-    assert.equal(tags(html, "a").length, 0);
+    assert.equal(tags(rows(html), "a").length, 0);
     assert.equal(attribute(tags(html, "button")[0], "aria-label"), "3, Bijan Robinson, in words");
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { GROUND, PREFERS_LIGHT, THEME_KEY, paletteOf, themeFrom, type Theme } from "./theme";
 
 const listeners = new Set<() => void>();
@@ -28,8 +29,8 @@ function subscribe(onChange: () => void) {
   };
 }
 
-function paint(theme: Theme) {
-  const palette = paletteOf(theme, window.matchMedia(PREFERS_LIGHT).matches);
+function paint(theme: Theme, path: string) {
+  const palette = paletteOf(theme, window.matchMedia(PREFERS_LIGHT).matches, path);
   document.documentElement.dataset.theme = palette;
   document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute("content", GROUND[palette]);
 }
@@ -50,17 +51,19 @@ export function useTheme(): [Theme | null, (theme: Theme) => void] {
 }
 
 /**
- * Keeps the page on the chosen palette after the first paint: a choice here or in another tab, and, on Auto,
- * the computer going light or dark while the page is open.
+ * Keeps the page on the chosen palette after the first paint: a choice here or in another tab, on Auto the computer
+ * going light or dark while the page is open, and going between the landing page, which is always dark, and the rest.
+ * Before the browser draws, so the page arrived at is never in the last one's palette.
  */
 export function useThemePainter() {
   const [theme] = useTheme();
-  useEffect(() => {
+  const path = usePathname();
+  useLayoutEffect(() => {
     if (theme === null) return;
-    paint(theme);
+    paint(theme, path);
     const device = window.matchMedia(PREFERS_LIGHT);
-    const follow = () => paint(theme);
+    const follow = () => paint(theme, path);
     device.addEventListener("change", follow);
     return () => device.removeEventListener("change", follow);
-  }, [theme]);
+  }, [theme, path]);
 }

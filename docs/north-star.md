@@ -430,8 +430,10 @@ by number still point at something written down:
   **Changed 2026-12-27 (owner), from a prototype that is not in the repo.** Player photos and team logos stay
   out. What is different:
   - **Green, amber and red are back**, in stat boxes only, for how good a figure is. This reverses the second of
-    the three above. The tables keep their four bands and cut-offs. A gain is still lit and a loss still soft.
-  - **There is a light theme**, and Auto. Dark is what a new visitor gets.
+    the three above. The tables keep their four bands and cut-offs, except that a quarterback's snaps are not
+    judged. A gain is still lit and a loss still soft.
+  - **There is a light theme**, and Auto. Dark is what a new visitor gets. The landing page, the shared link's
+    picture and the map are always dark.
   - **This week is part of Rankings.** `/week` sends you there. Kickers and defenses are two more positions on it,
     and their own page stays, with what your league has free.
   - **The nav starts with My Teams**, then Rankings, Games and Injuries. Those four are the phone's tabs, with More.
