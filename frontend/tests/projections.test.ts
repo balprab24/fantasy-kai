@@ -10,7 +10,7 @@ import {
   availabilityBadge,
   boardNotice,
   excludedLine,
-  METHOD_IGNORES,
+  methodNotes,
   typicalMiss,
   weekRowWords,
 } from "../src/lib/projections.ts";
@@ -78,31 +78,44 @@ describe("availabilityBadge", () => {
   it("answers every status the API can send", () => {
     for (const status of every) assert.doesNotThrow(() => availabilityBadge(status), status);
   });
+
+  it("names Sleeper when only Sleeper has him Out, in words at every width", () => {
+    const badge = { label: "Out on Sleeper", short: "O", tone: "alert", note: "not official yet" };
+    assert.deepEqual(availabilityBadge("AVAILABLE", true), badge);
+    assert.deepEqual(availabilityBadge("UNKNOWN", true), badge);
+    assert.equal(availabilityBadge("AVAILABLE", false), null);
+  });
 });
 
 describe("excludedLine", () => {
   it("lists every count it knows that is above zero", () => {
     assert.equal(
-      excludedLine({ unavailable: 82, noHistory: 25, bye: 74, notProjected: 0 }),
-      "Not ranked: 82 out or inactive · 74 on bye · 25 with no games to project from",
+      excludedLine({ unavailable: 82, backups: 40, noHistory: 25, bye: 74, notProjected: 0 }),
+      "Not ranked: 82 out or inactive · 40 quarterbacks not expected to start · 74 on bye · 25 with no games to project from",
     );
   });
 
+  it("counts one quarterback as one, and none at a position that has none", () => {
+    const at = (backups: number) => excludedLine({ unavailable: 3, backups, noHistory: 0, bye: 0, notProjected: 0 });
+    assert.equal(at(1), "Not ranked: 3 out or inactive · 1 quarterback not expected to start");
+    assert.equal(at(0), "Not ranked: 3 out or inactive");
+  });
+
   it("never prints 0 for a count the API does not know (D6.7)", () => {
-    const line = excludedLine({ unavailable: 3, noHistory: null, bye: null, notProjected: null });
+    const line = excludedLine({ unavailable: 3, backups: 0, noHistory: null, bye: null, notProjected: null });
     assert.equal(line, "Not ranked: 3 out or inactive");
     assert.doesNotMatch(line ?? "", /\b0\b/);
   });
 
   it("says the hole by name: a player with history and no line", () => {
     assert.equal(
-      excludedLine({ unavailable: 0, noHistory: 0, bye: 0, notProjected: 6 }),
+      excludedLine({ unavailable: 0, backups: 0, noHistory: 0, bye: 0, notProjected: 6 }),
       "Not ranked: 6 without a projection this week",
     );
   });
 
   it("says nothing when nobody is left out", () => {
-    assert.equal(excludedLine({ unavailable: 0, noHistory: 0, bye: 0, notProjected: 0 }), null);
+    assert.equal(excludedLine({ unavailable: 0, backups: 0, noHistory: 0, bye: 0, notProjected: 0 }), null);
   });
 });
 
@@ -127,11 +140,12 @@ describe("typicalMiss", () => {
   });
 
   it("puts the if-he-plays figure in the caption, labelled PPR", () => {
-    assert.equal(typicalMiss(source([plays, sat])).caption, "typical miss about 5.5 pts (PPR)");
+    assert.equal(typicalMiss(source([plays, sat]), false).caption, "typical miss about 5.5 pts (PPR)");
   });
 
   it("gives the popover both figures, the second worded as D6.1 says", () => {
-    const { figures } = typicalMiss(source([plays, sat]));
+    const { heading, figures } = typicalMiss(source([plays, sat]), false);
+    assert.equal(heading, "How far off it has been");
     assert.deepEqual(
       figures.map((f) => f.text),
       [
@@ -144,22 +158,56 @@ describe("typicalMiss", () => {
   });
 
   it("finds a figure by its kind, not by its place in the list", () => {
-    assert.equal(typicalMiss(source([sat, plays])).caption, "typical miss about 5.5 pts (PPR)");
+    assert.equal(typicalMiss(source([sat, plays]), false).caption, "typical miss about 5.5 pts (PPR)");
   });
 
   it("leaves out a figure the API does not send rather than inventing one", () => {
-    const { caption, figures } = typicalMiss(source([sat]));
+    const { caption, figures } = typicalMiss(source([sat]), false);
     assert.equal(caption, null);
     assert.equal(figures.length, 1);
   });
 
   it("prints the API's number with one decimal, whatever it is", () => {
-    assert.equal(typicalMiss(source([{ ...plays, value: 5 }])).caption, "typical miss about 5.0 pts (PPR)");
+    assert.equal(typicalMiss(source([{ ...plays, value: 5 }]), false).caption, "typical miss about 5.0 pts (PPR)");
+  });
+
+  it("says the same figures are for his usual points once the week counts too", () => {
+    const { caption, heading, figures } = typicalMiss(source([plays, sat]), true);
+    assert.equal(caption, "typical miss about 5.5 pts (PPR) on usual points");
+    assert.equal(heading, "How far off his usual points have been");
+    assert.deepEqual(figures, typicalMiss(source([plays, sat]), false).figures);
+    assert.equal(typicalMiss(source([sat]), true).caption, null);
   });
 });
 
-it("says what the method ignores, the betting line included", () => {
-  for (const word of [/matchups/, /betting lines/, /weather/, /official report/]) assert.match(METHOD_IGNORES, word);
+describe("what the method counts", () => {
+  it("says it ignores the betting line and the weather until the week has been counted", () => {
+    const { counts, ignores } = methodNotes(false);
+    assert.equal(counts, null);
+    for (const word of [/matchups/, /betting lines/, /weather/, /official report/]) assert.match(ignores, word);
+  });
+
+  it("then names the six things that count, what the last two are, and no longer says it ignores them", () => {
+    const { counts, ignores } = methodNotes(true);
+    for (const word of [/betting line/, /weather/, /first game back/, /teammate who is out/, /how he's being used/, /how well he's playing/]) {
+      assert.match(counts ?? "", word);
+    }
+    // A raise stopped counting for everyone but a quarterback in week-signals-v2.
+    assert.match(counts ?? "", /A bad betting line lowers everyone\. A good one only lifts a quarterback\.$/);
+    for (const word of [/share of the snaps/, /last two games/, /with his chances/, /worth to his team/]) assert.match(methodNotes(true).role ?? "", word);
+    assert.equal(methodNotes(false).role, null);
+    assert.match(counts ?? "", /Once he has played three games/);
+    assert.doesNotMatch(ignores, /betting|weather|official report/);
+    for (const word of [/opponent/, /game script/, /reports we read/]) assert.match(ignores, word);
+  });
+
+  it("says a Doubtful quarterback isn't ranked only where he isn't, and what a mark means either way", () => {
+    const marks = /^Questionable \(Q\) and Doubtful \(D\) players are projected as if they play\. In 2025, none of the 11 Doubtful players our backtest followed played\./;
+    for (const counted of [false, true]) assert.match(methodNotes(counted).statuses, marks);
+    assert.doesNotMatch(methodNotes(false).statuses, /quarterback/);
+    assert.match(methodNotes(true).statuses, / A Doubtful quarterback isn't ranked\. The healthy one behind him is\. /);
+    assert.match(methodNotes(true).statuses, /\. “Out on Sleeper” can be last week's news, so he stays ranked until his team's injury report is in\.$/);
+  });
 });
 
 describe("a /week row's words", () => {
@@ -183,6 +231,7 @@ describe("a /week row's words", () => {
   it("reads the badge in words, the Doubtful qualifier included", () => {
     assert.deepEqual(weekRowWords({ ...row, status: "DOUBTFUL" }, "Sun 1:00 PM ET").at(-1), "Doubtful, if he plays");
     assert.deepEqual(weekRowWords({ ...row, status: "QUESTIONABLE" }, "Sun 1:00 PM ET").at(-1), "Questionable");
+    assert.deepEqual(weekRowWords({ ...row, outOnSleeper: true }, "Sun 1:00 PM ET").at(-1), "Out on Sleeper, not official yet");
   });
 
   it("ends a compact row's name with them, and leaves the season board's name as it was", () => {

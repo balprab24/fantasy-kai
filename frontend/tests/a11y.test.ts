@@ -121,7 +121,7 @@ describe("the palette's contrast", () => {
     const looks = [...read("components/ui/buttons.ts").matchAll(/export const (FIELD\w*) =\s*"([^"]+)"/g)];
     assert.deepEqual(looks.map(([, name]) => name), ["FIELD", "FIELD_LARGE"]);
     for (const [, name, list] of looks) assert.match(list, /(?<!\S)placeholder:text-mute(?!\S)/, name);
-    const files = ["components/RulesetBuilder.tsx", "components/rankings/FilterBar.tsx", "components/week/WeekControls.tsx"];
+    const files = ["components/RulesetBuilder.tsx", "components/rankings/BoardControls.tsx", "components/week/WeekControls.tsx"];
     for (const file of files) {
       const fields = tagsContaining(read(file), /\bplaceholder=/);
       assert.ok(fields.length > 0, `${file} has no field with an example`);
@@ -211,9 +211,9 @@ describe("tables that scroll sideways", () => {
       .map(({ tag }) => ({ file, tag }));
   });
 
-  it("are found: the board, the game log and career table, and week by week", () => {
+  it("are found: the game log and career table, and week by week", () => {
     const where = scrollers.map((s) => s.file.split("/").pop());
-    for (const file of ["RankingsBoard.tsx", "StatTable.tsx", "ScoringCompare.tsx"]) {
+    for (const file of ["StatTable.tsx", "ScoringCompare.tsx"]) {
       assert.ok(where.includes(file), `no scrolling table found in ${file}`);
     }
   });
@@ -226,9 +226,20 @@ describe("tables that scroll sideways", () => {
   });
 });
 
-describe("the board on a phone", () => {
-  const list = read("components/rankings/CompactList.tsx");
-  const row = read("components/rankings/CompactRow.tsx");
+describe("a note that opens over the page", () => {
+  it("stays inside the screen and scrolls: a taller one is cut off at both ends, title and Close included", () => {
+    const src = new URL("../src/", import.meta.url);
+    const notes = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
+      .flatMap((file) => tagsContaining(read(file), /\bpopover=/).map(({ tag }) => ({ file, tag })));
+    assert.ok(notes.length >= 1, "no note was found");
+    const fits = (tag: string) => /\bmax-h-\[calc\(100dvh-/.test(tag) && /\boverflow-y-auto\b/.test(tag);
+    assert.deepEqual(notes.filter(({ tag }) => !fits(tag)).map(({ file }) => file), []);
+  });
+});
+
+describe("a board's rows", () => {
+  const list = read("components/rankings/SeasonBoard.tsx");
+  const rows = ["BoardRow", "CompactRow"].map((file) => read(`components/rankings/${file}.tsx`));
 
   it("names each tier with a heading, over an ordered list of its rows", () => {
     const headings = tagsNamed(list, "h2");
@@ -237,17 +248,19 @@ describe("the board on a phone", () => {
     const lists = tagsNamed(list, "ol");
     assert.equal(lists.length, 1, "the rows' list was not found");
     assert.ok(headings[0].at < lists[0].at, "the heading comes after its rows");
-    assert.match(body(list, lists[0].at), /<CompactRow\b/);
-    assert.equal(tagsNamed(row, "li").length, 1, "a row is not a list item");
+    assert.match(body(list, lists[0].at), /<BoardRow\b/);
+    for (const row of rows) assert.equal(tagsNamed(row, "li").length, 1, "a row is not a list item");
   });
 
   it("makes every row one Tab stop that keeps the app's focus ring", () => {
-    const links = tagsNamed(row, "Link");
-    assert.equal(links.length, 1, "a row is not one link");
-    const [{ tag }] = links;
-    assert.doesNotMatch(tag, /tabIndex=\{-1\}/);
-    // The ring is globals.css's own, and nothing in the row may switch it off.
-    assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
+    for (const row of rows) {
+      const links = tagsNamed(row, "Link");
+      assert.equal(links.length, 1, "a row is not one link");
+      const [{ tag }] = links;
+      assert.doesNotMatch(tag, /tabIndex=\{-1\}/);
+      // The ring is globals.css's own, and nothing in the row may switch it off.
+      assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
+    }
     const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
     // In the base layer, so `focus-visible:-outline-offset-2` can pull the ring inside a box that
     // clips it. Outside every layer it beat the utility, and those rings were cut off at the edge.

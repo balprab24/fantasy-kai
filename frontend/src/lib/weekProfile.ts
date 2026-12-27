@@ -1,4 +1,4 @@
-/** The ruleset last chosen on /week. It opens on it next time, and /games scores its players by it. */
+/** The ruleset last chosen on any page: every page without one in its address scores by it (`useSelectedProfile`). */
 const REMEMBERED = "fk_week_profile";
 
 export function rememberedProfile(): number | null {

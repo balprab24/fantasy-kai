@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { LINK_QUIET } from "@/components/ui/buttons";
 import { PageHead } from "@/components/ui/PageHead";
 import { Segmented } from "@/components/ui/Segmented";
@@ -10,18 +10,20 @@ import { Select } from "@/components/ui/Select";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { ApiError } from "@/lib/api";
 import {
-  backupsToAdd, groupByDay, injuriesSearch, leaguesOf, matchupOf, oddsLabel, oddsOf, openPlayer, outWords,
+  backupsToAdd, groupByDay, injuriesSearch, isOut, leaguesOf, matchupOf, oddsLabel, oddsOf, openPlayer, outWords,
   parseInjuriesParams, splitOut, updatedWords, type InjuriesState, type Matchup, type Show,
 } from "@/lib/injuries";
 import { ALL_CASES, MIN_USUAL } from "@/lib/injuryRates";
 import { leagueListUnavailable, syncedAgo } from "@/lib/leagues";
 import { profileLabel } from "@/lib/profiles";
-import { useInjuryWeek, useLeague, useLeagues, useProfiles, useSelectedProfile } from "@/lib/queries";
+import {
+  useInjuryWeek, useLeague, useLeagues, usePlayerProjection, useSelectedProfile, useWeekBoard,
+} from "@/lib/queries";
 import { teamNickname } from "@/lib/teams";
 import type { InjuredPlayer, InjuryWeek } from "@/lib/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { rememberedProfile } from "@/lib/weekProfile";
-import { InjuryDetail } from "./InjuryDetail";
+import { settleNextMen } from "@/lib/weekChanges";
+import { InjuryDetail, type HisWeek } from "./InjuryDetail";
 import { INJURY_COLUMNS, InjuryRow } from "./InjuryRow";
 
 const words = (long: string, short: string) => (
@@ -59,10 +61,7 @@ export function InjuriesWorkspace() {
     if (search !== window.location.search) window.history.replaceState(null, "", pathname + search);
   };
 
-  // Points by the ruleset /week was last set to, so the two pages agree.
-  const [stored] = useState(() => (typeof window === "undefined" ? null : rememberedProfile()));
-  const own = useProfiles().data?.find((p) => !p.preset)?.id ?? null;
-  const { profiles, profileId } = useSelectedProfile(stored ?? own);
+  const { profiles, profileId } = useSelectedProfile(null);
   const week = useInjuryWeek(profileId, profiles.data !== undefined || profiles.isError);
   const data = week.data;
   const ruleset = profiles.data?.find((p) => p.id === profileId);
@@ -83,6 +82,7 @@ export function InjuriesWorkspace() {
           data={data}
           state={state}
           write={write}
+          profileId={profileId}
           scoring={ruleset ? profileLabel(ruleset) : "Half PPR"}
         />
       ) : week.isError ? (
@@ -99,16 +99,19 @@ export function InjuriesWorkspace() {
 }
 
 /** The loaded week under the chosen filter: whom to list, or why there is nobody. */
-function Week({ data, state, write, scoring }: {
+function Week({ data, state, write, profileId, scoring }: {
   data: InjuryWeek;
   state: InjuriesState;
   write: (change: Partial<InjuriesState>) => void;
+  profileId: number | null;
   scoring: string;
 }) {
   const mine = state.show !== "everyone";
   const leagues = useLeagues(mine);
   const { mine: choices, current } = leaguesOf(leagues.data ?? [], data.season, state.league);
   const league = useLeague(mine ? (current?.id ?? null) : null);
+  // A backup whose starter is out already has a number for the week, and it is the board's.
+  const board = useWeekBoard(state.show === "backups" ? profileId : null, null);
 
   if (data.week === null) return <Notice title="Injuries return with next season’s schedule." />;
   if (data.updatedAt === null) {
@@ -129,7 +132,7 @@ function Week({ data, state, write, scoring }: {
       ))}
     </Select>
   );
-  let note: React.ReactNode = null;
+  let note: string | null = null;
   let empty = "Nobody is hurt this week.";
   let matchup: Matchup | null = null;
 
@@ -178,10 +181,14 @@ function Week({ data, state, write, scoring }: {
         ? "Nobody is hurt on either team."
         : "Nobody is hurt on your team.";
     } else {
-      list = backupsToAdd(list, league.data ?? null);
+      if (board.isLoading) return <InjuriesSkeleton />;
+      const rows = board.data?.season === data.season && board.data.rowsWeek === data.week ? board.data.rows : null;
+      // Without the board they have no number, rather than the injury list's, which is another one.
+      list = backupsToAdd(settleNextMen(list, rows ?? []), league.data ?? null);
       note = league.data
         ? `Nobody in ${league.data.name} has these backups, and each scores more if the starter sits. Rosters synced ${syncedAgo(league.data.syncedAt)}.`
         : `Backups on fewer than half of Sleeper’s teams who score more if the starter sits.${failed ? " Your own league didn’t load." : unavailable ? "" : " Connect your league to see who is free in it."}`;
+      if (rows === null) note += " This week’s numbers didn’t load, so a backup whose starter is already out isn’t here.";
       empty = "No backup to add this week.";
     }
   }
@@ -201,6 +208,8 @@ function Week({ data, state, write, scoring }: {
         chosen={state.player}
         sideOf={matchup?.sideOf ?? null}
         backups={state.show === "backups"}
+        week={data.week}
+        profileId={profileId}
         onChoose={(player) => write({ player })}
       />
       {out.length > 0 && <AlreadyOut players={out} />}
@@ -213,18 +222,21 @@ function Week({ data, state, write, scoring }: {
   );
 }
 
-function Players({ players, empty, chosen, sideOf, backups, onChoose }: {
+function Players({ players, empty, chosen, sideOf, backups, week, profileId, onChoose }: {
   players: readonly InjuredPlayer[];
   empty: string;
   chosen: InjuriesState["player"];
   sideOf: Matchup["sideOf"] | null;
   backups: boolean;
+  week: number;
+  profileId: number | null;
   onChoose: (player: number | "none") => void;
 }) {
   const beside = useMediaQuery(BESIDE, true);
   // Beside the list somebody is always open: "closed" is only for a detail that is in the way.
   const open = openPlayer(players, beside && chosen === "none" ? null : chosen);
   const openId = open?.player.id ?? null;
+  const hisWeek = useHisWeek(open, week, profileId);
 
   // Opening a player under his row closes the one above it, and the row just pressed would jump up by
   // the height of that detail, off a phone's screen. Put it back where the finger is.
@@ -271,7 +283,7 @@ function Players({ players, empty, chosen, sideOf, backups, onChoose }: {
                       onChoose(isOpen && !beside ? "none" : p.player.id);
                     }}
                   >
-                    {isOpen && !beside && <InjuryDetail player={p} named={false} />}
+                    {isOpen && !beside && <InjuryDetail player={p} week={hisWeek} named={false} />}
                   </InjuryRow>
                 );
               })}
@@ -281,7 +293,7 @@ function Players({ players, empty, chosen, sideOf, backups, onChoose }: {
       </div>
       {beside && open && (
         <>
-          <InjuryDetail player={open} named />
+          <InjuryDetail player={open} week={hisWeek} named />
           {/* The panel is off to the side of the row that was pressed: say in a few words that it changed. */}
           <p aria-live="polite" className="sr-only">
             {open.player.name}: {odds?.kind === "chance" ? `${odds.percent}% ${odds.words}` : odds?.words}
@@ -290,6 +302,14 @@ function Players({ players, empty, chosen, sideOf, backups, onChoose }: {
       )}
     </div>
   );
+}
+
+/** The open player's line for this week. A ruled out one has no use for it. */
+function useHisWeek(open: InjuredPlayer | null, week: number, profileId: number | null): HisWeek {
+  const answer = usePlayerProjection(open?.player.id ?? 0, profileId, open !== null && open.ifHePlays !== null && !isOut(open));
+  if (answer.isLoading || answer.isPlaceholderData) return "loading";
+  const row = answer.data?.projection;
+  return row?.week === week ? row : null;
 }
 
 function AlreadyOut({ players }: { players: readonly InjuredPlayer[] }) {

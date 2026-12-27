@@ -1,0 +1,619 @@
+{
+ "player": {
+  "id": 11030,
+  "gsisId": "00-0035700",
+  "name": "Josh Jacobs",
+  "position": "RB",
+  "team": "GB",
+  "status": "ACT",
+  "espnId": "4047365",
+  "birthDate": "1998-02-11",
+  "teamName": "Green Bay Packers",
+  "teamLogo": "https://a.espncdn.com/i/teamlogos/nfl/500/gb.png"
+ },
+ "projection": {
+  "state": "PROJECTED",
+  "source": {
+   "id": "weighted-average-v1",
+   "label": "Fantasy-Kai Baseline",
+   "summary": "A weighted average of the player's recent games: the latest counts most, and a game four games older counts half as much.",
+   "typicalError": {
+    "metric": "PPR MAE",
+    "figures": [
+     {
+      "kind": "IF_HE_PLAYS",
+      "value": 5.5,
+      "population": "each week's most-used skill players (top 32 QB, 64 RB, 96 WR, 32 TE by opportunity) who played",
+      "measured": [
+       {
+        "season": 2024,
+        "mae": 5.48,
+        "n": 3808
+       },
+       {
+        "season": 2025,
+        "mae": 5.512,
+        "n": 3807
+       },
+       {
+        "season": 2026,
+        "weeks": "1-4",
+        "mae": 5.688,
+        "n": 896
+       }
+      ]
+     },
+     {
+      "kind": "BEFORE_KICKOFF",
+      "value": 5.9,
+      "population": "the same players, chosen before kickoff (those who played their team's previous game), counting each who then did not play as a zero",
+      "measured": [
+       {
+        "season": 2024,
+        "mae": 5.845,
+        "n": 3808
+       },
+       {
+        "season": 2025,
+        "mae": 5.887,
+        "n": 3808
+       },
+       {
+        "season": 2026,
+        "weeks": "1-4",
+        "mae": 5.934,
+        "n": 896
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "signalsAsOf": "2026-12-23T23:30:09.062889Z",
+  "projection": {
+   "playerId": 11030,
+   "name": "Josh Jacobs",
+   "position": "RB",
+   "team": "GB",
+   "opponent": "CHI",
+   "home": false,
+   "kickoff": "2026-12-25T18:00:00Z",
+   "locked": false,
+   "points": 12.32,
+   "gamesUsed": 98,
+   "history": "ESTABLISHED",
+   "availability": {
+    "week": {
+     "season": 2026,
+     "week": 16
+    },
+    "status": "AVAILABLE",
+    "rosterStatus": "ACT",
+    "rosterDetail": "A01",
+    "rosterWeek": 16,
+    "teamId": 12,
+    "reportStatus": null,
+    "rosterAsOf": "2026-12-23T23:30:06.203717Z",
+    "reportAsOf": "2026-12-23T23:30:07.411549Z"
+   },
+   "espnId": "4047365",
+   "generatedAt": "2026-12-23T23:30:07.602430Z",
+   "parts": [
+    {
+     "stat": "pass_yd",
+     "value": 0.0,
+     "rate": 0.04,
+     "points": 0.0
+    },
+    {
+     "stat": "pass_td",
+     "value": 0.0,
+     "rate": 4.0,
+     "points": 0.0
+    },
+    {
+     "stat": "pass_int",
+     "value": 0.0,
+     "rate": -2.0,
+     "points": -0.0
+    },
+    {
+     "stat": "pass_2pt",
+     "value": 0.0,
+     "rate": 2.0,
+     "points": 0.0
+    },
+    {
+     "stat": "rush_yd",
+     "value": 53.37013935232215,
+     "rate": 0.1,
+     "points": 5.337013935232215
+    },
+    {
+     "stat": "rush_td",
+     "value": 0.5643130765909138,
+     "rate": 6.0,
+     "points": 3.3858784595454825
+    },
+    {
+     "stat": "rush_2pt",
+     "value": 0.0,
+     "rate": 2.0,
+     "points": 0.0
+    },
+    {
+     "stat": "rec",
+     "value": 2.2975727440137903,
+     "rate": 0.5,
+     "points": 1.1487863720068952
+    },
+    {
+     "stat": "rec_yd",
+     "value": 15.228849132155256,
+     "rate": 0.1,
+     "points": 1.5228849132155258
+    },
+    {
+     "stat": "rec_td",
+     "value": 0.17663643455803266,
+     "rate": 6.0,
+     "points": 1.0598186073481959
+    },
+    {
+     "stat": "rec_2pt",
+     "value": 0.0,
+     "rate": 2.0,
+     "points": 0.0
+    },
+    {
+     "stat": "fum_lost",
+     "value": 0.06957700575710286,
+     "rate": -2.0,
+     "points": -0.13915401151420573
+    },
+    {
+     "stat": "ret_td",
+     "value": 0.0,
+     "rate": 6.0,
+     "points": 0.0
+    }
+   ],
+   "bonuses": [],
+   "season": 2026,
+   "week": 16,
+   "rank": 59,
+   "positionRank": 19,
+   "usage": {
+    "passAtt": 0.0,
+    "rushAtt": 14.750751375747434,
+    "targets": 2.808419748194179
+   },
+   "usual": 13.04,
+   "reasons": [
+    {
+     "signal": "LINE",
+     "points": -0.72,
+     "skipped": null,
+     "inputs": {
+      "teamPoints": 22.5,
+      "recentTeamPoints": 24.93907440319021
+     }
+    }
+   ],
+   "other": 0.0,
+   "starter": null,
+   "outOnSleeper": false
+  },
+  "presets": [
+   {
+    "profileId": 1,
+    "name": "Standard",
+    "points": 11.17
+   },
+   {
+    "profileId": 2,
+    "name": "Half PPR",
+    "points": 12.32
+   },
+   {
+    "profileId": 3,
+    "name": "Full PPR",
+    "points": 13.46
+   }
+  ]
+ },
+ "career": {
+  "playerId": 11030,
+  "profileId": 2,
+  "seasons": [
+   {
+    "season": 2026,
+    "teams": [
+     "GB"
+    ],
+    "age": 28,
+    "gamesPlayed": 6,
+    "points": 81.1,
+    "pointsPerGame": 13.52,
+    "posRank": 41,
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 307.0,
+     "rush_td": 3.0,
+     "rush_2pt": 0.0,
+     "rec": 18.0,
+     "rec_yd": 114.0,
+     "rec_td": 2.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 95,
+     "targets": 22
+    },
+    "weeks": [
+     {
+      "week": 7,
+      "opponent": "DET",
+      "home": false,
+      "points": 17.6,
+      "posRank": 10
+     },
+     {
+      "week": 8,
+      "opponent": "CAR",
+      "home": true,
+      "points": 20.2,
+      "posRank": 11
+     },
+     {
+      "week": 9,
+      "opponent": "NE",
+      "home": false,
+      "points": 0.5,
+      "posRank": 66
+     },
+     {
+      "week": 13,
+      "opponent": "NO",
+      "home": false,
+      "points": 9.2,
+      "posRank": 26
+     },
+     {
+      "week": 14,
+      "opponent": "BUF",
+      "home": true,
+      "points": 16.6,
+      "posRank": 7
+     },
+     {
+      "week": 15,
+      "opponent": "MIA",
+      "home": true,
+      "points": 17.0,
+      "posRank": 11
+     }
+    ]
+   }
+  ],
+  "seasonsPlayed": [
+   2026
+  ]
+ },
+ "gamelog": {
+  "playerId": 11030,
+  "name": "Josh Jacobs",
+  "position": "RB",
+  "season": 2026,
+  "profileId": 2,
+  "gamesPlayed": 6,
+  "totalPoints": 81.1,
+  "weeks": [
+   {
+    "season": 2026,
+    "week": 7,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "DET",
+    "home": false,
+    "snapPct": 52.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 11,
+     "targets": 7
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 36.0,
+     "rush_td": 0.0,
+     "rush_2pt": 0.0,
+     "rec": 5.0,
+     "rec_yd": 55.0,
+     "rec_td": 1.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 17.6
+   },
+   {
+    "season": 2026,
+    "week": 8,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "CAR",
+    "home": true,
+    "snapPct": 71.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 21,
+     "targets": 6
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 39.0,
+     "rush_td": 1.0,
+     "rush_2pt": 0.0,
+     "rec": 6.0,
+     "rec_yd": 13.0,
+     "rec_td": 1.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 20.2
+   },
+   {
+    "season": 2026,
+    "week": 9,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "NE",
+    "home": false,
+    "snapPct": 15.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 4,
+     "targets": 0
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 5.0,
+     "rush_td": 0.0,
+     "rush_2pt": 0.0,
+     "rec": 0.0,
+     "rec_yd": 0.0,
+     "rec_td": 0.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 0.5
+   },
+   {
+    "season": 2026,
+    "week": 13,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "NO",
+    "home": false,
+    "snapPct": 65.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 18,
+     "targets": 4
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 69.0,
+     "rush_td": 0.0,
+     "rush_2pt": 0.0,
+     "rec": 3.0,
+     "rec_yd": 8.0,
+     "rec_td": 0.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 9.2
+   },
+   {
+    "season": 2026,
+    "week": 14,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "BUF",
+    "home": true,
+    "snapPct": 57.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 19,
+     "targets": 3
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 76.0,
+     "rush_td": 1.0,
+     "rush_2pt": 0.0,
+     "rec": 3.0,
+     "rec_yd": 15.0,
+     "rec_td": 0.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 16.6
+   },
+   {
+    "season": 2026,
+    "week": 15,
+    "seasonType": "REG",
+    "team": "GB",
+    "opponent": "MIA",
+    "home": true,
+    "snapPct": 60.0,
+    "usage": {
+     "passAtt": 0,
+     "passCmp": 0,
+     "rushAtt": 22,
+     "targets": 2
+    },
+    "stats": {
+     "pass_yd": 0.0,
+     "pass_td": 0.0,
+     "pass_int": 0.0,
+     "pass_2pt": 0.0,
+     "rush_yd": 82.0,
+     "rush_td": 1.0,
+     "rush_2pt": 0.0,
+     "rec": 1.0,
+     "rec_yd": 23.0,
+     "rec_td": 0.0,
+     "rec_2pt": 0.0,
+     "fum_lost": 0.0,
+     "ret_td": 0.0
+    },
+    "points": 17.0
+   }
+  ]
+ },
+ "injuries": {
+  "season": 2026,
+  "week": 16,
+  "updatedAt": "2026-12-23T23:30:08.877425Z",
+  "players": [
+   {
+    "player": {
+     "id": 1110,
+     "name": "Saquon Barkley",
+     "position": "RB",
+     "team": "PHI"
+    },
+    "rosteredPct": 91.5,
+    "opponent": "HOU",
+    "home": true,
+    "kickoff": "2026-12-25T01:15:00Z",
+    "injury": "Neck",
+    "status": "RESERVE",
+    "odds": 0.0,
+    "reason": "RESERVE",
+    "note": null,
+    "cases": 0,
+    "afterPractice": null,
+    "practice": [
+     {
+      "seenOn": "2026-12-23",
+      "injury": "Neck",
+      "practice": "NONE",
+      "status": null
+     }
+    ],
+    "ifHePlays": {
+     "usual": 9.78,
+     "points": 9.78
+    },
+    "nextMan": {
+     "player": {
+      "id": 1746,
+      "name": "Tank Bigsby",
+      "position": "RB",
+      "team": "PHI"
+     },
+     "rosteredPct": 9.4,
+     "usual": 3.68,
+     "ifHeSits": 6.96,
+     "hurt": false
+    },
+    "reportUrl": "https://www.nfl.com/injuries/league/2026/reg16",
+    "updatedAt": "2026-12-23T23:30:08.877425Z",
+    "lockedAt": null
+   },
+   {
+    "player": {
+     "id": 11030,
+     "name": "Josh Jacobs",
+     "position": "RB",
+     "team": "GB"
+    },
+    "rosteredPct": 91.9,
+    "opponent": "CHI",
+    "home": false,
+    "kickoff": "2026-12-25T18:00:00Z",
+    "injury": "Finger",
+    "status": null,
+    "odds": 0.7011428258967629,
+    "reason": "PRACTICE",
+    "note": null,
+    "cases": 87,
+    "afterPractice": {
+     "full": {
+      "odds": 0.9608704119215953,
+      "cases": 285
+     },
+     "limited": {
+      "odds": 0.7011428258967629,
+      "cases": 87
+     },
+     "none": {
+      "odds": 0.0684133560809164,
+      "cases": 70
+     }
+    },
+    "practice": [
+     {
+      "seenOn": "2026-12-23",
+      "injury": "Finger",
+      "practice": "LIMITED",
+      "status": null
+     }
+    ],
+    "ifHePlays": {
+     "usual": 13.04,
+     "points": 13.04
+    },
+    "nextMan": {
+     "player": {
+      "id": 2536,
+      "name": "Chris Brooks",
+      "position": "RB",
+      "team": "GB"
+     },
+     "rosteredPct": 1.6,
+     "usual": 4.5,
+     "ifHeSits": 8.34,
+     "hurt": false
+    },
+    "reportUrl": "https://www.nfl.com/injuries/league/2026/reg16",
+    "updatedAt": "2026-12-23T23:30:08.877425Z",
+    "lockedAt": null
+   }
+  ]
+ }
+}

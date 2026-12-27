@@ -77,6 +77,22 @@ export function weekHeadline(board: {
   return rowsWeek === null ? `${leader} should score the most.` : `${leader} should top Week ${rowsWeek}.`;
 }
 
+/** Rankings, on this week: that the week changed things, and which week, or why it didn't yet. */
+export function changesHeadline(board: {
+  state: ProjectionBoardState;
+  week: number | null;
+  rowsWeek: number | null;
+  /** Whether the week is in the points yet: everything in `COUNTED` (lib/weekChanges.ts). */
+  counted: boolean;
+}): string {
+  const { state, week, rowsWeek, counted } = board;
+  if (state === "UNAVAILABLE" || state === "NO_UPCOMING_WEEK") {
+    return weekHeadline({ state, week, rowsWeek, leader: null, position: null });
+  }
+  if (!counted) return "What they usually score.";
+  return state === "STALE" && rowsWeek !== null && rowsWeek !== week ? `What Week ${rowsWeek} changed.` : "What this week changes.";
+}
+
 /** My Teams: whether the member's leagues came in. */
 export function leaguesHeadline(state: "loading" | "failed" | "coming" | "ready", count: number): string {
   if (state === "loading") return "Getting your leagues.";

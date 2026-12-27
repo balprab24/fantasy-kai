@@ -50,7 +50,7 @@ export function refreshOutcome(status: number | null): RefreshOutcome {
 }
 
 /** The routes behind `RequireAccount` -- `app/(app)`. */
-const MEMBER_ROUTES = ["/rankings", "/week", "/injuries", "/games", "/players", "/profiles", "/teams", "/more"];
+const MEMBER_ROUTES = ["/rankings", "/week", "/injuries", "/games", "/streamers", "/players", "/profiles", "/teams", "/more"];
 
 export function isMemberRoute(pathname: string): boolean {
   return MEMBER_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));

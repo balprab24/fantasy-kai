@@ -1,8 +1,8 @@
 /**
  * Lets a test import a component and render it. `node --test` strips types but knows nothing of JSX,
- * of the `@/` alias, or of an import without its extension; this teaches it those three with the
- * TypeScript compiler the build already uses, so it adds no dependency. Next's router and link need
- * a running app, so they are stood in for by `next.ts` beside this file.
+ * of the `@/` alias, of an import without its extension, or of JSON imported plainly; this teaches it
+ * those four with the TypeScript compiler the build already uses, so it adds no dependency. Next's
+ * router and link need a running app, so they are stood in for by `next.ts` beside this file.
  *
  * Load a component with `await import(...)` after importing this: a static import is resolved before
  * anything here has run.
@@ -37,6 +37,9 @@ registerHooks({
     return url ? { url, shortCircuit: true } : nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
+    if (url.startsWith(SRC.href) && url.endsWith(".json")) {
+      return { format: "module", source: `export default ${readFileSync(fileURLToPath(url), "utf8")}`, shortCircuit: true };
+    }
     if (!url.endsWith(".tsx")) return nextLoad(url, context);
     const source = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },

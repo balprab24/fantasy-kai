@@ -9,10 +9,10 @@ import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { formatPoints } from "@/lib/board";
 import { weekHeadline } from "@/lib/headlines";
 import { availabilityStamp } from "@/lib/kickoff";
-import { rememberedProfile, rememberProfile } from "@/lib/weekProfile";
+import { rememberProfile } from "@/lib/weekProfile";
 import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { profileLabel } from "@/lib/profiles";
-import { boardNotice, excludedLine, METHOD_IGNORES, typicalMiss } from "@/lib/projections";
+import { boardNotice, excludedLine, methodNotes, typicalMiss } from "@/lib/projections";
 import { useProfiles, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import { currentSeason } from "@/lib/season";
 import type { Position } from "@/lib/types";
@@ -25,9 +25,8 @@ import { WeekList, type RankedRow } from "./WeekList";
  * league's scoring. The week's projection board under a ruleset, every row loaded so the name
  * search is instant, the position tabs the API's (its "not ranked" counts follow them).
  *
- * Which ruleset: the one a link names, else the one last chosen here, else the member's own first
- * ruleset, else Half PPR (`useSelectedProfile`'s fallback) -- a member who made a ruleset made it
- * to use it, and the page exists to answer under it.
+ * Which ruleset: the one chosen here, else the one a link names, else every page's default
+ * (`useSelectedProfile`).
  *
  * Position and search live in this component, not the URL. A player opened from a row shows over
  * the page on its own URL (the intercepted `/players/[id]`) while this stays mounted underneath, so
@@ -40,14 +39,12 @@ export function WeekWorkspace() {
     const id = Number(params.get("profileId"));
     return Number.isInteger(id) && id > 0 ? id : null;
   });
-  const [stored] = useState(() => (typeof window === "undefined" ? null : rememberedProfile()));
   const [chosen, setChosen] = useState<number | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
   const [find, setFind] = useState("");
 
   const profilesQuery = useProfiles();
-  const ownRuleset = profilesQuery.data?.find((p) => !p.preset)?.id ?? null;
-  const { profiles, profileId } = useSelectedProfile(chosen ?? linked ?? stored ?? ownRuleset);
+  const { profiles, profileId } = useSelectedProfile(chosen ?? linked);
   const board = useWeekBoard(profileId, position);
 
   const needle = searchKey(find);
@@ -65,7 +62,9 @@ export function WeekWorkspace() {
   const profile = profiles.data?.find((p) => p.id === profileId);
   const season = data?.season ?? currentSeason();
   const hrefFor = (playerId: number) => `/players/${playerId}?season=${season}&profileId=${profileId ?? ""}`;
-  const miss = data ? typicalMiss(data.source) : null;
+  const weekCounted = data?.signalsAsOf != null;
+  const miss = data ? typicalMiss(data.source, weekCounted) : null;
+  const method = methodNotes(weekCounted);
   const notice = data ? boardNotice(data.state, data.week, data.rowsWeek) : null;
   const left = data ? excludedLine(data.excluded) : null;
   const failed = profilesQuery.isError || (board.isError && (!data || board.isPlaceholderData));
@@ -134,7 +133,13 @@ export function WeekWorkspace() {
         )}
         {notice && <p className="mb-3">{notice}</p>}
         {rows.length > 0 ? (
-          <WeekList rows={rows} best={Math.max(0, ...ranked.map((r) => r.points))} hrefFor={hrefFor} fetching={board.isFetching} />
+          <WeekList
+            rows={rows}
+            best={Math.max(0, ...ranked.map((r) => r.points))}
+            counted={weekCounted}
+            hrefFor={hrefFor}
+            fetching={board.isFetching}
+          />
         ) : (
           <StatusMessage tone="info" title={`No player matches "${find.trim()}" this week.`} />
         )}
@@ -188,13 +193,19 @@ export function WeekWorkspace() {
         <div
           id="week-method"
           popover="auto"
-          className="m-auto max-w-[min(30rem,calc(100vw-2.5rem))] rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
+          // Close is at the end of it, so without this it would open there the next time.
+          onBeforeToggle={(e) => {
+            if (e.newState === "closed") e.currentTarget.scrollTop = 0;
+          }}
+          className="m-auto max-h-[calc(100dvh-2.5rem)] max-w-[min(30rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
         >
           <p className="type-row text-text">{data.source.label}</p>
           <p className="mt-2">{data.source.summary}</p>
+          {method.counts && <p className="mt-3">{method.counts}</p>}
+          {method.role && <p className="mt-3">{method.role}</p>}
           {miss.figures.length > 0 && (
             <>
-              <p className="mt-4 font-semibold text-text">How far off it has been</p>
+              <p className="mt-4 font-semibold text-text">{miss.heading}</p>
               <ul className="mt-1.5 space-y-2">
                 {miss.figures.map((f) => (
                   <li key={f.text}>
@@ -205,11 +216,8 @@ export function WeekWorkspace() {
               </ul>
             </>
           )}
-          <p className="mt-3">{METHOD_IGNORES}</p>
-          <p className="mt-3">
-            Questionable (Q) and Doubtful (D) players are projected as if they play. In 2025, none of the 11
-            Doubtful players our backtest followed played.
-          </p>
+          <p className="mt-3">{method.ignores}</p>
+          <p className="mt-3">{method.statuses}</p>
           {data.dataThrough && (
             <p className="mt-3">
               Built from games through Week {data.dataThrough.week}, {data.dataThrough.season}.
@@ -224,16 +232,18 @@ export function WeekWorkspace() {
   );
 }
 
+/** On a phone what moved him takes one to three lines, or none once he has played: this leaves room for one. */
 function WeekSkeleton() {
   return (
     <div role="status" aria-label="Loading this week's projections">
       <div className="h-9 border-b border-line md:h-10" />
       {Array.from({ length: 10 }, (_, i) => (
-        <div key={i} className="grid h-[85px] grid-cols-[26px_minmax(0,1fr)_48px] content-center gap-x-2.5 border-b border-line md:h-[63px] md:grid-cols-[26px_340px_minmax(0,1fr)_48px] md:items-center md:gap-x-6">
+        <div key={i} className="grid h-[107px] grid-cols-[26px_minmax(0,1fr)_48px] content-center gap-x-2.5 border-b border-line md:h-[63px] md:grid-cols-[26px_340px_minmax(0,1fr)_48px] md:items-center md:gap-x-6">
           <Skeleton className="h-4 w-3" />
           <div>
             <Skeleton className="h-4 w-40 max-w-full" />
             <Skeleton className="mt-2 h-3.5 w-52 max-w-full" />
+            <Skeleton className="mt-2 h-3.5 w-36 max-w-full md:hidden" />
           </div>
           <Skeleton className="h-2.5 max-md:hidden" />
           <Skeleton className="h-4" />

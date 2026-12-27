@@ -2,7 +2,7 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 import { attribute, render, tags, text } from "./support/components.ts";
-import type { InjuredPlayer, League, LeagueSummary } from "../src/lib/types.ts";
+import type { InjuredPlayer, League, LeagueSummary, ProjectionRow } from "../src/lib/types.ts";
 
 const {
   backupsToAdd, forkLine, gainOf, groupByDay, injuriesSearch, injuryTitle, injuryWord, isOut, leaguesOf, matchupOf, nextManOf,
@@ -10,6 +10,7 @@ const {
   splitOut, statusLine, updatedWords,
 } = await import("../src/lib/injuries.ts");
 const { bulbLight, oddsLight } = await import("../src/lib/light.ts");
+const { settleNextMen } = await import("../src/lib/weekChanges.ts");
 const { InjuryRow } = await import("../src/components/injuries/InjuryRow.tsx");
 const { InjuryDetail } = await import("../src/components/injuries/InjuryDetail.tsx");
 
@@ -77,6 +78,11 @@ describe("his odds", () => {
     assert.equal(oddsLabel([cleared, hurt()]), "Chance he plays, as it stands");
     assert.equal(oddsLabel([cleared, EARLY]), "Chance he plays");
     assert.equal(oddsLabel([hurt({ lockedAt: "2026-12-26T21:30:00Z" })]), "Chance he had at kickoff");
+  });
+
+  it("are out for a man who is out, even one who scores too little for odds", () => {
+    assert.deepEqual(oddsOf({ ...UNDER, status: "RESERVE" }), { kind: "out", words: "on injured reserve" });
+    assert.deepEqual(oddsOf({ ...UNDER, status: "OUT" }), { kind: "out", words: "his team has ruled him out" });
   });
 
   it("are three different things when there is no number: too early, none given, and out", () => {
@@ -355,8 +361,32 @@ describe("a row", () => {
   });
 });
 
+describe("the man already in for a starter", () => {
+  const board = [{ playerId: 2, points: 7.9, usual: 5.6 }] as ProjectionRow[];
+
+  it("has the board's number for the week, and one in for a starter still in doubt keeps his 'if'", () => {
+    const [out, doubt] = settleNextMen([OUT, hurt()], board);
+    assert.deepEqual([out.nextMan!.usual, out.nextMan!.ifHeSits], [5.6, 7.9]);
+    assert.deepEqual(doubt, hurt());
+  });
+
+  it("is not a backup to add when the board doesn't rank him", () => {
+    const free = { ...OUT, nextMan: { ...OUT.nextMan!, rosteredPct: 10 } };
+    assert.equal(backupsToAdd([free], null).length, 1);
+    assert.equal(backupsToAdd(settleNextMen([free], board), null).length, 1);
+    assert.equal(backupsToAdd(settleNextMen([free], []), null).length, 0);
+  });
+
+  it("gets no number he didn't have", () => {
+    const receiver = { ...NAMED, status: "OUT", reason: "OUT" } as const;
+    assert.deepEqual(settleNextMen([receiver], [{ playerId: 3, points: 4, usual: 2 } as ProjectionRow]), [receiver]);
+  });
+});
+
 describe("the open player", () => {
-  const detail = (player: InjuredPlayer, named = true) => render(InjuryDetail, { player, named });
+  // His line for the week is not his usual, or nothing below would show which of the two was drawn.
+  const line = { points: 12.7, usual: 11.74, week: 16 } as ProjectionRow;
+  const detail = (player: InjuredPlayer, week: ProjectionRow | "loading" | null = line) => render(InjuryDetail, { player, week, named: true });
   const here = (player: InjuredPlayer) => /<span data-arm="(\w+)"[^>]*\bbg-raise\b/.exec(detail(player))?.[1] ?? null;
 
   it("calls a missed practice None, and keeps Out for a player ruled out of the game", () => {
@@ -380,13 +410,30 @@ describe("the open player", () => {
     assert.equal(lit(UNDER), null);
   });
 
-  it("says what he usually scores, and no 'if', when he is out or has no odds", () => {
-    for (const player of [OUT, UNDER]) {
-      assert.match(text(detail(player)), /Usually scores/);
-      assert.doesNotMatch(text(detail(player)), /If he/);
-    }
-    assert.match(text(detail(OUT)), /In his place 9\.2 from 5\.6 Samaje Perine/);
+  it("gives the week's own number if he plays, for one without odds too", () => {
+    for (const player of [hurt(), UNDER]) assert.match(text(detail(player)), /If he plays 12\.7 usually 11\.7/);
+    assert.match(text(detail(hurt(), { ...line, points: 11.74 })), /If he plays 11\.7 his usual/);
     assert.match(text(detail(hurt({ ifHePlays: null }))), /No projections in the playoffs/);
+  });
+
+  it("says what playing questionable costs in a sentence, never as a second number", () => {
+    const questionable = { reason: "QUESTIONABLE", status: "QUESTIONABLE", ifHePlays: { usual: 11.74, points: 10.13 } } as const;
+    const page = text(detail(hurt(questionable)));
+    assert.match(page, /If he plays 12\.7 usually 11\.7 Questionable players who play score about 14% less\. His number doesn’t count that\./);
+    assert.doesNotMatch(page, /10\.1/);
+    assert.doesNotMatch(text(detail(hurt())), /14% less/);
+  });
+
+  it("falls back on his usual without the week's number, and calls it that", () => {
+    assert.match(text(detail(hurt(), null)), /Usually scores 11\.7 We don’t have his number for this week\./);
+    assert.doesNotMatch(text(detail(hurt(), null)), /If he plays/);
+    assert.doesNotMatch(text(detail(hurt(), "loading")), /11\.7|12\.7/);
+  });
+
+  it("leads with who is in for a man who is out, and has no 'if he plays'", () => {
+    const page = text(detail({ ...OUT, practice: [day("2026-12-24", "NONE")] }));
+    assert.match(page, /Out on injured reserve In his place 9\.2 from 5\.6 Samaje Perine.* Thu None/);
+    assert.doesNotMatch(page, /If he|Usually scores|12\.7/);
   });
 
   it("links the report it is about, in a new tab that cannot reach back", () => {

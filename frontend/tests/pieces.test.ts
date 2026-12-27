@@ -240,16 +240,21 @@ describe("the nav", () => {
     });
   };
 
-  it("has the six pages that exist, in the rulebook's order, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
+  it("has the seven pages that exist, in the rulebook's order, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
     visit("/");
     assert.deepEqual(
       links(top()).map(({ label, href }) => [label, href]),
-      [["This week", "/week"], ["Injuries", "/injuries"],
-      ["Games", "/games"], ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"]],
+      [["This week", "/week"], ["Injuries", "/injuries"], ["Games", "/games"], ["Kickers, defenses", "/streamers"],
+      ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"], ["More", "/more"]],
     );
+    // Seven don't fit across a tablet: there the ones a phone keeps under More are under More too.
+    const nav = /<nav aria-label="Main"[\s\S]*?<\/nav>/.exec(top())![0];
+    const narrow = tags(nav, "a").filter((a) => !a.includes("max-lg:hidden")).map((a) => attribute(a, "href"));
+    assert.deepEqual(narrow, links(bar()).map((l) => l.href));
+    assert.deepEqual(tags(nav, "a").filter((a) => / lg:hidden/.test(a)).map((a) => attribute(a, "href")), ["/more"]);
   });
 
-  it("shows five on a phone: the first four, and More for the rest", () => {
+  it("shows five on a phone: four pages, and More for the rest", () => {
     visit("/injuries");
     assert.deepEqual(
       links(bar()).map(({ label, href }) => [label, href]),
@@ -257,7 +262,8 @@ describe("the nav", () => {
     );
     // Together the bar and More are the desktop's list: no page is reachable from only one of the two.
     const reachable = [...links(bar()).slice(0, -1).map((l) => l.href), ...MORE_NAV.map((item) => item.href)];
-    assert.deepEqual(reachable, links(top()).map((l) => l.href));
+    assert.deepEqual(reachable.sort(), links(top()).map((l) => l.href).filter((href) => href !== "/more").sort());
+    assert.deepEqual(MORE_NAV.map((item) => item.label), ["Kickers and defenses", "My Teams", "Scoring"]);
     for (const { label, about } of MORE_NAV) assert.ok(about, `${label} says nothing about itself on More`);
   });
 
@@ -266,7 +272,16 @@ describe("the nav", () => {
       visit(at);
       return links(bar()).at(-1)!.current;
     };
-    assert.deepEqual(["/more", "/teams/4", "/profiles", "/week"].map(more), ["page", "true", "true", null]);
+    assert.deepEqual(["/more", "/streamers", "/teams/4", "/profiles", "/week"].map(more), ["page", "true", "true", "true", null]);
+  });
+
+  it("has the way back to More on a phone in place of the brand, on Kickers and defenses alone", () => {
+    const header = (at: string) => {
+      visit(at);
+      return top().split("<nav")[0];
+    };
+    assert.match(text(header("/streamers")), /^More /);
+    for (const at of ["/teams", "/profiles", "/week"]) assert.doesNotMatch(text(header(at)), /More/, at);
   });
 
   it("links only to pages that exist", () => {

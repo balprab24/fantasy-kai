@@ -81,8 +81,8 @@ export function bulbLight(chance: number | null): number {
 
 /**
  * One week on the row of lamps (`components/ui/WeekLamps.tsx`). `out` and `bye` are for data that
- * knows which it was; `none` is for data that only knows there was no game -- the career
- * endpoint's, today -- and says no more than that.
+ * knows which it was; `none` is for data that only knows there was no game, and says no
+ * more than that.
  */
 export type LampWeek =
   | { week: number; state: "played"; points: number; note?: string }

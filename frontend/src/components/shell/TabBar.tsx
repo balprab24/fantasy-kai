@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
-import { MORE, MORE_NAV, TAB_NAV, isActive } from "./nav";
+import { TAB_NAV, currentOf } from "./nav";
 
 /**
  * The phone's nav, at the bottom of the screen where a thumb is: the first pages of the top nav, and
@@ -20,13 +20,12 @@ export function TabBar() {
       className="sticky bottom-0 z-20 flex border-t border-bar bg-board pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       {TAB_NAV.map((item) => {
-        const here = isActive(item.href, pathname);
-        const active = here || (item === MORE && MORE_NAV.some(({ href }) => isActive(href, pathname)));
+        const active = currentOf(item, pathname);
         return (
           <Link
             key={item.href}
             href={item.href}
-            aria-current={here ? "page" : active ? "true" : undefined}
+            aria-current={active}
             className={`flex h-[63px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12.5px] leading-none whitespace-nowrap focus-visible:-outline-offset-2 ${active ? "font-[620]" : "text-mute"}`}
           >
             <Icon name={item.icon} size={23} className={active ? "text-lit" : ""} />

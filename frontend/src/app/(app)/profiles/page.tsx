@@ -15,6 +15,7 @@ import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { BUTTON_PRIMARY, LINK_QUIET } from "@/components/ui/buttons";
 import type { RulesetDoc } from "@/lib/ruleset";
 import type { ScoringProfile } from "@/lib/types";
+import { rememberProfile } from "@/lib/weekProfile";
 
 export default function ProfilesPage() {
   const { status } = useAuth();
@@ -88,6 +89,7 @@ export default function ProfilesPage() {
                     <span className="flex shrink-0 items-center gap-6 md:gap-8">
                       <Link
                         href={`/rankings?profileId=${profile.id}`}
+                        onClick={() => rememberProfile(profile.id)}
                         aria-label={`Rank with ${profile.name}`}
                         className={LINK}
                       >
@@ -136,7 +138,12 @@ export default function ProfilesPage() {
                       <span className="type-name block break-words">{profileLabel(profile)}</span>
                       <span className="block type-small text-soft">{profileCaption(profile)}</span>
                     </span>
-                    <Link href={`/rankings?profileId=${profile.id}`} aria-label={`Rank with ${profileLabel(profile)}`} className={`shrink-0 ${LINK}`}>
+                    <Link
+                      href={`/rankings?profileId=${profile.id}`}
+                      onClick={() => rememberProfile(profile.id)}
+                      aria-label={`Rank with ${profileLabel(profile)}`}
+                      className={`shrink-0 ${LINK}`}
+                    >
                       Rank with it
                     </Link>
                   </li>

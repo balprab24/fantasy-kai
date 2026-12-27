@@ -3,27 +3,34 @@ import { LINK_QUIET } from "@/components/ui/buttons";
 import { DetailPanel, PanelPart } from "@/components/ui/DetailPanel";
 import { OddsFork } from "@/components/ui/OddsFork";
 import { PracticeWeek } from "@/components/ui/PracticeLamp";
+import { Skeleton } from "@/components/ui/StatusMessage";
 import { formatPoints } from "@/lib/board";
 import {
   forkLine, gameOf, injuryTitle, lastPractice, nextManOf, oddsOf, practiceDays, reportDay, reportNote, rosteredLine, statusLine,
 } from "@/lib/injuries";
 import { QUESTIONABLE_COST } from "@/lib/injuryRates";
-import type { InjuredPlayer } from "@/lib/types";
+import type { InjuredPlayer, ProjectionRow } from "@/lib/types";
+import { movedBy, nothingNew, usualOf } from "@/lib/weekChanges";
 
 const LABEL = "text-[14.5px] leading-6 text-mute";
 const ASIDE = "text-[14.5px] leading-5 text-soft";
 
+/** His line for the week from the projections API; null when there is none to show. */
+export type HisWeek = ProjectionRow | "loading" | null;
+
 /**
  * One hurt player, read out: the chance he plays and the bulb that burns with it, how he practiced,
  * what each kind of last practice has meant for players like him, what he scores if he plays, who
- * gets the work if he sits, and the report.
+ * gets the work if he sits, and the report. For one who is out, who has the work comes first.
  */
-export function InjuryDetail({ player: p, named }: {
+export function InjuryDetail({ player: p, week, named }: {
   player: InjuredPlayer;
+  week: HisWeek;
   /** Beside the list he needs his name; under his own row it is already there. */
   named: boolean;
 }) {
   const odds = oddsOf(p);
+  const out = odds.kind === "out";
   const days = practiceDays(p);
   const fork = p.afterPractice;
   // The one his own odds are: his last practice, unless something else has settled them.
@@ -60,6 +67,13 @@ export function InjuryDetail({ player: p, named }: {
         )}
       </div>
 
+      {/* Ruled out, there is no "if": who has his work comes before how he practiced. */}
+      {out && (
+        <PanelPart className="mb-[22px]">
+          <IfHeSits player={p} label="In his place" />
+        </PanelPart>
+      )}
+
       {days.length > 0 && (
         <div className="mt-5">
           <PracticeWeek days={days} />
@@ -77,10 +91,10 @@ export function InjuryDetail({ player: p, named }: {
       )}
       {basis && <p className="mt-5 text-[16px] leading-[23px] text-soft">{basis}</p>}
 
-      {(p.ifHePlays || odds.kind !== "none") && (
+      {!out && (p.ifHePlays || odds.kind !== "none") && (
         <PanelPart className={odds.kind === "none" ? "" : "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6"}>
-          <IfHePlays player={p} out={odds.kind === "out"} />
-          {odds.kind !== "none" && <IfHeSits player={p} label={odds.kind === "out" ? "In his place" : "If he sits"} />}
+          <IfHePlays player={p} week={week} />
+          {odds.kind !== "none" && <IfHeSits player={p} label="If he sits" />}
         </PanelPart>
       )}
 
@@ -98,7 +112,8 @@ export function InjuryDetail({ player: p, named }: {
   );
 }
 
-function IfHePlays({ player: p, out }: { player: InjuredPlayer; out: boolean }) {
+/** What he scores if he plays: the week's own number, the one Rankings and his page have. */
+function IfHePlays({ player: p, week }: { player: InjuredPlayer; week: HisWeek }) {
   const plays = p.ifHePlays;
   if (plays === null) {
     return (
@@ -108,16 +123,25 @@ function IfHePlays({ player: p, out }: { player: InjuredPlayer; out: boolean }) 
       </div>
     );
   }
-  // Out, or given no odds: there is no "if", only what he usually scores.
-  if (out || plays.points === null) {
+  if (week === "loading") {
+    return (
+      <div>
+        <p className={LABEL}>If he plays</p>
+        <Skeleton className="mt-1.5 h-8 w-28" />
+      </div>
+    );
+  }
+  if (week === null) {
     return (
       <div>
         <p className={LABEL}>Usually scores</p>
         <p className="type-big mt-1 text-[28px]">{formatPoints(plays.usual)}</p>
+        <p className={`mt-[7px] ${ASIDE}`}>We don’t have his number for this week.</p>
       </div>
     );
   }
-  const [now, usual] = [formatPoints(plays.points), formatPoints(plays.usual)];
+  const [now, usual] = [formatPoints(week.points), formatPoints(usualOf(week))];
+  const costs = p.reason === "QUESTIONABLE" && plays.points !== null && formatPoints(plays.points) !== formatPoints(plays.usual);
   return (
     <div>
       <p className={LABEL}>If he plays</p>
@@ -125,8 +149,9 @@ function IfHePlays({ player: p, out }: { player: InjuredPlayer; out: boolean }) 
         <b className="type-big text-[28px]">{now}</b>
         <span className="text-[14.5px] text-soft">{now === usual ? "his usual" : `usually ${usual}`}</span>
       </p>
-      {now !== usual && p.reason === "QUESTIONABLE" && (
-        <p className={`mt-[7px] ${ASIDE}`}>Questionable players who play score about {QUESTIONABLE_COST}% less.</p>
+      {!nothingNew(week) && <p className={`mt-[7px] ${ASIDE}`}>{movedBy(week, true)}</p>}
+      {costs && (
+        <p className={`mt-[7px] ${ASIDE}`}>Questionable players who play score about {QUESTIONABLE_COST}% less. His number doesn’t count that.</p>
       )}
     </div>
   );

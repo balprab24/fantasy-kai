@@ -22,6 +22,7 @@ import { teamHeadline } from "@/lib/headlines";
 import { positionHue } from "@/lib/positions";
 import { useProfiles } from "@/lib/queries";
 import type { League, LeagueTeam, PlayerOutlook, RosterSpot, TeamNeedsView } from "@/lib/types";
+import { rememberProfile } from "@/lib/weekProfile";
 import { Beam } from "@/components/ui/Beam";
 import { DetailPanel } from "@/components/ui/DetailPanel";
 import { FormError } from "@/components/ui/FormError";
@@ -70,6 +71,8 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
     queryClient.setQueryData(["league", updated.id], updated);
     void queryClient.invalidateQueries({ queryKey: ["leagues"] });
     void queryClient.invalidateQueries({ queryKey: ["league-needs", updated.id] });
+    // Who is free, and which picks are theirs.
+    void queryClient.invalidateQueries({ queryKey: ["streamers"] });
   };
 
   const sync = useMutation({
@@ -254,7 +257,11 @@ function LeagueView({
                 <p>
                   Scored as the league scores it, saved as{" "}
                   <span className="font-semibold text-text">{profileName ?? "this league's ruleset"}</span>.{" "}
-                  <Link href={`/rankings?profileId=${league.scoringProfileId}`} className={`text-text ${LINK_QUIET}`}>
+                  <Link
+                    href={`/rankings?profileId=${league.scoringProfileId}`}
+                    onClick={() => rememberProfile(league.scoringProfileId!)}
+                    className={`text-text ${LINK_QUIET}`}
+                  >
                     Rank with it
                   </Link>
                 </p>

@@ -1,8 +1,8 @@
 import { useId } from "react";
 
 /**
- * A part of a page: its heading, a note or a control across from it (under it, on a phone), and a
- * line under both. What follows stands on the page itself, never in a box (DESIGN.md).
+ * A part of a page: its heading, a note and a control across from it (the note under it, on a phone),
+ * and a line under them. What follows stands on the page itself, never in a box (DESIGN.md).
  */
 export function Section({
   title,
@@ -21,7 +21,7 @@ export function Section({
   return (
     <section aria-labelledby={id} className="min-w-0">
       <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b border-line pb-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-1 max-md:basis-full md:flex-row md:items-baseline md:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-1 md:flex-row md:items-baseline md:justify-between">
           <h2 id={id} className={`break-words ${SECTION_HEADING}`}>
             {title}
           </h2>

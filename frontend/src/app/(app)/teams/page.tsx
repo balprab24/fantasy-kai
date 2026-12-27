@@ -48,6 +48,7 @@ export default function TeamsPage() {
       api<League>("/api/v1/leagues", { method: "POST", body: { platform: "sleeper", ...input } }),
     onSuccess: async (league) => {
       queryClient.setQueryData(["league", league.id], league);
+      void queryClient.invalidateQueries({ queryKey: ["streamers"] });
       await queryClient.invalidateQueries({ queryKey: ["leagues"] });
       await queryClient.invalidateQueries({ queryKey: ["profiles"] });
       router.push(`/teams/${league.id}`);

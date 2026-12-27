@@ -408,14 +408,79 @@ export interface ProjectionRow {
   rank: number | null;
   positionRank: number | null;
   usage: ProjectionUsage;
+  /**
+   * Sleeper has him out and nothing official does: on the day of his game, or on any day for a quarterback it
+   * lists first. That can be left over from last week, so he is ranked until his team is on this week's injury
+   * report, and has no `rank` after. An older API doesn't send it.
+   */
+  outOnSleeper?: boolean;
+  /**
+   * What the line was worth before the week was counted. An API from before that sends neither it nor
+   * the reasons, and then `points` is the usual figure. `usual`, every reason and `other` make `points`.
+   */
+  usual?: number;
+  /** Empty when nothing about the week moved him, or when he has played too little for us to say. */
+  reasons?: Reason[];
+  /** What rounding each part to a hundredth left over. */
+  other?: number;
+  /** For a quarterback who isn't expected to start: the one who is. */
+  starter?: { playerId: number; name: string } | null;
+}
+
+/** Why a reason could not be worked out: `WeekSignal.Skipped`. */
+export type ReasonSkipped =
+  | "NO_LINE" | "NO_FORECAST" | "ROOF_UNKNOWN" | "LAST_GAME_UNKNOWN" | "INJURIES_UNKNOWN" | "GAMES_UNKNOWN";
+
+/**
+ * How he is being used, from his past games, the newest counting most: `SignalInputs.Role`. A null is one that
+ * doesn't count at his position (a quarterback has only `chancesRatio`), or that nobody knows.
+ */
+export interface RoleInputs {
+  /** His share of the offense's snaps, 0 to 1. */
+  snapShare: number | null;
+  /** What a player at his position with his usual points has. A straight line, so it can pass 1. */
+  typicalSnapShare: number | null;
+  /** His share in his last two games, less the games before them: 0.17 is up 17 percentage points. */
+  snapChange: number | null;
+  /** What an average player would have scored with his chances, over what he usually scores: 1.1 is 10% more. */
+  chancesRatio: number | null;
 }
 
 /**
- * Who the board left out, so no player disappears uncounted. `unavailable` is always known; the
- * other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
+ * One thing about the week that moved him, and what it was worth: `WeekSignal`. Either `points` or
+ * `skipped` is set. `inputs` is what it was made from, and is null for one that was skipped.
+ */
+export type Reason = { points: number | null; skipped: ReasonSkipped | null } & (
+  | { signal: "LINE"; inputs: { teamPoints: number; recentTeamPoints: number } | null }
+  | { signal: "WEATHER"; inputs: { temp: number | null; wind: number | null; rainChance: number | null; issuedAt: string } | null }
+  | { signal: "BACK"; inputs: { missedWeek: number; status: AvailabilityStatus } | null }
+  | { signal: "TEAMMATE"; inputs: { playerId: number; name: string; position: string; status: AvailabilityStatus } | null }
+  | { signal: "ROLE"; inputs: RoleInputs | null }
+  /** Expected points added on each play of his, and what a player at his position with his usual points has. */
+  | { signal: "EPA"; inputs: { perPlay: number; typical: number } | null }
+);
+
+/**
+ * `GET /api/v1/players/{id}/projection`. `projection` comes with PROJECTED and STALE; every other state
+ * is a reason there is none.
+ */
+export interface PlayerProjection {
+  state: "PROJECTED" | "STALE" | "UNAVAILABLE" | "NO_UPCOMING_WEEK" | "BYE" | "NO_HISTORY" | "NOT_ROSTERED";
+  source: ProjectionSource;
+  /** As on the board. */
+  signalsAsOf?: string | null;
+  projection: ProjectionRow | null;
+}
+
+/**
+ * Who the board left out, so no player disappears uncounted. `unavailable` and `backups` are always
+ * known; the other three are null unless the board is READY, and a null must never be shown as 0 (D6.7).
  */
 export interface ProjectionExcluded {
+  /** Out, on a reserve list or off the roster, and anybody but a quarterback who only Sleeper has out. */
   unavailable: number;
+  /** Quarterbacks who aren't expected to start, hurt or not. One who is Out is in `unavailable`. */
+  backups: number;
   noHistory: number | null;
   bye: number | null;
   notProjected: number | null;
@@ -431,6 +496,11 @@ export interface ProjectionBoard {
   dataThrough: SeasonWeek | null;
   generatedAt: string | null;
   availabilityAsOf: string | null;
+  /**
+   * When the week was last counted: every signal in `Reason`. Null until it has been, and then every line
+   * is the player's usual one.
+   */
+  signalsAsOf: string | null;
   excluded: ProjectionExcluded;
   page: Page<ProjectionRow>;
 }
@@ -449,6 +519,12 @@ export interface GameSide {
    * say. He may have no projection: a first start has no games to project from.
    */
   quarterback: { playerId: number; name: string } | null;
+  /**
+   * The team's regular one, healthy again with no game status, while the chart still has `quarterback`
+   * above him: either could play. Null for nobody, which is nearly always. Missing from the landing
+   * page's saved games.
+   */
+  returningQuarterback?: { playerId: number; name: string } | null;
 }
 
 export interface GameForecast {
@@ -557,4 +633,93 @@ export interface InjuryWeek {
   /** Null is that no calls have been made for the week, never that nobody is hurt. */
   updatedAt: string | null;
   players: InjuredPlayer[];
+}
+
+// ---- Kickers and defenses: `GET /api/v1/streamers` (StreamerController) -------------------------
+
+/** What moved a projection off the average one, in the order the API works them out. */
+export type StreamerReason = "LINE" | "OPPONENT" | "PRESSURE" | "PACE" | "WEATHER" | "STARTERS_OUT" | "FORM";
+
+/** What both have: a place, a game, points under the league that asked, and where the points came from. */
+export interface StreamerPick {
+  rank: number;
+  /** nflverse's abbreviation. */
+  team: string;
+  /** `home` is false on a neutral field. `lockedAt` can be null for hours after a game has begun. */
+  game: { opponent: string; home: boolean; kickoff: string | null; lockedAt: string | null };
+  points: number;
+  /** What an average one is projected for under the same scoring, and what each thing moved it by. */
+  why: { average: number; moved: { reason: StreamerReason; points: number }[] };
+  /** Whose he is in the league that was asked about. Null when he is free, and without a league. */
+  owner: { team: string; mine: boolean } | null;
+}
+
+export interface DefensePick extends StreamerPick {
+  /** What the betting line says the opponent scores; null while there is no line. */
+  opponentPoints: number | null;
+  sacksGivenUp: number;
+  interceptionsThrown: number;
+  /** Null from here down is not known, never 0. The share of the opponent's dropbacks, 0 to 1. */
+  pressureAllowed: number | null;
+  /** Seconds of clock between snaps. */
+  opponentPace: number | null;
+  ownPace: number | null;
+  indoors: boolean | null;
+  wind: number | null;
+  temp: number | null;
+  rainChance: number | null;
+  startersOut: number | null;
+  /** True, and in neither the points nor `why`. */
+  notCounted: {
+    /** The opponent's regular quarterback is listed Out or Doubtful, or is on a reserve list. False is that nobody has said so. */
+    opponentBackupQuarterback: boolean | null;
+  };
+}
+
+export interface KickerPick extends StreamerPick {
+  playerId: number;
+  name: string;
+  /** Percent of Sleeper's leagues. Null is that Sleeper did not list him, never 0. */
+  rosteredPct: number | null;
+  /** What the betting line says his own team scores; null while there is no line. */
+  teamPoints: number | null;
+  /** True too for a roof that moves and that nobody has called yet. */
+  indoors: boolean;
+  wind: number | null;
+  /** True, and in neither the points nor `why`. */
+  notCounted: {
+    /** Of his team's fourth downs at the other team's 37 or closer lately, the share it ran or passed on, 0 to 1. */
+    goesForIt: number | null;
+    /** What the league goes for in the same situations. */
+    goesForItNormal: number | null;
+    /** His last 100 games, nearest first, only the distances he has tried. Empty for a man who has tried none. */
+    accuracy: KicksFrom[] | null;
+  };
+}
+
+export interface KicksFrom {
+  /** "0-19", "40-49", "60+". */
+  distance: string;
+  made: number;
+  tries: number;
+  /** The share kickers make from there, 0 to 1. */
+  normal: number;
+}
+
+export interface StreamerWeek {
+  season: number;
+  /** Null when the season has no week left to show. */
+  week: number | null;
+  updatedAt: string | null;
+  /** Null without a league: then the points are Sleeper's default scoring, and nobody has an owner. */
+  league: {
+    id: number;
+    /** False when the league pays nothing for them, and the points are Sleeper's defaults. */
+    ownDefenseScoring: boolean;
+    ownKickerScoring: boolean;
+    /** Roster spots we could not match to anybody. One may be a kicker who then looks free. */
+    unmatched: number;
+  } | null;
+  defenses: DefensePick[];
+  kickers: KickerPick[];
 }

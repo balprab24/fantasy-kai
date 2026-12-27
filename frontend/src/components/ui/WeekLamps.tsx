@@ -39,7 +39,7 @@ export function WeekLamps({ weeks, hue, label }: { weeks: readonly LampWeek[]; h
                 {w.note && <span className="text-[14px] leading-[18px] text-soft">{w.note}</span>}
               </>
             ) : (
-              <span className="text-center text-[14px] leading-5 whitespace-normal text-mute">{WORDS[w.state]}</span>
+              <span className={`text-center leading-5 whitespace-normal text-mute ${w.state === "none" ? "text-[14px]" : "font-[580]"}`}>{WORDS[w.state]}</span>
             )}
           </li>
         ))}

@@ -63,14 +63,17 @@ export function GameRow({
           <span className="block text-[19px] leading-[23px] font-semibold">{game.totalLine ?? "–"}</span>
           <span className="block text-[14px] leading-[19px] whitespace-nowrap text-mute">{line ?? "No line yet"}</span>
         </span>
-        <span aria-hidden className="flex items-center gap-3 text-[15px] leading-5 max-md:mt-2 max-md:gap-2.5 md:text-[16px] md:leading-[21px]">
-          {weather.loud && <Icon name={weather.loud} size={18} className="text-soft" />}
-          <span className={weather.loud ? "" : "text-mute"}>
-            {weather.text}
-            {weather.detail && <span className="block text-[14px] leading-[19px] text-mute max-md:hidden">{weather.detail}</span>}
+        {weather && (
+          <span aria-hidden className="flex items-center gap-3 text-[15px] leading-5 max-md:mt-2 max-md:gap-2.5 md:text-[16px] md:leading-[21px]">
+            {weather.loud && <Icon name={weather.loud} size={18} className="text-soft" />}
+            <span className={weather.loud ? "" : "text-mute"}>
+              {weather.text}
+              {weather.detail && <span className="block text-[14px] leading-[19px] text-mute max-md:hidden">{weather.detail}</span>}
+            </span>
           </span>
-        </span>
-        <Icon name="chevronDown" size={18} className={`text-mute group-hover:text-lit max-md:hidden ${open ? "rotate-180" : ""}`} />
+        )}
+        {/* Its own column, so that it stays there when there is no weather beside it. */}
+        <Icon name="chevronDown" size={18} className={`text-mute group-hover:text-lit max-md:hidden md:col-start-5 ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div id={panel} role="group" aria-labelledby={`${panel}-row`}>
