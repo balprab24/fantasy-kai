@@ -191,6 +191,17 @@ export interface Discovery {
   leagues: DiscoveredLeague[];
 }
 
+/** An ESPN league before it is imported: nothing of it is stored yet. */
+export interface LeaguePreview {
+  externalLeagueId: string;
+  name: string;
+  season: number;
+  numTeams: number;
+  /** The member's own copy, when they already imported it. */
+  importedLeagueId: number | null;
+  teams: { externalTeamId: string; name: string; wins: number; losses: number; ties: number }[];
+}
+
 export interface LeagueSummary {
   id: number;
   platform: string;
@@ -249,6 +260,8 @@ export interface League {
   tradeDeadline: number | null;
   myTeamExternalId: string | null;
   syncedAt: string;
+  /** From a file the member saved: only another file updates it, and a sync is a 409. */
+  fromFile: boolean;
   teams: LeagueTeam[];
   schedule: LeagueWeek[];
   unmatched: number;

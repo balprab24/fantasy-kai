@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
+import { EspnFileError, openEspnFile } from "@/lib/espn";
 import {
   lineupSentence,
   perWeek,
+  platformName,
   record,
   signedDiff,
   slotLabel,
@@ -23,6 +25,8 @@ import { positionHue } from "@/lib/positions";
 import { useProfiles } from "@/lib/queries";
 import type { League, LeagueTeam, PlayerOutlook, RosterSpot, TeamNeedsView } from "@/lib/types";
 import { rememberProfile } from "@/lib/weekProfile";
+import { EspnFileSteps } from "@/components/leagues/EspnFileSteps";
+import { leagueError } from "@/components/leagues/leagueError";
 import { Beam } from "@/components/ui/Beam";
 import { DetailPanel } from "@/components/ui/DetailPanel";
 import { FormError } from "@/components/ui/FormError";
@@ -83,6 +87,22 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
     },
   });
 
+  // An ESPN league nobody but its members can see: they save its page again, and we read the file.
+  const upload = useMutation({
+    mutationFn: async (chosen: File) => {
+      const file = await openEspnFile(chosen);
+      if (file.externalLeagueId !== league.data?.externalLeagueId || file.season !== league.data.season) {
+        throw new EspnFileError("That file is another league, or another season of this one.");
+      }
+      return api<League>("/api/v1/leagues/espn/file", { method: "POST", body: { myTeamExternalId: null, league: file.league } });
+    },
+    onSuccess: (updated) => {
+      store(updated);
+      sync.reset();
+      void queryClient.invalidateQueries({ queryKey: ["profiles"] });
+    },
+  });
+
   const chooseTeam = useMutation({
     mutationFn: (externalTeamId: string) =>
       api<League>(`/api/v1/leagues/${encodeURIComponent(id)}/my-team`, { method: "PUT", body: { externalTeamId } }),
@@ -128,10 +148,15 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
           profileName={profiles.data?.find((p) => p.id === league.data.scoringProfileId)?.name ?? null}
           needs={needs.data ?? null}
           needsState={needs.isPending ? "loading" : needs.isError ? "error" : "ready"}
-          needsError={needs.isError ? errorText(needs.error) : null}
+          needsError={needs.isError ? leagueError(needs.error, league.data.platform) : null}
           onSync={() => sync.mutate()}
           syncing={sync.isPending}
-          syncError={sync.isError ? errorText(sync.error) : null}
+          syncError={sync.isError ? leagueError(sync.error, league.data.platform) : null}
+          wentPrivate={sync.error instanceof ApiError && sync.error.status === 403}
+          onFile={(file) => upload.mutate(file)}
+          uploading={upload.isPending}
+          uploadError={upload.isError ? leagueError(upload.error, league.data.platform) : null}
+          uploadedAt={upload.isSuccess ? upload.submittedAt : null}
           onChooseTeam={(team) => chooseTeam.mutate(team)}
           choosing={chooseTeam.isPending}
           remove={
@@ -152,7 +177,7 @@ export default function LeaguePage({ params }: { params: Promise<{ id: string }>
                   Remove this league
                 </button>
               )}
-              {remove.isError && <FormError>{errorText(remove.error)}</FormError>}
+              {remove.isError && <FormError>{leagueError(remove.error, league.data.platform)}</FormError>}
             </div>
           }
         />
@@ -170,6 +195,11 @@ function LeagueView({
   onSync,
   syncing,
   syncError,
+  wentPrivate,
+  onFile,
+  uploading,
+  uploadError,
+  uploadedAt,
   onChooseTeam,
   choosing,
   remove,
@@ -182,6 +212,13 @@ function LeagueView({
   onSync: () => void;
   syncing: boolean;
   syncError: string | null;
+  /** The platform showed this league to everybody and no longer does. */
+  wentPrivate: boolean;
+  onFile: (file: File) => void;
+  uploading: boolean;
+  uploadError: string | null;
+  /** When the last file went in, to close the steps after it. */
+  uploadedAt: number | null;
   onChooseTeam: (externalTeamId: string) => void;
   choosing: boolean;
   remove: React.ReactNode;
@@ -189,23 +226,52 @@ function LeagueView({
   const at = league.teams.findIndex((team) => team.mine);
   const mine = at < 0 ? null : league.teams[at];
   const notices = unmodeledNotices(league.unmodeled);
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+  const showSteps = wentPrivate || (askedAt !== null && (uploadedAt === null || uploadedAt < askedAt));
 
   return (
     <>
       <PageHead
         title={teamHeadline(mine && { ...mine, place: at + 1 }, league.teams.length)}
         aside={
-          <button type="button" onClick={onSync} disabled={syncing} className={BUTTON_SECONDARY}>
-            {syncing ? "Syncing…" : "Sync now"}
-          </button>
+          league.fromFile ? (
+            <button
+              type="button"
+              aria-expanded={showSteps}
+              onClick={() => setAskedAt(showSteps ? null : Date.now())}
+              className={BUTTON_SECONDARY}
+            >
+              Upload a new file
+            </button>
+          ) : (
+            <button type="button" onClick={onSync} disabled={syncing} className={BUTTON_SECONDARY}>
+              {syncing ? "Syncing…" : "Sync now"}
+            </button>
+          )
         }
       >
-        {league.name}, {league.season}. Sleeper, {league.numTeams} teams, {TYPE[league.leagueType]}. Synced{" "}
-        {syncedAgo(league.syncedAt)}.
+        {league.name}, {league.season}. {platformName(league.platform)}, {league.numTeams} teams,{" "}
+        {TYPE[league.leagueType]}. {league.fromFile ? "Updated from a file" : "Synced"} {syncedAgo(league.syncedAt)}.
       </PageHead>
       {syncError && (
         <div className="mt-4">
           <FormError>{syncError}</FormError>
+        </div>
+      )}
+      {showSteps && (
+        <div className="mt-9 max-w-[44em]">
+          <Section title="Upload a new file">
+            {wentPrivate && (
+              <p className="pt-4 text-soft">ESPN only shows this league to its members now. Save it yourself and give us the file.</p>
+            )}
+            <EspnFileSteps
+              externalLeagueId={league.externalLeagueId}
+              season={league.season}
+              reading={uploading}
+              error={uploadError}
+              onFile={onFile}
+            />
+          </Section>
         </div>
       )}
 
@@ -233,10 +299,11 @@ function LeagueView({
           }
         >
           {mine ? (
-            <Roster team={mine} season={league.season} profileId={league.scoringProfileId} needs={needs} />
+            <Roster team={mine} platform={league.platform} season={league.season} profileId={league.scoringProfileId} needs={needs} />
           ) : (
             <p className="py-5 text-soft">
-              Your Sleeper account does not manage a team here. Pick the one that is yours to see its roster.
+              {league.platform === "sleeper" && "Your Sleeper account does not manage a team here. "}Pick the one that is
+              yours to see its roster.
             </p>
           )}
           {league.unmatched > 0 && (
@@ -312,7 +379,9 @@ function LeagueView({
             <p className="py-5 text-soft">Pick your team to see who it plays.</p>
           ) : league.schedule.length === 0 ? (
             <p className="py-5 text-soft">
-              Sleeper has not paired the rest of the regular season yet. It fills in on a sync once it has.
+              {league.platform === "sleeper"
+                ? "Sleeper has not paired the rest of the regular season yet. It fills in on a sync once it has."
+                : "No regular-season games are left in this league."}
             </p>
           ) : (
             <ul>
@@ -435,11 +504,13 @@ const MODELED = ["QB", "RB", "WR", "TE"];
 /** The roster by lineup slot, and what each player should score a week from here, as light. */
 function Roster({
   team,
+  platform,
   season,
   profileId,
   needs,
 }: {
   team: LeagueTeam;
+  platform: string;
   season: number;
   profileId: number | null;
   needs: TeamNeedsView | null;
@@ -467,7 +538,7 @@ function Roster({
             >
               <span className="type-small text-mute">{slotLabel(spot.slot)}</span>
               <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                <SpotName spot={spot} season={season} profileId={profileId} />
+                <SpotName spot={spot} platform={platform} season={season} profileId={profileId} />
                 {spot.position && <PosLabel position={spot.position === "DST" ? "D/ST" : spot.position} team={spot.team} />}
               </span>
               {needs && (
@@ -500,20 +571,26 @@ function Roster({
   );
 }
 
-function SpotName({ spot, season, profileId }: { spot: RosterSpot; season: number; profileId: number | null }) {
+function SpotName({
+  spot,
+  platform,
+  season,
+  profileId,
+}: {
+  spot: RosterSpot;
+  platform: string;
+  season: number;
+  profileId: number | null;
+}) {
   if (spot.kind === "PLAYER" && spot.playerId !== null) {
     return (
       <Link
         href={`/players/${spot.playerId}?season=${season}&profileId=${profileId ?? ""}`}
         className="type-name -my-[11px] max-w-full truncate py-[11px] hover:transition-colors hover:text-lit"
       >
-        {spotName(spot)}
+        {spotName(spot, platform)}
       </Link>
     );
   }
-  return <span className={spot.kind === "UNMATCHED" ? "text-mute" : "type-name max-w-full truncate"}>{spotName(spot)}</span>;
-}
-
-function errorText(error: unknown): string {
-  return error instanceof ApiError ? error.message : "Sleeper could not be reached. Try again in a moment.";
+  return <span className={spot.kind === "UNMATCHED" ? "text-mute" : "type-name max-w-full truncate"}>{spotName(spot, platform)}</span>;
 }
