@@ -7,12 +7,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Set;
-import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.NullNode;
@@ -72,15 +72,20 @@ public class LeagueHttp {
      *     answers an unknown user with {@code 200 null} -- so "not there" has one shape
      */
     public JsonNode get(URI uri) {
-        return get(uri, props.maxBodyBytes(), json::readTree);
+        return get(uri, props.maxBodyBytes(), body -> json.readTree(body.readAllBytes()));
+    }
+
+    /** What to make of a body as it arrives. A {@link JacksonException} is "not JSON", an {@link IOException} "not answering". */
+    @FunctionalInterface
+    public interface BodyReader {
+        JsonNode read(InputStream body) throws IOException;
     }
 
     /**
-     * The same, for an answer that is mostly things we do not keep.
-     *
-     * @param reader what to make of the body; a {@link JacksonException} from it is "not JSON"
+     * The same, for a large answer that is mostly things we do not keep: it is never in memory whole unless the reader
+     * puts it there.
      */
-    public JsonNode get(URI uri, int maxBytes, Function<byte[], JsonNode> reader) {
+    public JsonNode get(URI uri, int maxBytes, BodyReader reader) {
         if (uri.getHost() == null || !allowedHosts.contains(uri.getHost())) {
             throw new IllegalArgumentException("host not on the league allowlist: " + uri.getHost());
         }
@@ -108,22 +113,51 @@ public class LeagueHttp {
                     log.warn("league request to {} returned {}", uri.getHost(), status);
                     throw new LeagueStatusException(status);
                 }
-                byte[] bytes = body.readNBytes(maxBytes + 1);
-                if (bytes.length > maxBytes) {
-                    throw new LeagueDataException("The league platform's response was too large.");
-                }
-                JsonNode node = reader.apply(bytes);
+                JsonNode node = reader.read(new Capped(body, maxBytes));
                 return node == null || node.isMissingNode() ? NullNode.getInstance() : node;
             }
-        } catch (JacksonException e) {
-            throw new LeagueDataException("The league platform's response was not JSON.", e);
-        } catch (IOException e) {
-            // Includes HttpTimeoutException and a refused connection.
+        } catch (IOException | JacksonIOException e) {
+            // Includes HttpTimeoutException, a refused connection and, wrapped by the parser, one that ended half way.
             log.warn("league request to {} failed: {}", uri.getHost(), e.getClass().getSimpleName());
             throw new LeagueUnavailableException("The league platform is not answering right now.", e);
+        } catch (JacksonException e) {
+            throw new LeagueDataException("The league platform's response was not JSON.", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new LeagueUnavailableException("Interrupted while reaching the league platform.", e);
+        }
+    }
+
+    /** A body up to a size, and past it an error: never a shorter body that parses as something else. */
+    private static final class Capped extends InputStream {
+
+        private final InputStream body;
+        private long left;
+
+        Capped(InputStream body, int maxBytes) {
+            this.body = body;
+            this.left = maxBytes;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int next = body.read();
+            count(next < 0 ? 0 : 1);
+            return next;
+        }
+
+        @Override
+        public int read(byte[] into, int from, int most) throws IOException {
+            int read = body.read(into, from, most);
+            count(read);
+            return read;
+        }
+
+        private void count(int read) {
+            left -= Math.max(0, read);
+            if (left < 0) {
+                throw new LeagueDataException("The league platform's response was too large.");
+            }
         }
     }
 }

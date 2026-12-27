@@ -197,6 +197,8 @@ describe("the two caps", () => {
       "utf8",
     );
     assert.equal(Number(/MAX_BYTES = ([\d_]+);/.exec(java)?.[1].replaceAll("_", "")), MAX_UPLOAD_BYTES);
+    const settings = readFileSync(new URL("../../backend/src/main/resources/application.yml", import.meta.url), "utf8");
+    assert.equal(Number(/espn-max-body-bytes: (\d+)/.exec(settings)?.[1]), MAX_FILE_BYTES, "the same page, read by either");
     const league = readEspnFile(
       changed((page) => {
         const team = page.teams[0] as unknown as { roster: { entries: unknown[] } };
@@ -210,6 +212,10 @@ describe("the two caps", () => {
 
   it("stop a file before it is read, and a league before it is sent", async () => {
     let opened = false;
+    // A real league of 12 was 11 MB, and most of that is what we take out. Three of them fit.
+    const large = new Blob([changed((page) => (page.padding = "x".repeat(3 * 11_008_219)))]);
+    assert.equal((await openEspnFile(large)).externalLeagueId, "1234567");
+
     const huge = { size: MAX_FILE_BYTES + 1, text: async () => ((opened = true), whole) } as unknown as Blob;
     await assert.rejects(openEspnFile(huge), /too large to be a page/);
     assert.equal(opened, false);

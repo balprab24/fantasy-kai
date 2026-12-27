@@ -1,5 +1,6 @@
 package com.fantasykai.leagues;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -29,6 +30,10 @@ final class EspnFixtures {
 
     static ObjectNode league() {
         return file("league.json");
+    }
+
+    static InputStream stream(Object json) {
+        return new ByteArrayInputStream(bytes(json));
     }
 
     static byte[] bytes(Object json) {

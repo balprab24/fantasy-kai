@@ -11,7 +11,6 @@ import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.StatKey;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,7 +30,7 @@ class EspnLeagueParserTests {
     private final EspnLeagueParser parser = new EspnLeagueParser(new EspnScoringMapper(new RulesetValidator()));
 
     private Reading read(Object json) {
-        return parser.parse(EspnJson.league(EspnFixtures.bytes(json)));
+        return parser.parse(EspnJson.league(EspnFixtures.stream(json)));
     }
 
     private Reading readChanged(Consumer<ObjectNode> change) {
@@ -81,7 +80,7 @@ class EspnLeagueParserTests {
     /** Nobody's name, account id or stats get past the reader, whatever happens to the league later. */
     @Test
     void nothingAboutPeopleOrPointsIsKept() {
-        String kept = EspnJson.league(EspnFixtures.bytes(EspnFixtures.league())).toString();
+        String kept = EspnJson.league(EspnFixtures.stream(EspnFixtures.league())).toString();
 
         assertThat(kept).contains("Fixture Falcons", "9000001").doesNotContain(EspnFixtures.PRIVATE)
                 .doesNotContain("members", "owners", "primaryOwner", "playerPoolEntry", "stats", "totalPoints", "fullName");
@@ -345,14 +344,14 @@ class EspnLeagueParserTests {
     @ValueSource(strings = {"<html>Sign in</html>", "{\"id\":1", "{\"teams\":[}", "PK\u0003\u0004", "{\"a\":NaN}", "{'id':1}",
         "{\"id\":1}{\"id\":2}", "\u0000\u0001"})
     void whatIsNotJsonIsNotALeague(String text) {
-        assertThatThrownBy(() -> parser.parse(EspnJson.league(text.getBytes(StandardCharsets.UTF_8))))
+        assertThatThrownBy(() -> parser.parse(EspnJson.league(EspnFixtures.stream(text))))
                 .isInstanceOfAny(JacksonException.class, LeagueDataException.class);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "[]", "{}", "1", "\"league\"", "true", "[{\"id\":1}]"})
     void whatIsJsonAndNotALeagueIsRefused(String text) {
-        assertThatThrownBy(() -> parser.parse(EspnJson.league(text.getBytes(StandardCharsets.UTF_8))))
+        assertThatThrownBy(() -> parser.parse(EspnJson.league(EspnFixtures.stream(text))))
                 .isInstanceOf(LeagueDataException.class);
     }
 
@@ -369,7 +368,7 @@ class EspnLeagueParserTests {
     void aDocumentWithoutABottomIsRefused() {
         String deep = "[".repeat(100_000);
         for (String at : List.of(deep, "{\"junk\":" + deep, "{\"teams\":" + deep, "{\"settings\":" + "{\"a\":".repeat(100_000))) {
-            assertThatThrownBy(() -> EspnJson.league(at.getBytes(StandardCharsets.UTF_8))).isInstanceOf(JacksonException.class);
+            assertThatThrownBy(() -> EspnJson.league(EspnFixtures.stream(at))).isInstanceOf(JacksonException.class);
         }
     }
 

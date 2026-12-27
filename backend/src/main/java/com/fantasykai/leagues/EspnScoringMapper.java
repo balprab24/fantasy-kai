@@ -33,6 +33,8 @@ import org.springframework.stereotype.Component;
  *   <li>"a game of 100 to 199 yards" and "200 or more" become two thresholds that add up to the same points;
  *   <li>kinds of return touchdown share one stat of ours, so they are scored when the league pays them the same;
  *   <li>everything else that pays anything is <strong>reported, never dropped</strong>, down to one position's price.
+ *       62 is one: the community clients call it any 2-point conversion, and in two real leagues ESPN never counted it
+ *       for a player who had one (2026-12-27).
  * </ul>
  */
 @Component
@@ -65,7 +67,6 @@ public class EspnScoringMapper {
             Map.entry(26, List.of(StatKey.RUSH_2PT)), Map.entry(41, List.of(StatKey.REC)),
             Map.entry(42, List.of(StatKey.REC_YD)), Map.entry(43, List.of(StatKey.REC_TD)),
             Map.entry(44, List.of(StatKey.REC_2PT)), Map.entry(53, List.of(StatKey.REC)),
-            Map.entry(62, List.of(StatKey.PASS_2PT, StatKey.RUSH_2PT, StatKey.REC_2PT)),
             Map.entry(72, List.of(StatKey.FUM_LOST)), Map.entry(73, List.of(StatKey.PASS_INT, StatKey.FUM_LOST)));
 
     /** "Every 5", then 10, 20, 25, 50 and 100: ESPN numbers the six in a row from each of these. */

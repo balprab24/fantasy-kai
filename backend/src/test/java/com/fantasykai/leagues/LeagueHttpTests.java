@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,6 +118,64 @@ class LeagueHttpTests {
     void aBodyPastTheCapIsRefusedNotTruncated() {
         assertThatThrownBy(() -> http.get(URI.create(base + "/huge")))
                 .isInstanceOf(LeagueDataException.class).hasMessageContaining("too large");
+    }
+
+    /** The same for a reader that takes the body as it comes, a byte or a block at a time. */
+    @Test
+    void aReaderOfItsOwnIsCappedToo() {
+        URI huge = URI.create(base + "/huge");
+        int size = 2 * CAP + 3;
+
+        assertThat(http.get(huge, size, body -> new ObjectMapper().readTree(body)).size()).isEqualTo(CAP + 1);
+        assertThatThrownBy(() -> http.get(huge, size - 1, body -> new ObjectMapper().readTree(body)))
+                .isInstanceOf(LeagueDataException.class).hasMessageContaining("too large");
+        assertThatThrownBy(() -> http.get(huge, size - 1, body -> {
+            while (body.read() >= 0) {
+                // one byte at a time
+            }
+            return null;
+        })).isInstanceOf(LeagueDataException.class).hasMessageContaining("too large");
+    }
+
+    /** ESPN's answer is megabytes, so it is never held whole: the reader has the start before the end is sent. */
+    @Test
+    void aBodyIsReadAsItArrives() {
+        CountDownLatch started = new CountDownLatch(1);
+        server.createContext("/long", exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write("[1,".getBytes(StandardCharsets.UTF_8));
+            exchange.getResponseBody().flush();
+            boolean read = false;
+            try {
+                read = started.await(3, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.getResponseBody().write((read ? "2]" : "3]").getBytes(StandardCharsets.UTF_8));
+            exchange.close();
+        });
+
+        assertThat(http.get(URI.create(base + "/long"), CAP, body -> {
+            assertThat(body.read()).isEqualTo('[');
+            started.countDown();
+            assertThat(new String(body.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("1,2]");
+            return null;
+        }).isNull()).isTrue();
+    }
+
+    /** Not "not JSON": the member can try again. The parser wraps what the connection throws, so both ways are tried. */
+    @Test
+    void anAnswerThatStopsHalfWayIsUnavailable() {
+        server.createContext("/cut", exchange -> {
+            exchange.sendResponseHeaders(200, 100);
+            exchange.getResponseBody().write("{\"a\":".getBytes(StandardCharsets.UTF_8));
+            exchange.getResponseBody().flush();
+            exchange.close();
+        });
+
+        assertThatThrownBy(() -> http.get(URI.create(base + "/cut"))).isInstanceOf(LeagueUnavailableException.class);
+        assertThatThrownBy(() -> http.get(URI.create(base + "/cut"), CAP, EspnJson::league))
+                .isInstanceOf(LeagueUnavailableException.class);
     }
 
     @Test

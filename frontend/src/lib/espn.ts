@@ -11,8 +11,11 @@
 /** The server's own cap, `EspnUpload.MAX_BYTES`. */
 export const MAX_UPLOAD_BYTES = 1_048_576;
 
-/** Before the cut. A page of league data is far smaller; past this it is some other file, and a phone would choke on it. */
-export const MAX_FILE_BYTES = 20 * 1_048_576;
+/**
+ * Before the cut, and the most the server reads of the same page (`espn-max-body-bytes`). A real league of 12 teams is
+ * 11 MB. Past this it is some other file.
+ */
+export const MAX_FILE_BYTES = 40 * 1_048_576;
 
 const MAX_LEAGUE_ID = 2_147_483_647;
 

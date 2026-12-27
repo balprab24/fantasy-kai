@@ -7,18 +7,18 @@ import static org.mockito.Mockito.verify;
 
 import com.fantasykai.auth.JwtService;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,14 +72,18 @@ class EspnLeagueApiTests {
         }
 
         @Override
-        public JsonNode get(URI uri, int maxBytes, Function<byte[], JsonNode> reader) {
+        public JsonNode get(URI uri, int maxBytes, BodyReader reader) {
             requested.add(uri);
             String path = uri.getPath();
             Object answer = leagues.get(path.substring(path.lastIndexOf('/') + 1));
             if (answer instanceof RuntimeException refused) {
                 throw refused;
             }
-            return reader.apply(answer == null ? "null".getBytes(StandardCharsets.UTF_8) : EspnFixtures.bytes(answer));
+            try {
+                return reader.read(EspnFixtures.stream(answer == null ? "null" : answer));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
     }
 
@@ -410,6 +414,12 @@ class EspnLeagueApiTests {
         }
         assertThat(rows()).isEqualTo(before);
         assertThat(get("/api/v1/leagues/" + id, member).getBody().toString()).isEqualTo(stored);
+    }
+
+    /** ESPN's answer for a real league of 12 was 11,008,219 bytes, and it has leagues with more teams and more on each. */
+    @Test
+    void theAppReadsAnAnswerThreeTimesTheSizeOfARealOne(@Autowired LeagueProperties props) {
+        assertThat(props.espnMaxBodyBytes()).isGreaterThan(3 * 11_008_219);
     }
 
     /** A made-up league costs its maker nothing. A full member can still refresh, and bring in one ESPN vouches for. */

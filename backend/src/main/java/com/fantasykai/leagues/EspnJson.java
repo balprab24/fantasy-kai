@@ -1,5 +1,6 @@
 package com.fantasykai.leagues;
 
+import java.io.InputStream;
 import java.util.Map;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -14,8 +15,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * An ESPN league document, read down to the fields we use.
  *
- * <p>Two reasons, one for each way in. ESPN's own answer is mostly players' stats, and as a tree of objects it would
- * cost many times its size in memory. And a file can come from anybody. So the parser is told what to keep, and
+ * <p>Two reasons, one for each way in. ESPN's own answer is mostly players' news, ranks and stats: 11 MB for a league
+ * of 12, and 18 KB of it is ours. And a file can come from anybody. So the parser is told what to keep, and
  * <strong>everything else is skipped without becoming anything</strong>: the members and their real names, the owners'
  * account ids, stats, projections, and whatever else is in there. What is kept has a most it can be.
  *
@@ -75,16 +76,16 @@ final class EspnJson {
      * @throws JacksonException when it is not JSON
      * @throws LeagueDataException when it is, with more of something than a league can have
      */
-    static JsonNode league(byte[] body) {
-        return read(body, LEAGUE);
+    static JsonNode league(InputStream body) {
+        return read(JSON.createParser(body), LEAGUE);
     }
 
     static JsonNode upload(byte[] body) {
-        return read(body, UPLOAD);
+        return read(JSON.createParser(body), UPLOAD);
     }
 
-    private static JsonNode read(byte[] body, Shape shape) {
-        try (JsonParser parser = JSON.createParser(body)) {
+    private static JsonNode read(JsonParser from, Shape shape) {
+        try (JsonParser parser = from) {
             if (parser.nextToken() == null) {
                 return NullNode.getInstance();
             }

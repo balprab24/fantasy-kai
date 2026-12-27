@@ -106,7 +106,6 @@ class EspnScoringMapperTests {
             53 rec=3
             56 rec_yd>=100=3 rec_yd>=200=-3
             57 rec_yd>=200=3
-            62 pass_2pt=3 rec_2pt=3 rush_2pt=3
             72 fum_lost=3
             73 fum_lost=3 pass_int=3
             74 fgm_50p=3
@@ -187,6 +186,16 @@ class EspnScoringMapperTests {
             assertThat(said(scoring).replaceFirst(" ?pass_td=1", "").strip()).as("ESPN's %d, %s", stat, EspnStats.label(stat))
                     .isEqualTo(SCORED.getOrDefault(stat, "espn_" + stat + "=3"));
         }
+    }
+
+    /**
+     * The community clients call 62 any 2-point conversion. ESPN's own lines for players with one never had it, so a
+     * league that pays it is told, and one conversion is not paid twice.
+     */
+    @Test
+    void theNumberForAnyConversionIsReportedAndNotGuessed() {
+        assertThat(said(map(item(19, 2), item(26, 2), item(44, 2), item(62, 2))))
+                .isEqualTo("espn_62=2 pass_2pt=2 rec_2pt=2 rush_2pt=2");
     }
 
     /** Every setting we claim to have read is one the kicking and defense rules read, and nothing they read is reported. */

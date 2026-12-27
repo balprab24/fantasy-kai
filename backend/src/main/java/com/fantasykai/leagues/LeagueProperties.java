@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                              (1,000/min, plan A1), so all members spend one budget
  * @param espnBaseUrl           ESPN's read-only fantasy API; the same rule about its host
  * @param espnCallsPerMinute    every member's ESPN calls together. ESPN publishes no limit, so this is the owner's
- * @param espnMaxBodyBytes      ESPN's answer holds every rostered player's stats, which are skipped, not kept
+ * @param espnMaxBodyBytes      the most of ESPN's answer that is read. It is megabytes, and nearly all of it is skipped
  * @param syncCooldown          the least time between two syncs of one league
  * @param timeout               per outbound request
  * @param maxBodyBytes          a larger response is refused, not truncated
