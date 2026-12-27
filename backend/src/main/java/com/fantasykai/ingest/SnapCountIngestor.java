@@ -86,15 +86,7 @@ public class SnapCountIngestor implements Ingestor {
 
     @Override
     public IngestResult ingest(int season) {
-        // NB: `external_ids ? 'pfr'` would be the natural jsonb test, but JdbcTemplate
-        // reads the ? as a bind placeholder. Compare the extracted value instead.
-        Map<String, Long> byPfrId = new HashMap<>();
-        jdbc.query("""
-                SELECT external_ids ->> 'pfr' AS pfr_id, id FROM players
-                 WHERE external_ids ->> 'pfr' IS NOT NULL
-                """, rs -> {
-            byPfrId.put(rs.getString("pfr_id"), rs.getLong("id"));
-        });
+        Map<String, Long> byPfrId = Lookups.playersByPfr(jdbc);
 
         Map<String, Matchup> games = new HashMap<>();
         jdbc.query("SELECT nflverse_game_id, id, home_team_id, away_team_id FROM games", rs -> {

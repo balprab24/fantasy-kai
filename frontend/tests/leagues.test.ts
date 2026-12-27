@@ -50,10 +50,10 @@ describe("unmodeledNotices", () => {
 
   it("collapses kicking and team defense into one sentence each, however many keys", () => {
     const notices = unmodeledNotices([
-      item("fgm_0_19", "fgm_0_19", "KICKING"),
-      item("xpm", "xpm", "KICKING"),
-      item("pts_allow_0", "pts_allow_0", "TEAM_DEFENSE"),
-      item("sack", "sack", "TEAM_DEFENSE"),
+      item("fgm_new", "fgm_new", "KICKING"),
+      item("xp_new", "xp_new", "KICKING"),
+      item("st_ff", "st_ff", "TEAM_DEFENSE"),
+      item("st_fum_rec", "st_fum_rec", "TEAM_DEFENSE"),
     ]);
     assert.equal(notices.length, 2);
     assert.match(notices[0], /kicking/);

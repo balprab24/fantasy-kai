@@ -3,7 +3,6 @@ package com.fantasykai.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fantasykai.api.GameWeek.Game;
-import com.fantasykai.api.GameWeek.Roof;
 import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.projections.AvailabilityService;
 import com.fantasykai.projections.CurrentTargetWeek;
@@ -12,6 +11,8 @@ import com.fantasykai.projections.StartingQuarterbacks;
 import com.fantasykai.projections.StartingQuarterbacks.Quarterback;
 import com.fantasykai.projections.TargetWeekResolver;
 import com.fantasykai.query.GameQueryRepository;
+import com.fantasykai.query.GameRow.Roof;
+import com.fantasykai.scoring.StatKey;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -74,8 +75,13 @@ class GameWeekTests {
         forecast(game, THURSDAY_NIGHT, NOW.minusSeconds(3600), 58, 10, 97, NOW.minusSeconds(1800));
         forecast(game, THURSDAY_NIGHT, NOW.minusSeconds(9 * 3600), 40, 30, 5, NOW);
 
-        assertThat(only(16).forecast()).isEqualTo(
-                new GameWeek.Forecast(58, 10, 97, "Rain", NOW.minusSeconds(3600)));
+        GameWeek.Forecast newest = new GameWeek.Forecast(58, 10, 97, "Rain", NOW.minusSeconds(3600));
+        assertThat(only(16).forecast()).isEqualTo(newest);
+
+        // Once it is final too: the page shows the last forecast there was.
+        db.jdbc.update("UPDATE games SET away_score = 17, home_score = 20 WHERE id = ?", game);
+        assertThat(only(16).home().score()).isEqualTo(20);
+        assertThat(only(16).forecast()).isEqualTo(newest);
     }
 
     @Test
@@ -146,7 +152,34 @@ class GameWeekTests {
         db.charted(stroud, NOW, 1, null);
 
         assertThat(only(16).away().quarterback()).isEqualTo(new Quarterback(stroud, "C.J. Stroud"));
+        assertThat(only(16).away().returningQuarterback()).isNull();
         assertThat(only(16).home().quarterback()).isNull();
+        assertThat(only(16).home().returningQuarterback()).isNull();
+    }
+
+    /** Stroud threw in week 14, missed week 15 hurt, and is healthy with Davis Mills still first on the chart. */
+    @Test
+    void aSideNamesItsReturningQuarterbackBesideTheOneTheChartHasFirst() {
+        long stroud = db.player("C.J. Stroud", "QB", hou);
+        long mills = db.player("Davis Mills", "QB", hou);
+        for (int week = 14; week <= 15; week++) {
+            long game = game(week, phi, hou, THURSDAY_NIGHT.minus(Duration.ofDays(7L * (16 - week))), "PHI00", "Home");
+            db.stats(week == 14 ? stroud : mills, game, hou, new double[StatKey.COUNT], 30, 0, 0);
+        }
+        db.roster(2026, 15, stroud, hou, "RES");
+        game(16, phi, hou, THURSDAY_NIGHT, "PHI00", "Home");
+        db.roster(2026, 16, stroud, hou, "ACT");
+        db.roster(2026, 16, mills, hou, "ACT");
+        db.charted(mills, NOW, 1, null);
+        db.charted(stroud, NOW, 2, null);
+
+        assertThat(only(16).away().quarterback()).isEqualTo(new Quarterback(mills, "Davis Mills"));
+        assertThat(only(16).away().returningQuarterback()).isEqualTo(new Quarterback(stroud, "C.J. Stroud"));
+        assertThat(only(16).home().returningQuarterback()).isNull();
+
+        db.injury(2026, 16, stroud, hou, "Questionable");
+        assertThat(only(16).away().quarterback()).isEqualTo(new Quarterback(mills, "Davis Mills"));
+        assertThat(only(16).away().returningQuarterback()).as("with a game status, only the one it has first").isNull();
     }
 
     /** The regular season's week is the one the projections are on; then the playoffs, then none. */
@@ -172,9 +205,10 @@ class GameWeekTests {
     }
 
     private GameController controller(Instant now) {
-        IngestProperties ingest = new IngestProperties(null, null, 2020, null, false, false, false, null);
+        IngestProperties ingest = new IngestProperties(null, null, null, 2020, null, false, false, false, null);
         GameQueryRepository games = new GameQueryRepository(db.jdbc);
-        return new GameController(games, new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc)),
+        return new GameController(games,
+                new StartingQuarterbacks(db.jdbc, new AvailabilityService(db.jdbc), db.regularQuarterbacks()),
                 new CurrentWeek(new CurrentTargetWeek(new TargetWeekResolver(db.jdbc), 0), games, ingest,
                         Clock.fixed(now, ZoneOffset.UTC)));
     }
