@@ -1,6 +1,5 @@
 package com.fantasykai.leagues;
 
-import com.fantasykai.injuries.InjuryOdds;
 import com.fantasykai.leagues.RestOfSeason.Outlook;
 import com.fantasykai.projections.CorruptHistoryException;
 import com.fantasykai.projections.HistoricalGame;
@@ -34,7 +33,7 @@ class RosterFacts {
     /**
      * @param lastThree points a game over the last three he played before this week. This season's only for a kicker or
      *                  a defense. One with no games is absent
-     * @param odds      the injury list's chance that he plays, for the ones it gives one
+     * @param odds      the injury list's chance that he plays, for the ones it gives one. A man who is out has none
      */
     record Facts(Map<Long, Double> lastThree, Map<Long, Double> odds) {}
 
@@ -85,7 +84,7 @@ class RosterFacts {
         Map<Long, Double> odds = new HashMap<>();
         if (league.weeks().playing()) {
             injuries.calls(season, week, projections.provider()).stream()
-                    .filter(call -> call.odds() != null && call.reason() != InjuryOdds.Reason.OUT)
+                    .filter(call -> call.odds() != null && call.odds() > 0)
                     .forEach(call -> odds.put(call.player().id(), call.odds()));
         }
         return new Facts(lastThree, odds);

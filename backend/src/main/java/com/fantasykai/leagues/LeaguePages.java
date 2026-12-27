@@ -4,6 +4,7 @@ import com.fantasykai.leagues.LeagueLoader.Loaded;
 import com.fantasykai.leagues.LeagueNow.Doing;
 import com.fantasykai.leagues.LeagueNow.Held;
 import com.fantasykai.leagues.LeagueNow.Plan;
+import com.fantasykai.leagues.LeaguePageDtos.LaterWeek;
 import com.fantasykai.leagues.LeaguePageDtos.LineupLine;
 import com.fantasykai.leagues.LeaguePageDtos.Matchup;
 import com.fantasykai.leagues.LeaguePageDtos.MatchupLine;
@@ -63,6 +64,7 @@ class LeaguePages {
     private static final int FREE_AT_A_POSITION = 30;
     /** Two of a kind at most, so six players are not six receivers. One quarterback is all most teams can start. */
     private static final int BEST_FREE = 6;
+    private static final String GONE = "A team that left";
 
     /** A move somebody is trying, written {@code add} or {@code add:drop}. */
     record Trial(long add, Long drop) {
@@ -157,7 +159,7 @@ class LeaguePages {
                 : now.matchups().stream().filter(row -> row.externalTeamId().equals(mine)).map(MatchupRow::week)
                         .max(Integer::compare).orElse(null);
         if (week == null || now.weeks().phase() == LeagueWeeks.Phase.NOT_STARTED) {
-            return new Matchup(stage, null, null, false, null, null, null, List.of(), List.of(), null);
+            return new Matchup(stage, null, null, false, null, null, null, List.of(), List.of(), List.of(), null);
         }
         Map<Integer, Game> games = now.weeks().playing() ? now.games() : played.games(now.league().season(), week);
         LeagueNow then = now.during(week, games);
@@ -167,7 +169,7 @@ class LeaguePages {
         boolean consolation = game != null && game.bracket() == Bracket.CONSOLATION;
         Integer otherWeek = then.otherWeekOfRound(shown);
         if (!now.weeks().playing() && !setFor(then, shown, games)) {
-            return new Matchup(stage, week, doing, consolation, otherWeek, null, null, List.of(), List.of(),
+            return new Matchup(stage, week, doing, consolation, otherWeek, null, null, List.of(), List.of(), List.of(),
                     played.updatedAt());
         }
         Scores scores = played.scores(then.league().season(), shown, loaded.rules(), loaded.kdst());
@@ -187,7 +189,22 @@ class LeaguePages {
                         side(then, row.opponentExternalTeamId(), lineup(then, row.opponentExternalTeamId(), shown, scores), scores),
                         row.bracket() == Bracket.TITLE)).toList();
         return new Matchup(stage, week, doing, consolation, otherWeek, side(then, mine, ours, scores),
-                theirs == null ? null : side(then, opponent, theirs, scores), rows, others, played.updatedAt());
+                theirs == null ? null : side(then, opponent, theirs, scores), rows, others, later(now, shown),
+                played.updatedAt());
+    }
+
+    /** What is left of the member's own schedule. A bracket's next round is not known until this one is over. */
+    private static List<LaterWeek> later(LeagueNow league, int week) {
+        String mine = league.mine();
+        return IntStream.rangeClosed(week + 1, Math.max(week, league.weeks().last())).mapToObj(next -> {
+            MatchupRow game = league.matchup(mine, next);
+            if (game == null) {
+                return league.doing(mine, next) == Doing.BYE ? new LaterWeek(next, null, true, false) : null;
+            }
+            TeamRow opponent = league.team(game.opponentExternalTeamId());
+            return new LaterWeek(next, opponent == null ? GONE : opponent.name(), league.playoffs(next),
+                    game.bracket() == Bracket.CONSOLATION);
+        }).filter(Objects::nonNull).toList();
     }
 
     /**
@@ -238,7 +255,7 @@ class LeaguePages {
                 toPlay++;
             }
         }
-        return new Side(externalTeamId, team == null ? "A team that left" : team.name(), team == null ? 0 : team.wins(),
+        return new Side(externalTeamId, team == null ? GONE : team.name(), team == null ? 0 : team.wins(),
                 team == null ? 0 : team.losses(), team == null ? 0 : team.ties(), round(lineup.total()), round(scored),
                 toPlay, waiting);
     }
@@ -346,7 +363,8 @@ class LeaguePages {
         Map<String, Integer> listed = new HashMap<>();
         double now = pickups.before().total();
         return new Waivers(stage(league), round(now), round(before), moves,
-                pickups.before().shares().stream().map(share -> new LineupLine(share.slot().name(),
+                // One who is stuck in the lineup with nothing adds nothing.
+                pickups.before().shares().stream().filter(share -> share.points() > 0).map(share -> new LineupLine(share.slot().name(),
                         LeagueNow.LABELS.get(share.slot()), line(league, league.players().get(share.id())),
                         round(share.points()), share.starts(), added.contains(share.id()))).toList(),
                 best.stream().map(pick -> new Pickup(line(league, pick.add()),

@@ -77,10 +77,11 @@ final class LeaguePageDtos {
      * @param theirs          null without an opponent
      * @param rows            spot by spot
      * @param others          the league's other games that week
+     * @param later           the member's own after it, as far as they are known
      * @param pointsUpdatedAt when we last read what was scored
      */
     record Matchup(Stage stage, Integer week, String doing, boolean consolation, Integer otherWeek, Side mine, Side theirs,
-            List<MatchupLine> rows, List<OtherMatchup> others, Instant pointsUpdatedAt) {}
+            List<MatchupLine> rows, List<OtherMatchup> others, List<LaterWeek> later, Instant pointsUpdatedAt) {}
 
     /**
      * @param total   {@code scored}, and what everybody else in the lineup should score
@@ -96,6 +97,9 @@ final class LeaguePageDtos {
     record Starter(PlayerLine player, double points, boolean scored) {}
 
     record OtherMatchup(Side one, Side two, boolean title) {}
+
+    /** @param opponent null for a week off in the playoffs */
+    record LaterWeek(int week, String opponent, boolean playoffs, boolean consolation) {}
 
     // ---------------------------------------------------------------- Roster
 
@@ -115,7 +119,7 @@ final class LeaguePageDtos {
      *                  way around, else null
      * @param lastThree points a game over his last three
      * @param snapShare his share of his team's snaps lately
-     * @param odds      the chance he plays, for a man on the injury list
+     * @param odds      the chance he plays, for a man on the injury list who may
      */
     record RosterLine(String slot, String label, PlayerLine player, Double points, boolean scored, String differs,
             Double lastThree, Double snapShare, Double odds) {}
@@ -150,6 +154,9 @@ final class LeaguePageDtos {
     /** @param points the lineup before and after it, with the moves already tried in both */
     record Pickup(PlayerLine player, PlayerLine drop, Change points) {}
 
-    /** @param starts how many of the weeks he starts in */
+    /**
+     * @param points what he adds to the total: his points in the weeks he starts, over all of them
+     * @param starts how many of the weeks he starts in
+     */
     record LineupLine(String slot, String label, PlayerLine player, double points, int starts, boolean added) {}
 }
