@@ -180,24 +180,28 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
 | `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
 
-#### `leagues/` — League plan S1 · 29 files
+#### `leagues/` — League plan S1 and S4a · 40 files
 
 | Class | Does |
 |---|---|
-| `LeagueProvider` · `LeagueSnapshot` · `LeagueScoring` | The platform seam. A provider is pure -- it returns a league already translated (scoring as a `Ruleset`, slots as `RosterSlot`s) and carrying **no points** |
+| `LeagueProvider` · `LeagueSnapshot` · `LeagueScoring` | The platform seam. A provider is pure -- it returns a league already translated (scoring as a `Ruleset`, slots as `RosterSlot`s) and its remaining schedule, carrying **no points**. One whose members have accounts to look up is `WithAccounts`: Sleeper is, ESPN is not |
 | `SleeperLeagueProvider` | Sleeper's public API: username → stable `user_id`, leagues, and a four-call fetch (league, users, rosters, state) plus one call per unpaired schedule week. Validates every user-supplied URL part before building it |
 | `SleeperScoringMapper` · `Unmodeled` | Sleeper settings → `Ruleset`: exact keys, yardage bonuses, per-position reception premiums, return TDs (approximate, and says so). Every other non-zero setting is **reported, never dropped**, grouped for the member. Invalid scoring is refused, never clamped |
+| `EspnLeagueProvider` · `EspnLeagueParser` | **S4a.** A public ESPN league by its link or number, in one unauthenticated call. A 401 is `LeaguePrivateException`. The parser is pure, serves links and files alike, checks every value before the database can, and never quotes one in a message. Defense ids are −16000 − ESPN's team |
+| `EspnJson` · `EspnUpload` | **S4a.** ESPN's document read token by token down to the fields we use, so members' names, account ids and stats never become objects; with a most for every list. `EspnUpload` reads the request body itself, 1 MB and no more. A member can keep 50 leagues from files (`LeagueService`) |
+| `EspnScoringMapper` · `EspnStats` | **S4a.** ESPN's scoring numbers → `Ruleset`, and kicking and defense → the settings `StreamerRules.fromEspn` reads. Prices for one position are keyed by position, not lineup slot. What is left is reported under `espn_<number>`, with our words for all 235 numbers |
 | `RosterSlot` | Lineup slots and who may fill them, including three overlapping flexes. Separate from `ScoringPosition`, which stays a filter whitelist |
-| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap, a 10 s timeout. Logs a host and a status, never a URL |
-| `LeagueLimits` | Redis buckets: Sleeper's budget **shared by every member** (600/min; Sleeper limits by IP) and one sync per league per 5 minutes. Fails closed |
-| `LeagueService` | Import, sync, read, delete. Network first, then **one transaction**; ownership checked before a sync spends its cooldown; membership checked against the account's own leagues |
-| `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored Sleeper id held by exactly one player |
-| `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to this controller |
-| `LeagueProperties` · five exceptions | Configuration; 404 / 409 / 429 / 502 / 503 |
+| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap (8 MB for ESPN), a 10 s timeout. Logs a host and a status, never a URL |
+| `LeagueLimits` | Redis buckets: Sleeper's budget **shared by every member** (600/min; Sleeper limits by IP), ESPN's the same (120/min, the owner's number) and one sync per league per 5 minutes. Fails closed |
+| `LeagueService` | Import, sync, read, delete. Network first, then **one transaction**; ownership checked before a sync spends its cooldown; a Sleeper league is checked against the account's own leagues. An ESPN league has no account, so the member says which team is theirs. A league from a file is refreshed by another file, and its sync is a 409 |
+| `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored id of the league's platform held by exactly one player |
+| `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to the two league controllers |
+| `EspnLeagueController` | **S4a.** `POST /leagues/espn/preview` and `/leagues/espn` by link, `/leagues/espn/file/preview` and `/leagues/espn/file` from a file. The previews store nothing |
+| `LeagueProperties` · ten exceptions | Configuration; 400 / 403 / 404 / 409 / 413 / 429 / 502 / 503. A private league is a 403 and never ESPN's own 401, which our site would take for an expired session |
 | `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. His usual line every week: the week's signals (P7) are not in it. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
 | `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST are slots like any other since P9; individual defenders are listed, unfilled, equal for every team |
 | `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset. K and D/ST are `modeled` once anyone at that position has a projection |
-| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
+| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, read with its platform's table for points allowed, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
 | `ProjectionUncertainty` | **S2.** σ = a + b·μ by position, fitted on production's own error 2021-2025 (`backtest.sh uncertainty`); the QB–pass-catcher correlation. Read by S3 |
 | `WinProbability` | **S3 held.** Normal matchup model and stack covariance. No trade endpoint or evaluator: three calibration attempts failed; see `perf/trade-calibration.md` |
 
@@ -582,6 +586,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
+| ESPN import has not met a real league | Built on ESPN's public defaults and made-up files. Every number and rule taken on trust is listed in [`reviews/2026-12-27-leagues-espn.md`](reviews/2026-12-27-leagues-espn.md); two real files from the owner settle them before it ships |
 
 ### Follow-ups from the security headers — **new** 2026-09-29
 

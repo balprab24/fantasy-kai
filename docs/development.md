@@ -281,6 +281,14 @@ and Phase 11 re-captures before it compares anything.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
+- **ESPN prices a stat by position, and its position numbers are not its lineup slot numbers.** In a scoring item's
+  `pointsOverrides`, 4 is a tight end; as a lineup slot, 4 is a receiver. Read as slots, a tight end premium goes to
+  every receiver in the league and nothing fails. A defense is 16 in both, which hides it.
+- **ESPN's 401 for a private league must never leave our API as a 401.** `lib/api.ts` takes any 401 for an expired
+  session: it would spend a refresh and ask again. It is a 403 here.
+- **A database error quotes the row it refused.** Postgres puts "Failing row contains (…)" in the message, so a made-up
+  league file could have put its own words in our log. `EspnLeagueParser` checks every value first, and `importFile` drops
+  the cause of anything that still gets through.
 - **Sleeper calls the Rams `LAR` where our games have `LA`.** It names a defense by its team and nothing else, so an
   unmapped one is a defense nobody owns, and never an error. `LeagueRepository` maps it.
 - **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
