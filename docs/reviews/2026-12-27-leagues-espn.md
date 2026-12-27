@@ -5,9 +5,63 @@ Branch `feat/leagues-espn` from `95b43a1`. It builds S4a of
 with the owner's changes of 2026-12-27: kickers and defenses are scored, a private league comes in as a file its
 member saves, and S4b is dropped. There is no ESPN cookie or password in the code, the database, the logs or the site.
 
-**No real league has been through this.** It is built on ESPN's own public defaults and on made-up files. The next
-section is everything that was taken on trust. Two real files from the owner settle it, and they never go in this
-repository.
+**Two real leagues have been through it since**, the owner's own, on the same day. Their files stay on the owner's
+machine: nothing from them is in this repository but counts. Both are private, 12 and 10 teams, and both use ESPN's
+default PPR scoring, so they prove what a default league needs and leave the rest where it was.
+
+## What two real leagues showed
+
+**Our points against ESPN's.** Each file has every rostered player's actual stats and the points ESPN gave him. The
+same stats were scored with the rules we mapped from the same file. "Matches" is within 0.1, and every match was exact.
+
+| | Offense | Kickers | Defenses |
+|---|---|---|---|
+| Weeks 15 and 16, one week a line | 434 of 434 | 34 of 34 | 48 of 48 |
+| Season totals, 2025 and 2026 | 592 of 594 | 47 of 49 | 61 of 62 |
+
+63 of the weekly lines are empty and 0 on both sides, and a player on a team in both leagues is counted in both. A
+defense's season was scored with the number of games ESPN counted in each band. The five that differ are three things:
+
+- **A running back's 2025, 6 points short, in both leagues.** He recovered a fumble for a touchdown (63). We have no
+  stat for it, and the league's page says so.
+- **A kicker's 2025, 0.6 short, in both leagues.** He ran for 6 yards. ESPN pays anybody for those, and we score a
+  kicker's kicks only. The page doesn't say so.
+- **A defense's 2026, 2 points short.** It ran back a 2-point try (206). We have no stat for it, and the page says so.
+
+**The same numbers in nflverse**, where ours come from: all 32 different defense games and every kicker's and player's
+week agree, points and yards allowed included. When a defense scores on the offense, ESPN leaves those points out of what
+the other defense allowed, as we do (one game: 27 scored, 21 allowed). ESPN counts a blocked kick as a miss, as we do.
+Over a season two things differ: one runner's 2025 yards (383 against 388), and one touchdown that ESPN calls a fumble return
+and nflverse special teams, 6 points either way.
+
+**Everybody matched.** 334 roster spots with a player (198 different players) and 31 with a defense, none left over. Three
+players are spelled differently here and are the same people.
+
+**Slots, records and schedule.** Every slot in use is one of ours. The 22 records match the files, and match what each
+league's own results add up to. Every team plays once in each regular-season week. Both leagues are in their playoffs,
+which we don't store for either platform, so the page has nothing left to play and says so.
+
+**Names.** The browser cut 11.0 MB to 18 KB and 9.3 MB to 16 KB. No first or last name, username or account id was
+left. One team name was replaced. The backend's log had no name, account or league number in it.
+
+### What it broke
+
+1. **ESPN's answer is larger than we allowed.** Both files are over our 8 MB, so a public league like either would have been
+   refused as "too large". The limit is 40 MB now, in the browser too. The server has 1.5 GB and stops when it runs out, so
+   the answer is no longer held whole: it is read as it arrives. 40 reads of these files, 20 at once, went through with
+   64 MB of memory.
+2. **62 is not any 2-point conversion.** The clients say it is. In 147 real lines with a conversion, ESPN never sent it, while
+   it always sent the other totals (41, 73). It is reported now and not scored.
+
+### What it could not show
+
+- **A tight end premium is still unproven** (rule 1 below). Neither league has one. The files do confirm that ESPN's position
+  numbers and slot numbers are different lists, but the only prices by position in them are for a defense, which is 16 in both.
+- **A two-week matchup.** Neither league has one, in the season or the playoffs.
+- Any scoring but the default, a keeper league, a league that hasn't drafted, one by categories, one with other slots.
+- A shutout, 1 to 6 or 46 and more points allowed, under 100 or 550 and more yards allowed, and a passer's 400 yards or
+  a runner's or receiver's 200, in a single week.
+- ESPN's own answer to us. The files were handed to our client by a server on the same machine.
 
 ## What was assumed
 
@@ -16,9 +70,11 @@ number, with 14 as our `LA` and 28 as our `WAS`), a 401 for a private league, a 
 past 2147483647 refused, and the 46 scoring items ESPN gives a new league.
 
 ESPN publishes no list of what its numbers mean. The meanings come from two community clients, cwendt94/espn-api and
-ffverse/ffscrapr.
+ffverse/ffscrapr. The two real leagues then settled most of them, as marked.
 
 ### Lineup slots
+
+Confirmed by the slots ESPN lists for each real player, all but those for defenders, punters and coaches.
 
 | ESPN's number | Taken as |
 |---|---|
@@ -29,28 +85,32 @@ ffverse/ffscrapr.
 
 ### Scoring items
 
-"In ESPN's defaults" means that a new league is paid for that number and the amount fits the meaning. The others rest
-on the two clients alone.
+"Confirmed" means that the number was tested on real one-week lines, against the stat it is made of or against nflverse,
+and always agreed. The rest rest on the clients alone.
 
-| What | In ESPN's defaults | On the clients' word alone |
+| What | Confirmed | Not seen in a real week |
 |---|---|---|
-| Passing, rushing, receiving | 3, 4, 19, 20, 24, 25, 26, 42, 43, 44, 53, 72 | 41 (receptions, the same as 53), 62 (any 2-point conversion), 73 (interceptions and fumbles lost) |
-| "Every N yards" | none | 5 to 10, 27 to 32, 47 to 52, each as 5, 10, 20, 25, 50 and 100 |
-| Bonus for a game's yards | none | 17 and 18 (300 to 399, 400+), 37 and 38, 56 and 57 (100 to 199, 200+) |
-| Kicking | 77, 80, 85, 86, 198, 201 | 74 to 76, 78, 79, 81 to 84, 87, 88, 199, 200, 202, 203, 214, 217 to 222 |
-| Points allowed | 89 to 92, 123 to 125 | 120 (each point), 121 (18 to 21), 122 (22 to 27), 187 to 196 (the same ten again) |
-| Yards allowed | 128 to 130, 132 to 136 | 127 (each yard), 131 (300 to 349) |
-| Other defense | 95 to 99 | 94 (any defensive touchdown), 100 (half a sack), 106 (forced fumbles) |
-| Return touchdowns | 93, 101 to 104 | 105 (all of them) |
+| Passing, rushing, receiving | 3, 4, 20, 24, 25, 26, 41, 42, 43, 53, 72, 73 | 19 and 44, which agree with nflverse over a season |
+| "Every N yards" | 5 to 10, 27 to 32, 47 to 52, each as 5, 10, 20, 25, 50 and 100 | none |
+| Bonus for a game's yards | 17 (300 to 399), 37 and 56 (100 to 199) | 18 (400+), 38 and 57 (200+) |
+| Kicking | 74 to 78, 80 to 88, 198 to 200, 202, 203, 214, 217 to 222 | 79 and 201, which agree over a season |
+| Points allowed | 91, 92, 120 to 124, 187, 190 to 195 | 89 and 188 (0), 90 and 189 (1 to 6), 125 and 196 (46+) |
+| Yards allowed | 127, 129 to 135 | 128 (under 100), 136 (550+) |
+| Other defense | 94 to 97, 99, 100, 103, 104, 106 | 98 (safeties), which agrees over a season |
+| Return touchdowns | 93, 105 | 101 and 102, which agree over a season |
 
 Three of ESPN's 46 defaults are reported and not scored: 63 (a fumble recovered for a touchdown), 206 (a 2-point return) and
 209 (a 1-point safety). So are the numbers that only have a name in `EspnStats`. One it has no name for is reported by its number.
 
 ### Rules
 
+The real leagues confirm 5 as far as its touchdowns were scored, 6 for one-week matchups, 7, 9 for a points league, 12, and the
+first half of 13. Nothing in them tests the others.
+
 1. **`pointsOverrides` goes by position number, not lineup slot number.** The plan said slots. Here 3 is a receiver and
    4 a tight end; as slots, 4 is a receiver. Read the plan's way, a tight end premium would go to every receiver.
-   ESPN's settings and ffscrapr both point to positions. **Check this first on a real file with a TE premium.**
+   ESPN's settings and ffscrapr both point to positions. **Still unproven: it needs a real league
+   with a TE premium.**
 2. A defense with no price of its own for an item gets the item's plain price.
 3. "Every 25 yards" is scored yard by yard, so 24 yards earn most of a point. The league page says so.
 4. "100 to 199" and "200+" become two thresholds that add up to the same points.
@@ -63,7 +123,7 @@ Three of ESPN's 46 defaults are reported and not scored: 63 (a fumble recovered 
 9. Only `H2H_POINTS` and `TOTAL_SEASON_POINTS` are points leagues. Any other type imports without a ruleset, and says why.
 10. A league that hasn't drafted still has a `roster` object for its teams. If not, it is refused as "It has no rosters."
 11. A player on two rosters means a broken file, and it is refused.
-12. ESPN's answer for a league fits in 8 MB. Its size has not been measured.
+12. ESPN's answer for a league fits in 40 MB. Measured: 11.0 MB with 12 teams, 9.3 MB with 10.
 13. A member signed in to ESPN sees their private league at the address we link to, and an iPhone can save it from Share.
 
 ## Where it differs from the plan or the request
@@ -89,7 +149,8 @@ The first two are fixed.
 Eleven deliberate breaks, made in throwaway copies, were all caught by a test: a points-allowed edge moved by one, the
 200-yard bonus paid twice, the last two-week matchup dropped, the Rams under ESPN's name, a 401 not told apart, a sync
 allowed on a file league, the size cap missed for a body of unknown length, an override losing to the stored id, the
-database's message reaching the log, a moved game not rewritten, and a preview that stores.
+database's message reaching the log, a moved game not rewritten, and a preview that stores. So were three more after the real
+leagues: 62 paid again, ESPN's answer held whole, and an answer cut off half way called "not JSON".
 
 ## The invariants
 
@@ -105,6 +166,9 @@ refresh, and a league that has gone private since. Nothing was wider than the sc
 44px, the console was clean and the backend's log never named the league. ESPN was never asked: its answers for the link
 and for "private" were made up in the browser, and the link's own path is covered by the API and client tests.
 
+The two real files went through the same page at both widths: the right place in the league, nobody unmatched, no name or
+account id in what was sent, a clean console. No picture was taken of them. The ones below are made up.
+
 | | Desktop | Phone, 390px |
 |---|---|---|
 | A private league | [picture](2026-12-27-leagues-espn/desktop-3-private.jpg) | [picture](2026-12-27-leagues-espn/phone-3-private.jpg) |
@@ -116,7 +180,7 @@ and for "private" were made up in the browser, and the link's own path is covere
 
 ```text
 $ cd backend && ./mvnw -B verify
-[INFO] Tests run: 1163, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 1168, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 
 $ cd frontend && npm run lint && npm test && npm run build
@@ -126,18 +190,24 @@ build exit 0
 
 $ ./scripts/session-check.sh
 FAIL  migrations  19 file(s) on disk but 11 applied -- the database is behind or ahead
-ok    tests 941 · endpoints 33 · backend 212 · frontend 149 · migrations 19
+ok    tests 946 · endpoints 33 · backend 212 · frontend 149 · migrations 19
 1 FAIL · 0 drift · 4 warn · 0 unknown
 ```
 
 The FAIL is the dev Mac's own database, which was behind before this branch.
 
-The backend passed on its third full run. The first failed on finding 2. The second had five errors, all in
+That is the run after the two real leagues. Before them, the backend passed on its third full run. The first failed on finding 2. The second had five errors, all in
 `SchemaMigrationTests`: its new Postgres container refused the connection ("An error occurred while setting up the SSL
 connection"). The site's build was running at the same time. The class passed in the first run and in the third, which
 ran alone. The cause is not proven.
 
 ## What was not fixed, and why
+
+- **Teams with the same record are listed by name**, on both platforms. ESPN breaks the tie on points scored, and did in both
+  real leagues. So "You're 3rd" can be wrong for a member who is tied. Fixing it means storing each team's points, which is a
+  migration and a change for Sleeper.
+- **A kicker's rushing yards aren't scored**, and the page doesn't say so. It was 0.6 points, over one kicker's
+  whole 2025.
 
 - **A nickname can't be recognised.** The browser replaces a team name that has a member's first or last name in it. It
   can't know that "Big Mike's Team" is Michael's. It also replaces too much when a surname is an ordinary word.
@@ -153,10 +223,11 @@ ran alone. The cause is not proven.
 
 ## The argument against this change
 
-It is a lot of code resting on numbers ESPN has never explained, and it has not met one real league. A wrong meaning
-doesn't fail: it scores quietly wrong, on the page where a member decides whether to trust us. The tests can't catch
-that, because the fixtures share the code's assumptions. And ESPN can change or close the address without notice.
+It is a lot of code resting on numbers ESPN has never explained. A wrong meaning doesn't fail: it scores quietly wrong, on the
+page where a member decides whether to trust us. That has happened once already: 62 was wrong, and every test passed,
+because the fixtures share the code's assumptions. Two leagues with the default scoring can't rule out another in a league with
+its own rules. And ESPN can change or close the address without notice.
 
-What limits it: anything unmapped is reported on the league's page, and the numbers every new league uses were checked against
-ESPN's own defaults. What would prove it wrong: one real league whose scores on ESPN differ from ours for the same stat line.
-**So it should not ship until the two real files have been compared.**
+What limits it: anything unmapped is reported on the league's page, and for a league on ESPN's defaults our points are now
+ESPN's own. What would prove it wrong: a league with custom scoring whose points on ESPN differ from ours for the same stats.
+**A tight end premium is the one to find before trusting it for custom leagues.**

@@ -22,5 +22,5 @@
   })'
   ```
 
-The shape of everything but `settings` comes from two community clients (cwendt94/espn-api,
-ffverse/ffscrapr), not from a league we have seen.
+The shape of everything but `settings` came from two community clients (cwendt94/espn-api,
+ffverse/ffscrapr). Two real leagues read on 2026-12-27 have the same one.

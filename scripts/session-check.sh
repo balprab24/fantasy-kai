@@ -45,7 +45,7 @@ cd "$repo" || exit 70
 EXPECT_STAT_ROWS=114479     # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_PLAYERS=25066        # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_GAMES=1965           # baseline
-EXPECT_TESTS=941            # baseline
+EXPECT_TESTS=946            # baseline
 EXPECT_ENDPOINTS=33         # baseline (includes board/performance, projection, league, needs, version, games, injuries and streamers routes)
 EXPECT_MIGRATIONS=19         # baseline ("V1 … V19")
 EXPECT_BACKEND_FILES=212     # baseline

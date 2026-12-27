@@ -191,7 +191,7 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `EspnJson` · `EspnUpload` | **S4a.** ESPN's document read token by token down to the fields we use, so members' names, account ids and stats never become objects; with a most for every list. `EspnUpload` reads the request body itself, 1 MB and no more. A member can keep 50 leagues from files (`LeagueService`) |
 | `EspnScoringMapper` · `EspnStats` | **S4a.** ESPN's scoring numbers → `Ruleset`, and kicking and defense → the settings `StreamerRules.fromEspn` reads. Prices for one position are keyed by position, not lineup slot. What is left is reported under `espn_<number>`, with our words for all 235 numbers |
 | `RosterSlot` | Lineup slots and who may fill them, including three overlapping flexes. Separate from `ScoringPosition`, which stays a filter whitelist |
-| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap (8 MB for ESPN), a 10 s timeout. Logs a host and a status, never a URL |
+| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap (40 MB for ESPN, read as it arrives and never held whole), a 10 s timeout. Logs a host and a status, never a URL |
 | `LeagueLimits` | Redis buckets: Sleeper's budget **shared by every member** (600/min; Sleeper limits by IP), ESPN's the same (120/min, the owner's number) and one sync per league per 5 minutes. Fails closed |
 | `LeagueService` | Import, sync, read, delete. Network first, then **one transaction**; ownership checked before a sync spends its cooldown; a Sleeper league is checked against the account's own leagues. An ESPN league has no account, so the member says which team is theirs. A league from a file is refreshed by another file, and its sync is a 409 |
 | `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored id of the league's platform held by exactly one player |
@@ -586,7 +586,7 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
-| ESPN import has not met a real league | Built on ESPN's public defaults and made-up files. Every number and rule taken on trust is listed in [`reviews/2026-12-27-leagues-espn.md`](reviews/2026-12-27-leagues-espn.md); two real files from the owner settle them before it ships |
+| ESPN import is proven on default scoring only | Two real leagues, 2026-12-27: our points were ESPN's own on every weekly line. **A tight end premium, a two-week matchup and custom rules have met no real league**; what still rests on trust is in [`reviews/2026-12-27-leagues-espn.md`](reviews/2026-12-27-leagues-espn.md) |
 
 ### Follow-ups from the security headers — **new** 2026-09-29
 
