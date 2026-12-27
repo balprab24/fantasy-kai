@@ -363,6 +363,10 @@
 html {
   background: var(--night);
   -webkit-text-size-adjust: 100%;
+  /* A phone's top bar stays, so what is brought into view stops under it (`shell/TopNav.tsx`). */
+  @media (width < 48rem) {
+    scroll-padding-top: 57px;
+  }
 }
 
 /* What a palette sets by inheriting: a held part of the page needs its own. */

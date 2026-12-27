@@ -35,11 +35,7 @@ export function PracticeBulbs() {
         <p className="mt-3.5 max-w-[34em] text-[17px] leading-[26px] text-soft lg:row-start-3 lg:mt-5 lg:text-[19px] lg:leading-[29px]">
           His last practice of the week tells you most of it. We counted {row.cases.toLocaleString("en-US")} cases since 2015.
         </p>
-        {/* Light, on the dark: on a light page it is a panel of its own. */}
-        <div
-          data-theme="dark"
-          className="mt-[74px] in-data-[theme=light]:mt-7 in-data-[theme=light]:overflow-hidden in-data-[theme=light]:rounded-panel in-data-[theme=light]:bg-night in-data-[theme=light]:pt-[74px] in-data-[theme=light]:pb-7 lg:col-start-2 lg:row-span-5 lg:row-start-1 lg:mt-0 lg:pt-[60px] in-data-[theme=light]:lg:mt-0 in-data-[theme=light]:lg:pt-[92px] in-data-[theme=light]:lg:pb-9"
-        >
+        <div className="mt-[74px] lg:col-start-2 lg:row-span-5 lg:row-start-1 lg:mt-0 lg:pt-[60px]">
           <div role="group" aria-label="Chance he plays, by his last practice" className="flex">
             {BULBS.map(({ after, label }) => (
               <div key={after} className="flex min-w-0 flex-1 flex-col items-center">

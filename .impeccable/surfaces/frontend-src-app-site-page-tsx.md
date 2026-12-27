@@ -15,8 +15,8 @@ numbers you can read at a glance, on a real week, then ask. One action, "Join th
 Constraints: no player photo and no team logo, here or in the product (owner, 2026-12-24); captured real data only
 (`heroData.ts`, `scripts/capture-landing.mjs`), with its week and day said on the page; only live
 features are claimed, so the design's bulbs, moves, defenses and rookies wait for theirs; CSP unchanged.
-Themes (since 2026-12-27): the header has Dark, Light and Auto. In light, the hero map, the three bulbs and the
-closing picture stay night, and the rest of the page is light. The sign-in form is on light ground beside the picture.
+Themes (since 2026-12-27): this page is always dark, whatever was chosen, and has no switch. The sign-in pages follow
+the choice: in light, the form is on light ground beside the picture.
 
 ## Direction contract
 

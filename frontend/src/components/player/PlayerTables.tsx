@@ -224,9 +224,9 @@ export function GameLog({
       label: "Snap%",
       title: "Share of the offense's snaps he was on the field for",
       group: "Fantasy",
-      // Graded like the box score, against the same games. No reading is not a low one.
+      // Graded like the box score, against the same games. No reading is not a low one, and a quarterback has them all.
       tone: (r) => {
-        if (r.kind !== "week" || r.week.snapPct === null) return undefined;
+        if (position === "QB" || r.kind !== "week" || r.week.snapPct === null) return undefined;
         const step = leagueStep(HEAT_WEEK, position, "snap", Math.round(r.week.snapPct));
         return step === null ? undefined : TILE[step];
       },

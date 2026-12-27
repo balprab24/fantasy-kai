@@ -430,14 +430,16 @@ by number still point at something written down:
   **Changed 2026-12-27 (owner), from a prototype that is not in the repo.** Player photos and team logos stay
   out. What is different:
   - **Green, amber and red are back**, in stat boxes only, for how good a figure is. This reverses the second of
-    the three above. The tables keep their four bands and cut-offs. A gain is still lit and a loss still soft.
-  - **There is a light theme**, and Auto. Dark is what a new visitor gets.
+    the three above. The tables keep their four bands and cut-offs, except that a quarterback's snaps are not
+    judged. A gain is still lit and a loss still soft.
+  - **There is a light theme**, and Auto. Dark is what a new visitor gets. The landing page, the shared link's
+    picture and the map are always dark.
   - **This week is part of Rankings.** `/week` sends you there. Kickers and defenses are two more positions on it,
     and their own page stays, with what your league has free.
   - **The nav starts with My Teams**, then Rankings, Games and Injuries. Those four are the phone's tabs, with More.
   - **Games is a map you choose the light of**: points, weather, who is hurt, stars or your own team. **Injuries
     is a table** with a panel about one player. Both keep every fact and address they had.
-  - **Stadium photos and team colours are allowed.** Sixteen stadiums have a photo with a free licence.
+  - **Stadium photos and team colours are allowed.** All thirty stadiums have a photo with a free licence.
 - **P9's `V17` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
   and PATs, and individual defensive stats that add up to a team line for everything but points
   and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).

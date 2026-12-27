@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ListCredits } from "@/components/Attribution";
 import { StadiumMap } from "@/components/map/StadiumMap";
 import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 import { PageBar } from "@/components/ui/PageBar";
@@ -12,7 +13,7 @@ import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
 import { gameMark, layerSay, mapLights, myPlayers, type Layer } from "@/lib/gameLayers";
 import { gameAt, gameTitle, groupGames, isOver, teamSay, type GameSort } from "@/lib/games";
 import { profileLabel } from "@/lib/profiles";
-import { useGameWeek, useInjuryWeek, useSelectedProfile, useWeekBoard } from "@/lib/queries";
+import { useGameWeek, useInjuryWeek, usePointBands, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import type { Game } from "@/lib/types";
 import { useMyLeague } from "@/lib/useMyLeague";
 import { GamePanel, type PlayersState } from "./GamePanel";
@@ -64,6 +65,7 @@ export function GamesWorkspace() {
 
   const { profiles, profileId } = useSelectedProfile(null);
   const board = useWeekBoard(profileId, null);
+  const bands = usePointBands(profileId);
   const injuries = useInjuryWeek(profileId, profiles.data !== undefined || profiles.isError);
   const my = useMyLeague(data?.season ?? null, leagueId);
 
@@ -103,6 +105,7 @@ export function GamesWorkspace() {
             kind: "ready",
             rows: board.data.rows,
             ruleset: profileLabel(ruleset),
+            bands,
             weekCounted: board.data.signalsAsOf != null,
             hrefFor: (id) => `/players/${id}?season=${data.season}&profileId=${ruleset.id}`,
           }
@@ -186,7 +189,8 @@ export function GamesWorkspace() {
           Check your connection, then try again.
         </StatusMessage>
       ) : (
-        <div className={COLUMNS}>
+        // Marked while it loads too, or the page would scroll until the panel and its credits are in.
+        <div data-list-credits={open ? undefined : "wide"} className={COLUMNS}>
           {/* The country at night, on a light page too: there it has corners of its own. */}
           <div data-theme="dark" className="flex min-h-0 min-w-0 flex-col gap-3 bg-night text-text in-data-[theme=light]:rounded-list in-data-[theme=light]:p-3">
             {/* As big as fits. Centered by the grid: moved by a transform, its edge could land between two pixels and show. */}
@@ -229,6 +233,9 @@ export function GamesWorkspace() {
             <>
               <aside key={open.id} aria-label={`About ${title}`} className={`${PANEL} max-wide:mt-3.5`}>
                 <GamePanel game={open} players={players} hurt={hurt} mine={mine} />
+                <div className="px-5">
+                  <ListCredits from="wide" />
+                </div>
               </aside>
               {/* The panel is off to the side of what was pressed: say in a few words that it changed. */}
               <p aria-live="polite" className="sr-only">

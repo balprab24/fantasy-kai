@@ -10,16 +10,18 @@ import { MORE, PRIMARY_NAV, currentOf, isActive, onTheBar } from "./nav";
 
 /**
  * The header over every product page: the brand, the pages, the theme, the way out. It is as wide as the widest
- * page, so nothing in it moves from one to the next, and it scrolls away with a page that scrolls.
+ * page, so nothing in it moves from one to the next, and it scrolls away with a page that scrolls. A phone keeps it:
+ * there it sticks to the top, with a list's column names under it (57px, which `app/globals.css` and the list count on).
  *
  * Below md the pages move to the bar under the thumb (`TabBar`), and this keeps the rest, or the way back to More
- * on a page that is one level under it. From md to xl the pages that don't fit are behind More too.
+ * on a page that is one level under it. From md to xl the pages that don't fit are behind More too, and below lg so is
+ * the theme.
  */
 export function TopNav() {
   const pathname = usePathname();
   const back = PRIMARY_NAV.some((item) => item.back && isActive(item.href, pathname));
   return (
-    <header className="relative z-[5] border-b border-bar">
+    <header className="relative z-[5] border-b border-bar max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-night">
       <div className="app-width flex h-14 items-center gap-[clamp(14px,2vw,28px)]">
         {back && (
           <Link href={MORE.href} className="-ml-1.5 flex h-11 items-center gap-2 pr-3 text-[17px] text-soft hover:transition-colors hover:text-lit md:hidden">
@@ -45,8 +47,8 @@ export function TopNav() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-3 md:gap-5">
-          <ThemeSwitch />
+        <div className="ml-auto flex items-center gap-5">
+          <ThemeSwitch className="max-lg:hidden" />
           <AccountButton />
         </div>
       </div>

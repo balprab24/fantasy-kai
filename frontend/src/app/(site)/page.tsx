@@ -44,7 +44,7 @@ export default function Landing() {
       <PracticeBulbs />
 
       {/* One last ask, over the same country seen from the ground. */}
-      <section data-theme="dark" aria-labelledby="join-title" className="mt-20 flex bg-night flex-col lg:relative lg:mt-[110px] lg:block lg:aspect-[1920/1032] lg:max-h-[1100px] lg:w-full">
+      <section aria-labelledby="join-title" className="mt-20 flex flex-col lg:relative lg:mt-[110px] lg:block lg:aspect-[1920/1032] lg:max-h-[1100px] lg:w-full">
         <div aria-hidden className="relative h-[77cqw] overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
           {/* eslint-disable-next-line @next/next/no-img-element -- our own file, already sized and compressed */}
           <img

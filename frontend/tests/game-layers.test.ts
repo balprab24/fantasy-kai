@@ -65,12 +65,29 @@ describe("a stadium under a layer", () => {
     assert.equal(mark(final(), "points")[3], "Final");
   });
 
-  it("lights for weather that is loud, and says the quiet kind in the strip alone", () => {
+  it("has the temperature in the open air, by a light that is easy to find and no match for rain's or wind's", () => {
+    const temp = (g: Game) => gameMark(g, "weather", NOBODY).temp ?? null;
+    const glow = (g: Game) => gameMark(g, "weather", NOBODY).glow;
+    const wet = game({ forecast: { ...calm, temp: 0, rainChance: 90 } });
+    assert.deepEqual([temp(game()), temp(wet)], ["47°", "0°"]);
+    assert.ok(glow(game()) >= 0.3 && glow(game()) <= glow(wet) / 2);
+    // One that has been played keeps its own, and no more light than that, however wet it was.
+    for (const over of [final(), final({ forecast: { ...calm, rainChance: 90 } })]) assert.deepEqual([temp(over), glow(over)], ["47°", glow(game())]);
+    // A roof, a game abroad, one nobody has forecast, and one without a reading.
+    const none = [
+      game({ roof: "INDOORS" }), game({ roof: "RETRACTABLE" }), game({ roof: null }), game({ abroad: true }), game({ forecast: null }),
+      game({ forecast: { ...calm, temp: null } }),
+    ];
+    assert.deepEqual(none.map(temp), none.map(() => null));
+    for (const g of none) assert.ok(glow(g) < 0.2);
+    for (const l of ["points", "hurt", "stars", "mine"] as const) assert.equal(gameMark(game(), l, people).temp, undefined, l);
+  });
+
+  it("lights all the way up for weather that is loud, and says the quiet kind in the strip alone", () => {
     const wet = { ...calm, rainChance: 60 };
     assert.deepEqual(mark(game({ forecast: wet }), "weather"), [1, "Rain", null, "Rain"]);
     assert.deepEqual(mark(game({ forecast: { ...calm, wind: 15 } }), "weather"), [1, "Wind", null, "Wind"]);
     const quiet = mark(game(), "weather");
-    assert.ok((quiet[0] as number) < 0.2);
     assert.equal(quiet[1], null);
     assert.match(quiet[3] as string, /47°/);
     // The sentence by the map counts the games still to play.
@@ -101,7 +118,7 @@ describe("the map's lights", () => {
 
   it("are one for two games in one stadium, the brighter, with both figures by it", () => {
     const two = [game({ stadium: sofi, totalLine: 40 }), game({ stadium: sofi, totalLine: 50 })];
-    assert.deepEqual(mapLights(two, "points", NOBODY, () => true), [{ stadium: "LAX01", level: 5, glow: 1, tag: "40, 50", unit: null, icon: null }]);
+    assert.deepEqual(mapLights(two, "points", NOBODY, () => true), [{ stadium: "LAX01", level: 5, glow: 1, tag: "40, 50", unit: null, icon: null, temp: null }]);
     // The bigger one first, or this would pass with the light of whichever came last.
     assert.equal(mapLights([...two].reverse(), "points", NOBODY, () => true)[0].level, 5);
   });
@@ -120,11 +137,26 @@ describe("the map's lights", () => {
     assert.equal(mapLights(lineless, "hurt", { ...NOBODY, hurt: [hurt("one", "HOU")] }, () => true)[0].tag, "1");
   });
 
-  it("draw each figure by its stadium, and a word's picture for a phone", () => {
+  it("have both temperatures where two games share a stadium", () => {
+    const meadowlands = { id: "NYC01", name: "MetLife Stadium" };
+    const two = [game({ stadium: meadowlands }), game({ stadium: meadowlands, forecast: { ...calm, temp: 44, rainChance: 80 } })];
+    const [light] = mapLights(two, "weather", NOBODY, () => true);
+    assert.deepEqual([light.glow, light.tag, light.icon, light.temp], [1, "Rain", "rain", "47°, 44°"]);
+  });
+
+  it("draw a temperature by its stadium at every size, alone or after the weather", () => {
+    const draw = (forecast: GameForecast) =>
+      text(render(StadiumMap, { lights: mapLights([game({ forecast })], "weather", NOBODY, () => true), selected: null, ring: "size-8" }));
+    assert.deepEqual([draw(calm), draw({ ...calm, rainChance: 90 })], ["47°", "Rain 47°"]);
+    const html = render(StadiumMap, { lights: mapLights([game({ forecast: { ...calm, rainChance: 90 } })], "weather", NOBODY, () => true), selected: null, ring: "size-8" });
+    assert.doesNotMatch(/<[^>]*>[^<]*47°/.exec(html)![0], /hidden/);
+  });
+
+  it("draw each figure by its stadium, and a word's picture until there is room for the word", () => {
     const html = render(StadiumMap, { lights: mapLights([game({ forecast: { ...calm, rainChance: 90 } })], "weather", NOBODY, () => true), selected: null, ring: "size-8" });
     const tag = html.slice(html.indexOf('data-tag="PHI00"'));
-    assert.match(tag, /<svg[^>]*md:hidden/);
-    assert.match(tag, /<span class="max-md:hidden">Rain<\/span>/);
+    assert.match(tag, /<svg[^>]*wide:hidden/);
+    assert.match(tag, /<span class="max-wide:hidden">Rain<\/span>/);
   });
 });
 
@@ -132,7 +164,12 @@ describe("what the lights mean", () => {
   it("is said for every layer, with whose points and what counts", () => {
     const say = (layer: Parameters<typeof layerSay>[0], scoring: string | null = "Half PPR") => layerSay(layer, [game()], scoring);
     assert.equal(say("points"), "The brighter a stadium, the more points are expected there. Weather sits this one out.");
-    assert.match(say("weather"), /^Weather sits this one out\. Every game is calm or has a roof\. .*60% chance of rain or 15 mph/);
+    assert.equal(
+      say("weather"),
+      "Weather sits this one out. Every game is calm or has a roof. Degrees are the forecast for games in the open air. A stadium lights all the way up from a 60% chance of rain or 15 mph of wind still to come.",
+    );
+    // With no temperature on the map there are no degrees to explain.
+    for (const g of [game({ roof: "INDOORS", forecast: null }), final({ forecast: null })]) assert.doesNotMatch(layerSay("weather", [g], null), /Degrees/);
     assert.match(say("hurt"), /ruled out or less than 90% to play\. Injured reserve isn’t counted\./);
     assert.equal(say("stars"), "The more players projected for 16 points or more, the brighter. Points use Half PPR.");
     assert.doesNotMatch(say("stars", null), /Points use/);

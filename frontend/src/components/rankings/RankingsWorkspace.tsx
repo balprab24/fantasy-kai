@@ -23,7 +23,7 @@ import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { positionPlural } from "@/lib/positions";
 import { profileLabel, profileSentence } from "@/lib/profiles";
 import { boardNotice, excludedLine, typicalMiss } from "@/lib/projections";
-import { useGameWeek, useInjuryWeek, useLeagues, useSelectedProfile, useStreamers, useWeekBoard, useWholeBoard } from "@/lib/queries";
+import { useGameWeek, useInjuryWeek, useLeagues, usePointBands, useSelectedProfile, useStreamers, useWeekBoard, useWholeBoard } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
 import { pickKey, pickName, scoringNote, started, type Pick } from "@/lib/streamers";
 import type { Game, InjuredPlayer, MemberBoardRow } from "@/lib/types";
@@ -119,6 +119,7 @@ export function RankingsWorkspace() {
     if (openPlayerId !== null) setSelected(playerRow(openPlayerId));
   }
   const { profiles, profileId } = useSelectedProfile(state.profileId);
+  const bands = usePointBands(profileId);
 
   // Merged into the newest write, not what this render saw: a debounced search
   // can land after a filter click whose navigation has not committed yet (the
@@ -278,13 +279,13 @@ export function RankingsWorkspace() {
     picks.data && games?.season === picks.data.season && games.week === picks.data.week ? gameOf(games.games, pick.team) : undefined;
   const rowOf = (entry: Entry): TableRow => {
     switch (entry.kind) {
-      case "week": return weekRow(entry.item, entry.place, list!.columns, hurt.get(entry.item.row.playerId), hrefFor(entry.item.row.playerId));
+      case "week": return weekRow(entry.item, entry.place, list!.columns, hurt.get(entry.item.row.playerId), hrefFor(entry.item.row.playerId), bands);
       case "season": {
         const was = prior?.ranks.get(entry.row.playerId);
         const moved = prior ? { delta: was === undefined ? null : was - entry.row.rank, baseline: prior.ranks.size } : null;
-        return seasonRow(entry.row, list!.columns, scope, view, moved, hrefFor(entry.row.playerId));
+        return seasonRow(entry.row, list!.columns, scope, view, moved, hrefFor(entry.row.playerId), bands);
       }
-      case "out": return outRow(entry.hurt, played.get(entry.hurt.player.id), list!.columns, hrefFor(entry.hurt.player.id));
+      case "out": return outRow(entry.hurt, played.get(entry.hurt.player.id), list!.columns, hrefFor(entry.hurt.player.id), bands);
       case "pick": return pickRow(entry.pick, state.position === "K" ? picks.data!.kickers : picks.data!.defenses, list!.columns, pickGame(entry.pick), league !== null, picks.dataUpdatedAt);
     }
   };
@@ -513,7 +514,7 @@ export function RankingsWorkspace() {
           </SidePanel>
         )}
       </div>
-      <Method profile={profile} week={week} picks={method} />
+      <Method profile={profile} bands={bands} week={week} picks={method} />
     </div>
   );
 
@@ -532,7 +533,7 @@ export function RankingsWorkspace() {
       );
     }
     const id = idOf(entry);
-    const about = { profileId, season: playerSeason, href: hrefFor(id), onOpen: () => leaving(id) };
+    const about = { profileId, season: playerSeason, bands, href: hrefFor(id), onOpen: () => leaving(id) };
     switch (entry.kind) {
       case "week":
         return <WeekPanel {...about} item={entry.item} hurt={hurt.get(id)} week={shownWeek} stadium={stadiumOf(entry.item.row.team)} />;

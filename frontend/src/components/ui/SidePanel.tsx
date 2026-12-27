@@ -17,9 +17,12 @@ export const LIST_ALONE = "min-h-0 flex-1 max-wide:flex max-wide:flex-col";
 /** or with the panel beside it where there is room. */
 export const LIST_AND_PANEL = `${LIST_ALONE} wide:grid wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_372px]`;
 
-/** A panel beside a list: its own ground, and it scrolls by itself. */
+/**
+ * A panel beside a list: its own ground, and it scrolls by itself. `relative` keeps what only a screen reader is told
+ * inside it, or the page would scroll to that.
+ */
 export const PANEL =
-  "min-h-0 [scrollbar-width:thin] overflow-y-auto rounded-list border border-transparent bg-board pb-5 in-data-[theme=light]:border-line";
+  "relative min-h-0 [scrollbar-width:thin] overflow-y-auto rounded-list border border-transparent bg-board pb-5 in-data-[theme=light]:border-line";
 
 /**
  * What a list's chosen row is about, beside the list. Where there is no room beside it, it is a sheet over the

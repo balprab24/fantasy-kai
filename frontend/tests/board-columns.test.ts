@@ -20,6 +20,8 @@ const captured = <T>(name: string) => JSON.parse(readFileSync(new URL(`./fixture
 const { content } = captured<ProjectionBoard>("projection-board-week-counted").page;
 const labels = (columns: readonly BoardColumn[]) => columns.map((c) => c.label);
 const WEEKS = [13, 14, 15, 16];
+const PPR = [20, 14, 8] as const;
+const HALF = [18, 12, 7] as const;
 
 const season: BoardRow & MemberBoardRow = {
   rank: 1, playerId: 7, name: "A Runner", position: "RB", team: "DET", gamesPlayed: 13, points: 312.44, pointsPerGame: 24.03, value: 312.44,
@@ -66,21 +68,21 @@ describe("a week's figures", () => {
     assert.ok(content.length >= 2);
     for (const row of content) {
       for (const key of ["points", "usual"] as const) {
-        assert.equal(weekCell({ row, season: undefined }, key).figure, weekValue({ row, season: undefined }, key)!.toFixed(1), `${row.name} ${key}`);
+        assert.equal(weekCell({ row, season: undefined }, key, PPR).figure, weekValue({ row, season: undefined }, key)!.toFixed(1), `${row.name} ${key}`);
       }
     }
   });
 
   it("lose their color once his game has begun, and nothing else", () => {
     const [row] = content;
-    const at = (locked: boolean) => weekCell({ row: { ...row, locked }, season: undefined }, "points");
+    const at = (locked: boolean) => weekCell({ row: { ...row, locked }, season: undefined }, "points", PPR);
     assert.equal(at(true).tone, "none");
     assert.notEqual(at(false).tone, "none");
     assert.equal(at(true).figure, at(false).figure);
   });
 
   it("say there is no season yet, not that it was worth nothing", () => {
-    const cell = weekCell({ row: content[0], season: undefined }, "average");
+    const cell = weekCell({ row: content[0], season: undefined }, "average", PPR);
     assert.deepEqual([cell.figure, cell.tone, cell.spoken], ["–", "none", "No games this season"]);
     assert.equal(weekValue({ row: content[0], season: undefined }, "average"), null);
   });
@@ -88,24 +90,36 @@ describe("a week's figures", () => {
 
 describe("a season's figures", () => {
   it("tell no game that week from a game with no points", () => {
-    assert.deepEqual([seasonCell(season, "RB", "w1").figure, seasonCell(season, "RB", "w1").tone], ["–", "none"]);
-    assert.deepEqual([seasonCell(season, "RB", "w3").figure, seasonCell(season, "RB", "w3").tone], ["0.0", "poor"]);
+    assert.deepEqual([seasonCell(season, "RB", "w1", PPR).figure, seasonCell(season, "RB", "w1", PPR).tone], ["–", "none"]);
+    assert.deepEqual([seasonCell(season, "RB", "w3", PPR).figure, seasonCell(season, "RB", "w3", PPR).tone], ["0.0", "poor"]);
   });
 
   it("are colored as printed: 7.96 is written 8.0, so it is judged as 8.0", () => {
-    assert.deepEqual([seasonCell(season, "RB", "w0").figure, seasonCell(season, "RB", "w0").tone], ["8.0", "fair"]);
+    assert.deepEqual([seasonCell(season, "RB", "w0", PPR).figure, seasonCell(season, "RB", "w0", PPR).tone], ["8.0", "fair"]);
+  });
+
+  it("are colored for the scoring they are in, on every column that is a game's points", () => {
+    const row = { ...season, value: 304, points: 304, pointsPerGame: 18.5, recentPpg: 12.5, recentWeeks: [{ week: 16, points: 7.2 }] };
+    const tones = (bands: typeof PPR | typeof HALF) => [
+      seasonBoardCell(row, "points", "season", bands), seasonBoardCell({ ...row, value: 18.5 }, "points", "per_game", bands), seasonBoardCell(row, "total", "per_game", bands),
+      ...(["average", "last4", "w0"] as const).map((key) => seasonBoardCell(row, key, "season", bands)),
+    ].map((cell) => cell.tone);
+    assert.deepEqual(tones(PPR), ["good", "good", "good", "good", "fair", "poor"]);
+    assert.deepEqual(tones(HALF), ["great", "great", "great", "great", "good", "fair"]);
+    const week = { row: { ...content[0], points: 18.5, locked: false }, season: undefined };
+    assert.deepEqual([weekCell(week, "points", PPR).tone, weekCell(week, "points", HALF).tone], ["good", "great"]);
   });
 
   it("are totals in the usage view, and a game's worth beside a week", () => {
-    assert.equal(seasonBoardCell(season, "carries", "season").figure, "201");
+    assert.equal(seasonBoardCell(season, "carries", "season", PPR).figure, "201");
     assert.equal(seasonBoardValue(season, "carries"), 201);
-    assert.equal(seasonCell(season, "RB", "carries").figure, "15.5");
-    assert.equal(seasonCell(season, "RB", "passes").spoken, "Not part of his position");
+    assert.equal(seasonCell(season, "RB", "carries", PPR).figure, "15.5");
+    assert.equal(seasonCell(season, "RB", "passes", PPR).spoken, "Not part of his position");
   });
 
   it("have a dash for usage the API left out, and for a change with too few games", () => {
-    assert.equal(seasonBoardCell({ ...season, usage: null }, "targets", "season").figure, "–");
-    assert.equal(seasonBoardCell({ ...season, form: null }, "change", "season").figure, "–");
+    assert.equal(seasonBoardCell({ ...season, usage: null }, "targets", "season", PPR).figure, "–");
+    assert.equal(seasonBoardCell({ ...season, form: null }, "change", "season", PPR).figure, "–");
   });
 });
 

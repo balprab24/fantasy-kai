@@ -1,30 +1,25 @@
 "use client";
 
-import { THEMES, nextTheme } from "@/lib/theme";
+import { THEMES } from "@/lib/theme";
 import { useTheme } from "@/lib/useTheme";
-import { Segmented } from "./Segmented";
 
 /**
- * Dark, Light or Auto, at the end of every header. One narrower than a laptop's has room for one of the three:
- * there it is a button that says which one is on and moves to the next.
+ * Dark, Light or Auto: in the header where it has room for all three, and on the More page where it hasn't
+ * (`className` says which). Three buttons, and the one that is on says so. They look like a row of segments
+ * (`Segmented`), and a press is a choice about this browser, not about what the page shows.
  */
 export function ThemeSwitch({ className = "" }: { className?: string }) {
   const [theme, choose] = useTheme();
-  // Until the browser answers there is nothing true to say, and the place is kept for it.
-  const now = theme ?? "dark";
-  const label = THEMES.find((t) => t.value === now)!.label;
-  const next = THEMES.find((t) => t.value === nextTheme(now))!.label;
   return (
-    <div className={`${className} ${theme === null ? "invisible" : ""}`}>
-      <Segmented legend="Theme" options={THEMES} value={theme} onChange={(value) => choose(value as typeof now)} size="small" className="max-lg:hidden" />
-      <button
-        type="button"
-        onClick={() => choose(nextTheme(now))}
-        aria-label={`Theme: ${label}. Change to ${next}`}
-        className="h-11 min-w-14 rounded-control text-[15px] text-soft hover:text-lit hover:transition-colors lg:hidden"
-      >
-        <span className="inline-flex h-[34px] min-w-14 items-center justify-center rounded-segment bg-tray px-3 font-[560] text-text">{label}</span>
-      </button>
+    // Until the browser answers there is nothing true to say, and the place is kept for it.
+    <div role="group" aria-label="Theme" className={`inline-flex flex-none rounded-[10px] bg-tray px-[3px] ${className} ${theme === null ? "invisible" : ""}`}>
+      {THEMES.map(({ value, label }) => (
+        <button key={value} type="button" aria-pressed={value === theme} onClick={() => choose(value)} className="group cursor-pointer py-[3px] focus-visible:-outline-offset-1">
+          <span className="flex h-[38px] items-center rounded-segment px-[13px] text-[15px] text-soft group-hover:text-text group-aria-pressed:bg-chosen group-aria-pressed:font-semibold group-aria-pressed:text-text group-aria-pressed:shadow-lift hover:transition-colors lg:h-[30px]">
+            {label}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }

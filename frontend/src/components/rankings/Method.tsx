@@ -1,5 +1,5 @@
-import { POINT_BANDS } from "@/lib/bands";
-import { profileSentence } from "@/lib/profiles";
+import type { PointBands } from "@/lib/bands";
+import { profileLabel, profileSentence } from "@/lib/profiles";
 import { methodNotes, typicalMiss } from "@/lib/projections";
 import type { ScoringProfile } from "@/lib/types";
 import type { WeekBoard } from "@/lib/weekBoard";
@@ -21,8 +21,10 @@ export function MethodButton() {
  * How far to trust the numbers: what they are made of, how far off they have been, what they leave out, and what
  * the boxes' colours mean. The API's own words and figures wherever it sends them.
  */
-export function Method({ profile, week, picks }: {
+export function Method({ profile, bands, week, picks }: {
   profile: ScoringProfile | undefined;
+  /** What a game's points are judged by under it; null until that is known. */
+  bands: PointBands | null;
   /** The week's board; undefined on a season's, whose points are all scored already. */
   week: WeekBoard | undefined;
   /** What the kickers' and defenses' points are scored by, when they are what is listed. */
@@ -31,7 +33,6 @@ export function Method({ profile, week, picks }: {
   const counted = week?.signalsAsOf != null;
   const miss = week && picks === null ? typicalMiss(week.source, counted) : null;
   const method = methodNotes(counted);
-  const [great, good, fair] = POINT_BANDS;
   return (
     <div
       id={ID}
@@ -89,16 +90,21 @@ export function Method({ profile, week, picks }: {
         <p className="mt-1.5">Bright green is the best quarter of the list, then green, amber and red.</p>
       ) : (
         <>
-          <ul className="mt-2 grid grid-cols-4 gap-1.5 text-center">
-            {([["great", `${great}+`], ["good", `${good}+`], ["fair", `${fair}+`], ["poor", `Under ${fair}`]] as const).map(([tone, words]) => (
-              <li key={tone}>
-                <StatBox tone={tone} className="h-11 text-[15px]">
-                  {words}
-                </StatBox>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2">Points in a game. Snaps, targets, carries and passes go by quarters of the busiest players at his position.</p>
+          {bands && (
+            <ul className="mt-2 grid grid-cols-4 gap-1.5 text-center">
+              {([["great", `${bands[0]}+`], ["good", `${bands[1]}+`], ["fair", `${bands[2]}+`], ["poor", `Under ${bands[2]}`]] as const).map(([tone, words]) => (
+                <li key={tone}>
+                  <StatBox tone={tone} className="h-11 text-[15px]">
+                    {words}
+                  </StatBox>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2">
+            Points in a game{profile && ` under ${profileLabel(profile)}`}. These move with the scoring. Snaps, targets, carries and passes go by
+            quarters of the busiest players at his position.
+          </p>
         </>
       )}
       <button type="button" popoverTarget={ID} popoverTargetAction="hide" className={`mt-5 ${BUTTON_SECONDARY}`}>

@@ -40,9 +40,7 @@ export function HeroMap({ week, captured, children }: {
   return (
     <section
       aria-labelledby="hero-title"
-      // The country at night, whichever theme the rest of the page is in.
-      data-theme="dark"
-      className="relative bg-night lg:h-(--hh) lg:overflow-hidden lg:[--card:min(calc(53cqw-var(--hh)*0.72+var(--mw)*0.857-372px),calc(100cqw-455px))] lg:[--hh:clamp(840px,calc(560px+23.6cqw),1200px)] lg:[--lm:max(clamp(20px,4.45vw,64px),calc(50cqw-clamp(1312px,80cqw,1700px)/2))] lg:[--ml:min(calc(53cqw-var(--hh)*0.72),calc(100cqw-var(--mw)*0.985))] lg:[--mw:calc(var(--hh)*1.44)]"
+      className="relative lg:h-(--hh) lg:overflow-hidden lg:[--card:min(calc(53cqw-var(--hh)*0.72+var(--mw)*0.857-372px),calc(100cqw-455px))] lg:[--hh:clamp(840px,calc(560px+23.6cqw),1200px)] lg:[--lm:max(clamp(20px,4.45vw,64px),calc(50cqw-clamp(1312px,80cqw,1700px)/2))] lg:[--ml:min(calc(53cqw-var(--hh)*0.72),calc(100cqw-var(--mw)*0.985))] lg:[--mw:calc(var(--hh)*1.44)]"
     >
       <div className="relative h-[67cqw] overflow-hidden lg:static lg:h-auto lg:overflow-visible">
         <div className={`top-[7.7cqw] left-[-3.6cqw] w-[107cqw] ${MAP_BOX}`}>

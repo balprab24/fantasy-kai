@@ -29,27 +29,66 @@ export interface MapLight {
   tag?: string | null;
   /** What the figure counts: "hurt". A phone has no room for it, and the sentence by the map has it. */
   unit?: string | null;
-  /** A phone draws this instead of the word. */
+  /** A phone or a tablet draws this instead of the word. */
   icon?: "rain" | "wind" | null;
+  /** The temperature there, after the word when there is one: "47°". */
+  temp?: string | null;
 }
 
 /**
- * Where a stadium's tag goes. Under it, unless its neighbours are too close for that. These were worked out with all
- * thirty stadiums on the map at once, at four of its sizes, so that no two tags touch in any week but New York's
- * and Boston's on a phone. The one with the ring is `--gap` further off, outside it.
+ * Where a stadium's tag goes: on a phone, then on anything wider. Under it when it isn't listed. Worked out against the
+ * stadiums of every regular-season week of 2025 and 2026, for a figure, a temperature and a word at each, so that no two
+ * tags touch and as few as possible lie on another stadium's light: some do, in the crowded East. On a phone, rain at two
+ * close neighbours can still put their tags a hair over each other. The one with the ring is `--gap` further off.
  */
-const UNDER = "top-[calc(100%+var(--gap))] left-1/2 -translate-x-1/2";
-const BESIDE = {
-  right: "top-1/2 left-[calc(100%+18px)] -translate-y-1/2 md:left-[calc(100%+32px)]",
-  left: "top-1/2 right-[calc(100%+18px)] -translate-y-1/2 md:right-[calc(100%+32px)]",
-  over: "bottom-[calc(100%+var(--gap))] left-1/2 -translate-x-1/2",
+type Spot = "under" | "underWest" | "underEast" | "over" | "overWest" | "overEast" | "west" | "east";
+const PHONE: Record<Spot, string> = {
+  under: "max-md:top-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-1/2",
+  underWest: "max-md:top-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-4/5",
+  underEast: "max-md:top-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-1/5",
+  over: "max-md:bottom-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-1/2",
+  overWest: "max-md:bottom-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-4/5",
+  overEast: "max-md:bottom-[calc(100%+var(--gap))] max-md:left-1/2 max-md:-translate-x-1/5",
+  west: "max-md:top-1/2 max-md:right-[calc(100%+var(--gap)+3px)] max-md:-translate-y-1/2",
+  east: "max-md:top-1/2 max-md:left-[calc(100%+var(--gap)+3px)] max-md:-translate-y-1/2",
 };
-const SIDE: Record<string, string> = {
-  // Baltimore's leans west, or a word there runs onto New York's light.
-  BAL00: "bottom-[calc(100%+var(--gap))] left-1/2 -translate-x-4/5",
-  BOS00: BESIDE.over, BUF00: BESIDE.over, DET00: BESIDE.over, GNB00: BESIDE.over, NYC01: BESIDE.over,
-  CHI98: BESIDE.left, CLE00: BESIDE.left, IND00: BESIDE.left, MIN01: BESIDE.left,
-  JAX00: BESIDE.right, PHI00: BESIDE.right,
+const WIDER: Record<Spot, string> = {
+  under: "md:top-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-1/2",
+  underWest: "md:top-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-4/5",
+  underEast: "md:top-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-1/5",
+  over: "md:bottom-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-1/2",
+  overWest: "md:bottom-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-4/5",
+  overEast: "md:bottom-[calc(100%+var(--gap))] md:left-1/2 md:-translate-x-1/5",
+  west: "md:top-1/2 md:right-[calc(100%+var(--gap)+4px)] md:-translate-y-1/2",
+  east: "md:top-1/2 md:left-[calc(100%+var(--gap)+4px)] md:-translate-y-1/2",
+};
+const SPOTS: Record<string, readonly [phone: Spot, wider: Spot]> = {
+  BAL00: ["east", "underEast"],
+  BOS00: ["overEast", "over"],
+  BUF00: ["overWest", "overEast"],
+  CAR00: ["underWest", "underEast"],
+  CHI98: ["west", "west"],
+  CIN00: ["west", "underWest"],
+  CLE00: ["west", "overWest"],
+  DAL00: ["over", "over"],
+  DEN00: ["over", "under"],
+  DET00: ["over", "underWest"],
+  GNB00: ["over", "over"],
+  IND00: ["underEast", "west"],
+  JAX00: ["east", "east"],
+  MIN01: ["over", "over"],
+  NAS00: ["underWest", "underWest"],
+  NYC01: ["overWest", "east"],
+  PHI00: ["west", "west"],
+  PIT00: ["underWest", "under"],
+  SFO01: ["over", "over"],
+  TAM00: ["west", "under"],
+  VEG00: ["over", "over"],
+  WAS00: ["underEast", "east"],
+};
+const spotOf = (stadium: string) => {
+  const [phone, wider] = SPOTS[stadium] ?? ["under", "under"];
+  return `${PHONE[phone]} ${WIDER[wider]}`;
 };
 
 /**
@@ -129,18 +168,19 @@ export function StadiumMap({
           )
         );
       })}
-      {lights.map(({ stadium, tag, unit, icon }) => {
+      {lights.map(({ stadium, tag, unit, icon, temp }) => {
         const at = placeOf(stadium);
         return (
-          at && tag && (
+          at && (tag || temp) && (
             <span key={stadium} className="pointer-events-none absolute size-0" style={{ left: `${at.u}%`, top: `${at.v}%` }}>
               <span
                 data-tag={stadium}
-                className={`absolute text-[12px] leading-none font-[650] whitespace-nowrap [text-shadow:0_0_6px_var(--night),0_0_3px_var(--night)] md:text-[14px] ${stadium === selected ? "[--gap:20px] md:[--gap:26px]" : "[--gap:9px] md:[--gap:16px]"} ${SIDE[stadium] ?? UNDER}`}
+                className={`absolute text-[12px] leading-none font-[650] whitespace-nowrap [text-shadow:0_0_6px_var(--night),0_0_3px_var(--night)] md:text-[14px] ${stadium === selected ? "[--gap:20px] md:[--gap:26px]" : "[--gap:8px] md:[--gap:16px]"} ${spotOf(stadium)}`}
               >
-                {icon && <Icon name={icon} size={14} className="md:hidden" />}
-                <span className={icon ? "max-md:hidden" : ""}>{tag}</span>
+                {icon && <Icon name={icon} size={14} className="inline wide:hidden" />}
+                {tag && <span className={icon ? "max-wide:hidden" : ""}>{tag}</span>}
                 {unit && <span className="max-md:hidden"> {unit}</span>}
+                {temp && `${tag ? " " : ""}${temp}`}
               </span>
             </span>
           )

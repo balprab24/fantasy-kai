@@ -5,7 +5,7 @@ import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 import { PosTag } from "@/components/ui/PosTag";
 import { StadiumPhoto } from "@/components/ui/StadiumPhoto";
 import { StatBox } from "@/components/ui/StatBox";
-import { POINT_BANDS, pointsTone } from "@/lib/bands";
+import { pointsTone, type PointBands } from "@/lib/bands";
 import { formatPoints } from "@/lib/board";
 import { hurtIn, mineIn, type MyPlayers } from "@/lib/gameLayers";
 import { favoriteText, gameTitle, isOver, pointsCount, teamPlayers, teamSay, weatherOf, weatherSay, type TeamPlayer } from "@/lib/games";
@@ -25,8 +25,11 @@ export type PlayersState =
   | { kind: "failed"; retry: () => void }
   /** The rows are for another week, or for none: they say nothing about this game. */
   | { kind: "none" }
-  /** `weekCounted`: the points take in the week, not only his usual games (`ProjectionBoard.signalsAsOf`). */
-  | { kind: "ready"; rows: readonly ProjectionRow[]; ruleset: string; weekCounted: boolean; hrefFor: (playerId: number) => string };
+  /**
+   * `weekCounted`: the points take in the week, not only his usual games (`ProjectionBoard.signalsAsOf`). `bands`: what
+   * they are judged by under this ruleset, null until that is known.
+   */
+  | { kind: "ready"; rows: readonly ProjectionRow[]; ruleset: string; bands: PointBands | null; weekCounted: boolean; hrefFor: (playerId: number) => string };
 
 /**
  * One game: where it is played, what the line and the forecast say, whose players are in it, and what each team's
@@ -71,8 +74,8 @@ export function GamePanel({ game, players, hurt, mine }: {
         </div>
         {players.kind === "ready" && (
           <p className="mt-4 text-[14px] leading-[19px] text-mute">
-            Projected points under {players.ruleset}. {pointsCount(game, players.weekCounted)} Boxes are green from {POINT_BANDS[1]} points, amber from{" "}
-            {POINT_BANDS[2]} and red under that.
+            Projected points under {players.ruleset}. {pointsCount(game, players.weekCounted)}
+            {players.bands && ` Boxes are green from ${players.bands[1]} points, amber from ${players.bands[2]} and red under that.`}
           </p>
         )}
         {players.kind === "none" && <p className="mt-4 type-small text-mute">Player projections for this week aren’t out yet.</p>}
@@ -156,7 +159,7 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
       {players.kind === "ready" && rows.length > 0 && (
         <ul>
           {rows.map((player) => (
-            <Line key={player.playerId} player={player} href={players.hrefFor(player.playerId)} over={side.score !== null} />
+            <Line key={player.playerId} player={player} href={players.hrefFor(player.playerId)} bands={players.bands} over={side.score !== null} />
           ))}
         </ul>
       )}
@@ -164,7 +167,7 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
   );
 }
 
-function Line({ player: { name, position, row, returning }, href, over }: { player: TeamPlayer; href: string; over: boolean }) {
+function Line({ player: { name, position, row, returning }, href, bands, over }: { player: TeamPlayer; href: string; bands: PointBands | null; over: boolean }) {
   const badge = row && availabilityBadge(row.availability.status, row.outOnSleeper);
   return (
     <li className="relative flex min-h-11 items-center justify-between gap-2.5 border-t border-seam py-[5px] hover:text-lit">
@@ -178,7 +181,7 @@ function Line({ player: { name, position, row, returning }, href, over }: { play
         {returning && !over && <span className="block text-[14px] leading-[19px] text-soft">Either quarterback could start</span>}
       </span>
       {/* A game that has begun is no longer a choice, so its figures aren't graded, as on Rankings. */}
-      <StatBox tone={row && !row.locked ? pointsTone(row.points) : "none"} className="h-[34px] min-w-[58px] flex-none">
+      <StatBox tone={row && !row.locked ? pointsTone(row.points, bands) : "none"} className="h-[34px] min-w-[58px] flex-none">
         {row ? (
           <>
             {formatPoints(row.points)}

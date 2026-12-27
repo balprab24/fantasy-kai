@@ -1,3 +1,4 @@
+import type { PointBands } from "@/lib/bands";
 import type { BoardRow } from "@/lib/board";
 import { figureLabels, formatPoints, gamesLabel } from "@/lib/board";
 import {
@@ -28,7 +29,7 @@ const gameOf = (opponent: string, home: boolean, kickoff: string | null, over: b
   when: over ? "Started" : kickoffShort(kickoff),
 });
 
-export function weekRow(item: WeekItem, place: number, columns: readonly BoardColumn[], hurt: InjuredPlayer | undefined, href: string): TableRow {
+export function weekRow(item: WeekItem, place: number, columns: readonly BoardColumn[], hurt: InjuredPlayer | undefined, href: string, bands: PointBands | null): TableRow {
   const { row } = item;
   return {
     id: playerRow(row.playerId),
@@ -40,7 +41,7 @@ export function weekRow(item: WeekItem, place: number, columns: readonly BoardCo
     mark: statusMark(row, hurt),
     under: <PosTag position={row.position} rank={row.positionRank} team={row.team} basis="this week" />,
     game: gameOf(row.opponent, row.home, row.kickoff, row.locked),
-    cells: columns.map((c) => weekCell(item, c.key)),
+    cells: columns.map((c) => weekCell(item, c.key, bands)),
     dim: row.locked,
   };
 }
@@ -58,7 +59,7 @@ function spoken(row: BoardRow, view: "overview" | "usage"): string[] {
   return out;
 }
 
-export function seasonRow(row: BoardRow & MemberBoardRow, columns: readonly BoardColumn[], scope: Scope, view: "overview" | "usage", moved: CompactMove | null, href: string): TableRow {
+export function seasonRow(row: BoardRow & MemberBoardRow, columns: readonly BoardColumn[], scope: Scope, view: "overview" | "usage", moved: CompactMove | null, href: string, bands: PointBands | null): TableRow {
   const perGame = scope === "per_game";
   const labels = figureLabels(perGame ? "pointsPerGame" : "points");
   const [primary, secondary] = perGame ? [row.pointsPerGame, row.points] : [row.points, row.pointsPerGame];
@@ -87,7 +88,7 @@ export function seasonRow(row: BoardRow & MemberBoardRow, columns: readonly Boar
         )}
       </>
     ),
-    cells: columns.map((c) => seasonBoardCell(row, c.key, scope)),
+    cells: columns.map((c) => seasonBoardCell(row, c.key, scope, bands)),
     dim: false,
   };
 }
@@ -95,7 +96,7 @@ export function seasonRow(row: BoardRow & MemberBoardRow, columns: readonly Boar
 const NOTHING: Cell = { tone: "none", figure: "" };
 
 /** Somebody who is ruled out: no projection and no place, and still somebody they want to find here. */
-export function outRow(hurt: InjuredPlayer, season: MemberBoardRow | undefined, columns: readonly BoardColumn[], href: string): TableRow {
+export function outRow(hurt: InjuredPlayer, season: MemberBoardRow | undefined, columns: readonly BoardColumn[], href: string, bands: PointBands | null): TableRow {
   const { player } = hurt;
   const part = injuryWord(hurt.injury)?.toLowerCase();
   return {
@@ -109,7 +110,7 @@ export function outRow(hurt: InjuredPlayer, season: MemberBoardRow | undefined, 
     under: <PosTag position={player.position} team={player.team} />,
     game: { who: matchupShort(hurt.opponent, hurt.home), when: part ?? "" },
     cells: columns.map((c) =>
-      c.lead ? { tone: "none", figure: "Out" } : c.key === "average" || c.key === "last4" ? seasonCell(season, player.position, c.key) : NOTHING,
+      c.lead ? { tone: "none", figure: "Out" } : c.key === "average" || c.key === "last4" ? seasonCell(season, player.position, c.key, bands) : NOTHING,
     ),
     dim: true,
   };

@@ -6,7 +6,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
-import { GROUND, PREFERS_LIGHT, THEMES, THEME_KEY, THEME_SCRIPT, nextTheme, paletteOf, themeFrom } from "../src/lib/theme.ts";
+import { GROUND, PREFERS_LIGHT, THEMES, THEME_KEY, THEME_SCRIPT, paletteOf, themeFrom } from "../src/lib/theme.ts";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
@@ -17,22 +17,27 @@ describe("the choice", () => {
   });
 
   it("follows the computer on Auto, and only then", () => {
-    assert.deepEqual([paletteOf("auto", true), paletteOf("auto", false)], ["light", "dark"]);
-    assert.deepEqual([paletteOf("dark", true), paletteOf("light", false)], ["dark", "light"]);
+    assert.deepEqual([paletteOf("auto", true, "/rankings"), paletteOf("auto", false, "/rankings")], ["light", "dark"]);
+    assert.deepEqual([paletteOf("dark", true, "/rankings"), paletteOf("light", false, "/rankings")], ["dark", "light"]);
   });
 
-  it("goes through all three on a phone's one button, and round again", () => {
+  it("is one of three, dark first", () => {
     assert.deepEqual(THEMES.map((t) => t.value), ["dark", "light", "auto"]);
-    assert.deepEqual(THEMES.map((t) => nextTheme(t.value)), ["light", "auto", "dark"]);
+  });
+
+  it("is about every page but the landing, which is dark whatever was chosen", () => {
+    for (const theme of ["dark", "light", "auto"] as const) assert.equal(paletteOf(theme, true, "/"), "dark", theme);
+    for (const path of ["/login", "/register", "/more", "/profiles", "/teams", "/players/4"]) assert.equal(paletteOf("light", false, path), "light", path);
   });
 });
 
 describe("the script that runs before the page is drawn", () => {
   /** What it leaves the page as, in a browser with this stored and this preference. */
-  function run(stored: string | null | Error, prefersLight: boolean) {
+  function run(stored: string | null | Error, prefersLight: boolean, pathname = "/rankings") {
     const dataset = { theme: "dark" };
     const meta = { content: GROUND.dark };
     runInNewContext(THEME_SCRIPT, {
+      location: { pathname },
       localStorage: {
         getItem(key: string) {
           assert.equal(key, THEME_KEY);
@@ -52,8 +57,10 @@ describe("the script that runs before the page is drawn", () => {
   it("agrees with the app about every choice, on every computer", () => {
     for (const stored of [null, "dark", "light", "auto", "purple"]) {
       for (const prefersLight of [true, false]) {
-        const theme = paletteOf(themeFrom(stored), prefersLight);
-        assert.deepEqual(run(stored, prefersLight), { theme, ground: GROUND[theme] }, `${stored}, prefers light: ${prefersLight}`);
+        for (const path of ["/", "/rankings", "/login"]) {
+          const theme = paletteOf(themeFrom(stored), prefersLight, path);
+          assert.deepEqual(run(stored, prefersLight, path), { theme, ground: GROUND[theme] }, `${stored}, prefers light: ${prefersLight}, ${path}`);
+        }
       }
     }
   });

@@ -35,7 +35,7 @@ export function StadiumPhoto({
       <div data-theme="dark" className={`relative isolate overflow-hidden bg-raise ${height}`}>
         {photo && (
           // eslint-disable-next-line @next/next/no-img-element -- our own file, already sized and compressed
-          <img src={`/stadium/${stadium}.jpg`} alt={photo.stadium} className="absolute inset-0 size-full object-cover brightness-[.82]" />
+          <img src={`/stadium/${stadium}.webp`} alt={photo.stadium} className="absolute inset-0 size-full object-cover brightness-[.82]" />
         )}
         {color && (
           <span

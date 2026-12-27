@@ -6,7 +6,7 @@ Pictures of the pages from before 2026-12-27: `docs/kai/design/`, with their exa
 
 ## Color
 
-Dark, Light and Auto, in the header of every page. Dark is what a new visitor gets. Auto follows the computer. The choice stays in the browser.
+Dark, Light and Auto, for every page but the landing, which is always dark. The switch is in the header, and on the More page where the header has no room for it. Dark is what a new visitor gets. Auto follows the computer. The choice stays in the browser.
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Dark, Light and Auto, in the header of every page. Dark is what a new visitor ge
 
 A stat box, its ground and then the figure on it:
 
-| Box | Dark | Light | A game's points | Chance to play |
+| Box | Dark | Light | A game's points, in PPR | Chance to play |
 |---|---|---|---|---|
 | great, on-great | `#1f5b39` `#c9f5d6` | `#9fdcb4` `#0b3a1e` | 20 or more | 90% or more |
 | good, on-good | `#27432f` `#aee0bd` | `#d3efdb` `#1a4a2d` | 14 or more | 60% or more |
@@ -38,9 +38,10 @@ A stat box, its ground and then the figure on it:
 | poor, on-poor | `#4c2628` `#f3bdb8` | `#f8d0cb` `#7a1f18` | Under 8 | Under 30%, and Out |
 
 - Green, amber and red are for stat boxes and nothing else. The figure is always in the box, so the color is never the only cue, and the page says once what the colors mean. An error is said in words, in `lit`.
+- The points move with the scoring, by what the same games come to under it: 18, 12 and 7 in Half PPR, 15, 11 and 6 with nothing for a catch. The page prints the ones it used.
 - A change is not graded. A gain is lit. A loss is soft, with a minus sign.
 - Every text color is 4.5 to 1 or better on every ground it sits on, in both themes. Borders and the focus ring are 3 to 1.
-- A night picture stays night on a light page: the map, a stadium and the bulb hold the dark colors, and so does everything written on them.
+- A night picture stays night on a light page: the map, a stadium and the bulb on a player's page hold the dark colors, and so does everything written on them.
 - A team's own color is on its chip and over its stadium, the same in both themes. Letters on it are black or white, whichever reads better.
 - In dark, a page averages under 10% brightness.
 
@@ -64,19 +65,19 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 ## Layout
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
-- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it. Rankings and Injuries.
-- Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, and a row keeps one figure. The rest is in the sheet.
-- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one. Under 1180px the panel comes after the strip and the page scrolls.
+- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it, and the page itself stays still, so the data's credits are at the end of the list. Rankings and Injuries.
+- Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, with the top bar and the column names staying at the top, and a row keeps one figure. The rest is in the sheet.
+- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with the credits at its end. Under 1180px the panel comes after the strip and the page scrolls.
 - Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
 - Nav: My Teams, Rankings, Waivers, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings.
 - Anything you tap is at least 44px tall on phones.
 
 ## Pieces
 
-- **Stat box.** One figure on its color. A game's points go by the table above. Snaps, targets and the rest go by quarters at his position, from three seasons of games. Kickers and defenses go by quarters of this week's list. A figure nobody judges gets a plain box, and a missing one gets a dash and no box.
+- **Stat box.** One figure on its color. A game's points go by the table above. Snaps, targets and the rest go by quarters at his position, from three seasons of games. Kickers and defenses go by quarters of this week's list. A figure nobody judges gets a plain box: a player's usual points, games played, a quarterback's snaps. A missing one gets a dash and no box.
 - **Tier.** Where the points drop most, up to five groups in the top 60: Blazing, Bright, Lit, Glowing, Dim. Each has a lamp, brightest first.
 - **Team chip.** The team's letters on its own color, before a name. The team is always written out beside it.
-- **Stadium photo.** The top of a panel: where he plays this week, under his team's color, with his name over it. The photo's author and license are always under it. No photo, no picture: the panel starts on plain ground.
+- **Stadium photo.** The top of a panel: where he plays this week, under his team's color, with his name over it. All 30 stadiums have one. The photo's author and license are always under it. A game played anywhere else has no picture: the panel starts on plain ground.
 - **Beam.** A bar from zero. Position color fades in from the left. Points gained this week are `hot`. Points lost are an empty dashed end.
 - **Practice lamp.** Full is lit, limited is half lit, none is a ring, today is a dashed ring, later days are dark.
 - **Practice bars.** A bar a day in a hurt player's panel: tall for full, half for limited, a sliver for none, with the word under it.
@@ -84,7 +85,7 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 - **Odds fork.** On a player's page. Three cells for full, limited and none, each with a chance to play. The current one sits on `raise`. The Injuries panel says the same with three stat boxes, his outlined.
 - **Week lamps.** One lamp a week. Brighter and bigger for more points, a ring when he didn't play, a speck for the bye.
 - **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. On the landing and a hurt player's own page, for the one chance that matters there, never as decoration. On a light page it hangs on a small dark plate.
-- **Map.** Stadiums lit by how many points are expected there. Landing and Games only. On Games the member picks what lights it: points, weather, who is hurt, stars (16 points or more) or their own team. A stadium the layer isn't about is nearly out. What it counts is written by the stadium, and one sentence under the map says what the lights mean.
+- **Map.** Stadiums lit by how many points are expected there. Landing and Games only. On Games the member picks what lights it: points, weather, who is hurt, stars (16 points or more) or their own team. A stadium the layer isn't about is nearly out. What it counts is written by the stadium, and one sentence under the map says what the lights mean. For weather that is the forecast temperature at an open-air stadium, on a light that is half on or less. Only rain or wind still to come lights one all the way.
 - **Change list.** Usual, each reason with its sign, total. The reasons always add up to the total.
 
 Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.

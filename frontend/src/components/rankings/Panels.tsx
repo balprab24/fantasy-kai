@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatPoints, gamesLabel, type BoardRow } from "@/lib/board";
-import { perGameTone, pointsTone, snapTone, type BoxTone } from "@/lib/bands";
+import { perGameTone, pointsTone, snapTone, type BoxTone, type PointBands } from "@/lib/bands";
 import type { WeekItem } from "@/lib/boardColumns";
 import { injuryTitle, nextManOf, oddsOf } from "@/lib/injuries";
 import { kickoffLabel } from "@/lib/kickoff";
@@ -24,6 +24,8 @@ import { Box, Boxes, Lead, Lines, Plate, type PanelLine } from "./PanelParts";
 interface About {
   profileId: number | null;
   season: number;
+  /** The points his boxes are judged by. */
+  bands: PointBands | null;
   /** Where his team plays this week, for the photo; null when it doesn't, or in a season that is over. */
   stadium: string | null;
   href: string;
@@ -75,13 +77,13 @@ function Role({ playerId, position, profileId, season }: { playerId: number; pos
   );
 }
 
-function LastWeeks({ season }: { season: MemberBoardRow | undefined }) {
+function LastWeeks({ season, bands }: { season: MemberBoardRow | undefined } & Pick<About, "bands">) {
   if (!season?.recentWeeks.length) return null;
   return (
     <Boxes title={season.recentWeeks.length === 4 ? "Last four weeks" : "His weeks so far"}>
       {season.recentWeeks.map(({ week, points }) => (
         <Box key={week} label={`Wk ${week}`}>
-          <StatBox tone={pointsTone(points)} className="h-[46px]" title={points === null ? "No game that week" : undefined}>
+          <StatBox tone={pointsTone(points, bands)} className="h-[46px]" title={points === null ? "No game that week" : undefined}>
             {points === null ? "–" : formatPoints(points)}
           </StatBox>
         </Box>
@@ -105,7 +107,7 @@ function chance(row: ProjectionRow, hurt: InjuredPlayer | undefined): PanelLine[
 }
 
 /** This week: his points, what each thing moved them by, and what they are made of lately. */
-export function WeekPanel({ item, hurt, week, profileId, season, stadium, href, onOpen }: { item: WeekItem; hurt: InjuredPlayer | undefined; week: number | null } & About) {
+export function WeekPanel({ item, hurt, week, profileId, season, bands, stadium, href, onOpen }: { item: WeekItem; hurt: InjuredPlayer | undefined; week: number | null } & About) {
   const { row } = item;
   const rank = `${row.position}${row.positionRank ?? ""}`;
   return (
@@ -130,14 +132,14 @@ export function WeekPanel({ item, hurt, week, profileId, season, stadium, href, 
         ]}
       />
       <Role playerId={row.playerId} position={row.position} profileId={profileId} season={season} />
-      <LastWeeks season={item.season} />
+      <LastWeeks season={item.season} bands={bands} />
       <OpenHisPage name={row.name} href={href} onOpen={onOpen} />
     </>
   );
 }
 
 /** A season: his number on this board, and what it is made of. */
-export function SeasonPanel({ row, scope, profileId, season, stadium, href, onOpen }: { row: BoardRow & MemberBoardRow; scope: Scope } & About) {
+export function SeasonPanel({ row, scope, profileId, season, bands, stadium, href, onOpen }: { row: BoardRow & MemberBoardRow; scope: Scope } & About) {
   const lines: PanelLine[] = [
     {
       key: "average", label: "Points a game", figure: formatPoints(row.pointsPerGame),
@@ -166,19 +168,19 @@ export function SeasonPanel({ row, scope, profileId, season, stadium, href, onOp
       </Lead>
       <Lines lines={lines} />
       <Role playerId={row.playerId} position={row.position} profileId={profileId} season={season} />
-      <LastWeeks season={row} />
+      <LastWeeks season={row} bands={bands} />
       <OpenHisPage name={row.name} href={href} onOpen={onOpen} />
     </>
   );
 }
 
 /** Ruled out: what he has, and who is in for him. */
-export function OutPanel({ hurt, played, week, stadium, href, onOpen }: {
+export function OutPanel({ hurt, played, week, bands, stadium, href, onOpen }: {
   hurt: InjuredPlayer;
   /** His season, when he has one. */
   played: MemberBoardRow | undefined;
   week: number | null;
-} & Pick<About, "stadium" | "href" | "onOpen">) {
+} & Pick<About, "bands" | "stadium" | "href" | "onOpen">) {
   const { player } = hurt;
   const odds = oddsOf(hurt);
   const next = nextManOf(hurt);
@@ -202,7 +204,7 @@ export function OutPanel({ hurt, played, week, stadium, href, onOpen }: {
           }]),
         ]}
       />
-      <LastWeeks season={played} />
+      <LastWeeks season={played} bands={bands} />
       <OpenHisPage name={player.name} href={href} onOpen={onOpen} />
       <p className="mt-3 px-5 text-center text-soft">
         <Link href="/injuries" className={LINK_QUIET}>
