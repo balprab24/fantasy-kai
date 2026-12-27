@@ -5,10 +5,10 @@
  */
 
 const POSITIONS: Record<string, { name: string; plural: string; hue: string }> = {
-  QB: { name: "quarterback", plural: "quarterbacks", hue: "var(--color-pos-qb)" },
-  RB: { name: "running back", plural: "running backs", hue: "var(--color-pos-rb)" },
-  WR: { name: "wide receiver", plural: "wide receivers", hue: "var(--color-pos-wr)" },
-  TE: { name: "tight end", plural: "tight ends", hue: "var(--color-pos-te)" },
+  QB: { name: "quarterback", plural: "quarterbacks", hue: "var(--pos-qb)" },
+  RB: { name: "running back", plural: "running backs", hue: "var(--pos-rb)" },
+  WR: { name: "wide receiver", plural: "wide receivers", hue: "var(--pos-wr)" },
+  TE: { name: "tight end", plural: "tight ends", hue: "var(--pos-te)" },
 };
 
 /** The positions we store and do not rank. A league that starts kickers or defenders links to them. */
@@ -49,7 +49,7 @@ export function positionPlural(position: string | null): string {
 
 /** The position's colour as a CSS value. A position without one is drawn in plain light. */
 export function positionHue(position: string): string {
-  return known(position)?.hue ?? "var(--color-soft)";
+  return known(position)?.hue ?? "var(--soft)";
 }
 
 /** "1st", "2nd", "11th". */

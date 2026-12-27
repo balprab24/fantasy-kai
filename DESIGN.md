@@ -1,27 +1,46 @@
 # Design
 
-Fantasy Kai turns what changed this week into points. **Points are light.** More points, more light. A player who isn't playing is dark.
+Fantasy Kai turns what changed this week into points. **Points are light.** More points, more light. A player who isn't playing is dark. How good a figure is, against what is normal, is the color of its box: green, amber or red.
 
-Pictures of every page: `docs/kai/design/`. Exact CSS: `docs/kai/design/source/`. When this file and a picture disagree, this file wins.
+Pictures of the pages from before 2026-12-27: `docs/kai/design/`, with their exact CSS in `docs/kai/design/source/`. Rankings was redrawn after them. When this file and a picture disagree, this file wins.
 
 ## Color
 
-| Token | Hex | Use |
-|---|---|---|
-| night | `#0f1714` | Page |
-| board | `#151f1b` | Selected row, detail panel, tab bar |
-| raise | `#1d2924` | Chosen cell inside a panel |
-| line | `#22302a` | Row lines |
-| edge | `#697b70` | Button borders |
-| text | `#e6e0d2` | Text |
-| soft | `#b7bfb3` | Second line |
-| mute | `#8d998f` | Labels, 4.5 to 1 at least |
-| lit | `#ffe2b4` | Light: points gained, primary button (text on it `#1b1509`) |
-| hot | `#fff3dd` | The part of a beam gained this week |
-| RB, QB, TE, WR | `#ff8f3d` `#ffe0a3` `#d9c6ff` `#5caeff` | A position, never a status |
+Dark, Light and Auto, in the header of every page. Dark is what a new visitor gets. Auto follows the computer. The choice stays in the browser.
 
-- No red or green. A gain is lit. A loss is soft, with a minus sign.
-- Set `color-scheme: dark`. A page averages under 10% brightness.
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| night | `#0f1714` | `#f2f5f2` | Page |
+| board | `#151f1b` | `#ffffff` | Selected row, detail panel, tab bar |
+| raise | `#1d2924` | `#e6ede8` | Chosen row, or a chosen cell inside a panel |
+| line | `#22302a` | `#dde5df` | Row lines |
+| edge | `#697b70` | `#78877e` | Button borders |
+| text | `#e6e0d2` | `#14201a` | Text |
+| soft | `#b7bfb3` | `#3d4b43` | Second line |
+| mute | `#8d998f` | `#59675f` | Labels |
+| lit | `#ffe2b4` | `#8a4b00` | Words and lines that are light: points gained, the page you are on |
+| fill | `#ffe2b4` | `#ffc95c` | Grounds that are light: the primary button (text on it `#1b1509`), a lamp |
+| hot | `#fff3dd` | `#e79a1e` | The part of a beam gained this week |
+| RB | `#ff8f3d` | `#ad4300` | A position, never a status |
+| QB | `#ffe0a3` | `#7d5a00` | The same |
+| TE | `#d9c6ff` | `#6a41c4` | The same |
+| WR | `#5caeff` | `#0a5fc0` | The same |
+
+A stat box, its ground and then the figure on it:
+
+| Box | Dark | Light | A game's points |
+|---|---|---|---|
+| great, on-great | `#1f5b39` `#c9f5d6` | `#9fdcb4` `#0b3a1e` | 20 or more |
+| good, on-good | `#27432f` `#aee0bd` | `#d3efdb` `#1a4a2d` | 14 or more |
+| fair, on-fair | `#4d4120` `#f2dca4` | `#fbe6a9` `#574000` | 8 or more |
+| poor, on-poor | `#4c2628` `#f3bdb8` | `#f8d0cb` `#7a1f18` | Under 8 |
+
+- Green, amber and red are for stat boxes and nothing else. The figure is always in the box, so the color is never the only cue, and the page says once what the colors mean. An error is said in words, in `lit`.
+- A change is not graded. A gain is lit. A loss is soft, with a minus sign.
+- Every text color is 4.5 to 1 or better on every ground it sits on, in both themes. Borders and the focus ring are 3 to 1.
+- A night picture stays night on a light page: the map, a stadium and the bulb hold the dark colors, and so does everything written on them.
+- A team's own color is on its chip and over its stadium, the same in both themes. Letters on it are black or white, whichever reads better.
+- In dark, a page averages under 10% brightness.
 
 ## Type
 
@@ -32,6 +51,7 @@ Mona Sans variable, self-hosted. `kai-zero.woff2` goes first in the stack: it's 
 | Hero | 70 to 108px, line height .98 | 125% | 560 |
 | Page title | 46 to 68px, 38 on phones | 125% | 560 |
 | Section | 40 to 60px, 33 on phones | 125% | 560 |
+| A list page's name | 26px | 118% | 620 |
 | Row title | 21px | 118% | 600 |
 | Name in a list | 17px | 100% | 580 |
 | Body | 16 to 18px, line height 1.5 | 100% | 420 |
@@ -42,18 +62,23 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 ## Layout
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
+- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it. Rankings is the first.
+- Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, and a row keeps one figure. The rest is in the sheet.
 - Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
-- Desktop nav: This week, Injuries, Games, Kickers and defenses, Waivers, Trades, Rookies, Rankings, My Teams, Scoring. Phone tabs: This week, Injuries, Waivers, Games, More. A page joins the day it ships. While there are five or fewer, the phone shows them all and needs no More.
+- Nav: My Teams, Rankings, Waivers, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings.
 - Anything you tap is at least 44px tall on phones.
 
 ## Pieces
 
+- **Stat box.** One figure on its color. A game's points go by the table above. Snaps, targets and the rest go by quarters at his position, from three seasons of games. Kickers and defenses go by quarters of this week's list. A figure nobody judges gets a plain box, and a missing one gets a dash and no box.
+- **Tier.** Where the points drop most, up to five groups in the top 60: Blazing, Bright, Lit, Glowing, Dim. Each has a lamp, brightest first.
+- **Team chip.** The team's letters on its own color, before a name. The team is always written out beside it.
+- **Stadium photo.** The top of a panel: where he plays this week, under his team's color, with his name over it. The photo's author and license are always under it. No photo, no picture: the panel starts on plain ground.
 - **Beam.** A bar from zero. Position color fades in from the left. Points gained this week are `hot`. Points lost are an empty dashed end.
 - **Practice lamp.** Full is lit, limited is half lit, none is a ring, today is a dashed ring, later days are dark.
 - **Odds fork.** Three cells for full, limited and none, each with a chance to play. The current one sits on `raise`.
 - **Week lamps.** One lamp a week. Brighter and bigger for more points, a ring when he didn't play, a speck for the bye.
-- **Stat tile.** A figure in the player's tables, in four bands from brightest to darkest: `lit` over `night` at 25%, 14% and 6%, then `board`. The figure is always printed.
-- **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. For the one chance that matters on the page, never as decoration.
+- **Bulb.** A real bulb photo with a lit layer on top at `(chance)^1.7`. For the one chance that matters on the page, never as decoration. On a light page it hangs on a small dark plate.
 - **Map.** Stadiums lit by how many points are expected there. Landing and Games only.
 - **Change list.** Usual, each reason with its sign, total. The reasons always add up to the total.
 
@@ -66,7 +91,7 @@ Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
 
 ## Words
 
-- The headline is the answer: "Pick up the Saints. Keep your kicker." Never the name of the page.
+- The headline is the answer: "Pick up the Saints. Keep your kicker." Never the name of the page. A list page has its name instead, small, because there the answer is the list.
 - Plain words and short sentences. A missed practice is "None", not "DNP" or "Out": "Out" is a player ruled out of the game. "Should score 15", not "implied total 14.75".
 - Every number has a reason beside it. If nothing changed, say "Nothing new".
 - Say how sure we are: "17%, as it stands", "from 95 cases like his".
@@ -75,7 +100,7 @@ Rings are drawn with a radial gradient. Firefox drops inset shadows that thin.
 
 ## Don't
 
-- No player photos, team logos or outside scripts and fonts.
+- No player photos, team logos or outside scripts and fonts. Every picture is a file of our own.
 - No feature on the landing page before it's live. No number we can't trace.
 - No "most accurate". No "lock", "must-start" or "guaranteed".
 - No other person's words, posts or rankings. Link to them.

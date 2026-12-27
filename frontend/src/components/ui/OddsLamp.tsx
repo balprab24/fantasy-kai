@@ -21,8 +21,8 @@ export function OddsLamp({ odds }: { odds: number | "early" | "out" | "none" }) 
       data-odds="lit"
       className="lamp size-[22px]"
       style={{
-        background: `radial-gradient(circle, color-mix(in srgb, var(--color-hot) ${warm}%, var(--color-ember)) 30%, color-mix(in srgb, var(--color-lit) ${warm}%, var(--color-ember-rim)) 80%)`,
-        boxShadow: `0 0 ${glow}px color-mix(in srgb, var(--color-lit) ${haze}%, transparent)`,
+        background: `radial-gradient(circle, color-mix(in srgb, var(--hot) ${warm}%, var(--ember)) 30%, color-mix(in srgb, var(--fill) ${warm}%, var(--ember-rim)) 80%)`,
+        boxShadow: `0 0 ${glow}px color-mix(in srgb, var(--fill) ${haze}%, transparent)`,
       }}
     />
   );

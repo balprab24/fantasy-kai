@@ -90,7 +90,7 @@ function TeamLine({ side, favored }: { side: GameSide; favored: boolean }) {
   return (
     <span className={`grid grid-cols-[108px_minmax(0,1fr)_28px] items-center gap-3 text-[16px] leading-6 md:grid-cols-[114px_minmax(0,1fr)_28px] md:text-[16.5px] ${favored ? "" : "text-soft"}`}>
       <span className="truncate font-[580]">{teamNickname(side.team)}</span>
-      <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--color-beam)" className="h-2" />
+      <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--beam)" className="h-2" />
       <span className={`text-right ${favored ? "font-[620]" : "font-[560]"}`}>{points ?? "–"}</span>
     </span>
   );

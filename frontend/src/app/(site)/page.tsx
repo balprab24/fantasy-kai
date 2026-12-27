@@ -44,7 +44,7 @@ export default function Landing() {
       <PracticeBulbs />
 
       {/* One last ask, over the same country seen from the ground. */}
-      <section aria-labelledby="join-title" className="mt-20 flex flex-col lg:relative lg:mt-[110px] lg:block lg:aspect-[1920/1032] lg:max-h-[1100px] lg:w-full">
+      <section data-theme="dark" aria-labelledby="join-title" className="mt-20 flex bg-night flex-col lg:relative lg:mt-[110px] lg:block lg:aspect-[1920/1032] lg:max-h-[1100px] lg:w-full">
         <div aria-hidden className="relative h-[77cqw] overflow-hidden lg:absolute lg:inset-0 lg:h-auto">
           {/* eslint-disable-next-line @next/next/no-img-element -- our own file, already sized and compressed */}
           <img
@@ -53,7 +53,7 @@ export default function Landing() {
             loading="lazy"
             className="absolute top-[-5cqw] left-[-38cqw] w-[154cqw] max-w-none lg:inset-0 lg:size-full lg:object-cover lg:object-[50%_100%]"
           />
-          <div className="absolute inset-0 bg-[linear-gradient(transparent_70%,var(--color-night))] lg:bg-[linear-gradient(transparent_91%,var(--color-night))]" />
+          <div className="absolute inset-0 bg-[linear-gradient(transparent_70%,var(--night))] lg:bg-[linear-gradient(transparent_91%,var(--night))]" />
         </div>
         <div className="landing-width relative w-full pt-1.5 pb-4 lg:pt-[clamp(56px,6cqw,110px)]">
           <h2 id="join-title" className="type-section lg:max-w-[9.4em]">

@@ -1,78 +1,215 @@
 @import "tailwindcss";
 
 /*
- * The look, 2026-12-24: DESIGN.md at the repo root is the rulebook, and this file is its
- * vocabulary. One idea runs through all of it -- points are light. More points, more light.
+ * The look: DESIGN.md at the repo root is the rulebook, and this file is its vocabulary. Points are
+ * light, and a stat box is green, amber or red by how good its figure is.
  *
- * `--color-*: initial` drops Tailwind's own palette, so a colour that is not in the rulebook does
- * not compile. `static` writes every token into the page whether or not a class uses it, because
- * the beams and lamps read them from inline styles.
+ * Two palettes, the same names in each. Dark is the default. `data-theme` on <html> picks one
+ * (lib/theme.ts), and on any other element it holds that part of the page to one: the map is a night
+ * picture, so its panel says `data-theme="dark"` and stays dark on a light page.
  *
- * Contrast was measured, not judged by eye (WCAG 2 relative luminance), on
- * night / board / raise:
- *   text 13.8 / 12.8 / 11.4 · soft 9.6 / 8.9 / 8.0 · mute 6.2 / 5.7 / 5.1 · lit 14.6 / 13.5 / 12.0
- *   RB 8.0 / 7.4 / 6.6 · QB 14.3 / 13.2 / 11.8 · TE 11.7 / 10.8 / 9.7 · WR 7.8 / 7.2 / 6.4
- *   edge 4.1 / 3.8 / 3.4 -- the 3:1 a button's or a field's border needs
- *   on-lit over lit 14.5
- * On `chosen`, text is 8.0 and mute only 3.5, so mute never sits on it.
- * tests/a11y.test.ts reads the hex values below and holds every one of those pairs.
+ * Contrast is measured, not judged by eye: tests/a11y.test.ts reads the hex values below and holds every
+ * pair of a text and a ground to WCAG 2, in both palettes.
  */
-@theme static {
-  --color-*: initial;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
 
   /* The rulebook's table, under its own names. */
-  --color-night: #0f1714;
-  --color-board: #151f1b;
-  --color-raise: #1d2924;
-  --color-line: #22302a;
-  --color-edge: #697b70;
-  --color-text: #e6e0d2;
-  --color-soft: #b7bfb3;
-  --color-mute: #8d998f;
-  --color-lit: #ffe2b4;
-  --color-on-lit: #1b1509;
-  --color-hot: #fff3dd;
+  --night: #0f1714;
+  --board: #151f1b;
+  --raise: #1d2924;
+  --line: #22302a;
+  --edge: #697b70;
+  --text: #e6e0d2;
+  --soft: #b7bfb3;
+  --mute: #8d998f;
+  --lit: #ffe2b4; /* words and lines: a gain, the current page, what is under the pointer */
+  --fill: #ffe2b4; /* a ground, or a lamp: the one thing to do, a practice he had */
+  --on-fill: #1b1509;
+  --hot: #fff3dd;
 
   /* A position, never a status. */
-  --color-pos-rb: #ff8f3d;
-  --color-pos-qb: #ffe0a3;
-  --color-pos-te: #d9c6ff;
-  --color-pos-wr: #5caeff;
+  --pos-rb: #ff8f3d;
+  --pos-qb: #ffe0a3;
+  --pos-te: #d9c6ff;
+  --pos-wr: #5caeff;
 
-  /* Parts of the pieces. The table does not name these; the values are the design source's
-     (docs/kai/design/source), each with one job. */
-  --color-lit-hover: #fff0d6; /* the primary button under the pointer */
-  --color-hover: #131c18; /* a row under the pointer */
-  --color-field: #131d19; /* the ground of a text field */
-  --color-tray: #1a2621; /* what a row of segments sits in */
-  --color-chosen: #33433b; /* the chosen segment, and a half-lit lamp's dark half */
-  --color-bar: #283630; /* the line under the header and over the phone's tabs */
-  --color-seam: #2b3a33; /* a line inside a panel */
-  --color-track: #17211d; /* the empty part of a beam */
-  --color-beam: #e9cda0; /* a team's beam: points that are no one player's */
-  --color-dash: #61736a; /* a beam's lost end */
-  --color-dim: #6d7d74; /* a beam that is there to compare with */
-  --color-ring: #5f7268; /* a lamp that is out */
-  --color-later: #26342d; /* a practice still to come */
-  --color-speck: #3d4d45; /* a bye */
-  --color-ember: #5f4e35; /* the middle of an odds lamp at no chance at all, */
-  --color-ember-rim: #322c20; /* and its rim */
-  --color-cord: #2f3a34; /* what a bulb hangs from */
-  --color-glow-1: #4b4a3c; /* the player's tables, a figure in the top band: `lit` over `night` at 25%, */
-  --color-glow-2: #31332a; /* then 14%, */
-  --color-glow-3: #1d231e; /* then 6%. The last band sits on `board`. */
+  /* A stat box: its ground, and the figure on it. */
+  --great: #1f5b39;
+  --on-great: #c9f5d6;
+  --good: #27432f;
+  --on-good: #aee0bd;
+  --fair: #4d4120;
+  --on-fair: #f2dca4;
+  --poor: #4c2628;
+  --on-poor: #f3bdb8;
+  --plain: #18221e; /* a figure nobody judges */
 
+  /* Parts of the pieces, each with one job. */
+  --fill-hover: #fff0d6; /* the primary button under the pointer */
+  --list: #0f1714; /* a list that scrolls inside the page */
+  --hover: #131c18; /* a row under the pointer */
+  --field: #131d19; /* the ground of a text field */
+  --tray: #1a2621; /* what a row of segments sits in */
+  --chosen: #33433b; /* the chosen segment */
+  --unlit: #33433b; /* a half-lit lamp's dark half */
+  --bar: #283630; /* the line under the header and over the phone's tabs */
+  --seam: #2b3a33; /* a line inside a panel */
+  --track: #17211d; /* the empty part of a beam */
+  --beam: #e9cda0; /* a team's beam: points that are no one player's */
+  --dash: #61736a; /* a beam's lost end */
+  --dim: #6d7d74; /* a beam that is there to compare with */
+  --ring: #5f7268; /* a lamp that is out */
+  --later: #26342d; /* a practice still to come */
+  --speck: #3d4d45; /* a bye */
+  --ember: #5f4e35; /* the middle of an odds lamp at no chance at all, */
+  --ember-rim: #322c20; /* and its rim */
+  --cord: #2f3a34; /* what a bulb hangs from */
+  --thumb: #3b4a43; /* a scrollbar */
+  --tier: #121b17; /* the row a tier's name is in, */
+  --tier-1: #fff3dd; /* and its lamp, brightest first */
+  --tier-2: #ffe2b4;
+  --tier-3: #cdb389;
+  --tier-4: #857759;
+  --tier-5: #4d4a3c;
+  --halo: #ffcf8a99; /* the light round a tier's lamp */
+  --float: 0 24px 48px -20px rgb(0 0 0 / 0.8), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+  --lift: 0 0 #0000; /* under the chosen segment: on a dark tray its ground is enough */
+  --under: 1.2; /* a table's tiles under the pointer: brighter here, darker on a light page */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --night: #f2f5f2;
+  --board: #ffffff;
+  --raise: #e6ede8;
+  --line: #dde5df;
+  --edge: #78877e;
+  --text: #14201a;
+  --soft: #3d4b43;
+  --mute: #59675f;
+  --lit: #8a4b00;
+  --fill: #ffc95c;
+  --on-fill: #1b1509;
+  --hot: #e79a1e;
+
+  --pos-rb: #ad4300;
+  --pos-qb: #7d5a00;
+  --pos-te: #6a41c4;
+  --pos-wr: #0a5fc0;
+
+  --great: #9fdcb4;
+  --on-great: #0b3a1e;
+  --good: #d3efdb;
+  --on-good: #1a4a2d;
+  --fair: #fbe6a9;
+  --on-fair: #574000;
+  --poor: #f8d0cb;
+  --on-poor: #7a1f18;
+  --plain: #edf2ee;
+
+  --fill-hover: #ffbb33;
+  --list: #ffffff;
+  --hover: #f3f7f4;
+  --field: #ffffff;
+  --tray: #e3eae5;
+  --chosen: #ffffff;
+  --unlit: #c3cfc7;
+  --bar: #d5ded8;
+  --seam: #dde5df;
+  --track: #e3eae5;
+  --beam: #d99a34;
+  --dash: #93a299;
+  --dim: #9aa89f;
+  --ring: #78877e;
+  --later: #c3cfc7;
+  --speck: #b3c0b8;
+  --ember: #d9d3c0;
+  --ember-rim: #c5c1ae;
+  --cord: #c3cfc7;
+  --thumb: #c3cfc7;
+  --tier: #eaf0ec;
+  --tier-1: #f0a21c;
+  --tier-2: #f7bd4e;
+  --tier-3: #f9d489;
+  --tier-4: #d9d3c0;
+  --tier-5: #bcc6bf;
+  --halo: #0000;
+  --float: 0 24px 48px -20px rgb(20 32 26 / 0.35), 0 2px 8px -2px rgb(20 32 26 / 0.18);
+  --lift: 0 1px 3px rgb(20 32 26 / 0.18);
+  --under: 0.96;
+}
+
+/*
+ * `--color-*: initial` drops Tailwind's own palette, so a colour that is not above does not compile.
+ * `inline` puts the palette's variable itself in each class, so a class inside a held part of the page
+ * reads that part's palette and not the page's.
+ */
+@theme inline {
+  --color-*: initial;
+
+  --color-night: var(--night);
+  --color-board: var(--board);
+  --color-raise: var(--raise);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-text: var(--text);
+  --color-soft: var(--soft);
+  --color-mute: var(--mute);
+  --color-lit: var(--lit);
+  --color-fill: var(--fill);
+  --color-on-fill: var(--on-fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-hot: var(--hot);
+
+  --color-pos-rb: var(--pos-rb);
+  --color-pos-qb: var(--pos-qb);
+  --color-pos-te: var(--pos-te);
+  --color-pos-wr: var(--pos-wr);
+
+  --color-great: var(--great);
+  --color-on-great: var(--on-great);
+  --color-good: var(--good);
+  --color-on-good: var(--on-good);
+  --color-fair: var(--fair);
+  --color-on-fair: var(--on-fair);
+  --color-poor: var(--poor);
+  --color-on-poor: var(--on-poor);
+  --color-plain: var(--plain);
+
+  --color-list: var(--list);
+  --color-hover: var(--hover);
+  --color-field: var(--field);
+  --color-tray: var(--tray);
+  --color-chosen: var(--chosen);
+  --color-bar: var(--bar);
+  --color-seam: var(--seam);
+  --color-track: var(--track);
+  --color-dash: var(--dash);
+  --color-ring: var(--ring);
+  --color-speck: var(--speck);
+  --color-cord: var(--cord);
+  --color-tier: var(--tier);
+
+  --shadow-float: var(--float); /* things that float: a tooltip, a popover, the player view */
+  --shadow-lift: var(--lift); /* the chosen segment */
+}
+
+@theme static {
   --font-sans: var(--font-kai-zero), var(--font-mona), "Helvetica Neue", Arial, sans-serif;
 
   --radius-segment: 8px; /* a segment in its tray, and the primary button */
-  --radius-control: 9px; /* anything else you operate */
+  --radius-control: 9px; /* anything else you operate, a stat box and a team's chip */
   --radius-row: 12px; /* the chosen row of a list */
+  --radius-list: 14px; /* a list that scrolls inside the page, and the panel beside it */
   --radius-panel: 18px; /* a page's one panel */
 
-  /* The only shadow: things that float (a tooltip, a popover, the player view). */
-  --shadow-float: 0 24px 48px -20px rgb(0 0 0 / 0.8), 0 2px 8px -2px rgb(0 0 0 / 0.5);
-
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --breakpoint-wide: 73.75rem; /* 1180px: a list and its panel stand side by side */
+  --breakpoint-full: 93.75rem; /* 1500px: every column */
 }
 
 /* ---- Type -------------------------------------------------------------------
@@ -153,6 +290,18 @@
   padding-inline: clamp(20px, 4.45vw, 64px);
 }
 
+/* A page that is one app, not a column of reading: the header, Rankings. It uses the whole screen, up to 1880px. */
+@utility app-width {
+  box-sizing: border-box;
+  max-width: 1880px;
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 12px;
+  @media (min-width: 48rem) {
+    padding-inline: 24px;
+  }
+}
+
 /* The landing page's own, a little wider on a large screen. */
 @utility landing-width {
   box-sizing: border-box;
@@ -179,40 +328,44 @@
 }
 
 @utility lamp-full {
-  background: var(--color-lit);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--color-lit) 33%, transparent);
+  background: var(--fill);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--fill) 33%, transparent);
 }
 
 @utility lamp-limited {
-  background: linear-gradient(90deg, var(--color-lit) 50%, var(--color-chosen) 50%);
+  background: linear-gradient(90deg, var(--fill) 50%, var(--unlit) 50%);
 }
 
 @utility lamp-ring {
   background: radial-gradient(
     circle closest-side,
     transparent 61%,
-    var(--color-ring) 69%,
-    var(--color-ring) 79%,
+    var(--ring) 69%,
+    var(--ring) 79%,
     transparent 87%
   );
 }
 
 @utility lamp-today {
-  border: 1.6px dashed var(--color-lit);
+  border: 1.6px dashed var(--lit);
 }
 
 @utility lamp-later {
-  background: var(--color-later);
+  background: var(--later);
 }
 
 /* ---- The page ---------------------------------------------------------------- */
 
 html {
-  background: var(--color-night);
-  color: var(--color-text);
-  color-scheme: dark;
-  scrollbar-color: #3b4a43 transparent;
+  background: var(--night);
   -webkit-text-size-adjust: 100%;
+}
+
+/* What a palette sets by inheriting: a held part of the page needs its own. */
+:root,
+[data-theme] {
+  color: var(--text);
+  scrollbar-color: var(--thumb) transparent;
 }
 
 /* Numbers line up everywhere: they are what the pages are made of. */
@@ -228,15 +381,15 @@ p {
 }
 
 ::selection {
-  background: var(--color-lit);
-  color: var(--color-on-lit);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 input,
 textarea,
 select {
-  caret-color: var(--color-lit);
-  accent-color: var(--color-lit);
+  caret-color: var(--lit);
+  accent-color: var(--lit);
 }
 
 a {
@@ -247,7 +400,7 @@ a {
 /* In a layer so a `focus-visible:` utility can move the ring inside a box that would clip it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--color-lit);
+    outline: 2px solid var(--lit);
     outline-offset: 3px;
     border-radius: 6px;
   }
@@ -273,7 +426,7 @@ a {
 }
 
 .covers-row:focus-visible::after {
-  outline: 2px solid var(--color-lit);
+  outline: 2px solid var(--lit);
   outline-offset: -2px;
   border-radius: 6px;
 }
@@ -285,7 +438,7 @@ a {
    separated-border table the cells own the background. */
 @keyframes settle {
   from {
-    background-color: var(--color-raise);
+    background-color: var(--raise);
   }
 }
 

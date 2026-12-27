@@ -24,19 +24,18 @@ export interface LeadColumn<R> {
 }
 
 /**
- * A tile on the four bands (`HeatStep`), the top one brightest: more light on
- * the ground and in the figure, stepping down to a dark one. One hue, so it
- * reads as more and less rather than good and bad. A tile with no band -- a
+ * A tile on the four bands (`HeatStep`), in the stat boxes' own colours
+ * (`ui/StatBox.tsx`): two greens, amber, then red. A tile with no band -- a
  * stat with no league cut-off for the position, a game with no snap reading,
  * a summary row -- has no ground at all.
  * Cells print their figure without a colour of their own, so they take
  * whichever the tile sets.
  */
 export const TILE: Record<HeatStep, string> = {
-  0: "bg-glow-1 text-lit",
-  1: "bg-glow-2 text-text",
-  2: "bg-glow-3 text-soft",
-  3: "bg-board text-mute",
+  0: "bg-great text-on-great",
+  1: "bg-good text-on-good",
+  2: "bg-fair text-on-fair",
+  3: "bg-poor text-on-poor",
 };
 export const NEUTRAL_TILE = "text-soft";
 
@@ -193,7 +192,7 @@ export function StatTable<R>({
               <tr
                 key={rowKey(row)}
                 aria-current={extra["aria-current"] || undefined}
-                className={`[&>td]:transition-[filter] hover:[&>td]:brightness-125 ${extra.className ?? ""}`}
+                className={`[&>td]:transition-[filter] hover:[&>td]:brightness-(--under) ${extra.className ?? ""}`}
               >
                 {renderRow(row, false)}
               </tr>

@@ -4,7 +4,7 @@
  * only cue -- so every lamp and beam here is looked for beside its words.
  */
 import { strict as assert } from "node:assert";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -16,6 +16,9 @@ const { PracticeLamp, PracticeWeek } = await import("../src/components/ui/Practi
 const { OddsFork } = await import("../src/components/ui/OddsFork.tsx");
 const { WeekLamps } = await import("../src/components/ui/WeekLamps.tsx");
 const { Segmented } = await import("../src/components/ui/Segmented.tsx");
+const { StatBox } = await import("../src/components/ui/StatBox.tsx");
+const { TeamChip } = await import("../src/components/ui/TeamChip.tsx");
+const { ThemeSwitch } = await import("../src/components/ui/ThemeSwitch.tsx");
 const { DetailPanel } = await import("../src/components/ui/DetailPanel.tsx");
 const { PosLabel } = await import("../src/components/ui/PosLabel.tsx");
 const { Select } = await import("../src/components/ui/Select.tsx");
@@ -206,6 +209,45 @@ describe("DetailPanel", () => {
   });
 });
 
+describe("StatBox", () => {
+  it("always has its figure in it, and no ground when there is nothing to judge", () => {
+    for (const tone of ["great", "good", "fair", "poor"] as const) {
+      const html = render(StatBox, { tone, children: "12.4" });
+      assert.equal(text(html), "12.4");
+      assert.match(html, new RegExp(`\\bbg-${tone} text-on-${tone}\\b`));
+    }
+    assert.doesNotMatch(render(StatBox, { tone: "none", children: "–" }), /\bbg-/);
+  });
+});
+
+describe("TeamChip", () => {
+  it("is a drawing: the team is in words beside it", () => {
+    const html = render(TeamChip, { team: "DET" });
+    assert.equal(attribute(tags(html, "span")[0], "aria-hidden"), "true");
+    assert.deepEqual(style(tags(html, "span")[0]), { background: "#0076b6", color: "#ffffff" });
+  });
+
+  it("is the page's own colours without a team, or for one we have no colour for", () => {
+    assert.equal(text(render(TeamChip, { team: null })), "–");
+    for (const team of [null, "XYZ"]) assert.match(render(TeamChip, { team }), /\bbg-chosen text-soft\b/);
+  });
+});
+
+describe("ThemeSwitch", () => {
+  it("is three radios where there is room, and one button that says what is on and what is next where there isn't", () => {
+    const html = render(ThemeSwitch, {});
+    assert.equal(text(html), "Theme Dark Light Auto Dark");
+    assert.match(tags(html, "fieldset")[0], /\bmax-lg:hidden\b/);
+    const [button] = tags(html, "button");
+    assert.equal(attribute(button, "aria-label"), "Theme: Dark. Change to Light");
+    assert.match(button, /\blg:hidden\b/);
+  });
+
+  it("keeps its place and says nothing until the browser has been asked what was chosen", () => {
+    assert.match(tags(render(ThemeSwitch, {}), "div")[0], /\binvisible\b/);
+  });
+});
+
 describe("the smaller pieces", () => {
   it("PosLabel names the position, the place at it and the team, or says there is no team", () => {
     assert.equal(text(render(PosLabel, { position: "RB", rank: 1, team: "DET" })), "RB1, Lions");
@@ -240,30 +282,36 @@ describe("the nav", () => {
     });
   };
 
-  it("has the seven pages that exist, in the rulebook's order, My Teams and Scoring among them (owner decision 2026-12-24)", () => {
+  it("has the six pages that exist, in the rulebook's order (owner decision 2026-12-27), with This week inside Rankings", () => {
     visit("/");
     assert.deepEqual(
       links(top()).map(({ label, href }) => [label, href]),
-      [["This week", "/week"], ["Injuries", "/injuries"], ["Games", "/games"], ["Kickers, defenses", "/streamers"],
-      ["Rankings", "/rankings"], ["My Teams", "/teams"], ["Scoring", "/profiles"], ["More", "/more"]],
+      [["My Teams", "/teams"], ["Rankings", "/rankings"], ["Games", "/games"], ["Injuries", "/injuries"],
+      ["Kickers, defenses", "/streamers"], ["Scoring", "/profiles"], ["More", "/more"]],
     );
-    // Seven don't fit across a tablet: there the ones a phone keeps under More are under More too.
+    const rulebook = readFileSync(new URL("../../DESIGN.md", import.meta.url), "utf8");
+    const order = /^- Nav: (.*?)\. Phone tabs: (.*?)\. A page joins/m.exec(rulebook)!;
+    const names = (list: string) => list.replace("Kickers and defenses", "Kickers, defenses").split(/, (?!defenses)/);
+    const there = links(top()).map((l) => l.label);
+    assert.deepEqual(names(order[1]).filter((name) => there.includes(name)), there.slice(0, -1));
+    assert.deepEqual(names(order[2]), links(bar()).map((l) => l.label));
+    // Six don't fit across a tablet beside the theme: there the ones a phone keeps under More are under More too.
     const nav = /<nav aria-label="Main"[\s\S]*?<\/nav>/.exec(top())![0];
-    const narrow = tags(nav, "a").filter((a) => !a.includes("max-lg:hidden")).map((a) => attribute(a, "href"));
+    const narrow = tags(nav, "a").filter((a) => !a.includes("max-xl:hidden")).map((a) => attribute(a, "href"));
     assert.deepEqual(narrow, links(bar()).map((l) => l.href));
-    assert.deepEqual(tags(nav, "a").filter((a) => / lg:hidden/.test(a)).map((a) => attribute(a, "href")), ["/more"]);
+    assert.deepEqual(tags(nav, "a").filter((a) => / xl:hidden/.test(a)).map((a) => attribute(a, "href")), ["/more"]);
   });
 
   it("shows five on a phone: four pages, and More for the rest", () => {
     visit("/injuries");
     assert.deepEqual(
       links(bar()).map(({ label, href }) => [label, href]),
-      [["This week", "/week"], ["Injuries", "/injuries"], ["Games", "/games"], ["Rankings", "/rankings"], ["More", "/more"]],
+      [["My Teams", "/teams"], ["Rankings", "/rankings"], ["Games", "/games"], ["Injuries", "/injuries"], ["More", "/more"]],
     );
     // Together the bar and More are the desktop's list: no page is reachable from only one of the two.
     const reachable = [...links(bar()).slice(0, -1).map((l) => l.href), ...MORE_NAV.map((item) => item.href)];
     assert.deepEqual(reachable.sort(), links(top()).map((l) => l.href).filter((href) => href !== "/more").sort());
-    assert.deepEqual(MORE_NAV.map((item) => item.label), ["Kickers and defenses", "My Teams", "Scoring"]);
+    assert.deepEqual(MORE_NAV.map((item) => item.label), ["Kickers and defenses", "Scoring"]);
     for (const { label, about } of MORE_NAV) assert.ok(about, `${label} says nothing about itself on More`);
   });
 
@@ -272,16 +320,16 @@ describe("the nav", () => {
       visit(at);
       return links(bar()).at(-1)!.current;
     };
-    assert.deepEqual(["/more", "/streamers", "/teams/4", "/profiles", "/week"].map(more), ["page", "true", "true", "true", null]);
+    assert.deepEqual(["/more", "/streamers", "/profiles", "/teams/4", "/rankings"].map(more), ["page", "true", "true", null, null]);
   });
 
-  it("has the way back to More on a phone in place of the brand, on Kickers and defenses alone", () => {
+  it("has the way back to More on a phone in place of the brand, on the two pages More leads to", () => {
     const header = (at: string) => {
       visit(at);
       return top().split("<nav")[0];
     };
-    assert.match(text(header("/streamers")), /^More /);
-    for (const at of ["/teams", "/profiles", "/week"]) assert.doesNotMatch(text(header(at)), /More/, at);
+    for (const at of ["/streamers", "/profiles"]) assert.match(text(header(at)), /^More /, at);
+    for (const at of ["/teams", "/injuries", "/rankings"]) assert.doesNotMatch(text(header(at)), /More/, at);
   });
 
   it("links only to pages that exist", () => {
@@ -303,7 +351,7 @@ describe("the nav", () => {
   });
 
   it("gives a thumb more than 44px on the phone's bar, which only a phone shows", () => {
-    visit("/week");
+    visit("/rankings");
     const html = bar();
     assert.match(tags(html, "nav")[0], /\bmd:hidden\b/);
     for (const link of tags(html, "a")) {

@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { HERO_BOARD, HERO_GAMES, HERO_SEASON, HERO_THROUGH_WEEK } from "../src/components/landing/heroData.ts";
 import { STARTERS, assignTiers, band, bandFor, formatPoints, starterWeeks, toBoardRows } from "../src/lib/board.ts";
-import { boardSearch, parseBoardParams } from "../src/lib/boardParams.ts";
+import { boardSearch, parseBoardParams, pressed, ranked, sortOf } from "../src/lib/boardParams.ts";
 import { neighbours } from "../src/lib/boardSequence.ts";
 import { biggestMovers } from "../src/lib/movers.ts";
 import { apiOriginOf, contentSecurityPolicy } from "../src/lib/csp.ts";
@@ -219,24 +219,50 @@ describe("board URL state", () => {
       new URLSearchParams("season=2024&pos=RB&scope=per_game&profileId=3&q=gibbs"),
       seasons,
     );
-    assert.deepEqual(s, { board: "season", sort: "points", season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs" });
+    assert.deepEqual(s, {
+      board: "season", columns: "overview", sort: "points", left: false, season: 2024, position: "RB", scope: "per_game", profileId: 3, q: "gibbs",
+    });
   });
   it("drops anything off its whitelist back to the default", () => {
     const s = parseBoardParams(
       new URLSearchParams("season=1999&pos=K&scope=DROP+TABLE&profileId=-1"),
       seasons,
     );
-    assert.deepEqual(s, { board: "season", sort: "points", season: 2026, position: null, scope: "season", profileId: null, q: "" });
+    assert.deepEqual(s, {
+      board: "season", columns: "overview", sort: "points", left: false, season: 2026, position: null, scope: "season", profileId: null, q: "",
+    });
+    const week = parseBoardParams(new URLSearchParams("cols=DROP+TABLE&sort=password&left=yes&pos=OL"), seasons);
+    assert.deepEqual([week.columns, week.sort, week.left, week.position], ["overview", "points", false, null]);
   });
   it("round-trips, and writes nothing for an untouched board", () => {
     const state = {
-      board: "season" as const, sort: "points" as const,
+      board: "season" as const, columns: "overview" as const, sort: "points" as const, left: false,
       season: 2024, position: "WR" as const, scope: "last4" as const, profileId: 2, q: "a",
     };
     assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(state)), seasons), state);
     const week = { ...state, board: "week" as const, sort: "down" as const, season: 2026, scope: "season" as const };
     assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch(week)), seasons), week);
+    for (const more of [{ columns: "weeks", sort: "w2-asc" }, { position: "DEF", sort: "allowed" }, { left: true, position: "K" }] as const) {
+      assert.deepEqual(parseBoardParams(new URLSearchParams(boardSearch({ ...week, ...more })), seasons), { ...week, ...more });
+    }
     assert.equal(boardSearch({ ...week, sort: "points", position: null, profileId: null, q: "" }), "");
+  });
+  it("sorts by a column, most first, and turns round when it is pressed again", () => {
+    assert.equal(pressed("points", "average"), "average");
+    assert.equal(pressed("average", "average"), "average-asc");
+    assert.equal(pressed("average-asc", "average"), "average");
+    // The two links always had: whoever the week moved up the most, and down.
+    assert.deepEqual([pressed("points", "change"), pressed("up", "change")], ["up", "down"]);
+    assert.deepEqual([sortOf("up"), sortOf("down")], [{ key: "change", ascending: false }, { key: "change", ascending: true }]);
+    assert.deepEqual(sortOf("w3-asc"), { key: "w3", ascending: true });
+    assert.equal(parseBoardParams(new URLSearchParams("sort=change-asc"), seasons).sort, "down", "one name for one order");
+  });
+  it("has kickers and defenses on the week's board and nowhere else", () => {
+    const at = (query: string) => parseBoardParams(new URLSearchParams(query), seasons);
+    assert.deepEqual([at("pos=K").board, at("pos=K").position], ["week", "K"]);
+    assert.equal(at("season=2024&pos=DEF").position, null);
+    assert.equal(boardSearch({ ...at("pos=DEF"), board: "season" }), "?season=2026", "and leaving for a season drops them");
+    assert.deepEqual([ranked("K"), ranked("DEF"), ranked("WR"), ranked(null)], [null, null, "WR", null]);
   });
   it("is this week's unless the address asks for something only a season has", () => {
     const board = (query: string) => parseBoardParams(new URLSearchParams(query), seasons).board;

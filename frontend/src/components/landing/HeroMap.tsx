@@ -40,7 +40,9 @@ export function HeroMap({ week, captured, children }: {
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative lg:h-(--hh) lg:overflow-hidden lg:[--card:min(calc(53cqw-var(--hh)*0.72+var(--mw)*0.857-372px),calc(100cqw-455px))] lg:[--hh:clamp(840px,calc(560px+23.6cqw),1200px)] lg:[--lm:max(clamp(20px,4.45vw,64px),calc(50cqw-clamp(1312px,80cqw,1700px)/2))] lg:[--ml:min(calc(53cqw-var(--hh)*0.72),calc(100cqw-var(--mw)*0.985))] lg:[--mw:calc(var(--hh)*1.44)]"
+      // The country at night, whichever theme the rest of the page is in.
+      data-theme="dark"
+      className="relative bg-night lg:h-(--hh) lg:overflow-hidden lg:[--card:min(calc(53cqw-var(--hh)*0.72+var(--mw)*0.857-372px),calc(100cqw-455px))] lg:[--hh:clamp(840px,calc(560px+23.6cqw),1200px)] lg:[--lm:max(clamp(20px,4.45vw,64px),calc(50cqw-clamp(1312px,80cqw,1700px)/2))] lg:[--ml:min(calc(53cqw-var(--hh)*0.72),calc(100cqw-var(--mw)*0.985))] lg:[--mw:calc(var(--hh)*1.44)]"
     >
       <div className="relative h-[67cqw] overflow-hidden lg:static lg:h-auto lg:overflow-visible">
         <div className={`top-[7.7cqw] left-[-3.6cqw] w-[107cqw] ${MAP_BOX}`}>
@@ -53,7 +55,7 @@ export function HeroMap({ week, captured, children }: {
           />
         </div>
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-[linear-gradient(transparent,var(--color-night)_88%)] max-lg:hidden" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-[linear-gradient(transparent,var(--night)_88%)] max-lg:hidden" />
       {/* The loud weather, written over the fade so all of it can be read. */}
       <div aria-hidden className={`pointer-events-none max-xl:hidden ${MAP_BOX}`}>
         {games.map((g) => {
@@ -106,7 +108,7 @@ export function HeroMap({ week, captured, children }: {
                 return (
                   <li key={side.team} className={`grid h-[52px] grid-cols-[108px_minmax(0,1fr)_28px] items-center gap-3 border-t border-line text-[16.5px] ${bright ? "" : "text-soft"}`}>
                     <span className="font-[580]">{teamNickname(side.team)}</span>
-                    <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--color-beam)" className="h-2" />
+                    <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--beam)" className="h-2" />
                     <span className="text-right font-[620]">
                       {wholePoints(side) ?? "–"}
                       <span className="sr-only"> points expected</span>

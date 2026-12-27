@@ -35,7 +35,11 @@ export function PracticeBulbs() {
         <p className="mt-3.5 max-w-[34em] text-[17px] leading-[26px] text-soft lg:row-start-3 lg:mt-5 lg:text-[19px] lg:leading-[29px]">
           His last practice of the week tells you most of it. We counted {row.cases.toLocaleString("en-US")} cases since 2015.
         </p>
-        <div className="mt-[74px] lg:col-start-2 lg:row-span-5 lg:row-start-1 lg:mt-0 lg:pt-[60px]">
+        {/* Light, on the dark: on a light page it is a panel of its own. */}
+        <div
+          data-theme="dark"
+          className="mt-[74px] in-data-[theme=light]:mt-7 in-data-[theme=light]:overflow-hidden in-data-[theme=light]:rounded-panel in-data-[theme=light]:bg-night in-data-[theme=light]:pt-[74px] in-data-[theme=light]:pb-7 lg:col-start-2 lg:row-span-5 lg:row-start-1 lg:mt-0 lg:pt-[60px] in-data-[theme=light]:lg:mt-0 in-data-[theme=light]:lg:pt-[92px] in-data-[theme=light]:lg:pb-9"
+        >
           <div role="group" aria-label="Chance he plays, by his last practice" className="flex">
             {BULBS.map(({ after, label }) => (
               <div key={after} className="flex min-w-0 flex-1 flex-col items-center">
@@ -43,7 +47,7 @@ export function PracticeBulbs() {
                   chance={row[after] / 100}
                   lazy
                   className="relative text-[56px] lg:text-[92px]"
-                  cord="h-[58px] w-[2.6px] bg-[linear-gradient(transparent,var(--color-cord))] lg:h-[110px]"
+                  cord="h-[58px] w-[2.6px] bg-[linear-gradient(transparent,var(--cord))] lg:h-[110px]"
                 />
                 <p className="type-big mt-2.5 text-[34px] lg:mt-5 lg:text-[64px]">
                   {row[after]}
@@ -62,7 +66,7 @@ export function PracticeBulbs() {
               aria-pressed={r.key === key}
               onClick={() => setKey(r.key)}
               className={`min-h-11 cursor-pointer rounded-full border px-3.5 text-[16px] whitespace-nowrap hover:transition-colors lg:px-4 ${
-                r.key === key ? "border-lit bg-lit font-semibold text-on-lit" : "border-edge text-soft hover:border-soft hover:text-text"
+                r.key === key ? "border-fill bg-fill font-semibold text-on-fill" : "border-edge text-soft hover:border-soft hover:text-text"
               }`}
             >
               {r.label}
@@ -97,7 +101,7 @@ function NextBack({ label, points, usual = null }: { label: string; points: numb
         value={points}
         max={REACH}
         usual={usual}
-        hue={plain ? "color-mix(in srgb, var(--color-pos-rb) 51%, var(--color-night))" : "var(--color-pos-rb)"}
+        hue={plain ? "color-mix(in srgb, var(--pos-rb) 51%, var(--night))" : "var(--pos-rb)"}
         className="h-[11px] lg:h-3"
       />
       <b className={`text-right ${plain ? "font-[560]" : "font-semibold"}`}>

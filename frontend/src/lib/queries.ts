@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
 import { withoutBoardMetrics } from "./board";
@@ -114,7 +115,21 @@ export function useRankingsBoard(q: BoardQuery) {
 }
 
 /**
- * The week's projection board under a ruleset, for `/week`: every page loaded (`lib/weekBoard.ts`)
+ * The same board with everybody on it: the pages after the first follow by themselves, three more for a season.
+ * Sorting by any column, the name search and a week's averages all need the whole list, not the top of it.
+ */
+export function useWholeBoard(q: BoardQuery) {
+  const board = useRankingsBoard(q);
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = board;
+  useEffect(() => {
+    // One that failed waits for "Try again" rather than asking in a loop.
+    if (hasNextPage && !isFetching && !isError && !isPlaceholderData) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage]);
+  return board;
+}
+
+/**
+ * The week's projection board under a ruleset, for Rankings: every page loaded (`lib/weekBoard.ts`)
  * so the name search runs over the whole week in the browser. The position filter is the API's,
  * because the board's "not ranked" counts follow it.
  *

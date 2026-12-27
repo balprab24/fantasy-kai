@@ -391,7 +391,7 @@ export function CareerTable({
           s.season === selected
             ? {
                 // The season the page is on: a lit edge on its pinned cell.
-                className: "[&>td:first-child]:rounded-l-none [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-lit)]",
+                className: "[&>td:first-child]:rounded-l-none [&>td:first-child]:shadow-[inset_3px_0_0_var(--lit)]",
                 "aria-current": true,
               }
             : {}
