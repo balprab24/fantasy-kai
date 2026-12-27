@@ -85,6 +85,12 @@ export function snapTone(position: string, percent: number | null): BoxTone {
   return heatTone(cuts ? statStep(Math.round(percent), cuts) : null);
 }
 
+/** The chances that open the first three bands of whether he plays, in percent. */
+export const CHANCE_BANDS = [90, 60, 30] as const;
+
+/** The chance a hurt player plays, in whole percent, as its box prints it. */
+export const chanceTone = (percent: number): BoxTone => STEPS[statStep(percent, CHANCE_BANDS)];
+
 /** Its place among the ones it is listed with, by quarters: how a defense or a kicker is judged. */
 export function quarterTone(place: number, of: number): BoxTone {
   return STEPS[Math.min(3, Math.floor(((place - 1) / of) * 4))];

@@ -43,7 +43,7 @@ describe("the rulebook's colours", () => {
       });
     }
     for (const [table, tokenOf] of [[tables[0], dark], [tables[1], light]]) {
-      assert.equal(table.size, 23, `read ${[...table.keys()].join(", ")}`);
+      assert.equal(table.size, 25, `read ${[...table.keys()].join(", ")}`);
       for (const [name, value] of table) assert.equal(tokenOf.get(name), value, name);
       assert.ok(rulebook.includes(`text on it \`${tokenOf.get("on-fill")}\``), "the primary button's text");
     }
@@ -113,16 +113,22 @@ describe("the rulebook's don'ts", () => {
     // 56px and the line under it.
     assert.match(bar, /<header className="[^"]*\bborder-b\b[^"]*\bmax-md:sticky max-md:top-0\b/);
     assert.match(bar, /\bflex h-14\b/);
-    assert.match(read("components/rankings/BoardTable.tsx"), /\[&>th\]:sticky \[&>th\]:top-0 max-md:\[&>th\]:top-\[57px\]/);
+    assert.match(read("components/ui/ListTable.tsx"), /\[&>th\]:sticky \[&>th\]:top-0 max-md:\[&>th\]:top-\[57px\]/);
     assert.match(read("app/globals.css"), /@media \(width < 48rem\) \{\s*scroll-padding-top: 57px;/);
+  });
+
+  it("keeps what only a screen reader is told inside a panel that scrolls, or the page would scroll to it", () => {
+    const panel = /export const PANEL =\s*"([^"]*)"/.exec(readFileSync(new URL("components/ui/SidePanel.tsx", src), "utf8"))![1].split(" ");
+    assert.ok(panel.includes("overflow-y-auto") && panel.includes("relative"), panel.join(" "));
   });
 
   it("shows a stadium's photo only with its author and licence under it", async () => {
     // Every one of these licences asks for that. The photo and its credit are drawn by one component.
     const { PHOTOGRAPHED, deedOf, stadiumPhoto } = await import("../src/lib/stadiumPhotos.ts");
-    const files = readdirSync(new URL("frontend/public/stadium/", repo)).filter((f) => f.endsWith(".jpg")).map((f) => f.slice(0, -4));
-    assert.equal(files.length, 16);
+    const files = readdirSync(new URL("frontend/public/stadium/", repo)).filter((f) => f !== "CREDITS.md").map((f) => /^(.*)\.webp$/.exec(f)![1]);
     assert.deepEqual([...PHOTOGRAPHED].sort(), files.sort(), "a photo without a credit, or a credit without a photo");
+    const onTheMap = Object.keys(JSON.parse(readFileSync(new URL("components/map/layers.json", src), "utf8")));
+    assert.deepEqual([...PHOTOGRAPHED].sort(), onTheMap.sort(), "a stadium without a photo");
     for (const id of PHOTOGRAPHED) {
       const { author, licence, page } = stadiumPhoto(id)!;
       assert.ok(author, id);

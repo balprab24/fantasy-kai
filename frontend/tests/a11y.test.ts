@@ -167,6 +167,15 @@ describe("the palettes' contrast", () => {
     }
   });
 
+  it("lifts the note on the open game's card, whose ground is too light for mute", () => {
+    assert.ok(ratio(PALETTES[0], "mute", "chosen") < 4.5, "or this has nothing to guard");
+    const strip = read("components/games/GameStrip.tsx");
+    assert.match(strip, /className="group [^"]*aria-pressed:bg-chosen/);
+    const notes = tagsContaining(strip, /text-mute/);
+    assert.ok(notes.length >= 1);
+    for (const { tag } of notes) assert.match(tag, /group-aria-pressed:text-soft/);
+  });
+
   it("holds wherever one class list sets both a ground and a text colour", () => {
     // `bg-great text-on-great`, and `peer-checked:bg-chosen` with `peer-checked:text-text`: read out of
     // the source, so a new pair is measured the day it is written.
@@ -279,12 +288,20 @@ describe("a board's rows", () => {
   const board = read("components/rankings/BoardTable.tsx");
 
   it("are one table, with each tier's name a heading over its own rows", () => {
-    assert.equal(tagsNamed(board, "table").length, 1);
-    const headings = tagsNamed(board, "th").filter(({ tag }) => /scope="rowgroup"/.test(tag));
-    assert.equal(headings.length, 1, "the tier's heading was not found");
-    assert.match(body(board, headings[0].at), /\{group\.name\}/);
-    const groups = tagsNamed(board, "tbody").filter(({ at }) => at < headings[0].at);
-    assert.ok(groups.length >= 1 && body(board, groups.at(-1)!.at).includes("<Row"), "the rows are not in their tier's part of the table");
+    // The heading is every list's own (`ui/ListTable`), and Injuries groups its days with it.
+    const shared = readFileSync(new URL("../src/components/ui/ListTable.tsx", import.meta.url), "utf8");
+    const headings = tagsNamed(shared, "th").filter(({ tag }) => /scope="rowgroup"/.test(tag));
+    assert.equal(headings.length, 1, "a group's heading was not found");
+    assert.match(body(shared, headings[0].at), /<h2[^>]*>\{name\}<\/h2>/);
+    const injuries = readFileSync(new URL("../src/components/injuries/InjuryTable.tsx", import.meta.url), "utf8");
+    for (const [list, name] of [[board, "group.name"], [injuries, "group.title"]] as const) {
+      assert.equal(tagsNamed(list, "table").length, 1);
+      const used = tagsNamed(list, "GroupHead");
+      assert.equal(used.length, 1, `${name}: its heading was not found`);
+      assert.ok(used[0].tag.includes(`name={${name}}`));
+      const groups = tagsNamed(list, "tbody").filter(({ at }) => at < used[0].at);
+      assert.ok(groups.length >= 1 && body(list, groups.at(-1)!.at).includes("<Row"), "the rows are not in their group's part of the table");
+    }
   });
 
   it("are each one Tab stop that keeps the app's focus ring", () => {

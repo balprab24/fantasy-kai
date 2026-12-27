@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import { attribute, render, tags, text } from "./support/components.ts";
 
 const { Attribution, ListCredits } = await import("../src/components/Attribution.tsx");
+const { ListSkeleton } = await import("../src/components/ui/ListTable.tsx");
 const html = render(Attribution, {});
 const links = tags(html, "a").map((a) => attribute(a, "href"));
 /** The page puts a space where a link ends, before the comma or the period. */
@@ -42,8 +43,12 @@ describe("the credits in the footer", () => {
     const list = render(ListCredits, {});
     assert.equal(text(list), text(html));
     assert.deepEqual(tags(list, "a"), tags(html, "a"));
-    assert.match(tags(list, "div")[0], /data-list-credits="true"[^>]*\bmax-md:hidden\b/);
+    assert.match(tags(list, "div")[0], /data-list-credits="md"[^>]*\bmax-md:hidden\b/);
+    // Games is one screen only from `wide`, so under that its footer stays.
+    assert.match(tags(render(ListCredits, { from: "wide" }), "div")[0], /data-list-credits="wide"[^>]*\bmax-wide:hidden\b/);
+    // A list on its way holds the page still already.
+    assert.match(tags(render(ListSkeleton, {}), "div")[0], /data-list-credits="md"/);
     const footer = attribute(tags(html, "footer")[0], "class")!;
-    assert.deepEqual(footer.split(" ").filter((c) => c.endsWith("hidden")), ["md:in-[body:has([data-list-credits])]:hidden"]);
+    assert.deepEqual(footer.split(" ").filter((c) => c.endsWith("hidden")), ["md:in-[body:has([data-list-credits=md])]:hidden", "wide:in-[body:has([data-list-credits=wide])]:hidden"]);
   });
 });

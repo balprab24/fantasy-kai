@@ -437,7 +437,9 @@ by number still point at something written down:
   - **This week is part of Rankings.** `/week` sends you there. Kickers and defenses are two more positions on it,
     and their own page stays, with what your league has free.
   - **The nav starts with My Teams**, then Rankings, Games and Injuries. Those four are the phone's tabs, with More.
-  - **Stadium photos and team colours are allowed.** Sixteen stadiums have a photo with a free licence.
+  - **Games is a map you choose the light of**: points, weather, who is hurt, stars or your own team. **Injuries
+    is a table** with a panel about one player. Both keep every fact and address they had.
+  - **Stadium photos and team colours are allowed.** All thirty stadiums have a photo with a free licence.
 - **P9's `V17` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
   and PATs, and individual defensive stats that add up to a team line for everything but points
   and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).

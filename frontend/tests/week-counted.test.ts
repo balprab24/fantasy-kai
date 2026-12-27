@@ -30,14 +30,22 @@ function outOnSleeper({ playerId }: { playerId: number }): ProjectionBoard {
 }
 
 /** A page as a member first sees it once its answers are in. */
-function open(Page: ComponentType, board: ProjectionBoard, games: Game[] = []): string {
+function whole(Page: ComponentType, board: ProjectionBoard, games: Game[] | null = [], preset = true): string {
   const client = new QueryClient();
   const { page, ...envelope } = board;
-  client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
+  client.setQueryData(["profiles"], [{ id: 1, name: "Full PPR", preset: true }, { id: HALF_PPR, name: "Half PPR", preset }]);
   client.setQueryData(["week-board", HALF_PPR, null], { ...envelope, rows: page.content, total: page.content.length });
-  client.setQueryData(["games"], { season: board.season, week: board.week, games });
-  return render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, createElement(Page))), {});
+  if (games) client.setQueryData(["games"], { season: board.season, week: board.week, games });
+  try {
+    return render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, createElement(Page))), {});
+  } finally {
+    // An answer stays cached for half an hour, and its timer would hold the whole run open that long.
+    client.clear();
+  }
 }
+
+/** The same without the data's credits, which name Sleeper too. */
+const open = (...page: Parameters<typeof whole>) => whole(...page).replace(/<div data-list-credits[^]*?<\/div>/, "");
 
 describe("the players under an open game", () => {
   const side = (team: string, over: Partial<GameSide> = {}): GameSide => ({ team, expected: 24, score: null, quarterback: null, ...over });
@@ -52,6 +60,29 @@ describe("the players under an open game", () => {
     const [player] = before.page.content;
     const old = text(open(GamesWorkspace, before, [game({ home: side(player.team!) })]));
     assert.match(old, /under Half PPR\. They don.t count the betting line or the weather yet\./);
+  });
+
+  it("are colored by the scoring they are in, and the panel says where", () => {
+    const html = open(GamesWorkspace, counted, [game()]);
+    assert.match(text(html), /Boxes are green from 12 points, amber from 7 and red under that\./);
+    // 19 is over Half PPR's 18 and under PPR's 20.
+    const content = counted.page.content.map((row) => (row.playerId === burrow.playerId ? { ...row, points: 19 } : row));
+    const nineteen = open(GamesWorkspace, { ...counted, page: { ...counted.page, content } }, [game()]);
+    assert.match(nineteen.split("<li").find((row) => row.includes(`>${burrow.name}<`))!, /\bbg-great\b/);
+    // Rates of a member's own have no cut-offs until last season has come, so there is nothing to say of them.
+    const own = text(open(GamesWorkspace, counted, [game()], false));
+    assert.match(own, /under Half PPR\./);
+    assert.doesNotMatch(own, /Boxes are|null|undefined/);
+  });
+
+  it("are followed by the data's credits, and the page holds still for them while it loads", () => {
+    const marks = (html: string) => html.match(/data-list-credits="\w+"/g);
+    const html = whole(GamesWorkspace, counted, [game()]);
+    assert.deepEqual(marks(html), ['data-list-credits="wide"']);
+    assert.match(text(html.slice(html.indexOf("data-list-credits"))), /nflverse , used under CC BY 4\.0 .* ffopportunity by ffverse/);
+    const loading = whole(GamesWorkspace, counted, null);
+    assert.deepEqual(marks(loading), ['data-list-credits="wide"']);
+    assert.doesNotMatch(text(loading), /nflverse/);
   });
 
   it("say it on the quarterback's row when only Sleeper has him Out and the chart names nobody", () => {

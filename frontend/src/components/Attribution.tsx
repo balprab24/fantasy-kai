@@ -9,8 +9,9 @@ import { LINK_QUIET } from "./ui/buttons";
  * route-group layout carries it, the product's (via AppShell), the landing
  * page's and the sign-in pages', rather than any one page.
  *
- * On a laptop a list page is one screen that doesn't scroll, so there they are at the end of its list
- * (`ListCredits`), and the footer goes only while something on the page is marked as carrying them.
+ * On a laptop a list page is one screen that doesn't scroll, so there they are at the end of what does
+ * (`ListCredits`), and the footer goes only while something on the page is marked as carrying them. The mark says from
+ * which width: md for a list, and `wide` for Games, which is one screen only with its panel beside the map.
  *
  * Until 2026-12-24 it also said where photos and logos loaded from. The product shows neither now.
  */
@@ -59,7 +60,7 @@ const LOOK = "text-[13.5px] leading-5 text-mute md:text-[14.5px] md:leading-[22p
 
 export function Attribution({ width = "page-width" }: { width?: "page-width" | "auth-width" }) {
   return (
-    <footer className={`pt-9 pb-7 md:in-[body:has([data-list-credits])]:hidden md:pt-14 md:pb-10 ${LOOK}`}>
+    <footer className={`pt-9 pb-7 md:in-[body:has([data-list-credits=md])]:hidden md:pt-14 md:pb-10 wide:in-[body:has([data-list-credits=wide])]:hidden ${LOOK}`}>
       <div className={width}>
         <Credits />
       </div>
@@ -67,10 +68,10 @@ export function Attribution({ width = "page-width" }: { width?: "page-width" | "
   );
 }
 
-/** The same credits under a list's last row, from md, where the list is what scrolls. */
-export function ListCredits() {
+/** The same credits at the end of a list or a panel, from the width where that is what scrolls. */
+export function ListCredits({ from = "md" }: { from?: "md" | "wide" }) {
   return (
-    <div data-list-credits className={`mt-5 max-md:hidden ${LOOK}`}>
+    <div data-list-credits={from} className={`mt-5 ${from === "md" ? "max-md:hidden" : "max-wide:hidden"} ${LOOK}`}>
       <Credits />
     </div>
   );

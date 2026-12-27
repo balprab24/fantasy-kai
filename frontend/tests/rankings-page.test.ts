@@ -116,7 +116,7 @@ describe("Rankings, this week", () => {
   });
 
   it("ends with the data's credits, on every board there is", () => {
-    for (const html of [open(), open(`season=${SEASON}`)]) assert.match(html, /<\/table><div[^>]*>.*<div data-list-credits="true"[^>]*><p[^>]*>Stats, injuries and lines from/);
+    for (const html of [open(), open(`season=${SEASON}`)]) assert.match(html, /<\/table><div[^>]*>.*<div data-list-credits="md"[^>]*><p[^>]*>Stats, injuries and lines from/);
   });
 
   it("opens each player over the board, scored the same way", () => {
@@ -200,9 +200,9 @@ describe("the panel beside the list", () => {
 
   it("never draws a stadium without saying whose photo it is", () => {
     const panel = panelOf(open("", { board: later, games }));
-    assert.equal(attribute(tags(panel, "img")[0], "src"), "/stadium/DET00.jpg");
+    assert.equal(attribute(tags(panel, "img")[0], "src"), "/stadium/DET00.webp");
     assert.match(text(panel), /Ford Field\. Photo: Mikerussell , CC BY-SA 3\.0 , cropped/);
-    const elsewhere = { ...games, games: [{ ...games.games[0], stadium: { id: "NAS00", name: "Nissan Stadium" } }] };
+    const elsewhere = { ...games, games: [{ ...games.games[0], stadium: { id: "LON00", name: "Wembley Stadium" } }] };
     assert.doesNotMatch(panelOf(open("", { board: later, games: elsewhere })), /<img|Photo/);
   });
 });

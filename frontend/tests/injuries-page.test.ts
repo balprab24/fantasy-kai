@@ -99,6 +99,13 @@ describe("a backup whose starter is already out", () => {
     assert.doesNotMatch(page, /7\.0|didn’t load/);
   });
 
+  it("has it on every list, so two of them never disagree", () => {
+    const page = open({ board: { rowsWeek: 16, rows: [bigsby] } });
+    assert.match(page, /Already out .*Tank Bigsby 3\.7 to 5\.8/);
+    assert.doesNotMatch(page, /Tank Bigsby 3\.7 to 7\.0/);
+    assert.match(open({}), /Tank Bigsby 3\.7 to 7\.0/, "the injury list's own, while the board isn't there");
+  });
+
   it("is left out, and the page says so, when the board doesn't have this week", () => {
     for (const board of [null, { rowsWeek: 15, rows: [bigsby] }]) {
       const page = open({ query, board });

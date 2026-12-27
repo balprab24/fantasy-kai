@@ -253,7 +253,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/boardColumns.ts          Rankings' columns, each figure in them and what it is sorted by
   src/lib/usePreviousRanks.ts      where everybody stood under the last ruleset, for the moves
   src/lib/teamColors.ts            each team's colour (nflverse) and the ink that reads on it
-  src/lib/stadiumPhotos.ts         the sixteen stadiums with a photo, and whose each one is
+  src/lib/stadiumPhotos.ts         the photo of each of the thirty stadiums, and whose it is
                                    (public/stadium, licences in its CREDITS.md)
   src/lib/compactRow.ts            a season's row said out loud: its accessible name, one line
                                    ("1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game")
@@ -286,9 +286,15 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
                                    expected in it, when weather is loud, the wording, the headline.
                                    Read by the Games page and the landing alike
+  src/lib/gameLayers.ts            what can light the Games map (points, weather, hurt, stars, the
+                                   member's own team), who each counts, and its words
+  src/lib/useMyLeague.ts           the member's league with its rosters, for whose player is whose
+                                   on Games and Injuries. Both are whole without it
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
                                    "as it stands", the next man with or without a number, the
-                                   days, my matchup, the backups to add
+                                   days, my matchup, the backups to add, the order they are in,
+                                   and what to do about a player off his odds
+  src/lib/bodyParts.ts             which part of the body a report's injury means, for BodyFigure
   src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
                                    listed, the headline, the reasons as a list that adds up, and
                                    what is good to know but not in the points. The page gives the
@@ -339,12 +345,13 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    game (public/map, placed by layers.json; both copied from
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
                                    always written beside it
-    games/                         GamesWorkspace (the headline, the map, the week), GameRow,
-                                   GamePlayers (who is projected to score in the open game, each
-                                   team's quarterback among them)
+    games/                         GamesWorkspace (the days, the layers, the map, "Play the week"),
+                                   GameStrip (every game to choose from: the map's keyboard and
+                                   screen reader way in), GamePanel (the open game: where, the line,
+                                   the weather, whose players are in it, each team's best five)
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
-                                   InjuryRow, InjuryDetail (the open player: beside the list from
-                                   80rem, under his row below that)
+                                   InjuryTable, InjuryPanel (the open player: beside the list from
+                                   `wide`, a sheet over it below that)
     streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
                                    flip), PickRow (one defense or kicker, opening its reasons),
                                    PickReasons (the points as a list that adds up, then what is
@@ -354,9 +361,11 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    bulbs as bright as the rates), heroData (every capture, written
                                    by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
-                                   and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios),
+                                   and OddsFork, Bulb (a chance as light), BodyFigure (where he is hurt), WeekLamps, Segmented (native radios),
                                    StatBox, TeamChip, StadiumPhoto, SidePanel (a list page's panel: beside
-                                   the list, or a sheet over it below `wide`), DetailPanel (the older
+                                   the list, or a sheet over it below `wide`), PageBar (a list page's
+                                   name and controls), ListTable (what every list's table is made of:
+                                   the frame, the heads, the rows, the arrow keys), DetailPanel (the older
                                    pages' one panel), ThemeSwitch. Around them: PageHead, Section, Figure,
                                    PosLabel, PosTag, ScoringLink ("Change scoring": the browser's own menu
                                    of rulesets under a link in a line of text) and ScoringSelect, Select + SeasonSelect, Tabs + TabPanel,

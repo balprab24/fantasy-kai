@@ -3,6 +3,7 @@ import { currentSeason, seasons } from "@/lib/season";
 import type { Scope, ScoringProfile } from "@/lib/types";
 import { FIELD } from "../ui/buttons";
 import { Icon } from "../ui/Icon";
+import { PageBar } from "../ui/PageBar";
 import { ScoringSelect } from "../ui/ScoringLink";
 import { Segmented } from "../ui/Segmented";
 import { MethodButton } from "./Method";
@@ -55,8 +56,7 @@ export function BoardControls({ state, week, write, profiles, profileId, onProfi
   const toSeason = (season: number) => write({ board: "season", season, ...(onWeek ? { sort: "points" } : {}) });
   const shownSeason = onWeek ? now : state.season;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 pb-3 md:gap-y-3 md:py-3.5">
-      <h1 className="text-[26px] leading-tight font-[620] tracking-[-0.02em] [font-stretch:118%] max-md:sr-only md:mr-2">Rankings</h1>
+    <PageBar title="Rankings">
       <Segmented
         legend="Week or season"
         fill={false}
@@ -136,6 +136,6 @@ export function BoardControls({ state, week, write, profiles, profileId, onProfi
           className={`${FIELD} max-md:order-1 max-md:w-0 max-md:flex-1 md:h-10 md:w-[210px]`}
         />
       </div>
-    </div>
+    </PageBar>
   );
 }
