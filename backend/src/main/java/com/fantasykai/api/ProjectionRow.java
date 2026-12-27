@@ -59,6 +59,7 @@ import java.util.List;
  * @param stats       this week's raw line, indexed by {@code StatKey}: what the preset strip scores,
  *                    so it is exactly the line the member was shown. Never serialized, never
  *                    modified
+ * @param usualStats  his usual line, before any signal, the same way. Never serialized
  */
 public record ProjectionRow(long playerId, String name, String position, String team, String opponent,
         boolean home, Instant kickoff, boolean locked, double points, int gamesUsed,
@@ -66,7 +67,7 @@ public record ProjectionRow(long playerId, String name, String position, String 
         List<ExplainedScore.Part> parts, List<ExplainedScore.BonusLine> bonuses, int season, int week,
         Integer rank, Integer positionRank, Usage usage, double usual, List<Reason> reasons, double other,
         Quarterback starter, boolean outOnSleeper, @JsonIgnore boolean benched, @JsonIgnore double rawPoints,
-        @JsonIgnore SeasonWeek dataThrough, @JsonIgnore double[] stats) {
+        @JsonIgnore SeasonWeek dataThrough, @JsonIgnore double[] stats, @JsonIgnore double[] usualStats) {
 
     /**
      * Projected volume, display only: the stored {@code pass_att}, {@code rush_att} and
@@ -88,7 +89,7 @@ public record ProjectionRow(long playerId, String name, String position, String 
         return new ProjectionRow(playerId, name, position, team, opponent, home, kickoff, locked, points,
                 gamesUsed, history, availability, espnId, generatedAt, parts, bonuses, season, week,
                 rank, positionRank, usage, usual, reasons, other, starter, outOnSleeper, benched, rawPoints,
-                dataThrough, stats);
+                dataThrough, stats, usualStats);
     }
 
     /** A copy: the row's line is read, never modified, by whoever asks. */
@@ -96,5 +97,11 @@ public record ProjectionRow(long playerId, String name, String position, String 
     @JsonIgnore
     public double[] stats() {
         return stats == null ? null : stats.clone();
+    }
+
+    @Override
+    @JsonIgnore
+    public double[] usualStats() {
+        return usualStats == null ? null : usualStats.clone();
     }
 }

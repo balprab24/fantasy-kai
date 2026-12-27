@@ -100,7 +100,7 @@ public class RankingsService {
                     who.team(), tally.games(),
                     ScoringEngine.roundForDisplay(tally.points()),
                     ScoringEngine.roundForDisplay(tally.perGame()),
-                    espnIds.get(tally.playerId())));
+                    espnIds.get(tally.playerId()), tally.points()));
         }
         return PageResponse.of(content, page, size, ranked.size());
     }

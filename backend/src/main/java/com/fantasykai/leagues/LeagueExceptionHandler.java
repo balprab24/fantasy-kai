@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * a malformed platform id is the caller's mistake, a 400 -- cannot reach
  * another controller, where that exception would mean a bug.
  */
-@RestControllerAdvice(assignableTypes = {LeagueController.class, EspnLeagueController.class})
+@RestControllerAdvice(assignableTypes = {LeagueController.class, LeaguePageController.class,
+        EspnLeagueController.class})
 class LeagueExceptionHandler {
 
     @ExceptionHandler(LeagueNotFoundException.class)
@@ -46,6 +47,11 @@ class LeagueExceptionHandler {
     @ExceptionHandler(LeagueNotScoredException.class)
     ProblemDetail notScored(LeagueNotScoredException e) {
         return problem(HttpStatus.CONFLICT, "League has no ruleset", e.getMessage());
+    }
+
+    @ExceptionHandler(LeagueTeamNotChosenException.class)
+    ProblemDetail noTeam(LeagueTeamNotChosenException e) {
+        return problem(HttpStatus.CONFLICT, "Which team is yours?", e.getMessage());
     }
 
     @ExceptionHandler(LeagueSyncTooSoonException.class)

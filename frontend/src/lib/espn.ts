@@ -123,7 +123,17 @@ export function readEspnFile(text: string): EspnFile {
     return {
       id: teamId,
       name: nameless(name, `Team ${teamId}`),
-      record: { overall: { wins: number(overall.wins), losses: number(overall.losses), ties: number(overall.ties) } },
+      record: {
+        overall: {
+          wins: number(overall.wins),
+          losses: number(overall.losses),
+          ties: number(overall.ties),
+          pointsFor: number(overall.pointsFor),
+          pointsAgainst: number(overall.pointsAgainst),
+          streakLength: number(overall.streakLength),
+          streakType: espnsWord(overall.streakType),
+        },
+      },
       roster: roster && {
         entries: list(roster.entries, (entry) => ({
           playerId: number(entry.playerId),
@@ -156,8 +166,7 @@ export function readEspnFile(text: string): EspnFile {
           matchupPeriods: numbered(schedule.matchupPeriods, (weeks) => (Array.isArray(weeks) ? weeks.map(number) : undefined)),
         },
         scoringSettings: {
-          // One of ESPN's own words, H2H_POINTS and the like, and never anything else.
-          scoringType: /^[A-Z0-9_]{1,40}$/.exec(string(scoring.scoringType) ?? "")?.[0],
+          scoringType: espnsWord(scoring.scoringType),
           scoringItems: list(scoring.scoringItems, (item) => ({
             statId: number(item.statId),
             points: number(item.points),
@@ -168,6 +177,7 @@ export function readEspnFile(text: string): EspnFile {
       teams,
       schedule: list(league.schedule, (game) => ({
         matchupPeriodId: number(game.matchupPeriodId),
+        playoffTierType: espnsWord(game.playoffTierType),
         home: side(game.home),
         away: side(game.away),
       })),
@@ -187,6 +197,11 @@ function number(value: unknown): number | undefined {
 
 function string(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+/** One of ESPN's own words, H2H_POINTS and the like, and never anything else. */
+function espnsWord(value: unknown): string | undefined {
+  return /^[A-Z0-9_]{1,40}$/.exec(string(value) ?? "")?.[0];
 }
 
 function words(value: string | undefined): string | undefined {

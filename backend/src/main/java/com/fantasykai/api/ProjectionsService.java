@@ -234,6 +234,20 @@ public class ProjectionsService {
         }
     }
 
+    /**
+     * The week's lines as the board has them, ranked or not, for the pages of a league.
+     *
+     * @param target null with no week left in the season
+     * @param rows   empty unless they are for {@code target}: last week's lines say nothing about this one
+     */
+    record WeekRows(SeasonWeek target, List<ProjectionRow> rows) {}
+
+    WeekRows week(long profileId, Long userId) {
+        View view = read(profileId, userId);
+        SeasonWeek target = view.target() == null ? null : view.target().week();
+        return new WeekRows(target, target != null && target.equals(view.week()) ? view.rows() : List.of());
+    }
+
     public ProjectionBoard board(long profileId, String position, String q, int page, int size,
             Long userId) {
         List<String> positions = ScoringPosition.resolve(position);
@@ -494,7 +508,8 @@ public class ProjectionsService {
         String position = rs.getString("position");
         long id = rs.getLong("player_id");
         long game = rs.getLong("game_id");
-        ThisWeek thisWeek = ThisWeek.of(new StatLine(position, StatColumns.readValues(rs)),
+        StatLine stored = new StatLine(position, StatColumns.readValues(rs));
+        ThisWeek thisWeek = ThisWeek.of(stored,
                 signals.getOrDefault(id, List.of()).stream().filter(signal -> signal.gameId() == game).toList(),
                 rules);
         ExplainedScore explained = ExplainedScore.of(thisWeek.line(), rules);
@@ -524,7 +539,7 @@ public class ProjectionsService {
                 chart.outOnSleeper().contains(id) || outToday,
                 chart.startingInstead().containsKey(id) || outToday && rs.getBoolean("reported"), points,
                 new SeasonWeek(rs.getInt("data_through_season"), rs.getInt("data_through_week")),
-                thisWeek.line().values());
+                thisWeek.line().values(), stored.values());
     }
 
     /** What the usual points and the reasons, each rounded, are short of the rounded total. In decimal. */

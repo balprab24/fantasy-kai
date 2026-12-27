@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 class BoardTests {
 
     private static RankingRow qb(int rank, long id, int games, double points, double perGame) {
-        return new RankingRow(rank, id, "QB " + id, "QB", "BUF", games, points, perGame, null);
+        return new RankingRow(rank, id, "QB " + id, "QB", "BUF", games, points, perGame, null, points);
     }
 
     @Test
@@ -66,7 +66,7 @@ class BoardTests {
     @Test
     void serializesFlatRankingContract() {
         BoardController.Row row = new BoardController.Row(
-                new RankingRow(1, 2, "A", "QB", null, 2, 12, 6, null),
+                new RankingRow(1, 2, "A", "QB", null, 2, 12, 6, null, 12),
                 1, 1, null, null, List.of(), 4, Usage.NONE);
 
         JsonNode json = new ObjectMapper().valueToTree(row);

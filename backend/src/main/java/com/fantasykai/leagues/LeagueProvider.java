@@ -26,15 +26,33 @@ public interface LeagueProvider {
     /**
      * One league, read.
      *
-     * @param pairings        who plays whom in the weeks still to play, less the stored ones it is given. Asked last
-     *                        and once, because on Sleeper each week is a call. A week the platform has not paired yet
-     *                        is absent, never an empty list that reads as "bye"
-     * @param pairingsChange  whether a commissioner can move a game, so a stored week is replaced and not kept
+     * @param schedule  who plays whom in the weeks still to play and in the playoffs, less the stored weeks it is
+     *                  given. Asked last and once, because on Sleeper each week is a call
+     * @param rewritten the weeks whose stored games are replaced and not kept: a commissioner can move one, and each
+     *                  round of the playoffs is only known once the one before it is over
      */
-    record Reading(LeagueSnapshot snapshot, Function<Set<Integer>, Map<Integer, List<Pairing>>> pairings,
-            boolean pairingsChange) {}
+    record Reading(LeagueSnapshot snapshot, Function<Set<Integer>, Schedule> schedule, Set<Integer> rewritten) {}
 
-    record Pairing(String externalTeamId, String opponentExternalTeamId) {}
+    /**
+     * @param games by week. One the platform has not paired yet is absent, never an empty list that reads as a bye
+     * @param byes  by week, the teams still in the playoffs with nobody to play
+     */
+    record Schedule(Map<Integer, List<Pairing>> games, Map<Integer, Set<String>> byes) {}
+
+    /** @param bracket null in the regular season, and when the platform does not say */
+    record Pairing(String externalTeamId, String opponentExternalTeamId, Bracket bracket) {
+
+        Pairing(String externalTeamId, String opponentExternalTeamId) {
+            this(externalTeamId, opponentExternalTeamId, null);
+        }
+    }
+
+    enum Bracket {
+        /** The playoffs themselves. */
+        TITLE,
+        /** Games for everybody who is out of them, third place included. */
+        CONSOLATION
+    }
 
     /** A platform where a member has an account that knows its leagues. */
     interface WithAccounts extends LeagueProvider {

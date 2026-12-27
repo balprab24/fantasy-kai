@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -140,6 +141,71 @@ public class StartingQuarterbacks {
             chart.outOnSleeper().forEach(quarterback -> outOnSleeper.add(quarterback.playerId()));
         }
         return new ForBoard(instead, outOnSleeper);
+    }
+
+    /** The newest reading of each man this week, whether or not his team plays. */
+    private static final String NOW = """
+            SELECT q.team_id, d.seen_on, d.injury_status, q.player_id,
+                   CASE WHEN d.depth_chart_position = 'QB' THEN d.depth_chart_order END AS chart_order
+              FROM unnest(?, ?) AS q (player_id, team_id)
+              JOIN player_day d ON d.player_id = q.player_id AND d.seen_on BETWEEN ? AND ?
+            """;
+
+    /**
+     * Every quarterback who should not start for his team in the weeks after this one. {@link #forBoard} is about one
+     * game, and it takes a starter who is out for that game off the board. After it he is expected back, so his place
+     * is his, and the man filling in has none.
+     *
+     * <p>That is the regular quarterback, by the count {@link RegularQuarterbacks} makes, if he is hurt now or healthy
+     * again. Otherwise it is the first on the chart. A man on a reserve list is not expected back. A team
+     * the chart says nothing about, or has two men level on, keeps them all.
+     *
+     * @param today the day it is, Eastern: a chart more than a week old is no news
+     */
+    public Set<Long> notStartingAfter(SeasonWeek week, Map<Long, RosterEntry> roster, Map<Long, Availability> known,
+            LocalDate today) {
+        List<RosterEntry> rostered = roster.values().stream().filter(entry -> "QB".equals(entry.position())).toList();
+        if (rostered.isEmpty()) {
+            return Set.of();
+        }
+        Map<Integer, List<Charted>> byTeam = jdbc.query(con -> {
+            var ps = con.prepareStatement(NOW);
+            ps.setArray(1, con.createArrayOf("bigint", rostered.stream().map(RosterEntry::playerId).toArray()));
+            ps.setArray(2, con.createArrayOf("int", rostered.stream().map(RosterEntry::teamId).toArray()));
+            ps.setObject(3, today.minusDays(7));
+            ps.setObject(4, today);
+            return ps;
+        }, (rs, n) -> new Charted(rs.getInt("team_id"), null, false, rs.getObject("seen_on", LocalDate.class),
+                rs.getObject("chart_order", Integer.class), rs.getString("injury_status"),
+                new Quarterback(rs.getLong("player_id"), null)))
+                .stream().collect(Collectors.groupingBy(Charted::teamId));
+        Map<Integer, List<PastGame<Long>>> lastGames = regulars.lastGames(week);
+        Set<Long> off = new HashSet<>();
+        byTeam.forEach((team, rows) -> starterAfter(rows, known, lastGames.getOrDefault(team, List.of()))
+                .ifPresent(starter -> rostered.stream()
+                        .filter(entry -> entry.teamId() == team && entry.playerId() != starter)
+                        .forEach(entry -> off.add(entry.playerId()))));
+        return off;
+    }
+
+    private static Optional<Long> starterAfter(List<Charted> rows, Map<Long, Availability> known,
+            List<PastGame<Long>> lastGames) {
+        LocalDate newest = rows.stream().map(Charted::seenOn).max(LocalDate::compareTo).orElseThrow();
+        Map<Long, Charted> day = rows.stream()
+                .filter(row -> newest.equals(row.seenOn())
+                        && AvailabilityRules.backLater(known.get(row.player().playerId()).status(), row.injury()))
+                .collect(Collectors.toMap(row -> row.player().playerId(), row -> row));
+        List<Long> first = day.values().stream().filter(row -> row.order() != null)
+                .collect(Collectors.groupingBy(Charted::order, TreeMap::new,
+                        Collectors.mapping(row -> row.player().playerId(), Collectors.toList())))
+                .values().stream().findFirst().orElse(List.of());
+        if (first.size() != 1) {
+            return Optional.empty();
+        }
+        long top = first.getFirst();
+        return RegularQuarterbacks.returning(id -> id != top && day.containsKey(id),
+                id -> !AvailabilityRules.expectedToPlay(known.get(id).status(), day.get(id).injury()), top, lastGames)
+                .or(() -> Optional.of(top));
     }
 
     /** One for each team that plays. */
