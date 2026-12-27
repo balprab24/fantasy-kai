@@ -37,9 +37,9 @@ class LeagueRankings implements RankedPlayers {
     @Override
     public List<SeasonLine> season(int season, long profileId, long userId) {
         Map<String, Integer> ranks = new HashMap<>();
-        return rankings.rank(profileId, userId, null, season, RankingScope.SEASON, 0, Integer.MAX_VALUE).content()
-                .stream().map(row -> new SeasonLine(row.playerId(), row.name(), row.position(), row.team(),
-                        row.gamesPlayed(), row.rawPoints(), ranks.merge(row.position(), 1, Integer::sum)))
+        return rankings.ranked(profileId, userId, null, season, RankingScope.SEASON).stream()
+                .map(row -> new SeasonLine(row.tally().playerId(), row.who().name(), row.who().position(), row.who().team(),
+                        row.tally().games(), row.tally().points(), ranks.merge(row.who().position(), 1, Integer::sum)))
                 .toList();
     }
 

@@ -51,35 +51,7 @@ public class RankingsService {
     public PageResponse<RankingRow> rank(long profileId, Long userId, String position, int season,
             RankingScope scope, int page, int size) {
 
-        // Resolved before any query: an unknown profile is a 404, not an empty
-        // ranking -- and so is one belonging to somebody else.
-        ResolvedRuleset rules = profiles.byId(profileId, userId);
-        List<String> positions = ScoringPosition.resolve(position);
-
-        Integer weekFloor = null;
-        if (scope == RankingScope.LAST4) {
-            Optional<Integer> latest = players.latestRegularWeek(season);
-            if (latest.isEmpty()) {
-                return PageResponse.of(List.of(), page, size, 0);
-            }
-            weekFloor = Math.max(1, latest.get() - RankingScope.LAST_N_WEEKS + 1);
-        }
-
-        Map<Long, Entry> byPlayer = new HashMap<>();
-        for (ScorableRow row : players.findScorableRows(season, positions, weekFloor)) {
-            byPlayer.computeIfAbsent(row.playerId(), id -> new Entry(row, new PointsTally(id)))
-                    .tally().add(row.week(), ScoringEngine.score(row.line(), rules));
-        }
-
-        // Descending by the scope's metric, then by id so a page boundary that
-        // falls inside a tie is stable across requests. The same comparator
-        // orders a career's positional rank, which is what makes the two agree.
-        Comparator<PointsTally> order =
-                scope == RankingScope.PER_GAME ? PointsTally.BY_PER_GAME : PointsTally.BY_POINTS;
-        List<Entry> ranked = byPlayer.values().stream()
-                .sorted(Comparator.comparing(Entry::tally, order))
-                .toList();
-
+        List<Entry> ranked = ranked(profileId, userId, position, season, scope);
         int from = Math.min((int) Math.min((long) page * size, Integer.MAX_VALUE), ranked.size());
         int to = Math.min(from + size, ranked.size());
         List<Entry> slice = ranked.subList(from, to);
@@ -100,14 +72,44 @@ public class RankingsService {
                     who.team(), tally.games(),
                     ScoringEngine.roundForDisplay(tally.points()),
                     ScoringEngine.roundForDisplay(tally.perGame()),
-                    espnIds.get(tally.playerId()), tally.points()));
+                    espnIds.get(tally.playerId())));
         }
         return PageResponse.of(content, page, size, ranked.size());
+    }
+
+    /** Everybody, best first, with nothing rounded yet: for whoever adds them up. */
+    List<Entry> ranked(long profileId, Long userId, String position, int season, RankingScope scope) {
+        // Resolved before any query: an unknown profile is a 404, not an empty
+        // ranking -- and so is one belonging to somebody else.
+        ResolvedRuleset rules = profiles.byId(profileId, userId);
+        List<String> positions = ScoringPosition.resolve(position);
+
+        Integer weekFloor = null;
+        if (scope == RankingScope.LAST4) {
+            Optional<Integer> latest = players.latestRegularWeek(season);
+            if (latest.isEmpty()) {
+                return List.of();
+            }
+            weekFloor = Math.max(1, latest.get() - RankingScope.LAST_N_WEEKS + 1);
+        }
+
+        Map<Long, Entry> byPlayer = new HashMap<>();
+        for (ScorableRow row : players.findScorableRows(season, positions, weekFloor)) {
+            byPlayer.computeIfAbsent(row.playerId(), id -> new Entry(row, new PointsTally(id)))
+                    .tally().add(row.week(), ScoringEngine.score(row.line(), rules));
+        }
+
+        // Descending by the scope's metric, then by id so a page boundary that
+        // falls inside a tie is stable across requests. The same comparator
+        // orders a career's positional rank, which is what makes the two agree.
+        Comparator<PointsTally> order =
+                scope == RankingScope.PER_GAME ? PointsTally.BY_PER_GAME : PointsTally.BY_POINTS;
+        return byPlayer.values().stream().sorted(Comparator.comparing(Entry::tally, order)).toList();
     }
 
     /**
      * A player's identity, taken from the first row seen -- name, position and
      * current team are the same on every row -- and his running tally.
      */
-    private record Entry(ScorableRow who, PointsTally tally) {}
+    record Entry(ScorableRow who, PointsTally tally) {}
 }
