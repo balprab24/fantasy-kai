@@ -41,8 +41,9 @@ describe("who a layer counts", () => {
 
   it("as yours: who starts, apart from the bench, and nobody stashed on injured reserve", () => {
     const roster = [spot("Starter", "HOU", "RB"), spot("Flex", "PHI", "FLEX_RWT"), spot("Kicker", "PHI", "K"), spot("Bench", "HOU", "BENCH"), spot("Stash", "HOU", "IR"), spot("Agent", null, "WR")];
-    const league = { myTeamExternalId: "3", teams: [{ externalTeamId: "3", roster }, { externalTeamId: "7", roster: [spot("Theirs", "HOU", "QB")] }] } as unknown as League;
+    const league = { platform: "espn", myTeamExternalId: "3", teams: [{ externalTeamId: "3", roster }, { externalTeamId: "7", roster: [spot("Theirs", "HOU", "QB")] }] } as unknown as League;
     const mine = myPlayers(league)!;
+    assert.equal(mine.platform, "espn");
     assert.deepEqual(mineIn(game(), mine.starters).map((s) => s.name), ["Starter", "Flex", "Kicker"]);
     assert.deepEqual(mineIn(game(), mine.bench).map((s) => s.name), ["Bench"]);
     for (const none of [null, undefined, { ...league, myTeamExternalId: null }]) assert.equal(myPlayers(none), null);
@@ -52,7 +53,7 @@ describe("who a layer counts", () => {
 describe("a stadium under a layer", () => {
   const people = {
     rows: [line("HOU", 20), line("PHI", 18)], hurt: [hurt("one", "HOU")],
-    mine: { starters: [spot("a", "HOU", "RB"), spot("b", "PHI", "WR"), spot("c", "PHI", "TE")], bench: [] },
+    mine: { platform: "sleeper", starters: [spot("a", "HOU", "RB"), spot("b", "PHI", "WR"), spot("c", "PHI", "TE")], bench: [] },
   };
   const mark = (g: Game, layer: Parameters<typeof gameMark>[1], who: Parameters<typeof gameMark>[2] = people) => {
     const { tag, unit, note, glow } = gameMark(g, layer, who);
@@ -99,7 +100,7 @@ describe("a stadium under a layer", () => {
     assert.deepEqual(mark(game(), "mine"), [1, "3", "yours", "3 yours"]);
     assert.deepEqual(mark(game(), "stars"), [0.75, "2", "stars", "2 stars"]);
     assert.deepEqual(mark(game(), "stars", { ...people, rows: [line("HOU", 20)] }), [0.5, "1", "star", "1 star"]);
-    const nobody = { rows: [], hurt: [], mine: { starters: [], bench: [] } };
+    const nobody = { rows: [], hurt: [], mine: { platform: "sleeper", starters: [], bench: [] } };
     assert.deepEqual((["hurt", "stars", "mine"] as const).map((l) => mark(game(), l, nobody)[3]), ["None hurt", "No stars", "None yours"]);
     for (const l of ["hurt", "stars", "mine"] as const) assert.ok((mark(game(), l, nobody)[0] as number) < 0.2);
   });
@@ -212,9 +213,19 @@ describe("the open game", () => {
   });
 
   it("says who in it is yours, and who sits on your bench", () => {
-    const mine = { starters: [spot("Joe Mixon", "HOU", "RB"), spot("CeeDee Lamb", "DAL", "WR")], bench: [spot("Dalton Schultz", "HOU", "BENCH")] };
+    const mine = { platform: "sleeper", starters: [spot("Joe Mixon", "HOU", "RB"), spot("CeeDee Lamb", "DAL", "WR")], bench: [spot("Dalton Schultz", "HOU", "BENCH")] };
     assert.match(text(panel({ mine })), /Yours here: Joe Mixon\. On your bench: Dalton Schultz\./);
-    assert.doesNotMatch(text(panel({ mine: { starters: [], bench: [] } })), /Yours here|your bench/);
+    assert.doesNotMatch(text(panel({ mine: { platform: "sleeper", starters: [], bench: [] } })), /Yours here|your bench/);
+  });
+
+  it("names a player we couldn't match by the league's own platform", () => {
+    const stranger = { ...spot("4241478", "HOU", "WR"), kind: "UNMATCHED", playerId: null, name: null } as RosterSpot;
+    const league = (platform: string, slot: string) =>
+      ({ platform, myTeamExternalId: "3", teams: [{ externalTeamId: "3", roster: [{ ...stranger, slot }] }] }) as unknown as League;
+    const says = (platform: string, slot: string) => text(panel({ mine: myPlayers(league(platform, slot)) }));
+    assert.match(says("espn", "WR"), /Yours here: Not matched \(ESPN player 4241478\)\./);
+    assert.match(says("sleeper", "WR"), /Yours here: Not matched \(Sleeper player 4241478\)\./);
+    assert.match(says("espn", "BENCH"), /On your bench: Not matched \(ESPN player 4241478\)\./);
   });
 
   it("has a name for every team's part, before and after", () => {

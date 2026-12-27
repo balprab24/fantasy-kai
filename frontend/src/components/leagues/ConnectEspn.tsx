@@ -76,7 +76,7 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
               autoCapitalize="none"
               spellCheck={false}
               maxLength={500}
-              placeholder="fantasy.espn.com/football/league?leagueId=…"
+              placeholder="fantasy.espn.com/football/…"
               aria-invalid={formError !== null}
               aria-describedby={failed ? "espn-error" : undefined}
               className={`mt-2 ${FIELD_LARGE}`}

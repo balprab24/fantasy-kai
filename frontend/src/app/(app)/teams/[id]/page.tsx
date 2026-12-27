@@ -12,27 +12,22 @@ import {
   platformName,
   record,
   signedDiff,
-  slotLabel,
-  slotOrder,
-  spotName,
   syncedAgo,
   unmodeledNotices,
   weakestSlot,
   weekSpan,
 } from "@/lib/leagues";
 import { teamHeadline } from "@/lib/headlines";
-import { positionHue } from "@/lib/positions";
-import { useProfiles } from "@/lib/queries";
-import type { League, LeagueTeam, PlayerOutlook, RosterSpot, TeamNeedsView } from "@/lib/types";
+import { usePointBands, useProfiles } from "@/lib/queries";
+import type { League, TeamNeedsView } from "@/lib/types";
 import { rememberProfile } from "@/lib/weekProfile";
 import { EspnFileSteps } from "@/components/leagues/EspnFileSteps";
+import { Roster } from "@/components/leagues/Roster";
 import { leagueError } from "@/components/leagues/leagueError";
-import { Beam } from "@/components/ui/Beam";
 import { DetailPanel } from "@/components/ui/DetailPanel";
 import { FormError } from "@/components/ui/FormError";
 import { Icon } from "@/components/ui/Icon";
 import { PageHead } from "@/components/ui/PageHead";
-import { PosLabel } from "@/components/ui/PosLabel";
 import { SECTION_HEADING, Section } from "@/components/ui/Section";
 import { Select } from "@/components/ui/Select";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
@@ -226,6 +221,7 @@ function LeagueView({
   const at = league.teams.findIndex((team) => team.mine);
   const mine = at < 0 ? null : league.teams[at];
   const notices = unmodeledNotices(league.unmodeled);
+  const bands = usePointBands(league.scoringProfileId);
   const [askedAt, setAskedAt] = useState<number | null>(null);
   const showSteps = wentPrivate || (askedAt !== null && (uploadedAt === null || uploadedAt < askedAt));
 
@@ -299,7 +295,14 @@ function LeagueView({
           }
         >
           {mine ? (
-            <Roster team={mine} platform={league.platform} season={league.season} profileId={league.scoringProfileId} needs={needs} />
+            <Roster
+              team={mine}
+              platform={league.platform}
+              season={league.season}
+              profileId={league.scoringProfileId}
+              needs={needs}
+              bands={bands}
+            />
           ) : (
             <p className="py-5 text-soft">
               {league.platform === "sleeper" && "Your Sleeper account does not manage a team here. "}Pick the one that is
@@ -327,7 +330,7 @@ function LeagueView({
                   <Link
                     href={`/rankings?profileId=${league.scoringProfileId}`}
                     onClick={() => rememberProfile(league.scoringProfileId!)}
-                    className={`text-text ${LINK_QUIET}`}
+                    className={`text-text max-md:py-[11px] ${LINK_QUIET}`}
                   >
                     Rank with it
                   </Link>
@@ -363,7 +366,7 @@ function LeagueView({
               >
                 <span className="w-6 shrink-0 text-mute">{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="type-name block truncate">{team.name}</span>
+                  <span className="type-name block break-words">{team.name}</span>
                   {team.managerName && team.managerName !== team.name && (
                     <span className="block truncate type-small text-mute">{team.managerName}</span>
                   )}
@@ -388,7 +391,7 @@ function LeagueView({
               {league.schedule.map((week) => (
                 <li key={week.week} className="flex min-h-14 items-center gap-5 border-b border-line py-2">
                   <span className="w-[72px] shrink-0 text-mute">Week {week.week}</span>
-                  <span className="type-name min-w-0 truncate">
+                  <span className="type-name min-w-0 break-words">
                     <span className="font-[420] text-soft">vs</span> {week.opponentName ?? `team ${week.opponentExternalTeamId}`}
                   </span>
                 </li>
@@ -497,100 +500,4 @@ function NeedsPanel({
       )}
     </DetailPanel>
   );
-}
-
-const MODELED = ["QB", "RB", "WR", "TE"];
-
-/** The roster by lineup slot, and what each player should score a week from here, as light. */
-function Roster({
-  team,
-  platform,
-  season,
-  profileId,
-  needs,
-}: {
-  team: LeagueTeam;
-  platform: string;
-  season: number;
-  profileId: number | null;
-  needs: TeamNeedsView | null;
-}) {
-  const outlooks = new Map<string, PlayerOutlook>((needs?.players ?? []).map((p) => [p.externalPlayerId, p]));
-  const spots = [...team.roster].sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
-  if (spots.length === 0) {
-    return <p className="py-5 text-soft">This roster is empty.</p>;
-  }
-  const best = Math.max(0, ...(needs?.players ?? []).map((p) => p.perWeek ?? 0));
-  return (
-    <>
-      {needs && (
-        <p aria-hidden className="pt-3 text-right type-small text-mute">
-          Expected points a week, rest of season
-        </p>
-      )}
-      <ul>
-        {spots.map((spot) => {
-          const points = outlooks.get(spot.externalPlayerId)?.perWeek ?? null;
-          return (
-            <li
-              key={spot.externalPlayerId}
-              className="grid min-h-[60px] grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line py-2.5 md:grid-cols-[76px_minmax(0,17rem)_minmax(0,1fr)_3rem]"
-            >
-              <span className="type-small text-mute">{slotLabel(spot.slot)}</span>
-              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                <SpotName spot={spot} platform={platform} season={season} profileId={profileId} />
-                {spot.position && <PosLabel position={spot.position === "DST" ? "D/ST" : spot.position} team={spot.team} />}
-              </span>
-              {needs && (
-                <>
-                  {points !== null && spot.position && MODELED.includes(spot.position) ? (
-                    <Beam value={points} max={best} hue={positionHue(spot.position)} className="h-2.5 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2" />
-                  ) : (
-                    <span aria-hidden className="max-md:hidden" />
-                  )}
-                  <span className="text-right text-[18px] font-semibold max-md:col-start-3 max-md:row-start-1">
-                    {points !== null ? (
-                      <>
-                        {perWeek(points)}
-                        <span className="sr-only"> expected points a week</span>
-                      </>
-                    ) : (
-                      <span className="font-[420] text-mute">
-                        <span aria-hidden>–</span>
-                        <span className="sr-only">not projected</span>
-                      </span>
-                    )}
-                  </span>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-function SpotName({
-  spot,
-  platform,
-  season,
-  profileId,
-}: {
-  spot: RosterSpot;
-  platform: string;
-  season: number;
-  profileId: number | null;
-}) {
-  if (spot.kind === "PLAYER" && spot.playerId !== null) {
-    return (
-      <Link
-        href={`/players/${spot.playerId}?season=${season}&profileId=${profileId ?? ""}`}
-        className="type-name -my-[11px] max-w-full truncate py-[11px] hover:transition-colors hover:text-lit"
-      >
-        {spotName(spot, platform)}
-      </Link>
-    );
-  }
-  return <span className={spot.kind === "UNMATCHED" ? "text-mute" : "type-name max-w-full truncate"}>{spotName(spot, platform)}</span>;
 }

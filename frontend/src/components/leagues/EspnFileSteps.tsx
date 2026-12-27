@@ -4,6 +4,9 @@ import { espnDataPage } from "@/lib/espn";
 import { FormError } from "@/components/ui/FormError";
 import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 
+/** 44px tall to a thumb, and still a word in its sentence: the space between the steps is what it reaches into. */
+const STEP_LINK = `text-text max-md:py-[11px] ${LINK_QUIET}`;
+
 /**
  * How a member gets us a private league: they open its page on ESPN, where they are signed in and we never are, save
  * it, and choose the file. The file is read in this browser; what is sent is what `readEspnFile` keeps.
@@ -23,17 +26,17 @@ export function EspnFileSteps({
 }) {
   return (
     <>
-      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 text-soft marker:text-mute">
+      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 text-soft max-md:gap-5 marker:text-mute">
         <li>
           Sign in to{" "}
-          <a href="https://fantasy.espn.com/football/" target="_blank" rel="noopener noreferrer" className={`text-text ${LINK_QUIET}`}>
+          <a href="https://fantasy.espn.com/football/" target="_blank" rel="noopener noreferrer" className={STEP_LINK}>
             ESPN Fantasy
           </a>{" "}
           in this browser.
         </li>
         <li>
           Open{" "}
-          <a href={espnDataPage(externalLeagueId, season)} target="_blank" rel="noopener noreferrer" className={`text-text ${LINK_QUIET}`}>
+          <a href={espnDataPage(externalLeagueId, season)} target="_blank" rel="noopener noreferrer" className={STEP_LINK}>
             your league&rsquo;s data
           </a>
           . It&rsquo;s a page of plain text.

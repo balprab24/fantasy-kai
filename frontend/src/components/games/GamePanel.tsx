@@ -109,7 +109,7 @@ const NOTE = "mt-3.5 rounded-control bg-raise px-3.5 py-[11px] leading-[1.4]";
 /** The member's own in this game: who starts, then who is on the bench. */
 function Yours({ game, mine }: { game: Game; mine: MyPlayers | null }) {
   if (!mine) return null;
-  const names = (spots: MyPlayers["bench"]) => mineIn(game, spots).map(spotName).join(", ");
+  const names = (spots: MyPlayers["bench"]) => mineIn(game, spots).map((spot) => spotName(spot, mine.platform)).join(", ");
   const [starters, bench] = [names(mine.starters), names(mine.bench)];
   if (!starters && !bench) return null;
   return (

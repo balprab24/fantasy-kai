@@ -158,45 +158,72 @@ No points are stored, no index or migration is added, and no applied migration c
 still name every stat. Nothing new rounds a score. SQL is written out whole, with values bound. Every league statement
 is filtered by the member. Nothing a ranking needs now depends on ESPN.
 
+## With #148, #149 and #150 merged in
+
+`feat/kai-games-injuries` (which holds #148) and `fix/keep-sleeper-ids` are merged into this branch. Git found one conflict, the
+counts in `session-check.sh`. It missed one more, and the build caught it: the open game on Games named its players with
+`spotName`, which needs to know the league's platform now. It had the position in the list there instead. The member's players carry
+their league's platform since, and a test fails if it is ever a fixed word. On the page itself nothing changed: a player
+we couldn't match has no team, so he was never in a game.
+
+These pages were drawn before the new design, and it had already given them its colors. What was still old:
+
+1. **The roster.** Each player had a bar and a gray label. He has his team's chip, his position in its color and a stat box,
+   as on Rankings. The box goes by the league's own scoring, and the page says what the colors mean. A kicker or a defense
+   gets a plain box, because those points have no bands. The whole row opens him. It is its own file now, with tests.
+2. **A league under the pointer** on My Teams was lit in a color that can't be seen on the light page.
+3. **The two links in the file steps** were 22px tall on a phone. They are 44px.
+4. **The example in the link field** was cut off in the middle of a word on a phone.
+5. **The Connect panel stuck to the top of the window** even when its steps were taller than the window, which could hide its button.
+6. **A long team name** was cut off in Standings and Still to play on narrow phones.
+
+Thirteen deliberate breaks to the roster and to the open game were all caught by a test. Two of them slipped past at first, so the tests
+got a tight end and a player with 0 points.
+
 ## In a browser
 
-A production build of the site against a local backend, at 1440 and 390 wide: a bad link, a private league, the wrong
-file, a file saved while signed out, the team choice, the import, the league page, another league's file refused, a
-refresh, and a league that has gone private since. Nothing was wider than the screen, the phone's targets were at least
-44px, the console was clean and the backend's log never named the league. ESPN was never asked: its answers for the link
-and for "private" were made up in the browser, and the link's own path is covered by the API and client tests.
+A production build of the merged site against the merged backend, with an invented league of ten teams. A private league was brought
+in from its file through the real API: its real name taken out, the team asked for, and no name or account id in what was sent. A
+press in the middle of a row opened the player, and Escape gave the focus back. A newer file went in and its steps closed.
+Games, Injuries, Rankings and the kickers and defenses page all knew the league. With team needs down, the roster still showed.
 
-The two real files went through the same page at both widths: the right place in the league, nobody unmatched, no name or
-account id in what was sent, a clean console. No picture was taken of them. The ones below are made up.
+In both themes every text is 4.5 to 1 or better against its ground. Nothing was wider than the screen, and the league page was
+checked down to 320. Everything a phone taps on these pages was at least 44px, but for the credits, and the console was clean. ESPN was never asked: its answer for the link, "private", was made up in the
+browser, and the link's own path is covered by the API and client tests.
 
-| | Desktop | Phone, 390px |
-|---|---|---|
-| A private league | [picture](2026-12-27-leagues-espn/desktop-3-private.jpg) | [picture](2026-12-27-leagues-espn/phone-3-private.jpg) |
-| Which team is yours | [picture](2026-12-27-leagues-espn/desktop-5-pick.jpg) | [picture](2026-12-27-leagues-espn/phone-5-pick.jpg) |
-| The league | [picture](2026-12-27-leagues-espn/desktop-6-league.jpg) | [picture](2026-12-27-leagues-espn/phone-6-league.jpg) |
-| A new file | [picture](2026-12-27-leagues-espn/desktop-7-refresh.jpg) | [picture](2026-12-27-leagues-espn/phone-7-refresh.jpg) |
+The two real files went through these pages at 1440 and 390 before the merge: the right place in the league, nobody unmatched, no name or
+account id in what was sent, a clean console. No picture was taken of them. Everybody and every team below is made up, but for the NFL players.
+
+| | 1710 by 951 | 1280 by 720 | 390 by 844 |
+|---|---|---|---|
+| My Teams | [dark](2026-12-27-leagues-espn/1-my-teams-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/1-my-teams-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/1-my-teams-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/1-my-teams-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/1-my-teams-390x844-dark.webp) · [light](2026-12-27-leagues-espn/1-my-teams-390x844-light.webp) |
+| Connecting ESPN | [dark](2026-12-27-leagues-espn/2-connect-espn-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/2-connect-espn-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/2-connect-espn-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/2-connect-espn-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/2-connect-espn-390x844-dark.webp) · [light](2026-12-27-leagues-espn/2-connect-espn-390x844-light.webp) |
+| A private league: the file steps | [dark](2026-12-27-leagues-espn/3-file-steps-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/3-file-steps-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/3-file-steps-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/3-file-steps-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/3-file-steps-390x844-dark.webp) · [light](2026-12-27-leagues-espn/3-file-steps-390x844-light.webp) |
+| Which team is yours | [dark](2026-12-27-leagues-espn/4-pick-your-team-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/4-pick-your-team-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/4-pick-your-team-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/4-pick-your-team-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/4-pick-your-team-390x844-dark.webp) · [light](2026-12-27-leagues-espn/4-pick-your-team-390x844-light.webp) |
+| The league | [dark](2026-12-27-leagues-espn/5-league-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/5-league-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/5-league-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/5-league-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/5-league-390x844-dark.webp) · [light](2026-12-27-leagues-espn/5-league-390x844-light.webp) |
+| The league, the whole page | [dark](2026-12-27-leagues-espn/5-league-whole-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/5-league-whole-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/5-league-whole-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/5-league-whole-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/5-league-whole-390x844-dark.webp) · [light](2026-12-27-leagues-espn/5-league-whole-390x844-light.webp) |
+| A new file | [dark](2026-12-27-leagues-espn/6-new-file-1710x951-dark.webp) · [light](2026-12-27-leagues-espn/6-new-file-1710x951-light.webp) | [dark](2026-12-27-leagues-espn/6-new-file-1280x720-dark.webp) · [light](2026-12-27-leagues-espn/6-new-file-1280x720-light.webp) | [dark](2026-12-27-leagues-espn/6-new-file-390x844-dark.webp) · [light](2026-12-27-leagues-espn/6-new-file-390x844-light.webp) |
 
 ## Gates
 
 ```text
-$ cd backend && ./mvnw -B verify
-[INFO] Tests run: 1168, Failures: 0, Errors: 0, Skipped: 0
+$ cd backend && ./mvnw -B clean verify
+[INFO] Tests run: 1180, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 
-$ cd frontend && npm run lint && npm test && npm run build
+$ cd frontend && npx tsc --noEmit && npm run lint && npm test && npm run build
+types exit 0
 lint exit 0
-tests 475 · pass 475 · fail 0
+tests 583 · pass 583 · fail 0
 build exit 0
 
 $ ./scripts/session-check.sh
 FAIL  migrations  19 file(s) on disk but 11 applied -- the database is behind or ahead
-ok    tests 946 · endpoints 33 · backend 212 · frontend 149 · migrations 19
+ok    tests 958 · endpoints 33 · backend 212 · frontend 168 · migrations 19
 1 FAIL · 0 drift · 4 warn · 0 unknown
 ```
 
-The FAIL is the dev Mac's own database, which was behind before this branch.
-
-That is the run after the two real leagues. Before them, the backend passed on its third full run. The first failed on finding 2. The second had five errors, all in
+That is the run after the merges. On this branch alone, before the two real leagues, the backend passed on its third full run. The first failed on finding 2. The second had five errors, all in
 `SchemaMigrationTests`: its new Postgres container refused the connection ("An error occurred while setting up the SSL
 connection"). The site's build was running at the same time. The class passed in the first run and in the third, which
 ran alone. The cause is not proven.
@@ -208,7 +235,6 @@ ran alone. The cause is not proven.
   migration and a change for Sleeper.
 - **A kicker's rushing yards aren't scored**, and the page doesn't say so. It was 0.6 points, over one kicker's
   whole 2025.
-
 - **A nickname can't be recognised.** The browser replaces a team name that has a member's first or last name in it. It
   can't know that "Big Mike's Team" is Michael's. It also replaces too much when a surname is an ordinary word.
 - **A public league keeps its team names as ESPN shows them**, surnames included. Only files are cleaned, because a file is
@@ -220,6 +246,13 @@ ran alone. The cause is not proven.
   value first, so none is known. Only the file route also drops the cause.
 - **The landing page still doesn't mention ESPN.** It wasn't in the request.
 - **The backend tests start one more Spring context**, which adds to the slow shutdown in `development.md`.
+
+- **My Teams is not the design's own "My team" page**: this week's lineup, what to do next, waivers and trades. That is step 4 of the
+  build, after this is live. Only what is here already was brought up to date.
+- **The league page asks for two more boards**, last season's under the league's scoring and under PPR, to know what a good week is.
+  Rankings asks for the same two and they are kept, so a member who came from there pays nothing.
+- **The rows on Kickers, defenses are still bars**, and light up under the pointer in the color that can't be seen on the light page
+  (2 above). That page is #148's.
 
 ## The argument against this change
 

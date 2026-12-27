@@ -32,6 +32,8 @@ export function starsIn(game: Game, rows: readonly ProjectionRow[]): ProjectionR
 }
 
 export interface MyPlayers {
+  /** Where the league is from. A player we couldn't match is named by the number he has there. */
+  platform: string;
   starters: RosterSpot[];
   bench: RosterSpot[];
 }
@@ -42,8 +44,9 @@ export interface MyPlayers {
  */
 export function myPlayers(league: League | null | undefined): MyPlayers | null {
   const mine = league?.teams.find((t) => t.externalTeamId === league.myTeamExternalId);
-  if (!mine) return null;
+  if (!league || !mine) return null;
   return {
+    platform: league.platform,
     starters: mine.roster.filter((spot) => starts(spot.slot)),
     bench: mine.roster.filter((spot) => spot.slot === "BENCH"),
   };
