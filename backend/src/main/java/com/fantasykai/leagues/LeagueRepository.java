@@ -324,8 +324,7 @@ public class LeagueRepository {
     /**
      * Our player id for each of the platform's ids that resolves unambiguously: a reviewed
      * override first (S0's order), then the id the daily crosswalk stored --
-     * refused when two players carry it, which the crosswalk's write guard can
-     * leave behind (PR #75 review).
+     * refused when two players carry it.
      */
     public Map<String, Long> resolvePlayerIds(String platform, Collection<String> externalIds) {
         Map<String, Long> resolved = new HashMap<>();
