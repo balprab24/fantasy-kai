@@ -53,7 +53,7 @@ export default function Landing() {
             loading="lazy"
             className="absolute top-[-5cqw] left-[-38cqw] w-[154cqw] max-w-none lg:inset-0 lg:size-full lg:object-cover lg:object-[50%_100%]"
           />
-          <div className="absolute inset-0 bg-[linear-gradient(transparent_70%,var(--color-night))] lg:bg-[linear-gradient(transparent_91%,var(--color-night))]" />
+          <div className="absolute inset-0 bg-[linear-gradient(transparent_70%,var(--night))] lg:bg-[linear-gradient(transparent_91%,var(--night))]" />
         </div>
         <div className="landing-width relative w-full pt-1.5 pb-4 lg:pt-[clamp(56px,6cqw,110px)]">
           <h2 id="join-title" className="type-section lg:max-w-[9.4em]">

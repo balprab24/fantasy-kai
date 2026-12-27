@@ -63,7 +63,7 @@ export function PickRow({ pick, ...around }: { pick: Pick } & Around) {
 }
 
 function Light({ pick, max, className }: { pick: Pick; max: number; className: string }) {
-  return <Beam value={pick.points} max={Math.max(FULL_PICK, max)} hue={pick.owner?.mine ? "var(--color-mute)" : "var(--color-lit)"} className={className} />;
+  return <Beam value={pick.points} max={Math.max(FULL_PICK, max)} hue={pick.owner?.mine ? "var(--mute)" : "var(--fill)"} className={className} />;
 }
 
 function Defense({ pick, inLeague, max, now }: { pick: DefensePick } & Around) {

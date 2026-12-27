@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Icon } from "@/components/ui/Icon";
 import { TAB_NAV, currentOf } from "./nav";
 
 /**
  * The phone's nav, at the bottom of the screen where a thumb is: the first pages of the top nav, and
  * More for the rest, which is lit on those pages too.
  * It is the last thing in the page and sticks to the bottom edge while the page scrolls, so nothing
- * has to be padded to clear it. The current page is brighter, heavier and says so to a screen
- * reader; its icon is lit.
+ * has to be padded to clear it. The current page is heavier and brighter, and says so to a screen reader.
  */
 export function TabBar() {
   const pathname = usePathname();
@@ -26,9 +24,8 @@ export function TabBar() {
             key={item.href}
             href={item.href}
             aria-current={active}
-            className={`flex h-[63px] min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12.5px] leading-none whitespace-nowrap focus-visible:-outline-offset-2 ${active ? "font-[620]" : "text-mute"}`}
+            className={`flex h-[56px] min-w-0 flex-1 items-center justify-center text-[14px] leading-none whitespace-nowrap focus-visible:-outline-offset-2 ${active ? "font-semibold" : "text-soft"}`}
           >
-            <Icon name={item.icon} size={23} className={active ? "text-lit" : ""} />
             {item.label}
           </Link>
         );

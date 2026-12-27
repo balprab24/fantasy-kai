@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { attribute, render, tags, text } from "./support/components.ts";
 
-const { Attribution } = await import("../src/components/Attribution.tsx");
+const { Attribution, ListCredits } = await import("../src/components/Attribution.tsx");
 const html = render(Attribution, {});
 const links = tags(html, "a").map((a) => attribute(a, "href"));
 /** The page puts a space where a link ends, before the comma or the period. */
@@ -36,5 +36,14 @@ describe("the credits in the footer", () => {
     for (const layout of ["components/shell/AppShell.tsx", "app/(site)/layout.tsx", "app/(auth)/layout.tsx"]) {
       assert.match(readFileSync(new URL(`../src/${layout}`, import.meta.url), "utf8"), /<Attribution [^>]*\/>/, layout);
     }
+  });
+
+  it("are at the end of a list that is a laptop's one screen, word for word, and the footer goes only while they are", () => {
+    const list = render(ListCredits, {});
+    assert.equal(text(list), text(html));
+    assert.deepEqual(tags(list, "a"), tags(html, "a"));
+    assert.match(tags(list, "div")[0], /data-list-credits="true"[^>]*\bmax-md:hidden\b/);
+    const footer = attribute(tags(html, "footer")[0], "class")!;
+    assert.deepEqual(footer.split(" ").filter((c) => c.endsWith("hidden")), ["md:in-[body:has([data-list-credits])]:hidden"]);
   });
 });

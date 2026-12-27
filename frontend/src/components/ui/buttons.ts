@@ -5,13 +5,13 @@
  * Colours fade only while the pointer is on the thing (`hover:transition-colors`). A plain
  * `transition-colors` also ran on a page's first load, from the browser's own colours to ours.
  *
- * One lit button per view, at most: light means "the one thing to do" the way it means points.
+ * One filled button per view, at most: light means "the one thing to do" the way it means points.
  * Everything else is an outline or a link. All of them are 44px tall, the least a thumb can hit.
  */
 const BASE =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap hover:transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
-const LIT = "bg-lit font-semibold text-on-lit hover:bg-lit-hover";
+const LIT = "bg-fill font-semibold text-on-fill hover:bg-fill-hover";
 
 export const BUTTON_PRIMARY = `${BASE} ${LIT} h-11 rounded-segment px-5 text-[16px]`;
 

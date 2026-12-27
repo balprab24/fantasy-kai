@@ -7,11 +7,12 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import "./support/components.ts";
+import { easternTime } from "../src/lib/kickoff.ts";
 import type { InjuredPlayer, ProjectionBoard, ProjectionRow, Reason, RoleInputs } from "../src/lib/types.ts";
 
 const {
-  COUNTED, COUNTED_FIRST, changeOf, changesOf, mayNotPlay, movedBy, nothingNew, printed, rowStatus, signed, sortWeek, usualOf, weekWords,
-  whyRows,
+  COUNTED, COUNTED_FIRST, biggestReason, changeOf, changesOf, mayNotPlay, movedBy, nothingNew, printed, rowStatus, signed, statusMark,
+  usualOf, weekWords, whyRows,
 } = await import("../src/lib/weekChanges.ts");
 
 const { page: { content: [burrow, gibbs] } } = JSON.parse(
@@ -73,19 +74,17 @@ describe("a row's columns", () => {
   });
 });
 
-describe("the order", () => {
-  const up = { ...gibbs, playerId: 1, usual: 10, points: 12 };
-  const down = { ...gibbs, playerId: 2, usual: 12, points: 11 };
-  const same = { ...gibbs, playerId: 3, usual: 9, points: 9 };
-  const also = { ...gibbs, playerId: 4, usual: 8, points: 8 };
-  const ids = (rows: ProjectionRow[]) => rows.map((r) => r.playerId);
+describe("the biggest reason", () => {
+  it("is whichever moved him most, up or down, by the figure that is printed", () => {
+    assert.deepEqual(biggestReason(gibbs)?.label, "Usage");
+    assert.equal(biggestReason(burrow)?.label, "Betting line");
+    assert.match(biggestReason(gibbs)!.why, /^The average running back would score 28% less/);
+  });
 
-  it("is the API's, or by how far the week moved him, ties in the API's order", () => {
-    const rows = [up, down, same, also];
-    assert.deepEqual(ids(sortWeek(rows, "points")), [1, 2, 3, 4]);
-    assert.deepEqual(ids(sortWeek(rows, "up")), [1, 3, 4, 2]);
-    assert.deepEqual(ids(sortWeek(rows, "down")), [2, 3, 4, 1]);
-    assert.deepEqual(ids(rows), [1, 2, 3, 4], "sorted the caller's own list");
+  it("is nobody's when nothing prints as more than 0.0, or it wasn't counted", () => {
+    assert.equal(biggestReason({ ...gibbs, reasons: [] }), null);
+    assert.equal(biggestReason({ ...gibbs, reasons: [{ ...line, points: 0.04 }] }), null);
+    assert.equal(biggestReason({ ...gibbs, reasons: [{ signal: "ROLE", points: null, skipped: "GAMES_UNKNOWN", inputs: null }] }), null);
   });
 });
 
@@ -111,13 +110,34 @@ describe("the words beside the opponent", () => {
   });
 });
 
+describe("the mark beside his name", () => {
+  const healthy = { ...gibbs, locked: false, outOnSleeper: false };
+
+  it("is short, and has the whole of it for a pointer", () => {
+    assert.deepEqual(statusMark(healthy, hurt({})), { short: "65%", words: "65% chance he plays" });
+    assert.deepEqual(statusMark(healthy, hurt({ reason: "NO_PRACTICE", odds: null })), { short: "Hurt", words: "Hurt, no odds yet" });
+    assert.deepEqual(statusMark({ ...healthy, outOnSleeper: true }, undefined), { short: "Out on Sleeper", words: "Out on Sleeper" });
+    assert.deepEqual(statusMark({ ...healthy, availability: { ...healthy.availability, status: "DOUBTFUL" } }, undefined), { short: "Doubtful", words: "Doubtful" });
+  });
+
+  it("goes once his game has begun, and is never on a healthy man", () => {
+    assert.equal(statusMark({ ...healthy, locked: true }, hurt({})), null);
+    assert.equal(statusMark(healthy, undefined), null);
+  });
+});
+
 describe("a row said out loud", () => {
   it("has every figure on it, and why one is missing", () => {
     assert.equal(
       weekWords(burrow, 4, "67% to play"),
-      `4, Joe Burrow, QB, Bengals at Colts. 67% to play. ${burrow.points.toFixed(1)} points, usually 20.3. ` +
+      `4, Joe Burrow, QB, Bengals at Colts. kicks off ${easternTime(burrow.kickoff!)}. 67% to play. ${burrow.points.toFixed(1)} points, usually 20.3. ` +
         "betting line +2.5. weather not counted: nobody has said if the roof will be open. how he’s being used +0.2",
     );
+  });
+
+  it("says a game that has begun, and one with no time yet, in place of a kickoff", () => {
+    assert.match(weekWords({ ...gibbs, locked: true }, 1, "Kicked off"), /^1, Jahmyr Gibbs, RB, Lions vs Giants\. Kicked off\. 21\.5 points/);
+    assert.match(weekWords({ ...gibbs, locked: false, kickoff: null }, 1, null), /Lions vs Giants\. kickoff time to be decided\. 21/);
   });
 });
 

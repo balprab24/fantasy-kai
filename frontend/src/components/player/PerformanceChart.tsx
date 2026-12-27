@@ -19,7 +19,7 @@ function niceStep(span: number) {
  * A bar, its figure and its zero ring, as bright as where the week finished: the best is lit, then
  * three steps down. Each is 3:1 or better on the page, and the figures are never the darkest step.
  */
-const BAR: Record<HeatStep, string> = { 0: "bg-lit", 1: "bg-soft", 2: "bg-mute", 3: "bg-ring" };
+const BAR: Record<HeatStep, string> = { 0: "bg-fill", 1: "bg-soft", 2: "bg-mute", 3: "bg-ring" };
 const LABEL: Record<HeatStep, string> = { 0: "text-lit", 1: "text-soft", 2: "text-mute", 3: "text-mute" };
 const RING: Record<HeatStep, string> = { 0: "border-lit", 1: "border-soft", 2: "border-mute", 3: "border-ring" };
 

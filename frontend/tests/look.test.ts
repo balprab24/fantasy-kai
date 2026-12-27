@@ -11,7 +11,15 @@ const repo = new URL("../../", import.meta.url);
 const src = new URL("../src/", import.meta.url);
 const rulebook = readFileSync(new URL("DESIGN.md", repo), "utf8");
 const css = readFileSync(new URL("app/globals.css", src), "utf8");
-const tokens = new Map([...css.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2].toLowerCase()]));
+/** One palette's own block of globals.css. */
+const palette = (name: string) => {
+  const block = new RegExp(`\\[data-theme="${name}"\\] \\{\\n([\\s\\S]*?)\\n\\}`).exec(css)![1];
+  return new Map([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], m[2].toLowerCase()]));
+};
+const dark = palette("dark");
+const light = palette("light");
+/** What a class can name: `bg-night` is `--color-night`, which is whichever palette's `--night`. */
+const tokens = new Map([...css.matchAll(/--color-([\w-]+):\s*var\(--([\w-]+)\);/g)].map((m) => [m[1], m[2]]));
 
 /** Every source file without its comments: what a browser runs, not what we say about it. */
 const code = readdirSync(src, { recursive: true, encoding: "utf8" })
@@ -24,24 +32,37 @@ const hits = (pattern: RegExp) =>
   code.flatMap(({ file, text }) => [...text.matchAll(pattern)].map((m) => `${file}: ${m[0].trim()}`));
 
 describe("the rulebook's colours", () => {
-  it("are the tokens, hex for hex", () => {
-    const table = new Map<string, string>();
-    for (const [, name, hexes] of rulebook.matchAll(/^\| ([\w, ]+) \| ((?:`#[0-9a-f]{6}` ?)+)\|/gim)) {
-      const values = [...hexes.matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0].toLowerCase());
+  it("are the tokens, hex for hex, in both palettes", () => {
+    const tables = [new Map<string, string>(), new Map<string, string>()];
+    const hexes = (cell: string) => [...cell.matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0].toLowerCase());
+    for (const [, name, ...cells] of rulebook.matchAll(/^\| ([\w, -]+) \| ((?:`#[0-9a-f]{6}` ?)+)\| ((?:`#[0-9a-f]{6}` ?)+)\|/gim)) {
       const names = name.split(", ");
-      assert.equal(names.length, values.length, name);
-      names.forEach((n, i) => table.set(/^[A-Z]{2}$/.test(n) ? `pos-${n.toLowerCase()}` : n, values[i]));
+      cells.map(hexes).forEach((values, which) => {
+        assert.equal(names.length, values.length, name);
+        names.forEach((n, i) => tables[which].set(/^[A-Z]{2}$/.test(n) ? `pos-${n.toLowerCase()}` : n, values[i]));
+      });
     }
-    assert.equal(table.size, 14, `read ${[...table.keys()].join(", ")}`);
-    for (const [name, value] of table) assert.equal(tokens.get(name), value, name);
-    assert.ok(rulebook.includes(`text on it \`${tokens.get("on-lit")}\``), "the primary button's text");
+    for (const [table, tokenOf] of [[tables[0], dark], [tables[1], light]]) {
+      assert.equal(table.size, 23, `read ${[...table.keys()].join(", ")}`);
+      for (const [name, value] of table) assert.equal(tokenOf.get(name), value, name);
+      assert.ok(rulebook.includes(`text on it \`${tokenOf.get("on-fill")}\``), "the primary button's text");
+    }
+  });
+
+  it("reach every class through the palette, so a held part of the page has that part's colours", () => {
+    assert.ok(tokens.size >= 35, `read ${tokens.size}`);
+    for (const [name, from] of tokens) {
+      assert.equal(from, name);
+      assert.ok(dark.has(name), `--${name} is in no palette`);
+    }
+    assert.match(css, /@theme inline \{\n {2}--color-\*: initial;/);
   });
 
   it("are the only ones: every colour class names a token, or it would silently draw nothing", () => {
     // `--color-*: initial` removed Tailwind's palette, so `bg-surface` or `text-red-500` compiles
     // to no rule at all, and nothing says so. What is left after the tokens are sizes and sides.
     const NOT_COLOURS =
-      /^(?:[trblxy](?:-0)?|dashed|transparent|separate|spacing-0|clip-padding|none|offset-\d|float|left|right|center|pretty|balance)$/;
+      /^(?:[trblxy](?:-\d)?|dashed|transparent|separate|spacing-0|clip-padding|none|offset-\d|float|lift|left|right|center|pretty|balance)$/;
     const classes = /(?<![\w\-/.@])(?:[\w\-[\]&>*:()=.]+:)?(?:bg|text|border|divide|fill|stroke|from|via|to|ring|outline|decoration|shadow|accent|caret)-([a-z][\w-]*)(?:\/\d+)?(?=[\s"'`}])/g;
     const seen = code.filter(({ file }) => /\.tsx?$/.test(file)).flatMap(({ file, text }) =>
       // `border-t-line` is the token `line` on one side.
@@ -52,11 +73,20 @@ describe("the rulebook's colours", () => {
     assert.deepEqual(unknown.map(({ file, all }) => `${file}: ${all}`), []);
   });
 
-  it("are written nowhere else, but in the five lamps of the brand and the browser's own bar", () => {
+  it("are written nowhere else, but in the five lamps of the brand, the teams' own and the browser's bar", () => {
     const files = new Set(hits(/#[0-9a-f]{6}\b/gi).map((hit) => hit.split(": ")[0]));
-    assert.deepEqual([...files].sort(), ["app/globals.css", "app/layout.tsx", "components/shell/Brand.tsx"]);
-    const layout = code.find(({ file }) => file === "app/layout.tsx")!.text;
-    assert.match(layout, new RegExp(`themeColor: "${tokens.get("night")}"`));
+    assert.deepEqual([...files].sort(), ["app/globals.css", "components/shell/Brand.tsx", "lib/teamColors.ts", "lib/theme.ts"]);
+    // theme.ts has the page's ground alone, for the browser's bar. tests/theme.test.ts holds it to the palettes.
+    assert.deepEqual(hits(/#[0-9a-f]{6}\b/gi).filter((hit) => hit.startsWith("lib/theme.ts")).length, 2);
+    assert.match(code.find(({ file }) => file === "app/layout.tsx")!.text, /themeColor: GROUND\.dark/);
+  });
+
+  it("never red, amber or green outside a stat box", () => {
+    // What good and bad look like is one thing on this site: a figure's box (lib/bands.ts).
+    const graded = hits(/(?<![\w-])(?:bg|text|border|from|to|via|fill|stroke|ring|outline|decoration)-(?:on-)?(?:great|good|fair|poor)(?![\w-])/g);
+    assert.ok(graded.length >= 8, `found ${graded.length}`);
+    // The player's tables draw the same box as the cell itself, so that a wide table stays a table.
+    assert.deepEqual([...new Set(graded.map((hit) => hit.split(": ")[0]))].sort(), ["components/player/StatTable.tsx", "components/ui/StatBox.tsx"]);
   });
 });
 
@@ -64,12 +94,45 @@ describe("the rulebook's don'ts", () => {
   it("shows no player photo, no team logo, and no image from another site", () => {
     // Owner decision 2026-12-24 (docs/north-star.md). The policy has no image host either: lib.test.ts.
     assert.deepEqual(hits(/next\/image"|espncdn|\.teamLogo|\.espnId|url\(["']?https?:/g), []);
-    // The two pictures are the map and the bulb, from our own files: every image is one of theirs.
+    // The pictures are the map, the bulb and the stadiums, from our own files: every image is one of theirs.
     const images = hits(/<img\b[^>]*?\bsrc=(?:"[^"]*"|\{[^}]*\}[^"\s]*)/g);
     assert.equal(images.length, hits(/<img\b/g).length, "an image without a source this can read");
     assert.ok(images.length >= 5);
-    assert.deepEqual(images.filter((hit) => !/src=(?:"|\{`)\/(?:map|bulb)\//.test(hit)), []);
+    assert.deepEqual(images.filter((hit) => !/src=(?:"|\{`)\/(?:map|bulb|stadium)\//.test(hit)), []);
     for (const file of ["off", "lit"]) assert.ok(existsSync(new URL(`frontend/public/bulb/${file}.webp`, repo)), file);
+  });
+
+  it("keeps the landing page dark, with nothing on it for a light one and no switch", () => {
+    const landing = hits(/ThemeSwitch|data-theme|in-data-/g).filter((hit) => /^(components\/landing|app\/\(site\))\//.test(hit));
+    assert.deepEqual(landing, []);
+  });
+
+  it("sticks a list's column names right under a phone's top bar, whose height three files count on", () => {
+    const read = (path: string) => readFileSync(new URL(`frontend/src/${path}`, repo), "utf8");
+    const bar = read("components/shell/TopNav.tsx");
+    // 56px and the line under it.
+    assert.match(bar, /<header className="[^"]*\bborder-b\b[^"]*\bmax-md:sticky max-md:top-0\b/);
+    assert.match(bar, /\bflex h-14\b/);
+    assert.match(read("components/rankings/BoardTable.tsx"), /\[&>th\]:sticky \[&>th\]:top-0 max-md:\[&>th\]:top-\[57px\]/);
+    assert.match(read("app/globals.css"), /@media \(width < 48rem\) \{\s*scroll-padding-top: 57px;/);
+  });
+
+  it("shows a stadium's photo only with its author and licence under it", async () => {
+    // Every one of these licences asks for that. The photo and its credit are drawn by one component.
+    const { PHOTOGRAPHED, deedOf, stadiumPhoto } = await import("../src/lib/stadiumPhotos.ts");
+    const files = readdirSync(new URL("frontend/public/stadium/", repo)).filter((f) => f.endsWith(".jpg")).map((f) => f.slice(0, -4));
+    assert.equal(files.length, 16);
+    assert.deepEqual([...PHOTOGRAPHED].sort(), files.sort(), "a photo without a credit, or a credit without a photo");
+    for (const id of PHOTOGRAPHED) {
+      const { author, licence, page } = stadiumPhoto(id)!;
+      assert.ok(author, id);
+      assert.match(page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, id);
+      if (licence !== "public domain") assert.match(deedOf(licence) ?? "", /^https:\/\/creativecommons\.org\/licenses\/by(-sa)?\/\d\.0\/$/, id);
+    }
+    const drawn = code.find(({ file }) => file === "components/ui/StadiumPhoto.tsx")!.text;
+    for (const part of ["photo.author", "photo.licence", "photo.page", "deedOf(photo.licence)"]) assert.ok(drawn.includes(part), part);
+    assert.deepEqual([...new Set(hits(/\/stadium\//g).map((hit) => hit.split(": ")[0]))], ["components/ui/StadiumPhoto.tsx"]);
+    assert.equal(stadiumPhoto("constructor"), null);
   });
 
   it("uses our own fonts, from files that are here", () => {

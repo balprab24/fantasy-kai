@@ -2,8 +2,9 @@ import Link from "next/link";
 import { MORE_NAV } from "@/components/shell/nav";
 import { Icon } from "@/components/ui/Icon";
 import { PageHead } from "@/components/ui/PageHead";
+import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 
-/** The pages a phone's tab bar has no room for. A desktop has them all across the top. */
+/** The pages a phone's tab bar has no room for, and the theme. A desktop has them all across the top. */
 export default function MorePage() {
   return (
     <div className="page-width">
@@ -21,6 +22,15 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
+      <section aria-labelledby="theme" className="flex max-w-[44em] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line py-4 lg:hidden">
+        <div>
+          <h2 id="theme" className="type-row text-[20px]">
+            Theme
+          </h2>
+          <p className="text-[15.5px] leading-[22px] text-soft">Auto follows this device</p>
+        </div>
+        <ThemeSwitch />
+      </section>
     </div>
   );
 }

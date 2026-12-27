@@ -60,33 +60,36 @@ export function GamesWorkspace() {
 
   return (
     <div className="overflow-x-clip">
-      <div className="relative page-width md:h-[clamp(500px,37vw,640px)]">
-        <div className="pointer-events-none relative z-10 pt-3.5 md:w-[clamp(340px,33vw,600px)] md:pt-13">
-          <h1 className="type-title md:max-w-[7.6em]">{head.title}</h1>
-          <p className="mt-2.5 max-w-[23em] text-[16px] leading-6 text-soft md:mt-4 md:text-[17px] md:leading-[26px]">
-            {head.rest && <span className="max-md:sr-only">{head.rest} </span>}
-            {lights.length > 0 && "The brighter a stadium, the more points are expected there."}
-          </p>
-        </div>
-        <div className="relative -mx-5 mt-3.5 mb-1.5 h-[60.5vw] max-h-[420px] overflow-hidden md:absolute md:-top-2 md:right-5 md:m-0 md:h-auto md:max-h-none md:w-[clamp(440px,62vw,1130px)] md:overflow-visible">
-          <div className="relative aspect-[2160/1350] w-full">
-            <StadiumMap
-              lights={lights}
-              selected={openGame?.stadium?.id ?? null}
-              ring="size-[34px] md:size-[46px]"
-              onPick={(stadium) => setChosen(gameAt(games, stadium, openId)?.id ?? null)}
-            />
+      {/* The country at night, on a light page too: its foot is cut there, where the ground stops being its own. */}
+      <div data-theme="dark" className="bg-night in-data-[theme=light]:mb-10 in-data-[theme=light]:overflow-clip in-data-[theme=light]:max-md:mb-0 in-data-[theme=light]:max-md:pb-5">
+        <div className="relative page-width md:h-[clamp(500px,37vw,640px)]">
+          <div className="pointer-events-none relative z-10 pt-3.5 md:w-[clamp(340px,33vw,600px)] md:pt-13">
+            <h1 className="type-title md:max-w-[7.6em]">{head.title}</h1>
+            <p className="mt-2.5 max-w-[23em] text-[16px] leading-6 text-soft md:mt-4 md:text-[17px] md:leading-[26px]">
+              {head.rest && <span className="max-md:sr-only">{head.rest} </span>}
+              {lights.length > 0 && "The brighter a stadium, the more points are expected there."}
+            </p>
           </div>
+          <div className="relative -mx-5 mt-3.5 mb-1.5 h-[60.5vw] max-h-[420px] overflow-hidden md:absolute md:-top-2 md:right-5 md:m-0 md:h-auto md:max-h-none md:w-[clamp(440px,62vw,1130px)] md:overflow-visible">
+            <div className="relative aspect-[2160/1350] w-full">
+              <StadiumMap
+                lights={lights}
+                selected={openGame?.stadium?.id ?? null}
+                ring="size-[34px] md:size-[46px]"
+                onPick={(stadium) => setChosen(gameAt(games, stadium, openId)?.id ?? null)}
+              />
+            </div>
+          </div>
+          {games.length > 0 && (
+            <Segmented
+              legend="Order the games by"
+              options={SORTS}
+              value={sort}
+              onChange={(v) => setSort(v as GameSort)}
+              className="z-10 md:absolute md:bottom-[34px]"
+            />
+          )}
         </div>
-        {games.length > 0 && (
-          <Segmented
-            legend="Order the games by"
-            options={SORTS}
-            value={sort}
-            onChange={(v) => setSort(v as GameSort)}
-            className="z-10 md:absolute md:bottom-[34px]"
-          />
-        )}
       </div>
       {/* Positioned, so it is over the map, whose corner reaches past its own block. */}
       <div className="relative page-width">

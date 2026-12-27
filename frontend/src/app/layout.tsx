@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { connection } from "next/server";
+import { headers } from "next/headers";
+import { GROUND, THEME_SCRIPT } from "@/lib/theme";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -48,18 +49,24 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-/** A phone's browser chrome takes the page's own ground. */
-export const viewport: Viewport = { themeColor: "#0f1714", colorScheme: "dark" };
+/** A phone's browser chrome takes the page's own ground: dark until lib/theme.ts says otherwise. */
+export const viewport: Viewport = { themeColor: GROUND.dark, colorScheme: "dark light" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Every page renders per request, never as build-time HTML. The CSP nonce
   // (proxy.ts, lib/csp.ts) is minted per request and Next.js stamps it on its
   // scripts while rendering; a page prerendered at build time carries scripts
   // with no nonce, which the policy then refuses -- the page would not hydrate.
-  // The cost, measured before it shipped, is in docs/map.md §5.
-  await connection();
+  // The cost, measured before it shipped, is in docs/map.md §5. Reading the
+  // nonce is what makes it so.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en" className={`${kaiZero.variable} ${mona.variable}`}>
+    // The script below may have changed `data-theme` before React sees it.
+    <html lang="en" data-theme="dark" className={`${kaiZero.variable} ${mona.variable}`} suppressHydrationWarning>
+      <head>
+        {/* A browser hides a nonce from the page's own scripts, so React would find it changed. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         {/* Providers only. The two route groups choose their own frame: the
             landing and auth pages sit under a site header, the product under

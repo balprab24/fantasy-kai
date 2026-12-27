@@ -1,8 +1,6 @@
 /**
- * What a compact row says, apart from how it looks. `components/rankings/CompactRow.tsx` is
- * the drawing; this is its words, kept free of React and of any board type so the season board
- * and the week's projections (docs/frontend-rescope.md step 2) can both feed it, and so a test
- * can read them without rendering anything.
+ * What a season's row says to somebody who can't see its columns (`components/rankings/rows.tsx`). Kept free of
+ * React and of any board type, so a test can read the words without rendering anything.
  */
 
 /** A figure and its name: `{ value: "312.4", label: "Points" }`. The value arrives formatted. */
@@ -34,8 +32,7 @@ export function moveWords(move: CompactMove | null): string | null {
  * "1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game" -- then the movement, when the
  * board shows one. The team is named as the row names it, never as letters to spell out. A position
  * rank that cannot be known leaves the letters alone, and a player with no team says so rather than
- * reading out a dash. `extra` is what a caller drew
- * that the row does not know about -- /week's matchup, kickoff and availability -- read last.
+ * reading out a dash. `extra` is the rest of the columns, read last.
  */
 export function compactRowName(row: {
   rank: number;
