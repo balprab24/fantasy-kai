@@ -2,26 +2,35 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
-import { BoardSkeleton, RankingsBoard } from "@/components/RankingsBoard";
-import { BUTTON_SECONDARY } from "@/components/ui/buttons";
+import { PageHead } from "@/components/ui/PageHead";
+import { ScoringLink } from "@/components/ui/ScoringLink";
+import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
+import { ApiError } from "@/lib/api";
 import { boardSearch, parseBoardParams, type BoardState } from "@/lib/boardParams";
 import { clearBoardReturn, readBoardReturn, saveBoardReturn } from "@/lib/boardReturn";
-import { profileLabel } from "@/lib/profiles";
-import { BOARD_PAGE_SIZE, useRankingsBoard, useSelectedProfile } from "@/lib/queries";
+import { saveBoardSequence, type SequenceEntry } from "@/lib/boardSequence";
+import { boardHeadline, boardLead, changesHeadline } from "@/lib/headlines";
+import { availabilityStamp } from "@/lib/kickoff";
+import { profileLabel, profileSentence } from "@/lib/profiles";
+import { boardNotice, excludedLine } from "@/lib/projections";
+import { useInjuryWeek, useRankingsBoard, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
-import { FilterBar, SCOPES } from "./FilterBar";
+import { useSettled } from "@/lib/useSettled";
+import { COUNTED, COUNTED_FIRST, sortWeek } from "@/lib/weekChanges";
+import { rememberProfile } from "@/lib/weekProfile";
+import { BoardControls } from "./BoardControls";
+import { BoardSkeleton } from "./BoardRow";
+import { SeasonBoard } from "./SeasonBoard";
+import { STEP } from "./ShowMore";
+import { WeekChanges } from "./WeekChanges";
 
 /** How long typing in the search box waits before the URL catches up. */
 const FIND_DEBOUNCE_MS = 300;
 
 /**
- * The rankings workspace -- what `/rankings` shows, and where a member lands.
- *
- * One board, on one route. The home page once carried its own hero and its own
- * 100-row board, pinned to a season literal, and the two boards drifted apart;
- * `/` is now the landing page and shows no live board at all, so there is
- * nothing left to drift. The page is a tool, so it opens on the tool: a
- * two-line header, one row of controls, then rows.
+ * Rankings: what `/rankings` shows, and where a member lands. It opens on this week -- what each
+ * player usually scores, and what each thing we count did to it -- and the same page holds every season
+ * since 2020 (`BoardState.board`), on the same rows.
  *
  * Every filter lives in the URL and is read back from it on each render --
  * never copied into state, which would be a second source of truth. That is
@@ -70,8 +79,13 @@ export function RankingsWorkspace() {
     [params, now],
   );
   const { season, position, scope } = state;
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const onWeek = state.board === "week";
   const [showTiers, setShowTiers] = useState(true);
+  // Coming back to a board that had been opened further down: as many rows as it had.
+  const [shown, setShown] = useState(() => {
+    const saved = readBoardReturn();
+    return saved && saved.board === `/rankings${params ? `?${params}` : ""}` ? Math.max(STEP, saved.rows) : STEP;
+  });
   const { profiles, profileId } = useSelectedProfile(state.profileId);
 
   // Merged into the newest write, not what this render saw: a debounced search
@@ -88,9 +102,11 @@ export function RankingsWorkspace() {
     (change: Partial<BoardState>) => {
       const base = currentQuery();
       const current = parseBoardParams(new URLSearchParams(base), { first: FIRST_SEASON, current: now });
-      const search = boardSearch({ ...current, ...change }, now);
+      const search = boardSearch({ ...current, ...change });
       const query = search.replace(/^\?/, "");
       latest.current = query;
+      // Another list starts at its top. Another ruleset is the same list, re-scored.
+      if (Object.keys(change).some((key) => key !== "profileId" && key !== "view")) setShown(STEP);
       startTransition(() => {
         showWrite(query);
         router.replace(pathname + search, { scroll: false });
@@ -106,7 +122,7 @@ export function RankingsWorkspace() {
   const pendingFind = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The box follows the URL when the URL's search changes to something this
-  // board did not write -- the sidebar's Rankings link, back and forward --
+  // board did not write -- the nav's Rankings link, back and forward --
   // and ignores the echo of its own debounced writes, which it is already
   // ahead of. Adjusted during render, the way React documents for state
   // derived from a changing input, rather than in an effect.
@@ -130,19 +146,72 @@ export function RankingsWorkspace() {
     if (pendingFind.current) clearTimeout(pendingFind.current);
   }, []);
 
-  const board = useRankingsBoard({ profileId, season, position, scope });
+  // Both boards' questions, and only the one on screen is asked.
+  const seasonBoard = useRankingsBoard({ profileId: onWeek ? null : profileId, season, position, scope });
+  const weekBoard = useWeekBoard(onWeek ? profileId : null, position);
+  const injuries = useInjuryWeek(profileId, onWeek && profileId !== null);
+  const board = onWeek ? weekBoard : seasonBoard;
+  const profile = profiles.data?.find((p) => p.id === profileId);
+  const failure = profiles.error ?? board.error;
   // Memoized: a fresh array on every render would re-run the tiering on every
   // keystroke in the search box.
-  const pages = board.data?.pages;
-  const rows = useMemo(() => pages?.flatMap((p) => p.content), [pages]);
-  const rowsLoaded = rows?.length ?? 0;
-  const total = board.data?.pages[0]?.total;
-  const profile = profiles.data?.find((p) => p.id === profileId);
-  const scopePhrase = SCOPES.find((s) => s.value === scope)?.phrase;
+  const pages = onWeek ? undefined : seasonBoard.data?.pages;
+  const seasonRows = useMemo(() => pages?.flatMap((p) => p.content), [pages]);
+  const total = pages?.[0]?.total;
+
+  const week = onWeek ? weekBoard.data : undefined;
+  const weekRows = useMemo(
+    () =>
+      week &&
+      sortWeek(
+        // While another position loads, the last board stays up: show only what still applies.
+        week.rows.filter((r) => r.rank !== null && (position === null || r.position === position)),
+        state.sort,
+      ),
+    [week, position, state.sort],
+  );
+  const hurt = useMemo(() => {
+    const list = injuries.data;
+    // Another week's odds say nothing about this one's.
+    const same = list && week && list.season === week.season && list.week === week.rowsWeek;
+    return new Map(same ? list.players.map((p) => [p.player.id, p]) : []);
+  }, [injuries.data, week]);
+  const counted = week?.signalsAsOf != null;
+  const rowsLoaded = Math.min(shown, (onWeek ? weekRows : seasonRows)?.length ?? 0);
+
+  const top = seasonRows?.[0];
+  const seasonHead = useSettled({
+    title: seasonRows
+      ? boardHeadline({ leader: top?.name ?? null, season, current: now, position, scope })
+      : failure
+        ? "The board didn’t load."
+        : "Adding up every game.",
+    lead:
+      top && total !== undefined
+        ? boardLead({
+            top, scope, season, total,
+            ruleset: profile ? profileLabel(profile) : null,
+            through: top.dataThrough,
+          })
+        : `Every ${season} game, scored the way you choose.`,
+    // dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry
+    // no recent form or usage: say so, rather than promise it.
+    legacy: top?.dataThrough === null,
+  }, seasonBoard.isPlaceholderData);
+  const weekTitle = week
+    ? changesHeadline({ state: week.state, week: week.week, rowsWeek: week.rowsWeek, counted })
+    : failure
+      ? "This week didn’t load."
+      : "Adding up this week.";
+  const notice = week ? boardNotice(week.state, week.week, week.rowsWeek) : null;
 
   // Leaving for a player: make the URL current (a search still waiting on its
   // debounce would otherwise be lost) and note where on the board we were.
-  const onOpenPlayer = (href: string) => {
+  const hrefFor = (playerId: number) =>
+    `/players/${playerId}?season=${(onWeek ? week?.season : null) ?? season}&profileId=${profileId ?? ""}`;
+  const onOpenPlayer = (playerId: number, sequence: SequenceEntry[]) => {
+    const href = hrefFor(playerId);
+    saveBoardSequence(sequence, playerId, href.slice(href.indexOf("?")));
     if (pendingFind.current) {
       clearTimeout(pendingFind.current);
       pendingFind.current = null;
@@ -175,79 +244,127 @@ export function RankingsWorkspace() {
     const p = profiles.data?.find((x) => String(x.id) === key);
     return p ? profileLabel(p) : undefined;
   };
+  const clear = () => {
+    onFind("");
+    write({ position: null, q: "" });
+  };
+  const shared = { find, shown, onMore: () => setShown(shown + STEP), onClear: clear, hrefFor, onOpen: onOpenPlayer, openPlayerId };
+  const onProfile = (id: number) => {
+    rememberProfile(id);
+    write({ profileId: id });
+  };
+  const scoring = <ScoringLink profiles={profiles.data} profileId={profileId} onProfile={onProfile} />;
 
-  return (
-    <div className="mx-auto max-w-[1600px] px-2 pt-0 pb-8 sm:px-4 sm:pt-2">
-      <h1 className="sr-only">Rankings</h1>
-      <FilterBar
-        profiles={profiles.data} profileId={profileId} onProfile={(id) => write({ profileId: id })}
-        view={state.view ?? "overview"} onView={(view) => write({ view })}
-        season={season} onSeason={(s) => write({ season: s })}
-        scope={scope} onScope={(s) => write({ scope: s })}
-        position={position} onPosition={(p) => write({ position: p })}
-        find={find} onFind={onFind} filtersOpen={filtersOpen} onFilters={() => setFiltersOpen(!filtersOpen)}
-      />
-      <div className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 py-0.5 text-[12px] text-mute sm:min-h-7 sm:py-1">
-        <p>{profile ? profileLabel(profile) : "Loading scoring"} · {season} · {scopePhrase}{total !== undefined && ` · ${total} players`}</p>
-        {/* dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry
-            no recent form or usage: say so, rather than promise it. */}
-        <p>{rows?.[0]?.dataThrough === null ? "Recent form and usage unavailable" : rows?.[0]?.dataThrough ? `Data through Week ${rows[0].dataThrough}` : ""}</p>
-      </div>
-      {filtersOpen && (
-        <section id="board-options" aria-label="Filters and display" className="mb-2 flex flex-wrap items-center gap-4 rounded-control border border-line bg-surface p-3 text-[13px] text-mute">
-          <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={showTiers} onChange={(e) => setShowTiers(e.target.checked)} />Show tiers</label>
-          <p>Green per-game figures: inside a 12-team league’s starters at that position. — means no recorded value.</p>
-          <button type="button" className="text-ink underline" onClick={() => { onFind(""); write({ position: null, q: "" }); }}>Clear position and search</button>
-          <button type="button" className="ml-auto text-ink underline" onClick={() => setFiltersOpen(false)}>Close filters</button>
-        </section>
-      )}
-      <div>
-        <RankingsBoard
-          rows={rows}
-          view={state.view ?? "overview"}
-          showTiers={showTiers}
-          comparisonKey={String(profileId)}
-          boardKey={`${season}|${position}|${scope}`}
-          scope={scope}
-          stale={board.isPlaceholderData}
-          season={season}
-          profileId={profileId}
-          loading={board.isLoading}
-          fetching={board.isFetching && !board.isFetchingNextPage && !board.isLoading}
-          error={board.error ?? profiles.error}
-          onRetry={() => void (profiles.error ? profiles.refetch() : board.refetch())}
-          onSeason={(s) => write({ season: s })}
-          find={find}
-          onOpenPlayer={onOpenPlayer}
-          openPlayerId={openPlayerId}
-          labelFor={labelFor}
+  let body: React.ReactNode;
+  if (failure && !(onWeek ? weekRows : seasonRows)) {
+    body = (
+      <StatusMessage
+        tone="error"
+        title={profiles.error ? "Your scoring rulesets didn’t load." : "The board could not be scored."}
+        action={{ label: "Try again", onClick: () => void (profiles.error ? profiles.refetch() : board.refetch()) }}
+      >
+        {failure instanceof ApiError ? failure.message : "The API did not answer. Check your connection, then try again."}
+      </StatusMessage>
+    );
+  } else if (onWeek) {
+    if (!week || !weekRows || (weekBoard.isPlaceholderData && weekRows.length === 0)) body = <BoardSkeleton />;
+    else if (week.rows.length === 0 && (week.state === "UNAVAILABLE" || week.state === "NO_UPCOMING_WEEK")) {
+      body = (
+        <StatusMessage
+          tone="info"
+          title={notice ?? "Nobody is projected this week."}
+          action={{ label: `See the ${now} season`, onClick: () => write({ board: "season", season: now }) }}
+        >
+          Every season since {FIRST_SEASON} is here too.
+        </StatusMessage>
+      );
+    } else {
+      body = (
+        <WeekChanges
+          {...shared}
+          rows={weekRows}
+          week={week.rowsWeek}
+          hurt={hurt}
+          stale={weekBoard.isPlaceholderData}
+          fetching={weekBoard.isFetching}
         />
-      </div>
+      );
+    }
+  } else if (!seasonRows || total === undefined) body = <BoardSkeleton />;
+  else {
+    body = (
+      <SeasonBoard
+        {...shared}
+        rows={seasonRows}
+        total={total}
+        season={season}
+        scope={scope}
+        view={state.view ?? "overview"}
+        tiers={showTiers}
+        boardKey={`${season}|${position}|${scope}`}
+        comparisonKey={String(profileId)}
+        labelFor={labelFor}
+        hasNextPage={seasonBoard.hasNextPage}
+        loadingMore={seasonBoard.isFetchingNextPage}
+        onLoadMore={() => void seasonBoard.fetchNextPage()}
+        stale={seasonBoard.isPlaceholderData}
+        fetching={seasonBoard.isFetching && !seasonBoard.isFetchingNextPage}
+        onSeason={(s) => write({ season: s })}
+      />
+    );
+  }
 
-      {rows && total !== undefined && rows.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="tabular text-mute" aria-live="polite">
-            {board.hasNextPage ? `Showing 1–${rows.length} of ${total}` : `All ${total} players shown`}
-          </span>
-          {board.hasNextPage && (
-            <button
-              type="button"
-              onClick={() => void board.fetchNextPage()}
-              disabled={board.isFetchingNextPage}
-              className={BUTTON_SECONDARY}
-            >
-              {board.isFetchingNextPage
-                ? "Scoring…"
-                : `Show next ${Math.min(BOARD_PAGE_SIZE, total - rows.length)}`}
-            </button>
-          )}
-        </div>
+  const left = week ? excludedLine(week.excluded) : null;
+  return (
+    <div className="page-width">
+      {onWeek ? (
+        <PageHead title={weekTitle}>
+          {counted ? (
+            <>
+              <span className="max-md:hidden">What each player usually scores</span>
+              <span className="md:hidden">Usual points</span>, then {COUNTED}, added up.{" "}
+            </>
+          ) : week && week.rows.length > 0 ? (
+            `${COUNTED_FIRST} aren’t counted yet. `
+          ) : null}
+          {profile && `${profileSentence(profile)} `}
+          {scoring}
+        </PageHead>
+      ) : (
+        <PageHead title={seasonHead.title}>
+          {seasonHead.lead}
+          {seasonHead.legacy && " Recent form and usage aren’t available right now."} {scoring}
+        </PageHead>
       )}
-
-      <p className="mt-8 text-[13px] text-faint">
-        No point on this board is stored. Every one is computed on request against the ruleset you
-        picked.
-      </p>
+      <div className="mt-5 md:mt-[30px]">
+        <BoardControls state={state} write={write} find={find} onFind={onFind} tiers={showTiers} onTiers={setShowTiers} />
+      </div>
+      <div className="mt-[18px] lg:mt-5">
+        {failure && (onWeek ? weekRows : seasonRows) && (
+          // A refresh failed; what is on screen is the last board that loaded, and it says so.
+          <StatusMessage tone="error" title="Couldn’t refresh. This is the last board that loaded." action={{ label: "Try again", onClick: () => void board.refetch() }} />
+        )}
+        {week && week.rows.length > 0 && notice && <p className="mb-3">{notice}</p>}
+        {body}
+      </div>
+      <div className="mt-8 grid max-w-[52em] gap-1.5 type-small text-mute">
+        {onWeek ? (
+          week && week.rows.length > 0 && (
+            <>
+              <p>
+                {counted && "A dash is something we can’t count yet. Each figure is rounded on its own, so a row can look a tenth off. "}
+                {availabilityStamp(week.availabilityAsOf).replace(/^./, (c) => c.toUpperCase())}.
+              </p>
+              {left && <p>{left}</p>}
+            </>
+          )
+        ) : (
+          <>
+            <p className="max-lg:hidden">A lit per-game figure is inside a 12-team league’s starters at that position. A dash means no recorded value.</p>
+            <p>No point on this board is stored. Every one is worked out when you ask, by the scoring you picked.</p>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -265,11 +382,12 @@ export function RankingsWorkspace() {
  */
 export function RankingsWorkspaceFallback() {
   return (
-    <div className="mx-auto max-w-[1600px] px-2 pt-0 sm:px-4 sm:pt-2" aria-busy>
-      <h1 className="sr-only">Rankings</h1>
-      <div aria-hidden className="skeleton h-[78px] sm:h-12" />
-      <div aria-hidden className="h-7" />
-      <div role="status" aria-label="Loading"><BoardSkeleton /></div>
+    <div className="page-width" aria-busy>
+      <PageHead title="Adding up this week.">Usual points, then {COUNTED}.</PageHead>
+      <Skeleton className="mt-5 h-[154px] md:mt-[30px] md:h-11" />
+      <div className="mt-[18px] lg:mt-5">
+        <BoardSkeleton />
+      </div>
     </div>
   );
 }

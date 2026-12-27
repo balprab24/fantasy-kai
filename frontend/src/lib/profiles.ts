@@ -40,6 +40,18 @@ export function profileCaption(profile: Pick<ScoringProfile, "name" | "preset">)
   return (profile.preset && PRESET_CAPTIONS[profile.name]) || "Your ruleset";
 }
 
+/** The same as a sentence, for the line that says what a page's points are made of. */
+const PRESET_SENTENCES: Record<string, string> = {
+  Standard: "Nothing for a catch.",
+  "Half PPR": "Half a point a catch.",
+  "Full PPR": "A point a catch.",
+  "TE Premium": "A point a catch, 1.5 for a tight end.",
+};
+
+export function profileSentence(profile: Pick<ScoringProfile, "name" | "preset">): string {
+  return (profile.preset && PRESET_SENTENCES[profile.name]) || `Scored by ${profile.name}.`;
+}
+
 /** What the Scoring page can truthfully show from its one query. */
 type ProfilesView =
   | { kind: "loading" }

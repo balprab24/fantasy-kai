@@ -1,3 +1,4 @@
+import type { LampWeek } from "./light";
 import type { CareerSeason, CareerWeek, GamelogWeek } from "./types";
 
 /**
@@ -8,9 +9,8 @@ import type { CareerSeason, CareerWeek, GamelogWeek } from "./types";
  */
 
 /**
- * The player view's sections, in page order. They are one scrolling column,
- * not panes: `?tab=` names the section the view opens scrolled to, and
- * "overview" is the top of it.
+ * What `?tab=` can name. "overview" is the top of the view; each of the others is one of the tabs
+ * at the foot of it, and a link that names one opens scrolled to it.
  */
 export const PLAYER_TABS = ["overview", "log", "performance", "career", "scoring"] as const;
 export type PlayerTab = (typeof PLAYER_TABS)[number];
@@ -62,6 +62,46 @@ export function weekSlots(season: Pick<CareerSeason, "weeks">): { week: number; 
   return Array.from({ length: last }, (_, i) => ({ week: i + 1, game: byWeek.get(i + 1) ?? null }));
 }
 
+/**
+ * The weeks of a season with no game of his in them, for `seasonLamps` to ask about. `through` is
+ * the last week to look at when it is later than his last game, or null to stop there.
+ */
+export function quietWeeks(season: Pick<CareerSeason, "weeks">, through: number | null): number[] {
+  const played = new Set(season.weeks.map((w) => w.week));
+  const last = Math.max(lastWeekPlayed(season) ?? 0, through ?? 0);
+  return Array.from({ length: last }, (_, i) => i + 1).filter((week) => !played.has(week));
+}
+
+/**
+ * A season as a row of lamps: each week's points and, under them, his share of the snaps.
+ *
+ * A week without a game of his is a ring when his team played and a speck when it had the week off.
+ * `teams` is who played in each such week, and his team is the one he played for on either side of
+ * it. When they were two, and only one of them played, nobody can say which he was on; then, and
+ * while a week's games are still loading, it is only "no game".
+ */
+export function seasonLamps(
+  season: Pick<CareerSeason, "weeks">,
+  log: readonly Pick<GamelogWeek, "week" | "seasonType" | "snapPct" | "team">[],
+  teams: ReadonlyMap<number, ReadonlySet<string>>,
+  through: number | null,
+): LampWeek[] {
+  const games = log.filter((w) => w.seasonType === "REG").sort((a, b) => a.week - b.week);
+  const snaps = new Map(games.map((w) => [w.week, w.snapPct]));
+  const quiet = quietWeeks(season, through).map((week): LampWeek => {
+    const playing = teams.get(week);
+    const his = [games.findLast((g) => g.week < week), games.find((g) => g.week > week)].flatMap((g) => (g ? [g.team] : []));
+    if (!playing || his.length === 0) return { week, state: "none" };
+    const on = his.filter((team) => playing.has(team)).length;
+    return { week, state: on === his.length ? "out" : on === 0 ? "bye" : "none" };
+  });
+  const played = season.weeks.map((game): LampWeek => {
+    const snap = snaps.get(game.week) ?? null;
+    return { week: game.week, state: "played", points: game.points, note: snap === null ? undefined : `${Math.round(snap)}%` };
+  });
+  return [...played, ...quiet].sort((a, b) => a.week - b.week);
+}
+
 /** One game on the performance chart: his season and week, and the API's figures for it. */
 export interface ChartGame {
   season: number;
@@ -83,8 +123,9 @@ export function lastGames(seasons: readonly Pick<CareerSeason, "season" | "weeks
 }
 
 /**
- * The four-step scale the player view colours figures by: 0 is the top band
- * (green), then yellow, orange, and 3 the bottom (red).
+ * The four bands the player view lights figures by: 0 is the top one and the
+ * brightest, 3 the bottom one and the darkest. Light, never red and green:
+ * more is brighter, as everywhere else (DESIGN.md).
  */
 export type HeatStep = 0 | 1 | 2 | 3;
 
@@ -100,12 +141,12 @@ export function finishStep(rank: number | null): HeatStep | null {
 
 /**
  * Where a box-score figure falls against the league's cut-offs
- * (`lib/heatBands.ts`, passed in so this module stays import-free):
- * [green, yellow, orange], at or above each -- or at or below each, for a
- * stat where fewer is better.
+ * (`lib/heatBands.ts`, passed in so this module stays import-free): the
+ * figures that open the first, second and third band, at or above each -- or
+ * at or below each, for a stat where fewer is better.
  */
 export function statStep(value: number, cuts: readonly [number, number, number], fewerIsBetter = false): HeatStep {
-  const [g, y, o] = cuts;
-  if (fewerIsBetter) return value <= g ? 0 : value <= y ? 1 : value <= o ? 2 : 3;
-  return value >= g ? 0 : value >= y ? 1 : value >= o ? 2 : 3;
+  const [first, second, third] = cuts;
+  if (fewerIsBetter) return value <= first ? 0 : value <= second ? 1 : value <= third ? 2 : 3;
+  return value >= first ? 0 : value >= second ? 1 : value >= third ? 2 : 3;
 }
