@@ -100,6 +100,19 @@ final class Ridge {
         return value;
     }
 
+    /** The same prediction as {@link #predict}, as a start and a weight for each raw column. */
+    double rawStart() {
+        return predict(new double[beta.length]);
+    }
+
+    double[] rawWeights() {
+        double[] weights = new double[beta.length];
+        for (int j = 0; j < beta.length; j++) {
+            weights[j] = beta[j] / scale[j];
+        }
+        return weights;
+    }
+
     /** Coefficients on the standardized scale, for the report's "what moved it". */
     double[] standardizedCoefficients() {
         return beta.clone();

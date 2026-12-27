@@ -255,7 +255,7 @@ class InjuryWeekTests {
     }
 
     private InjuryController controller(Instant now) {
-        IngestProperties ingest = new IngestProperties(null, null, 2020, null, false, false, false, null);
+        IngestProperties ingest = new IngestProperties(null, null, null, 2020, null, false, false, false, null);
         return new InjuryController(new InjuryQueryRepository(db.jdbc),
                 new ScoringProfiles(db.jdbc, new RulesetJson(JsonMapper.shared()), new RulesetValidator()),
                 new ProjectionProperties("weighted-average-v1", true),

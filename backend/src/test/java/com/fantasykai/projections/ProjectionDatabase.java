@@ -3,6 +3,7 @@ package com.fantasykai.projections;
 import com.fantasykai.ingest.IngestProperties;
 import com.fantasykai.scoring.StatKey;
 import com.zaxxer.hikari.HikariDataSource;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -60,7 +61,8 @@ public final class ProjectionDatabase {
     public void reset() {
         jdbc.execute("""
                 TRUNCATE player_week_projection, player_week_projection_repairs, player_week_call_repairs,
-                         player_game_appearances, player_game_stats, roster_week, injury_report,
+                         player_week_signal_repairs, streamer_projection_repairs, player_game_appearances,
+                         player_game_stats, roster_week, injury_report,
                          games, players, teams, ingest_runs RESTART IDENTITY CASCADE
                 """);
     }
@@ -104,6 +106,11 @@ public final class ProjectionDatabase {
         jdbc.update("INSERT INTO injury_report (season, week, player_id, team_id, practice_status, report_status,"
                 + " practice_injury, ingested_at) VALUES (?, ?, ?, ?, ?, ?, ?, now())", season, week, playerId, teamId,
                 practice, reportStatus, injury);
+    }
+
+    /** Reads the last games every time it is asked. */
+    public RegularQuarterbacks regularQuarterbacks() {
+        return new RegularQuarterbacks(jdbc, Clock.systemUTC(), 0);
     }
 
     /** One Sleeper day for a quarterback, read at {@code at}: his place on the chart and his injury status. */

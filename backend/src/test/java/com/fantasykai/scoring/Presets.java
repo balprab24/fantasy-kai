@@ -12,7 +12,7 @@ import java.util.Map;
  * same canonical hash -- if the migration and this file ever drift, that test
  * fails and names which preset moved.
  */
-final class Presets {
+public final class Presets {
 
     private Presets() {}
 
@@ -31,19 +31,19 @@ final class Presets {
             Map.entry(StatKey.FUM_LOST, -2.0),
             Map.entry(StatKey.RET_TD, 6.0));
 
-    static Ruleset standard() {
+    public static Ruleset standard() {
         return withReceptionRate(0.0);
     }
 
-    static Ruleset halfPpr() {
+    public static Ruleset halfPpr() {
         return withReceptionRate(0.5);
     }
 
-    static Ruleset fullPpr() {
+    public static Ruleset fullPpr() {
         return withReceptionRate(1.0);
     }
 
-    static Ruleset tePremium() {
+    public static Ruleset tePremium() {
         return new Ruleset(1, ratesWith(1.0),
                 Map.of("TE", Map.of(StatKey.REC, 1.5)), List.of());
     }

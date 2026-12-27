@@ -11,9 +11,11 @@ import com.fantasykai.projections.JdbcProjectionInputs;
 import com.fantasykai.projections.ProjectionDatabase;
 import com.fantasykai.projections.SeasonWeek;
 import com.fantasykai.projections.WeightedAverageProjectionProvider;
+import com.fantasykai.query.StreamerQueryRepository;
 import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.Ruleset;
 import com.fantasykai.scoring.StatKey;
+import com.fantasykai.streamers.StreamerRows;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -50,6 +52,7 @@ class RestOfSeasonTests {
         mia = db.team("MIA");
         restOfSeason = new RestOfSeason(db.jdbc, new JdbcProjectionInputs(db.jdbc),
                 new WeightedAverageProjectionProvider(), new AvailabilityService(db.jdbc),
+                new StreamerQueryRepository(db.jdbc),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         // Weeks 1-6. BUF plays every week but week 5 (its bye); NYJ every week; MIA fills in.
         for (int week = 1; week <= 6; week++) {
@@ -87,7 +90,7 @@ class RestOfSeasonTests {
     void aPlayerScoresHisLineEveryWeekExceptHisBye() {
         long player = receiver("Steady Receiver", buf);
 
-        Outlook outlook = restOfSeason.project(SEASON, 7, Map.of(player, "WR"), REC_YD).players().get(player);
+        Outlook outlook = restOfSeason.project(SEASON, 7, Map.of(player, "WR"), REC_YD, LeagueStreamerRules.DEFAULT).players().get(player);
 
         assertThat(outlook.status()).isEqualTo(RestOfSeason.Status.PROJECTED);
         assertThat(outlook.perGame().total()).isCloseTo(11.0, within(1e-9));
@@ -104,7 +107,7 @@ class RestOfSeasonTests {
         db.injury(SEASON, 3, out, buf, "Out");
         db.roster(SEASON, 3, reserve, nyj, "RES");
 
-        var players = restOfSeason.project(SEASON, 7, Map.of(out, "WR", reserve, "WR"), REC_YD).players();
+        var players = restOfSeason.project(SEASON, 7, Map.of(out, "WR", reserve, "WR"), REC_YD, LeagueStreamerRules.DEFAULT).players();
 
         assertThat(players.get(out).availability()).isEqualTo(AvailabilityStatus.OUT);
         assertThat(players.get(out).weekly()).containsExactly(Map.entry(3, 0.0), Map.entry(4, 11.0),
@@ -122,15 +125,47 @@ class RestOfSeasonTests {
     }
 
     @Test
-    void aRookieWithNoGameIsFlagged_aKickerIsNotModelled() {
+    void aRookieWithNoGameIsFlagged_aKickerIsNotModelledBeforeTheFirstRun() {
         long rookie = db.player("First Snap Pending", "RB", buf);
         long kicker = db.player("Kicker", "K", buf);
 
-        var players = restOfSeason.project(SEASON, 7, Map.of(rookie, "RB", kicker, "K"), REC_YD).players();
+        var players = restOfSeason.project(SEASON, 7, Map.of(rookie, "RB", kicker, "K"), REC_YD, LeagueStreamerRules.DEFAULT).players();
 
         assertThat(players.get(rookie).status()).isEqualTo(RestOfSeason.Status.NO_PROJECTION);
         assertThat(players.get(kicker).status()).isEqualTo(RestOfSeason.Status.NOT_MODELED);
         assertThat(players.get(rookie).weekly().values()).containsOnly(0.0);
+        assertThat(players.get(kicker).typical()).isNull();
+    }
+
+    /** His line is another one every week. No line is 0: his bye, or a week somebody else kicks. */
+    @Test
+    void aKickerAndADefenseHaveALineForEachWeek() {
+        long kicker = db.player("Kicker", "K", buf);
+        long cut = db.player("Cut Kicker", "K", buf);
+        long bills = TeamDefense.candidate(buf);
+        long week3 = db.jdbc.queryForObject("SELECT id FROM games WHERE season = ? AND week = 3", Long.class, SEASON);
+        new StreamerRows(SEASON).defense(3, buf, week3, 14.0).defense(4, buf, week3, 28.0)
+                .kicker(3, kicker, buf, week3, 20).kicker(6, kicker, buf, week3, 30).save(db.jdbc, NOW);
+
+        var projection = restOfSeason.project(SEASON, 7, Map.of(kicker, "K", cut, "K", bills, "DST"), REC_YD,
+                LeagueStreamerRules.DEFAULT);
+
+        Outlook defense = projection.players().get(bills);
+        assertThat(defense.status()).isEqualTo(RestOfSeason.Status.PROJECTED);
+        assertThat(defense.week(3)).isGreaterThan(defense.week(4) + 2);
+        assertThat(defense.week(5)).isZero();
+        assertThat(defense.typical()).isCloseTo((defense.week(3) + defense.week(4)) / 2, within(1e-9));
+        assertThat(projection.players().get(kicker).week(6)).isGreaterThan(projection.players().get(kicker).week(3));
+        assertThat(projection.players().get(kicker).week(4)).isZero();
+        assertThat(projection.players().get(cut).status()).isEqualTo(RestOfSeason.Status.NO_PROJECTION);
+        assertThat(projection.notProjected()).isEmpty();
+
+        // The league's own table: allowing 14 to 20 is worth 20 more here.
+        LeagueStreamerRules rich = LeagueStreamerRules.of(Map.of("pts_allow_14_20", 21.0));
+        assertThat(rich.kickersOwn()).isFalse();
+        assertThat(rich.defensesOwn()).isTrue();
+        var own = restOfSeason.project(SEASON, 7, Map.of(bills, "DST"), REC_YD, rich);
+        assertThat(own.players().get(bills).week(3)).isBetween(3.0, 21.0);
     }
 
     /** A week-3 stat row (a Thursday game, say) is not history for week 3's projection. */
@@ -143,7 +178,7 @@ class RestOfSeasonTests {
         big[StatKey.REC_YD.index()] = 250;
         db.stats(player, week3, buf, new HistoricalGame(new SeasonWeek(SEASON, 3), big, 0, 0, 20));
 
-        Outlook outlook = restOfSeason.project(SEASON, 7, Map.of(player, "WR"), REC_YD).players().get(player);
+        Outlook outlook = restOfSeason.project(SEASON, 7, Map.of(player, "WR"), REC_YD, LeagueStreamerRules.DEFAULT).players().get(player);
 
         assertThat(outlook.perGame().total()).isCloseTo(11.0, within(1e-9));
     }
