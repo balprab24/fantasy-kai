@@ -93,7 +93,7 @@ describe("the weather", () => {
     assert.deepEqual(say({ rainChance: 0, wind: 20, temp: 30 }), {
       loud: "wind", text: "20 mph wind", detail: "30°", tag: "20 mph wind",
     });
-    assert.equal(say({ rainChance: 80, wind: 22 }).tag, "Rain, 22 mph wind");
+    assert.equal(say({ rainChance: 80, wind: 22 }).tag, "Rain");
     assert.equal(say({ rainChance: 40, wind: 22 }).detail, "47°, 40% chance of rain");
   });
 

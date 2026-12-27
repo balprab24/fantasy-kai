@@ -84,7 +84,7 @@ export function weatherOf(game: Pick<Game, "roof" | "abroad" | "forecast" | "hom
       loud: wet ? "rain" : "wind",
       text: wet ? chance : wind!,
       detail: [temp, wet ? wind : (f.rainChance ?? 0) >= DRY ? chance : null].filter(Boolean).join(", ") || null,
-      tag: wet ? (windy ? `${name}, ${wind}` : name) : wind,
+      tag: wet ? name : wind,
     };
   }
   const sky = f.rainChance === null ? null : f.rainChance < DRY ? "dry" : `${f.rainChance}% chance of ${kind}`;
