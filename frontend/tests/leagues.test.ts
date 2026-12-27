@@ -129,8 +129,9 @@ describe("words", () => {
       team: null,
       espnId: null,
     };
-    assert.equal(spotName(spot), "Not matched (Sleeper player 9999)");
-    assert.equal(spotName({ ...spot, kind: "TEAM_DEFENSE", name: "CLE D/ST" }), "CLE D/ST");
+    assert.equal(spotName(spot, "sleeper"), "Not matched (Sleeper player 9999)");
+    assert.equal(spotName(spot, "espn"), "Not matched (ESPN player 9999)");
+    assert.equal(spotName({ ...spot, kind: "TEAM_DEFENSE", name: "CLE D/ST" }, "sleeper"), "CLE D/ST");
   });
 });
 

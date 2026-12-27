@@ -73,7 +73,7 @@ export function gamesLabel(games: number) {
   return `${games} ${games === 1 ? "game" : "games"}`;
 }
 
-export function isContiguous(rows: RankingRow[]) {
+export function isContiguous(rows: readonly { rank: number }[]) {
   return rows.every((row, i) => row.rank === i + 1);
 }
 
@@ -198,21 +198,28 @@ function rankPerGame(rows: RankingRow[]): Map<number, number> {
   return ranks;
 }
 
-export interface Tier {
-  letter: TierLetter;
-  rows: BoardRow[];
+/** What a tier needs of a row: its place, and the number it is ranked by. */
+export interface Placed {
+  rank: number;
+  value: number;
+}
+
+export interface Tier<T extends Placed = BoardRow> {
+  name: TierName;
+  rows: T[];
   high: number;
   low: number;
 }
 
-export interface Tiered {
-  tiers: Tier[];
+export interface Tiered<T extends Placed = BoardRow> {
+  tiers: Tier<T>[];
   /** Everything below the tiered window, in rank order and ungrouped. */
-  rest: BoardRow[];
+  rest: T[];
 }
 
-export const TIER_LETTERS = ["S", "A", "B", "C", "D"] as const;
-export type TierLetter = (typeof TIER_LETTERS)[number];
+/** Points are light, so a tier is how bright it is. */
+export const TIER_NAMES = ["Blazing", "Bright", "Lit", "Glowing", "Dim"] as const;
+export type TierName = (typeof TIER_NAMES)[number];
 
 /**
  * Only the top of a board is tiered. Measured on the real 2025 boards: over
@@ -223,7 +230,7 @@ export type TierLetter = (typeof TIER_LETTERS)[number];
  *
  * Two simpler rules were tried first, on the same boards, and failed. A break
  * wherever the drop to the next player is >= X% of the leader (X from 1.5% to
- * 5%) made S a single player on nearly every board and used up all six letters
+ * 5%) made the first tier a single player on nearly every board and used up all six
  * by rank 6-30. A break wherever a drop is k times the tier's own average drop
  * gave either one tier or 20-70. Both look only at neighbours, and a board is
  * sparse at the top and dense at the bottom, so a local rule spends every
@@ -241,13 +248,13 @@ export const TIER_WINDOW = 60;
  * on identical points: one tier boundary through a tie would be a claim the
  * data does not make.
  */
-export function assignTiers(rows: BoardRow[], window = TIER_WINDOW): Tiered {
+export function assignTiers<T extends Placed>(rows: T[], window = TIER_WINDOW): Tiered<T> {
   if (!isContiguous(rows)) return { tiers: [], rest: rows };
   const top = rows.slice(0, window);
   const rest = rows.slice(window);
   if (top.length === 0) return { tiers: [], rest };
 
-  const k = Math.max(1, Math.min(TIER_LETTERS.length, Math.floor(top.length / 2)));
+  const k = Math.max(1, Math.min(TIER_NAMES.length, Math.floor(top.length / 2)));
   const starts = naturalBreaks(
     top.map((r) => r.value),
     k,
@@ -256,7 +263,7 @@ export function assignTiers(rows: BoardRow[], window = TIER_WINDOW): Tiered {
   const tiers = [0, ...starts].map((from, i, all) => {
     const slice = top.slice(from, all[i + 1] ?? top.length);
     return {
-      letter: TIER_LETTERS[i],
+      name: TIER_NAMES[i],
       rows: slice,
       high: slice[0].value,
       low: slice[slice.length - 1].value,

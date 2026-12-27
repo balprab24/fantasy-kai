@@ -81,7 +81,7 @@ function Piece({ row, max }: { row: PickReason; max: number }) {
   const [left, right] = [at(Math.min(row.from, row.to)), at(Math.max(row.from, row.to))];
   const look = {
     average: "rounded-full bg-mute",
-    gained: "min-w-1 rounded-[4px] bg-lit",
+    gained: "min-w-1 rounded-[4px] bg-fill",
     lost: "min-w-1 rounded-[4px] border-[1.5px] border-dashed border-dash",
     rounding: "min-w-0.5 bg-dash",
   }[row.kind];

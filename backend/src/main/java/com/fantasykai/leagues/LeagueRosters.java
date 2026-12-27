@@ -54,7 +54,7 @@ public class LeagueRosters {
                 unmatched++;
             }
         }
-        return new Owned(leagueId, league.season(), LeagueStreamerRules.of(json, league.unmodeled()), players, defenses,
+        return new Owned(leagueId, league.season(), LeagueStreamerRules.of(json, league), players, defenses,
                 unmatched);
     }
 }

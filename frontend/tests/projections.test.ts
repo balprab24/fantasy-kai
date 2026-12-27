@@ -1,5 +1,5 @@
 /**
- * The words /week says about the projection board (lib/projections.ts): the state notice, the
+ * The words Rankings says about the week's projections (lib/projections.ts): the state notice, the
  * availability badge, the "not ranked" line and the typical-miss figures. Each rule here has a
  * source: docs/projections-slice-6-plan.md §5.4, D6.1 and D6.7, and the 2026-12-06 decision that a
  * Doubtful player is shown loudly.
@@ -12,9 +12,7 @@ import {
   excludedLine,
   methodNotes,
   typicalMiss,
-  weekRowWords,
 } from "../src/lib/projections.ts";
-import { compactRowName } from "../src/lib/compactRow.ts";
 import type { AvailabilityStatus, ErrorFigure, ProjectionSource } from "../src/lib/types.ts";
 
 describe("boardNotice", () => {
@@ -207,48 +205,5 @@ describe("what the method counts", () => {
     assert.doesNotMatch(methodNotes(false).statuses, /quarterback/);
     assert.match(methodNotes(true).statuses, / A Doubtful quarterback isn't ranked\. The healthy one behind him is\. /);
     assert.match(methodNotes(true).statuses, /\. “Out on Sleeper” can be last week's news, so he stays ranked until his team's injury report is in\.$/);
-  });
-});
-
-describe("a /week row's words", () => {
-  const row = { home: false, opponent: "Browns", locked: false, status: "AVAILABLE" as const };
-
-  it("reads where and when he plays", () => {
-    assert.deepEqual(weekRowWords(row, "Sun 1:00 PM ET"), ["away at Browns", "kicks off Sun 1:00 PM ET"]);
-  });
-
-  it("reads a lock instead of a kickoff once the game has started", () => {
-    assert.deepEqual(weekRowWords({ ...row, locked: true }, "Sun 1:00 PM ET"), [
-      "away at Browns",
-      "locked, his game has kicked off",
-    ]);
-  });
-
-  it("says a missing kickoff rather than skipping it", () => {
-    assert.deepEqual(weekRowWords(row, null), ["away at Browns", "kickoff time to be decided"]);
-  });
-
-  it("reads the badge in words, the Doubtful qualifier included", () => {
-    assert.deepEqual(weekRowWords({ ...row, status: "DOUBTFUL" }, "Sun 1:00 PM ET").at(-1), "Doubtful, if he plays");
-    assert.deepEqual(weekRowWords({ ...row, status: "QUESTIONABLE" }, "Sun 1:00 PM ET").at(-1), "Questionable");
-    assert.deepEqual(weekRowWords({ ...row, outOnSleeper: true }, "Sun 1:00 PM ET").at(-1), "Out on Sleeper, not official yet");
-  });
-
-  it("ends a compact row's name with them, and leaves the season board's name as it was", () => {
-    const base = {
-      rank: 33,
-      name: "Ja'Marr Chase",
-      position: "WR",
-      posRank: 6,
-      team: "Bengals",
-      primary: { value: "15.1", label: "Projected points" },
-      secondary: null,
-      move: null,
-    };
-    assert.equal(compactRowName(base), "33, Ja'Marr Chase, WR6, Bengals, 15.1 projected points");
-    assert.equal(
-      compactRowName({ ...base, extra: weekRowWords(row, "Sun 1:00 PM ET") }),
-      "33, Ja'Marr Chase, WR6, Bengals, 15.1 projected points, away at Browns, kicks off Sun 1:00 PM ET",
-    );
   });
 });

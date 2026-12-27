@@ -52,14 +52,14 @@ function Lamp({ week, full }: { week: LampWeek; full: number }) {
   if (week.state === "bye") return <span className="lamp size-[5px] bg-speck" />;
   if (week.state !== "played") return <span className="lamp lamp-ring size-[25px]" />;
   const { size, rim, core, glow } = lampLight(week.points, full);
-  const dim = "color-mix(in srgb, var(--hue) 41%, var(--color-night))";
+  const dim = "color-mix(in srgb, var(--hue) 41%, var(--night))";
   return (
     <span
       className="lamp"
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(circle, color-mix(in srgb, var(--color-hot) ${core}%, ${dim}) 28%, color-mix(in srgb, var(--hue) ${rim}%, var(--color-night)) 80%)`,
+        background: `radial-gradient(circle, color-mix(in srgb, var(--hot) ${core}%, ${dim}) 28%, color-mix(in srgb, var(--hue) ${rim}%, var(--night)) 80%)`,
         boxShadow: glow ? `0 0 ${glow}px color-mix(in srgb, var(--hue) 40%, transparent)` : undefined,
       }}
     />

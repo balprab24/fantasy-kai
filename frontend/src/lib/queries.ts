@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
+import { bandsFor, isMeasured, pointScale, type PointBands } from "./bands";
 import { withoutBoardMetrics } from "./board";
 import { useAuth } from "./auth";
+import { currentSeason } from "./season";
 import { loadWeekBoard, type WeekBoard } from "./weekBoard";
 import { rememberedProfile } from "./weekProfile";
 import type {
@@ -114,7 +117,21 @@ export function useRankingsBoard(q: BoardQuery) {
 }
 
 /**
- * The week's projection board under a ruleset, for `/week`: every page loaded (`lib/weekBoard.ts`)
+ * The same board with everybody on it: the pages after the first follow by themselves, three more for a season.
+ * Sorting by any column, the name search and a week's averages all need the whole list, not the top of it.
+ */
+export function useWholeBoard(q: BoardQuery) {
+  const board = useRankingsBoard(q);
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = board;
+  useEffect(() => {
+    // One that failed waits for "Try again" rather than asking in a loop.
+    if (hasNextPage && !isFetching && !isError && !isPlaceholderData) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage]);
+  return board;
+}
+
+/**
+ * The week's projection board under a ruleset, for Rankings: every page loaded (`lib/weekBoard.ts`)
  * so the name search runs over the whole week in the browser. The position filter is the API's,
  * because the board's "not ranked" counts follow it.
  *
@@ -324,4 +341,28 @@ export function useSelectedProfile(requested: number | null) {
     list?.find((p) => p.name === "Half PPR") ??
     list?.[0];
   return { profiles, profileId: profile?.id ?? null };
+}
+
+/**
+ * What a game's points are judged by under a scoring (`lib/bands.ts`). Our own four are known. The API doesn't send
+ * a member's own rates, so theirs is worked out from last season's best 200 under it and under PPR: two requests,
+ * kept as long as a board is and no longer, because a league that syncs can change its rates.
+ */
+export function usePointBands(profileId: number | null): PointBands | null {
+  const { data: profiles } = useProfiles();
+  const profile = profiles?.find((p) => p.id === profileId);
+  const ppr = profiles?.find((p) => p.preset && p.name === "Full PPR");
+  const season = currentSeason() - 1;
+  const scale = useQuery({
+    queryKey: ["point-scale", profileId, season],
+    enabled: profile !== undefined && ppr !== undefined && isMeasured(profile),
+    queryFn: async () => {
+      const best = (id: number) =>
+        api<Page<RankingRow>>(`/api/v1/rankings?${new URLSearchParams({ profileId: String(id), season: String(season), scope: "season", page: "0", size: String(BOARD_PAGE_SIZE) })}`);
+      const [own, base] = await Promise.all([best(profile!.id), best(ppr!.id)]);
+      return pointScale(own.content, base.content);
+    },
+    gcTime: 30 * 60_000,
+  });
+  return bandsFor(profile, scale.isError || !ppr ? null : scale.data);
 }

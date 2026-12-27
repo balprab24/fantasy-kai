@@ -5,7 +5,8 @@ import { TopNav } from "./TopNav";
 /**
  * The frame every product page sits in: the header, the page, the credits -- which are here, and
  * not on any one page, because the licence requires them everywhere -- and on a phone the tab bar.
- * A page sets its own width inside it, almost always `page-width`.
+ * A list page on a laptop has them at the end of its list instead (Attribution.tsx).
+ * A page sets its own width inside it: `page-width` for one that is read, `app-width` for one that is worked in.
  *
  * The skip link is the first thing a keyboard reaches, so it gets past the header with one Tab and
  * an Enter. It is hidden until focused. `main` takes focus from it (tabIndex -1: focusable, but
@@ -16,7 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-lit focus:px-4 focus:py-3 focus:font-semibold focus:text-on-lit"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-fill focus:px-4 focus:py-3 focus:font-semibold focus:text-on-fill"
       >
         Skip to content
       </a>

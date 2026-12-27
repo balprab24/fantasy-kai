@@ -281,6 +281,14 @@ and Phase 11 re-captures before it compares anything.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
+- **ESPN prices a stat by position, and its position numbers are not its lineup slot numbers.** In a scoring item's
+  `pointsOverrides`, 4 is a tight end; as a lineup slot, 4 is a receiver. Read as slots, a tight end premium goes to
+  every receiver in the league and nothing fails. A defense is 16 in both, which hides it.
+- **ESPN's 401 for a private league must never leave our API as a 401.** `lib/api.ts` takes any 401 for an expired
+  session: it would spend a refresh and ask again. It is a 403 here.
+- **A database error quotes the row it refused.** Postgres puts "Failing row contains (…)" in the message, so a made-up
+  league file could have put its own words in our log. `EspnLeagueParser` checks every value first, and `importFile` drops
+  the cause of anything that still gets through.
 - **Sleeper calls the Rams `LAR` where our games have `LA`.** It names a defense by its team and nothing else, so an
   unmapped one is a defense nobody owns, and never an error. `LeagueRepository` maps it.
 - **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
@@ -299,6 +307,13 @@ and Phase 11 re-captures before it compares anything.
 - **The Rams abbreviate as `LA`, not `LAR`,** in some nflverse files.
 - **Sleeper pads `gsis_id` with a leading space:** `" 00-0035057"`. Trim before matching.
 - **nflverse `players.csv` has no Sleeper id at all** — only espn, pfr, nfl, esb. The crosswalk has to come from Sleeper's own API, matching on gsis.
+- **Two pulls write `players.external_ids`, and each was right by itself.** The 6:00 AM nflverse pull replaced the
+  whole object, so every Sleeper and Yahoo id was gone until the day's Sleeper pull, and a league connected or synced
+  in between found almost none of our players. No test ran one pull after the other; `PlayerIdsKeptTests` does.
+  The morning now replaces only the four ids nflverse sends. The wipe had also been undoing every wrong match, so the
+  Sleeper pull has to: `SleeperCrosswalk` matches every record from the start, and a stored id never confirms itself.
+  With 5,000 real players given each other's ids (2026-12-27), one run put all 5,000 right. The matcher that looked a
+  stored id up first put right none. A league saved without its players needs one refresh.
 - **pgjdbc maps `smallint` to `Integer`, not `Short`.** Test assertions must use ints.
 - **`JdbcTemplate` reads a jsonb `?` operator as a bind placeholder.** `external_ids ? 'pfr'` will not work; use `external_ids ->> 'pfr' IS NOT NULL`.
 - **nflverse's `fantasy_points` penalises only *offensive* fumbles.** We score `fumbles_lost_total`, which also counts a muffed punt or kickoff — 39 rows of 19,422 in 2025, each worth exactly 2 points. This is a deliberate disagreement (real leagues penalise any fumble the roster player loses), pinned exactly in `NflverseOracleTests` rather than hidden behind a tolerance. Do not "fix" it toward nflverse.

@@ -51,7 +51,8 @@ describe("a week's lamp", () => {
   const mix = (top: Rgb, percent: number, ground: Rgb): Rgb =>
     top.map((c, i) => (c * percent) / 100 + ground[i] * (1 - percent / 100)) as Rgb;
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  const token = (name: string) => hex(new RegExp(`--color-${name}: (#[0-9a-f]{6});`).exec(css)![1]);
+  // The first of the two palettes is the dark one, which is the one the design drew.
+  const token = (name: string) => hex(new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)![1]);
 
   // Player.html's running back, week by week: points, diameter, middle, rim, glow in px.
   const DRAWN: [number, number, string, string, number][] = [

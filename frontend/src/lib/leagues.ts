@@ -95,9 +95,16 @@ export function syncedAgo(iso: string, now: Date = new Date()): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** A roster spot's name as shown: the player, the defense, or plainly unmatched. */
-export function spotName(spot: RosterSpot): string {
-  if (spot.kind === "UNMATCHED") return `Not matched (Sleeper player ${spot.externalPlayerId})`;
+const PLATFORMS: Record<string, string> = { sleeper: "Sleeper", espn: "ESPN" };
+
+/** What a member calls the platform a league is from. */
+export function platformName(platform: string): string {
+  return PLATFORMS[platform] ?? platform;
+}
+
+/** A roster spot's name as shown: the player, the defense, or plainly unmatched, by the number his league has for him. */
+export function spotName(spot: RosterSpot, platform: string): string {
+  if (spot.kind === "UNMATCHED") return `Not matched (${platformName(platform)} player ${spot.externalPlayerId})`;
   return spot.name ?? spot.externalPlayerId;
 }
 

@@ -78,42 +78,80 @@ const tagsContaining = (src: string, text: RegExp) => {
     .filter(({ tag }) => text.test(tag));
 };
 
-describe("the palette's contrast", () => {
+describe("the palettes' contrast", () => {
   const css = read("app/globals.css");
-  const token = new Map([...css.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map((m) => [m[1], hex(m[2])]));
-  const ratio = (top: string, ground: string) => {
-    for (const name of [top, ground]) assert.ok(token.has(name), `--color-${name} is not a hex token in globals.css`);
+  /** One palette's own block of globals.css, as its names and colours. */
+  const palette = (name: string) => {
+    const block = new RegExp(`\\[data-theme="${name}"\\] \\{\\n([\\s\\S]*?)\\n\\}`).exec(css);
+    assert.ok(block, `no ${name} palette in globals.css`);
+    const under = Number(/--under: ([\d.]+);/.exec(block[1])![1]);
+    return { name, under, token: new Map([...block[1].matchAll(/--([\w-]+): (#[0-9a-f]{6});/gi)].map((m) => [m[1], hex(m[2])])) };
+  };
+  const PALETTES = [palette("dark"), palette("light")];
+  type Palette = (typeof PALETTES)[number];
+  const ratio = ({ name, token }: Palette, top: string, ground: string) => {
+    for (const n of [top, ground]) assert.ok(token.has(n), `--${n} is not a hex token in the ${name} palette`);
     return contrast(token.get(top)!, token.get(ground)!);
   };
   const short = (pairs: readonly (readonly [string, readonly string[]])[], floor: number) =>
-    pairs.flatMap(([top, grounds]) =>
-      grounds
-        .map((ground) => ({ ground, value: ratio(top, ground) }))
-        .filter(({ value }) => value < floor)
-        .map(({ ground, value }) => `${top} on ${ground}: ${value.toFixed(2)}:1`),
+    PALETTES.flatMap((p) =>
+      pairs.flatMap(([top, grounds]) =>
+        grounds
+          .map((ground) => ({ ground, value: ratio(p, top, ground) }))
+          .filter(({ value }) => value < floor)
+          .map(({ ground, value }) => `${p.name}: ${top} on ${ground}: ${value.toFixed(2)}:1`),
+      ),
     );
 
-  // The three grounds DESIGN.md names, and what text sits on elsewhere: a row under the pointer, a
-  // field, and the tray and the chosen segment of a `Segmented`.
+  // The three grounds DESIGN.md names, and what text sits on elsewhere: a list that scrolls, a row under the
+  // pointer, a tier's name, a field, the tray and the chosen segment of a `Segmented`, a box nobody judges.
   const GROUNDS = ["night", "board", "raise"] as const;
+  const ROWS = ["list", "hover", "tier"] as const;
+  const BOXES = ["great", "good", "fair", "poor"] as const;
   const TEXT = [
-    ["text", [...GROUNDS, "hover", "field", "tray", "chosen"]],
-    ["soft", [...GROUNDS, "hover", "tray", "chosen"]],
-    ["mute", [...GROUNDS, "hover", "field", "tray"]],
-    ["lit", [...GROUNDS, "hover", "chosen"]],
-    ["on-lit", ["lit", "lit-hover"]],
-    ...["pos-qb", "pos-rb", "pos-wr", "pos-te"].map((position) => [position, GROUNDS] as const),
+    ["text", [...GROUNDS, ...ROWS, "field", "tray", "chosen"]],
+    ["soft", [...GROUNDS, ...ROWS, "tray", "chosen", "plain"]],
+    ["mute", [...GROUNDS, ...ROWS, "field", "tray"]],
+    ["lit", [...GROUNDS, ...ROWS, "chosen", "plain"]],
+    ["on-fill", ["fill", "fill-hover"]],
+    ...BOXES.map((box) => [`on-${box}`, [box]] as const),
+    ...["pos-qb", "pos-rb", "pos-wr", "pos-te"].map((position) => [position, [...GROUNDS, ...ROWS]] as const),
   ] as const;
+
+  it("has the same names in both, so a page asking for one is never left with the other's", () => {
+    const [dark, light] = PALETTES.map(({ token }) => [...token.keys()].sort());
+    assert.ok(dark.length >= 50, `read ${dark.length}`);
+    assert.deepEqual(light, dark);
+  });
 
   it("keeps every text colour at 4.5:1 or better on every ground it sits on", () => {
     assert.deepEqual(short(TEXT, 4.5), []);
   });
 
+  it("keeps a stat box readable under the pointer, which lights it", () => {
+    const dimmed = PALETTES.flatMap((p) => {
+      const lit = (name: string) => p.token.get(name)!.map((v) => Math.min(255, v * p.under)) as Rgb;
+      return [...BOXES.map((box) => [`on-${box}`, box]), ["soft", "plain"], ["lit", "plain"]]
+        .filter(([top, ground]) => contrast(lit(top), lit(ground)) < 4.5)
+        .map((pair) => `${p.name}: ${pair.join(" on ")}`);
+    });
+    assert.deepEqual(dimmed, []);
+  });
+
   it("keeps a control's border, the focus ring and a missed week's ring at 3:1 or better", () => {
     assert.deepEqual(
-      short([["edge", [...GROUNDS, "field"]], ["lit", [...GROUNDS, "field", "tray"]], ["ring", ["night", "board"]]], 3),
+      short([["edge", [...GROUNDS, "list", "field"]], ["lit", [...GROUNDS, "list", "field", "tray"]], ["ring", ["night", "board"]]], 3),
       [],
     );
+  });
+
+  it("gives a team's letters black or white, whichever reads on its colour", async () => {
+    const { inkOn, teamColor } = await import("../src/lib/teamColors.ts");
+    const teams = "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC LA LAC LV MIA MIN NE NO NYG NYJ PHI PIT SEA SF TB TEN WAS".split(" ");
+    assert.equal(teams.length, 32);
+    const poor = teams.filter((team) => contrast(hex(inkOn(teamColor(team)!)), hex(teamColor(team)!)) < 4.5);
+    assert.deepEqual(poor, []);
+    assert.deepEqual([teamColor("LAR"), teamColor("OAK"), teamColor("constructor"), teamColor(null)], [teamColor("LA"), teamColor("LV"), null, null]);
   });
 
   it("gives a field's example text a colour that was measured, never the browser's half strength", () => {
@@ -121,7 +159,7 @@ describe("the palette's contrast", () => {
     const looks = [...read("components/ui/buttons.ts").matchAll(/export const (FIELD\w*) =\s*"([^"]+)"/g)];
     assert.deepEqual(looks.map(([, name]) => name), ["FIELD", "FIELD_LARGE"]);
     for (const [, name, list] of looks) assert.match(list, /(?<!\S)placeholder:text-mute(?!\S)/, name);
-    const files = ["components/RulesetBuilder.tsx", "components/rankings/BoardControls.tsx", "components/week/WeekControls.tsx"];
+    const files = ["components/RulesetBuilder.tsx", "components/rankings/BoardControls.tsx"];
     for (const file of files) {
       const fields = tagsContaining(read(file), /\bplaceholder=/);
       assert.ok(fields.length > 0, `${file} has no field with an example`);
@@ -129,14 +167,23 @@ describe("the palette's contrast", () => {
     }
   });
 
+  it("lifts the note on the open game's card, whose ground is too light for mute", () => {
+    assert.ok(ratio(PALETTES[0], "mute", "chosen") < 4.5, "or this has nothing to guard");
+    const strip = read("components/games/GameStrip.tsx");
+    assert.match(strip, /className="group [^"]*aria-pressed:bg-chosen/);
+    const notes = tagsContaining(strip, /text-mute/);
+    assert.ok(notes.length >= 1);
+    for (const { tag } of notes) assert.match(tag, /group-aria-pressed:text-soft/);
+  });
+
   it("holds wherever one class list sets both a ground and a text colour", () => {
-    // `bg-glow-1 text-lit`, and `peer-checked:bg-chosen` with `peer-checked:text-text`: read out of
+    // `bg-great text-on-great`, and `peer-checked:bg-chosen` with `peer-checked:text-text`: read out of
     // the source, so a new pair is measured the day it is written.
     const src = new URL("../src/", import.meta.url);
     const lists = readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((f) => /\.tsx?$/.test(f))
       .flatMap((file) => [...read(file).matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => ({ file, list: m[1] ?? m[2] })));
-    const names = [...token.keys()].join("|");
+    const names = [...PALETTES[0].token.keys()].join("|");
     const pairs = lists.flatMap(({ file, list }) =>
       [...list.matchAll(new RegExp(`(?<![\\w-])((?:[\\w-]+:)*)bg-(${names})(?![\\w/-])`, "g"))].flatMap(([, state, ground]) => {
         const colour = (prefix: string) =>
@@ -145,11 +192,11 @@ describe("the palette's contrast", () => {
         return top ? [{ file, top, ground }] : [];
       }),
     );
-    for (const known of [["lit", "glow-1"], ["mute", "board"], ["on-lit", "lit"], ["on-lit", "lit-hover"], ["text", "chosen"]]) {
+    for (const known of [["on-great", "great"], ["on-poor", "poor"], ["soft", "plain"], ["on-fill", "fill"], ["on-fill", "fill-hover"], ["text", "chosen"]]) {
       assert.ok(pairs.some(({ top, ground }) => top === known[0] && ground === known[1]), `${known.join(" on ")} was not found`);
     }
     assert.deepEqual(
-      pairs.filter(({ top, ground }) => ratio(top, ground) < 4.5).map(({ file, top, ground }) => `${file}: ${top} on ${ground}`),
+      PALETTES.flatMap((p) => pairs.filter(({ top, ground }) => ratio(p, top, ground) < 4.5).map(({ file, top, ground }) => `${p.name}: ${file}: ${top} on ${ground}`)),
       [],
     );
   });
@@ -238,25 +285,29 @@ describe("a note that opens over the page", () => {
 });
 
 describe("a board's rows", () => {
-  const list = read("components/rankings/SeasonBoard.tsx");
-  const rows = ["BoardRow", "CompactRow"].map((file) => read(`components/rankings/${file}.tsx`));
+  const board = read("components/rankings/BoardTable.tsx");
 
-  it("names each tier with a heading, over an ordered list of its rows", () => {
-    const headings = tagsNamed(list, "h2");
-    assert.equal(headings.length, 1, "the tier heading was not found");
-    assert.match(body(list, headings[0].at), /^\s*\{tierLabel\(group\.letter\)\}\s*$/);
-    const lists = tagsNamed(list, "ol");
-    assert.equal(lists.length, 1, "the rows' list was not found");
-    assert.ok(headings[0].at < lists[0].at, "the heading comes after its rows");
-    assert.match(body(list, lists[0].at), /<BoardRow\b/);
-    for (const row of rows) assert.equal(tagsNamed(row, "li").length, 1, "a row is not a list item");
+  it("are one table, with each tier's name a heading over its own rows", () => {
+    // The heading is every list's own (`ui/ListTable`), and Injuries groups its days with it.
+    const shared = readFileSync(new URL("../src/components/ui/ListTable.tsx", import.meta.url), "utf8");
+    const headings = tagsNamed(shared, "th").filter(({ tag }) => /scope="rowgroup"/.test(tag));
+    assert.equal(headings.length, 1, "a group's heading was not found");
+    assert.match(body(shared, headings[0].at), /<h2[^>]*>\{name\}<\/h2>/);
+    const injuries = readFileSync(new URL("../src/components/injuries/InjuryTable.tsx", import.meta.url), "utf8");
+    for (const [list, name] of [[board, "group.name"], [injuries, "group.title"]] as const) {
+      assert.equal(tagsNamed(list, "table").length, 1);
+      const used = tagsNamed(list, "GroupHead");
+      assert.equal(used.length, 1, `${name}: its heading was not found`);
+      assert.ok(used[0].tag.includes(`name={${name}}`));
+      const groups = tagsNamed(list, "tbody").filter(({ at }) => at < used[0].at);
+      assert.ok(groups.length >= 1 && body(list, groups.at(-1)!.at).includes("<Row"), "the rows are not in their group's part of the table");
+    }
   });
 
-  it("makes every row one Tab stop that keeps the app's focus ring", () => {
-    for (const row of rows) {
-      const links = tagsNamed(row, "Link");
-      assert.equal(links.length, 1, "a row is not one link");
-      const [{ tag }] = links;
+  it("are each one Tab stop that keeps the app's focus ring", () => {
+    const stops = [...tagsNamed(board, "Link"), ...tagsNamed(board, "button")];
+    assert.ok(stops.length >= 3, `found ${stops.length}`);
+    for (const { tag } of stops) {
       assert.doesNotMatch(tag, /tabIndex=\{-1\}/);
       // The ring is globals.css's own, and nothing in the row may switch it off.
       assert.doesNotMatch(tag, /outline-none|outline-hidden|outline-0\b/);
@@ -264,7 +315,7 @@ describe("a board's rows", () => {
     const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
     // In the base layer, so `focus-visible:-outline-offset-2` can pull the ring inside a box that
     // clips it. Outside every layer it beat the utility, and those rings were cut off at the edge.
-    assert.match(css, /\n@layer base \{\n {2}:focus-visible \{\n {4}outline: 2px solid var\(--color-lit\);/);
+    assert.match(css, /\n@layer base \{\n {2}:focus-visible \{\n {4}outline: 2px solid var\(--lit\);/);
   });
 
   it("draws its ring inside any box that scrolls sideways, where one outside would be cut off", () => {

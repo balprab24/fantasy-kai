@@ -8,9 +8,9 @@ import { useAuth } from "@/lib/auth";
 import { HOME_FOR_MEMBERS } from "@/lib/landing";
 
 /**
- * The top of the landing page: the lamps and the name, and the sign-in. It lies over the map, scrolls
- * away with the page, and offers only the sign-in because the page's own button is the ask. The
- * sign-in pages have their own (`app/(auth)/layout.tsx`).
+ * The top of the landing page: the lamps and the name, and the sign-in. It scrolls away with the page, and offers only
+ * the sign-in because the page's own button is the ask. No theme switch: this page is dark whatever was chosen
+ * (`lib/theme.ts`). The sign-in pages have their own header (`app/(auth)/layout.tsx`).
  *
  * A member who arrives here is sent on to the board: the landing page is for people deciding
  * whether to join. While the session is still being restored the bar shows the signed-out link,

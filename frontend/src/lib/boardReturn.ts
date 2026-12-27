@@ -1,6 +1,6 @@
 /**
  * Where you were on the board when you opened a player, so coming back puts
- * you there.
+ * you there: the scroll, and whose row was chosen.
  *
  * Next 16 remounts the board on a back navigation and does not restore the
  * scroll position itself: back runs inside a transition, and the browser has
@@ -19,6 +19,10 @@ export interface BoardReturn {
   /** The player page it went to (path only; its search changes in place). */
   player: string;
   scrollY: number;
+  /** How far down the list was in its own frame, which from md up is what scrolls. */
+  listY: number;
+  /** The chosen row, as the table names it. */
+  selected: string | null;
   /** Rows loaded at the time; fewer now means the saved offset is meaningless. */
   rows: number;
 }

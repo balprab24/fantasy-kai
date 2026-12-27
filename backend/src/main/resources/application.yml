@@ -138,6 +138,13 @@ fantasykai:
     # import leaves from this server's one address: 600 leaves headroom for the daily
     # crosswalk and for a burst nobody planned.
     sleeper-calls-per-minute: 600
+    # ESPN publishes no limit. 120 is the owner's number: about 60 members a minute, each looking once and
+    # importing once.
+    espn-base-url: https://lm-api-reads.fantasy.espn.com
+    espn-calls-per-minute: 120
+    # Two real leagues, 2026-12-27: 11.0 MB with 12 teams and 9.3 MB with 10. About 31 KB a player and 49 KB a
+    # game, so 32 teams of 20 come to about 32 MB. It is read as it arrives and never held whole.
+    espn-max-body-bytes: 41943040
     sync-cooldown: 5m
     timeout: 10s
     # A captured league is ~3 KB and its rosters ~17 KB (plan A1); 2 MB is room, not a target.

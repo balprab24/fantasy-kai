@@ -34,12 +34,32 @@ public final class LeagueDtos {
             @NotBlank @Pattern(regexp = LEAGUE_ID) String externalLeagueId,
             @Min(2020) @Max(2100) int season) {}
 
+    /** @param league a link to the league, or its number: {@link EspnLeagueProvider#leagueId} finds it */
+    public record EspnPreviewRequest(
+            @NotBlank @Size(max = 500) String league,
+            @Min(2020) @Max(2100) int season) {}
+
+    public record EspnImportRequest(
+            @NotBlank @Size(max = 500) String league,
+            @Min(2020) @Max(2100) int season,
+            @NotBlank @Size(max = 64) String myTeamExternalId) {}
+
+    /**
+     * A league before anything is stored, for a member to say which team is theirs.
+     *
+     * @param importedLeagueId the member's own copy, when they already have one
+     */
+    public record LeaguePreview(String externalLeagueId, String name, int season, int numTeams,
+            Long importedLeagueId, List<PreviewTeam> teams) {}
+
+    public record PreviewTeam(String externalTeamId, String name, int wins, int losses, int ties) {}
+
     public record MyTeamRequest(@NotBlank @Size(max = 64) String externalTeamId) {}
 
     public record LeagueSummaryView(long id, String platform, String externalLeagueId, int season,
             String name, int numTeams, String myTeamName, Instant syncedAt) {}
 
-    /** @param kind PLAYER, TEAM_DEFENSE (Sleeper names a defense by team) or UNMATCHED */
+    /** @param kind PLAYER, TEAM_DEFENSE (stored by its team) or UNMATCHED */
     public record RosterView(String externalPlayerId, String slot, String kind, Long playerId,
             String name, String position, String team, String espnId) {}
 
@@ -52,6 +72,7 @@ public final class LeagueDtos {
     /**
      * @param rosterSlots    starting and reserve slot counts, in lineup order
      * @param unmodeled      what the league scores or starts that is not modelled -- never dropped
+     * @param fromFile       it came from a file, so it is refreshed with another and never synced
      * @param schedule       the member's team's stored remaining schedule, by week
      * @param unmatched      roster spots whose player is not in our player master
      */
@@ -59,6 +80,6 @@ public final class LeagueDtos {
             String name, int numTeams, String leagueType, Long scoringProfileId, String scoringNote,
             List<String> approximations, Map<String, Integer> rosterSlots,
             List<Unmodeled.Item> unmodeled, Integer playoffTeams, Integer playoffWeekStart,
-            Integer tradeDeadline, String myTeamExternalId, Instant syncedAt, List<TeamView> teams,
-            List<WeekView> schedule, int unmatched) {}
+            Integer tradeDeadline, String myTeamExternalId, Instant syncedAt, boolean fromFile,
+            List<TeamView> teams, List<WeekView> schedule, int unmatched) {}
 }

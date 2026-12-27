@@ -93,7 +93,7 @@ export function ScoringCompare({
                     // that arrive one by one would keep resizing the others.
                     value={anyLoading ? 0 : (s?.points ?? 0)}
                     max={max}
-                    hue={chosen ? positionHue(position) : "var(--color-dim)"}
+                    hue={chosen ? positionHue(position) : "var(--dim)"}
                     className="col-span-2 row-start-2 h-2.5 md:col-span-1 md:col-start-2 md:row-start-1"
                   />
                   <span className="text-right md:col-start-3">

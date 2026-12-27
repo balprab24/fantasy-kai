@@ -1,5 +1,5 @@
 /**
- * Eastern time for `/week`: a kickoff and the "availability checked" stamp, always in ET, whatever
+ * Eastern time, wherever the site prints one: a kickoff and the "availability checked" stamp, always in ET, whatever
  * the viewer's own zone. The NFL schedules in Eastern time and the daily pull and the projection
  * job run at 06:00 ET, so that is the one clock the page speaks, labelled "ET" in every season
  * (never EST or EDT), as broadcasts say it.
@@ -58,6 +58,14 @@ export function easternTime(iso: string): string {
  */
 export function kickoffLabel(kickoff: string | null): string {
   return kickoff === null ? "Time TBD" : wallClock(kickoff);
+}
+
+/**
+ * `"Sun 1:00"` in a table's narrow column. Only a morning game says which half of the day it is in: every other one
+ * kicks off between noon and midnight Eastern.
+ */
+export function kickoffShort(kickoff: string | null): string {
+  return kickoffLabel(kickoff).replace(" PM", "");
 }
 
 /**

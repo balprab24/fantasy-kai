@@ -1,17 +1,10 @@
-import { Suspense } from "react";
-import { WeekWorkspace, WeekWorkspaceFallback } from "@/components/week/WeekWorkspace";
+import { redirect } from "next/navigation";
 
 /**
- * This Week -- the week's projections under the member's ruleset (docs/frontend-rescope.md step 2).
- *
- * Suspense because the workspace reads `profileId` from the URL, and this route is prerendered:
- * without a boundary the build fails (docs/development.md), and with one only the list waits for
- * the browser.
+ * This week was a page of its own. It is what Rankings opens on now, so an old link or bookmark goes there, with
+ * the ruleset it named.
  */
-export default function WeekPage() {
-  return (
-    <Suspense fallback={<WeekWorkspaceFallback />}>
-      <WeekWorkspace />
-    </Suspense>
-  );
+export default async function WeekPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { profileId } = await searchParams;
+  redirect(typeof profileId === "string" && /^[1-9]\d{0,9}$/.test(profileId) ? `/rankings?profileId=${profileId}` : "/rankings");
 }

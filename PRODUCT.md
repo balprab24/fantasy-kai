@@ -48,10 +48,13 @@ enough to act on it, because every number can be traced to the stat lines that p
 
 ## Capabilities and Constraints
 
-- Live: This week (the week's projections under the member's ruleset), Games (each team's expected
-  points, the line and the forecast, on a map), rankings board, player workspace (weekly chart, game
+- Live: Rankings (this week's projections under the member's ruleset, with kickers and defenses, and any
+  season's totals), Games (each team's expected
+  points, the line and the forecast, on a map), Injuries, Kickers and defenses, player workspace (weekly chart, game
   log, career), scoring ruleset builder, landing page, My Teams (Sleeper league import, with team needs from rest-of-season projections).
-- Not built, and never presented as working: ESPN and Yahoo league import, start/sit and waivers,
+- Built and not live: ESPN league import, by link for a public league and from a saved file for a private
+  one. It never asks for an ESPN password or cookie.
+- Not built, and never presented as working: Yahoo league import, start/sit and waivers,
   trades, market consensus, draft tools, a player index, the iPhone app.
 - Every page renders per request under a nonce-based CSP: images and fonts only from the site itself,
   no third-party script.
@@ -63,16 +66,20 @@ enough to act on it, because every number can be traced to the stat lines that p
 - **Points are light** ([`DESIGN.md`](DESIGN.md), since 2026-12-24): more points, more light. It
   owns every colour, size and piece; what follows is only what a brand question needs.
 - The logo is five lamps in a row, brightest in the middle, warm to cool, beside the name in Mona Sans.
-- `lit`, a warm pale gold, means points gained and the one thing to do. No red or green anywhere.
+- `lit`, a warm pale gold, means points gained and the one thing to do. Green, amber and red mean how good a
+  figure is, only in a stat box, and always with the figure (since 2026-12-27).
 - Position colours are semantic data colours (RB orange, QB pale gold, TE lilac, WR blue), never
   decoration and never a status.
-- One dark ground on every page, public and member alike. Lists are rows on it with one line between
-  them, and a page has one panel at most. The landing is the product's front room.
+- Dark, light, or whichever the computer is on: one choice for every page, the sign-in pages too, and dark until
+  somebody chooses (since 2026-12-27). The landing is always dark, and so is the picture a shared link shows. A
+  night picture stays night on a light page. Lists are rows with one line between them, and a page has one panel at
+  most. The landing is the product's front room.
 - Identity, in this order: premium fantasy analytics, sports broadcast / data terminal, subtle anime
   energy. The anime influence stays subtle enough that someone unfamiliar with anime still reads the
   product as a sports product; no copyrighted characters.
 - No player photos and no team logos, anywhere (owner decision 2026-12-24, north-star §10). It
-  replaces 2026-10-20's, which kept ESPN's inside the member area.
+  replaces 2026-10-20's, which kept ESPN's inside the member area. A stadium's photo is allowed, from our own
+  files and with its author and licence under it, and so is a team's own colour.
 - Owner decisions of 2026-09-29: the landing hero stays free of any real player's likeness (now true
   of the whole product); the hero headline is "Every story has a number."
   (2026-12-24; it was "Ranked by your rules."). That day's navigation -- a top bar with one "Coming" entry for everything

@@ -49,7 +49,7 @@ backend/src/main/java/com/fantasykai/
                stores each week's multipliers
   streamers/   kickers and defenses: the frozen model and the job that projects every one of them
   auth/        security filter chain, JWT, rotating refresh tokens, Argon2id, Redis rate limiting
-  leagues/     league import: the LeagueProvider seam, Sleeper, the scoring mapper, the one
+  leagues/     league import: the LeagueProvider seam, Sleeper, ESPN, their scoring mappers, the one
                allowlisted outbound client, and every league table (one copy per member)
 backend/src/main/resources/db/migration/     Flyway migrations, V1 onward
 backend/src/test/java/com/fantasykai/projection/
@@ -99,8 +99,9 @@ each one and then checking the table is still there.
 
 **Kickers and defenses take a second scoring path, on purpose.** A defense is paid by a table for the points
 it allows, so its projection is a line plus a spread of misses, and `StreamerRules.expected` averages the
-table over that spread. The rules are the league's own Sleeper settings, or Sleeper's defaults, and points are still computed on
-read and never stored:
+table over that spread. The rules are the league's own settings, or Sleeper's defaults, and points are still computed on
+read and never stored. Sleeper and ESPN cut points allowed into different bands (14 to 20 against 14 to 17), so
+`LeagueStreamerRules` reads each league with its own platform's table:
 
 ```
 league's unmodeled_scoring (JSONB) -> LeagueStreamerRules -> StreamerRules

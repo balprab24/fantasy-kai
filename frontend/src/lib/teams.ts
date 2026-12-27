@@ -18,6 +18,11 @@ export function teamNickname(abbr: string): string {
   return Object.hasOwn(NICKNAMES, abbr) ? NICKNAMES[abbr] : abbr;
 }
 
+/** The same in a table's narrow column, by the letters: "vs NYG", "at PIT". */
+export function matchupShort(opponent: string, home: boolean): string {
+  return `${home ? "vs" : "at"} ${opponent}`;
+}
+
 /**
  * Who he plays and where, as a list says it: "vs Giants" at home, "at Steelers" away. The name
  * alone when the data cannot say whose field it was, a dash when it cannot say who.

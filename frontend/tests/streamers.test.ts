@@ -382,9 +382,12 @@ describe("the page", () => {
 
 describe("the league's own pages", () => {
   it("throw away who is free when a sync, a new team or an import may have changed it", () => {
-    for (const page of ["teams/page.tsx", "teams/[id]/page.tsx"]) {
-      const source = readFileSync(new URL(`../src/app/(app)/${page}`, import.meta.url), "utf8");
-      assert.match(source, /invalidateQueries\(\{ queryKey: \["streamers"\] \}\)/, page);
+    const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    for (const file of ["components/leagues/useLeagueImported.ts", "app/(app)/teams/[id]/page.tsx"]) {
+      assert.match(read(file), /invalidateQueries\(\{ queryKey: \["streamers"\] \}\)/, file);
+    }
+    for (const file of ["ConnectSleeper.tsx", "ConnectEspn.tsx"]) {
+      assert.match(read(`components/leagues/${file}`), /onSuccess: imported,/, file);
     }
   });
 });

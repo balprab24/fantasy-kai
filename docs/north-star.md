@@ -20,6 +20,9 @@ logos anywhere, the heat tables in [`DESIGN.md`](../DESIGN.md)'s palette instead
 My Teams and Scoring stay in the nav. The first reverses 2026-10-20's. What each replaced is kept in
 §10's open points.
 
+**2026-12-27: the owner chose a second look for the signed-in site (§10, the same open point):** dark and
+light, green, amber and red boxes for how good a figure is, and Rankings with This week folded into it.
+
 ---
 
 ## 1. What this is
@@ -185,15 +188,17 @@ Probed live on 2026-09-07. Status is what the endpoint actually returned, not wh
 | Sleeper `GET /players/nfl/research/regular/{season}/{week}` | ✅ `{"11533":{"owned":99.7,"started":98.8}, …}` | same | In-season market signal |
 | Sleeper `GET /v1/players/nfl/trending/add` | ✅ live | same | Waiver momentum |
 | Fantasy Football Calculator ADP API | ✅ `Gibbs 1.4 · Bijan 2.4 · Puka 2.8 · Chase 3.8` — 6,075 drafts, 12-team PPR, window 2026-08-31→09-07 | **Free incl. commercial**, attribution requested | Draft consensus (Aug 2027) |
-| ESPN `lm-api-reads.fantasy.espn.com` | ✅ HTTP 200 unauthenticated for league defaults; private leagues need `SWID` + `espn_s2` | Undocumented, no license | **League import only — never a ranking input.** See §4. |
+| ESPN `lm-api-reads.fantasy.espn.com` | ✅ HTTP 200 unauthenticated for league defaults; a private league is a 401 | Undocumented, no license | **League import only — never a ranking input.** See §4. |
 | Polymarket `gamma-api.polymarket.com` | ✅ public, no auth — but the top live NFL event is *"Tush Push banned for 2026?"* | Free | Team-level season priors. Low weight, optional, honest about depth. |
 | Yahoo `fantasysports.yahooapis.com` | ❌ 401 — requires OAuth2 (free developer app) | Authorized | Third league provider, later |
 | Underdog | ❌ 404 / 426 Upgrade Required | Gated | **Skip.** |
 | The Odds API — NFL **player props** | ❌ Business tier, **$99/mo** | — | **Out.** Props get derived, not bought. §6 |
 | FantasyPros ECR | not attempted | Paid / partner-gated | **Never.** Handoff §0. |
 
-**The ESPN split is deliberate and it is the whole ethical argument.** Fetching *your* league with
-*your* cookies is you acting as yourself, and the data never leaves your account. Ingesting ESPN's
+**The ESPN split is deliberate and it is the whole ethical argument.** A public league is one ESPN
+shows everybody. A private one *you* open in *your* browser, save, and give us: that is you acting as
+yourself, and the data never leaves your account. **We never ask for ESPN's cookies** (owner decision
+2026-12-27, replacing "stored encrypted only on opt-in"). Ingesting ESPN's
 `draftRanksByRankType` into a public ranking would be redistributing their editorial product. The
 first is allowed. The second is forbidden by §4.
 
@@ -362,7 +367,7 @@ of injuries, lines and forecasts not saved cannot be got back.
 | **4.75** | **Toolchain recovery** | Unplanned. The Java 25 bump's JDK lived in `~/.jdk`, which `java_home` does not scan, so the build stopped working and took the daily ingest with it. Enforcer rule added; jjwt, bucket4j and bcprov brought current; **a headless-context bug 130 green tests could not see** fixed. Corrected two measured claims in the docs. | ✅ |
 | **5** | **Auth + web shell** | **5a/5b shipped.** Handoff §8 in full, all twelve rows — Argon2id, JWT, rotating refresh, Bucket4j, `@PreAuthorize`, `@Valid`, HSTS, Dependabot. First write endpoints (`POST/PUT/DELETE /scoring-profiles`). Next.js 16 (see 5c): login, rankings table, player detail, profile switcher, public landing page. Attribution footer. **End of phase = a deployed site you can log into. Brief below.** | ✅ **5a–5d done — live at `www.fantasykai.com` 2026-09-23.** 10/11 acceptance checks since the 2026-09-29 redeploy closed 4c; 4b owed. See [`deployment.md`](deployment.md) |
 | 6 | Projections | `player_week_projection`, `ProjectionEngine`, `ExplainedScore`, backtest + published MAE. The heart of "valid reasons for ranking." **V1 is next week only, with expected bonuses; `SignalKey` moved to Phase 9** — brief below | ⬅ **in progress** — owner decision 2026-10-08, ahead of 11.5. **Slice 1 (6a + 6b, the backtest) done 2026-10-09:** model v1 beats the best baseline by 2.7% on 2025 (CI below 0), short of the pre-registered 3%, so **v1 does not ship**. Next is an experiment, not infrastructure: [`perf/projection-accuracy.md`](perf/projection-accuracy.md) |
-| 7 | League import | `LeagueProvider` interface. **Sleeper first** (a username, no secret; owner decision 2026-10-28, reversing "ESPN first"), then ESPN public leagues, then ESPN private with cookies stored encrypted only on opt-in, then Yahoo OAuth — the order and contracts are in [`research/2026-10-28-leagues-trades-plan.md`](research/2026-10-28-leagues-trades-plan.md) Part B. Sleeper `scoring_settings` → `Ruleset`, auto-creating your profile; ESPN `mSettings.scoringItems` the same in S4. Manual ruleset builder as the fallback for when a platform breaks — because one will. | Sleeper built (S1) |
+| 7 | League import | `LeagueProvider` interface. **Sleeper first** (a username, no secret; owner decision 2026-10-28, reversing "ESPN first"), then ESPN: public leagues by link, private ones from a file the member saves, never with their cookies (owner decision 2026-12-27), then Yahoo OAuth — the order and contracts are in [`research/2026-10-28-leagues-trades-plan.md`](research/2026-10-28-leagues-trades-plan.md) Part B. Sleeper `scoring_settings` → `Ruleset`, auto-creating your profile; ESPN `mSettings.scoringItems` the same (S4a). Manual ruleset builder as the fallback for when a platform breaks — because one will. | Sleeper built (S1). ESPN built on made-up leagues, waiting on two real ones (S4a) |
 | **P1** | **Save it before it's gone** | `V12`: `injury_day`, `line_day` and `player_day`, plus `injury_report.practice_injury` — the body part, which `report_primary_injury` leaves blank until the final report. After each pull, that day's injuries and lines are copied: one row a day, never deleted. A Sleeper ingestor for `player_day` (depth chart order, injury status, practice participation, rostered %, adds) on one `/v1/players/nfl` call a day. The `Ingestor` interface §8 asks for. A pull at 8 PM ET Monday to Saturday for injuries, lines and Sleeper, and Sleeper at 11:45 AM Sunday. **Deploy the same day: nothing is saved until the API runs it.** Measured while building: Sleeper's practice participation is blank for all but 1 of 12,229 players, so practice history is nflverse's; rostered % and adds come from §4's two smaller endpoints; the playoffs (weeks 19–22) are saved too. | ✅ live 2026-12-24 |
 | **P2** | Forecasts | `V13`: `venues`, seeded from [`kai/data/venues.csv`](kai/data/venues.csv), and `game_forecast` from weather.gov — outdoor US games in the next seven days, kickoff to three hours after. Each issued forecast is a new row, never changed. Pulled at 6 AM, noon and 6 PM ET, and 10 AM Sunday. No forecast is normal and blocks nothing. **Deploy the same day.** Measured while building: weather.gov's hourly forecast reaches 156 hours, so a game's first row lands about six and a half days out; nflverse files some games abroad under the home team's own stadium, so `games` now stores `stadium_id` and `location` to catch them; the five moving roofs are `retractable` in `venues` and are saved, per the decision below. | ✅ live 2026-12-24 |
 | 11.5 | **Spring Boot 3.5 → 4** | On **4.2.1**, with free support to 2027-12-31; 3.5's ended 2026-06-30. The five version pins are gone, and so are the five Spring advisories the vulnerability scan had been told to accept. No features. Error bodies lose `type` and `instance`; what else changed is in [`development.md`](development.md#spring-boot-42-and-when-its-free-support-ends) and its traps | ⬅ **built 2026-12-24, not deployed** |
@@ -423,6 +428,20 @@ by number still point at something written down:
     red for good or bad any more.
   - **My Teams and Scoring stay in the nav**, confirming 2026-12-23's. They come after Rankings, and
     both are in the phone's tab bar.
+
+  **Changed 2026-12-27 (owner), from a prototype that is not in the repo.** Player photos and team logos stay
+  out. What is different:
+  - **Green, amber and red are back**, in stat boxes only, for how good a figure is. This reverses the second of
+    the three above. The tables keep their four bands and cut-offs, except that a quarterback's snaps are not
+    judged. A gain is still lit and a loss still soft.
+  - **There is a light theme**, and Auto. Dark is what a new visitor gets. The landing page, the shared link's
+    picture and the map are always dark.
+  - **This week is part of Rankings.** `/week` sends you there. Kickers and defenses are two more positions on it,
+    and their own page stays, with what your league has free.
+  - **The nav starts with My Teams**, then Rankings, Games and Injuries. Those four are the phone's tabs, with More.
+  - **Games is a map you choose the light of**: points, weather, who is hurt, stars or your own team. **Injuries
+    is a table** with a panel about one player. Both keep every fact and address they had.
+  - **Stadium photos and team colours are allowed.** All thirty stadiums have a photo with a free licence.
 - **P9's `V17` overlaps what `player_game_stats` already stores.** V1 has field goals by distance
   and PATs, and individual defensive stats that add up to a team line for everything but points
   and yards allowed. That is why "ingest every position" exists ([`architecture.md`](architecture.md)).

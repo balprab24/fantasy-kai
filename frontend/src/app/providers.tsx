@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
+import { useThemePainter } from "@/lib/useTheme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  useThemePainter();
   const [client] = useState(
     () =>
       new QueryClient({

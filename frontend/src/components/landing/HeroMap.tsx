@@ -53,7 +53,7 @@ export function HeroMap({ week, captured, children }: {
           />
         </div>
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-[linear-gradient(transparent,var(--color-night)_88%)] max-lg:hidden" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-[linear-gradient(transparent,var(--night)_88%)] max-lg:hidden" />
       {/* The loud weather, written over the fade so all of it can be read. */}
       <div aria-hidden className={`pointer-events-none max-xl:hidden ${MAP_BOX}`}>
         {games.map((g) => {
@@ -106,7 +106,7 @@ export function HeroMap({ week, captured, children }: {
                 return (
                   <li key={side.team} className={`grid h-[52px] grid-cols-[108px_minmax(0,1fr)_28px] items-center gap-3 border-t border-line text-[16.5px] ${bright ? "" : "text-soft"}`}>
                     <span className="font-[580]">{teamNickname(side.team)}</span>
-                    <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--color-beam)" className="h-2" />
+                    <Beam value={side.expected ?? 0} max={FULL_TEAM} hue="var(--beam)" className="h-2" />
                     <span className="text-right font-[620]">
                       {wholePoints(side) ?? "–"}
                       <span className="sr-only"> points expected</span>
