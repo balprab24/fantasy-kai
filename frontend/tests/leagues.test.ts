@@ -17,7 +17,6 @@ import {
   syncedAgo,
   unmodeledNotices,
   weakestSlot,
-  weekSpan,
 } from "../src/lib/leagues.ts";
 import type { RosterSpot, SlotNeed, UnmodeledItem } from "../src/lib/types.ts";
 
@@ -143,10 +142,7 @@ describe("team needs wording", () => {
     assert.equal(signedDiff(-0.04), "±0.0");
   });
 
-  it("names the span of weeks the averages cover", () => {
-    assert.equal(weekSpan([9, 10, 11, 12, 13, 14]), "weeks 9–14");
-    assert.equal(weekSpan([14]), "week 14");
-    assert.equal(weekSpan([]), "");
+  it("gives a week's points one decimal", () => {
     assert.equal(perWeek(11.25), "11.3");
   });
 

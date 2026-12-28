@@ -1,0 +1,317 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { chanceTone, snapTone } from "@/lib/bands";
+import { gapWords, moveWords, noteOnSet, points, pointsCaption, pointsStamp, viewPath } from "@/lib/leaguePages";
+import { platformName, slotLabel, spotName } from "@/lib/leagues";
+import { useLeaguePage } from "@/lib/queries";
+import type { LeagueMove, LeagueRoster, LeagueRosterLine } from "@/lib/types";
+import { GroupHead, LIST_HEAD, LIST_TABLE, ListSkeleton } from "../ui/ListTable";
+import { TeamChip } from "../ui/TeamChip";
+import { useLeagueHere } from "./LeagueContext";
+import { NeedsPanel } from "./NeedsPanel";
+import { leagueError } from "./leagueError";
+import {
+  AskForTeam, BandsNote, Box, Failed, LIST, Notes, PlayerName, PositionAndTeam, ROW, SIDE, SIDE_HEADING, StageNote, Tag,
+  Instead, VIEW_AND_PANEL, gameOf, toneOf,
+} from "./parts";
+
+const PHONE_CARD = "max-md:rounded-list max-md:border max-md:border-transparent max-md:bg-board max-md:px-5 max-md:pt-px max-md:pb-5 max-md:in-data-[theme=light]:border-line";
+
+/** The member's best lineup, their bench, and what to do about either. */
+export function RosterView() {
+  const { id, league } = useLeagueHere();
+  const roster = useLeaguePage(id, "roster", league.myTeamExternalId !== null);
+
+  if (league.myTeamExternalId === null) {
+    return (
+      <Instead>
+        <AskForTeam />
+      </Instead>
+    );
+  }
+  if (roster.isError) return <Failed message={leagueError(roster.error, league.platform)} retry={() => void roster.refetch()} />;
+  if (!roster.data) return <ListSkeleton />;
+
+  const { stage, lineup, bench, reserve, next, unmatched, pointsUpdatedAt } = roster.data;
+  const over = stage.phase === "FINISHED";
+  return (
+    <div className="flex min-h-0 flex-1 flex-col md:max-wide:overflow-y-auto">
+      <StageNote stage={stage} />
+      <Strip roster={roster.data} />
+      <div className={`${VIEW_AND_PANEL} max-wide:flex-none! max-wide:overflow-visible! max-md:flex max-md:flex-col`}>
+        <div className={`${LIST} min-w-0 max-md:order-2 max-md:mt-3.5`}>
+          <Table lineup={lineup} bench={bench} reserve={reserve} over={over} />
+          {lineup.length + bench.length + reserve.length === 0 && <p className="px-[18px] py-5 text-soft">Your roster is empty.</p>}
+          <Notes stage={stage} unmatched={unmatched}>
+            <Unmatched />
+            {over ? (
+              <p>Points are the season&rsquo;s, by this league&rsquo;s scoring, with every week counted that it plays.</p>
+            ) : (
+              <>
+                <p>{pointsStamp(pointsUpdatedAt)}</p>
+                <p>Usually is what he scores a week as things stand. Last three is what he averaged in his last three games. Snaps are his share of the offense&rsquo;s, his newest games counting most.</p>
+                <BandsNote />
+              </>
+            )}
+          </Notes>
+        </div>
+        {/* A phone has what to do first, then the lineup, then the needs: the panel's two halves go either side of it. */}
+        <aside aria-label="What to do next" className={`${SIDE} max-md:contents`}>
+          <div className={`max-md:order-1 ${PHONE_CARD}`}>
+            <Next moves={next} roster={roster.data} />
+          </div>
+          {!over && (
+            <div className={`max-md:order-3 max-md:mt-3.5 md:mt-7 ${PHONE_CARD}`}>
+              <NeedsPanel />
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Whoever is on the roster in the league and nobody we know, by the number the platform has for him. */
+function Unmatched() {
+  const { league } = useLeagueHere();
+  const spots = league.teams.find((team) => team.mine)?.roster.filter((spot) => spot.kind === "UNMATCHED") ?? [];
+  return spots.length === 0 ? null : <p>On your roster: {spots.map((spot) => `${slotLabel(spot.slot)}, ${spotName(spot, league.platform)}`).join("; ")}.</p>;
+}
+
+/** The week in one line: both totals, and a bar cut where they meet. */
+function Strip({ roster: { stage, total, opponent, setTotal } }: { roster: LeagueRoster }) {
+  const { id, league } = useLeagueHere();
+  const over = stage.phase === "FINISHED";
+  const set = setTotal === null ? null : noteOnSet(total, setTotal, platformName(league.platform));
+  return (
+    <section aria-label={over ? "Your season" : "This week"} className="mb-3.5 flex-none rounded-list border border-transparent bg-board px-4 py-3 in-data-[theme=light]:border-line md:px-6 md:py-3.5">
+      <div className="flex items-center gap-3.5 md:gap-[22px]">
+        <p className="min-w-0 text-[14px] leading-5 text-soft">
+          {over ? "Your best lineup, points this season" : opponent ? "You" : `Your best lineup, week ${stage.week}`}
+          <b className={TOTAL}>{points(total)}</b>
+        </p>
+        {opponent && (
+          <>
+            <Link
+              href={viewPath(id, "matchup")}
+              aria-label={`${gapWordsOf(total, opponent)}. Open the matchup`}
+              className="relative flex h-3 min-w-10 flex-1 rounded-[6px] bg-(--unlit) after:absolute after:-inset-y-4 after:inset-x-0"
+            >
+              <span className="rounded-l-[6px] bg-[linear-gradient(90deg,var(--fill-foot),var(--fill))]" style={{ width: `${share(total, opponent.total)}%` }} />
+            </Link>
+            <p className="max-w-[40%] min-w-0 text-right text-[14px] leading-5 break-words text-soft">
+              {opponent.name}
+              <b className={TOTAL}>{points(opponent.total)}</b>
+            </p>
+          </>
+        )}
+      </div>
+      {set && <p className="mt-1 text-[14px] leading-5 text-soft">{set}</p>}
+    </section>
+  );
+}
+
+const TOTAL = "block text-[27px] leading-[1.1] font-semibold tracking-[-0.03em] text-text [font-stretch:118%] md:text-[38px]";
+
+/** The first total's share of the two, in percent; half of the bar when there is nothing to share out. */
+const share = (one: number, other: number) => (one + other > 0 ? Math.min(100, Math.max(0, (100 * one) / (one + other))) : 50);
+
+function gapWordsOf(total: number, opponent: NonNullable<LeagueRoster["opponent"]>): string {
+  const { words, by } = gapWords({ ...opponent, total }, opponent);
+  return by ? `${words} ${by}` : words;
+}
+
+/** Slot, player, game, points, usually, last three, snaps. A phone keeps the first four. */
+function Table({ lineup, bench, reserve, over }: Pick<LeagueRoster, "lineup" | "bench" | "reserve"> & { over: boolean }) {
+  const columns = over ? 5 : 7;
+  return (
+    <table className={LIST_TABLE}>
+      <caption className="sr-only">Your best lineup, then your bench</caption>
+      <colgroup>
+        <col className="w-11 md:w-[74px]" />
+        <col />
+        {!over && <col className="w-[76px] md:w-[110px] full:w-[140px]" />}
+        <col className="w-[72px] md:w-[104px] full:w-[150px]" />
+        <col className="w-[96px] max-md:hidden full:w-[150px]" />
+        <col className="w-[96px] max-md:hidden full:w-[150px]" />
+        {!over && <col className="w-[86px] max-md:hidden full:w-[150px]" />}
+      </colgroup>
+      <thead>
+        <tr className={LIST_HEAD}>
+          <th scope="col">
+            <span className="sr-only">Spot</span>
+          </th>
+          <th scope="col" className="pl-2! text-left md:pl-3!">{over ? "The season’s best lineup" : "Your best lineup"}</th>
+          {!over && <th scope="col" className="text-left">Game</th>}
+          <th scope="col">Points</th>
+          <th scope="col" className="max-md:hidden">{over ? "A game" : "Usually"}</th>
+          <th scope="col" className="max-md:hidden">Last three</th>
+          {!over && <th scope="col" className="max-md:hidden">Snaps</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {lineup.map((line, i) => (
+          <Row key={`${line.slot}-${i}`} line={line} over={over} />
+        ))}
+      </tbody>
+      {bench.length > 0 && (
+        <tbody>
+          <GroupHead span={columns} name="Bench" note="" />
+          {bench.map((line) => (
+            <Row key={line.player!.id} line={line} over={over} />
+          ))}
+        </tbody>
+      )}
+      {reserve.length > 0 && (
+        <tbody>
+          <GroupHead span={columns} name="Injured reserve" note="" />
+          {reserve.map((line) => (
+            <Row key={line.player!.id} line={line} over={over} />
+          ))}
+        </tbody>
+      )}
+    </table>
+  );
+}
+
+function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
+  const { bands, league } = useLeagueHere();
+  const { player, label, points: figure, scored, differs, lastThree, snapShare, odds } = line;
+  const spot = (
+    <td className="pl-2.5 text-[13px] text-mute md:pl-[18px] md:text-[16px]">
+      {label ?? <span className="sr-only">Bench</span>}
+    </td>
+  );
+  if (player === null) {
+    return (
+      <tr className={ROW}>
+        {spot}
+        <td colSpan={over ? 4 : 6} className="px-2 text-mute md:px-3">
+          Empty: nobody on your roster can start here
+        </td>
+      </tr>
+    );
+  }
+  const game = gameOf(player, scored);
+  const percent = snapShare === null ? null : Math.round(snapShare * 100);
+  return (
+    <tr className={ROW}>
+      {spot}
+      <td className="relative py-1.5 pr-1 pl-2 md:pl-3">
+        <span className="flex min-w-0 items-center gap-[11px]">
+          <TeamChip team={player.team} className="max-md:hidden" />
+          <span className="min-w-0 leading-[1.25]">
+            <PlayerName player={player} className={`break-words ${scored ? "text-soft" : ""}`} />
+            {odds !== null && !over && !player.started && <Odds odds={odds} />}
+            {differs && (
+              <Tag title={`Not how ${platformName(league.platform)} has your lineup`}>{differs === "BENCHED" ? "On your bench" : "You’re starting him"}</Tag>
+            )}
+            <span className="block">
+              <PositionAndTeam player={player} />
+            </span>
+          </span>
+        </span>
+      </td>
+      {!over && (
+        <td className="px-1 text-[14px] leading-[1.3] text-soft md:text-[15px]">
+          {game ? (
+            <>
+              {game.who}
+              <span className="block text-[13.5px] text-mute">{game.when}</span>
+            </>
+          ) : (
+            <span className="text-mute">{player.away === "BYE" ? "Bye" : "–"}</span>
+          )}
+        </td>
+      )}
+      <td className="px-1">
+        <Box
+          lead
+          size="h-9"
+          tone={over || scored ? "plain" : toneOf(player.position, figure, bands)}
+          value={figure === null ? null : points(figure)}
+          missing={pointsCaption(scored, player)}
+        />
+        {!over && (
+          <small className="block text-center text-[12px] leading-[1.3] text-mute">{pointsCaption(scored, player)}</small>
+        )}
+      </td>
+      <td className="px-1.5 max-md:hidden">
+        <Box tone={toneOf(player.position, player.usual, bands)} value={player.usual === null ? null : points(player.usual)} />
+      </td>
+      <td className="px-1.5 max-md:hidden">
+        <Box tone={toneOf(player.position, lastThree, bands)} value={lastThree === null ? null : points(lastThree)} />
+      </td>
+      {!over && (
+        <td className="px-1.5 max-md:hidden">
+          <Box tone={snapTone(player.position, percent)} value={percent === null ? null : `${percent}%`} missing="none on record" />
+        </td>
+      )}
+    </tr>
+  );
+}
+
+/** The chance he plays, for a man on the injury list who isn't near certain to. */
+function Odds({ odds }: { odds: number }) {
+  const percent = Math.round(odds * 100);
+  if (percent >= 90) return null;
+  return <Box tone={chanceTone(percent)} value={`${percent}% to play`} size="h-[22px]" className="ml-2 inline-flex! min-w-0! rounded-[6px]! px-1.5! align-[1px] text-[12px]!" />;
+}
+
+/** Three things at most, each from a rule in the API and each with a page that shows why. */
+function Next({ moves, roster: { stage } }: { moves: readonly LeagueMove[]; roster: LeagueRoster }) {
+  const { id } = useLeagueHere();
+  return (
+    <section>
+      <h2 className={`mt-5 ${SIDE_HEADING}`}>Do these next</h2>
+      {moves.length === 0 ? (
+        <p className="mt-2 text-soft">
+          {stage.phase === "FINISHED"
+            ? "Nothing. The season is over."
+            : stage.mine === "OUT"
+              ? "Nothing. Your season is over."
+              : "Nothing right now. Your best lineup is set, and nobody free would make it better."}
+        </p>
+      ) : (
+        <ol className="mt-3.5">
+          {moves.map((move, i) => {
+            const { title, body } = moveWords(move);
+            const button = nextLink(id, move);
+            return (
+              <li key={`${move.kind}-${move.player.id}`} className="flex gap-3.5 border-t border-seam py-4">
+                <span aria-hidden className="grid size-[30px] flex-none place-items-center rounded-full bg-fill font-bold text-on-fill">
+                  {i + 1}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[17px] leading-[1.25] font-[620] break-words max-md:text-[16px]">{title}</h3>
+                  <p className="mt-1 text-soft">{body}</p>
+                  {button && (
+                    <Link href={button.href} className="inline-flex min-h-11 items-center text-lit underline underline-offset-4 md:min-h-10">
+                      {button.label}
+                    </Link>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function nextLink(league: number, { kind, player, other }: LeagueMove): { label: ReactNode; href: string } | null {
+  switch (kind) {
+    case "PICKUP":
+      return { label: "Try the swap", href: `${viewPath(league, "waivers")}?try=${player.id}${other ? `:${other.id}` : ""}` };
+    case "REPLACE":
+      return other === null ? { label: "See who’s free", href: viewPath(league, "waivers") } : null;
+    case "BACKUP":
+      return { label: "See the injury list", href: "/injuries" };
+    default:
+      return null;
+  }
+}
+

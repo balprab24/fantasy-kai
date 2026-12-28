@@ -383,7 +383,7 @@ describe("the page", () => {
 describe("the league's own pages", () => {
   it("throw away who is free when a sync, a new team or an import may have changed it", () => {
     const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
-    for (const file of ["components/leagues/useLeagueImported.ts", "app/(app)/teams/[id]/page.tsx"]) {
+    for (const file of ["components/leagues/useLeagueImported.ts", "components/leagues/LeagueShell.tsx"]) {
       assert.match(read(file), /invalidateQueries\(\{ queryKey: \["streamers"\] \}\)/, file);
     }
     for (const file of ["ConnectSleeper.tsx", "ConnectEspn.tsx"]) {

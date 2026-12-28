@@ -91,6 +91,32 @@ export const CHANCE_BANDS = [90, 60, 30] as const;
 /** The chance a hurt player plays, in whole percent, as its box prints it. */
 export const chanceTone = (percent: number): BoxTone => STEPS[statStep(percent, CHANCE_BANDS)];
 
+/**
+ * The places at his position that open the first three bands. Twelve teams start one quarterback and one tight end, two
+ * backs and two receivers, and a flex, so the first is about a top starter and the third somebody who still starts.
+ */
+const RANK_BANDS: Record<string, readonly [great: number, good: number, fair: number]> = {
+  QB: [6, 12, 20],
+  RB: [12, 24, 36],
+  WR: [12, 24, 42],
+  TE: [5, 12, 20],
+};
+
+/** A player's place at his position. A kicker's and a defense's are said and not judged. */
+export function rankTone(position: string, rank: number | null): BoxTone {
+  if (rank === null) return "none";
+  const bands = Object.hasOwn(RANK_BANDS, position) ? RANK_BANDS[position] : null;
+  if (bands === null) return "plain";
+  const at = bands.findIndex((last) => rank <= last);
+  return STEPS[at < 0 ? 3 : at];
+}
+
+/** What a pickup adds to a lineup, in points a week. */
+export function gainTone(points: number): BoxTone {
+  const gain = shown(points);
+  return gain >= 2 ? "great" : gain >= 1 ? "good" : gain > 0 ? "fair" : "none";
+}
+
 /** Its place among the ones it is listed with, by quarters: how a defense or a kicker is judged. */
 export function quarterTone(place: number, of: number): BoxTone {
   return STEPS[Math.min(3, Math.floor(((place - 1) / of) * 4))];

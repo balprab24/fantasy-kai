@@ -304,6 +304,171 @@ export interface TeamNeedsView {
   noProjection: number;
 }
 
+// ---- A league's four pages: `LeaguePageDtos` in the API -------------------------------------------
+
+/** What a team does in a week. OUT: the playoffs go on without it. NOT_LOADED: we have none of that week's games. */
+export type LeagueDoing = "PLAYING" | "BYE" | "OUT" | "NO_GAME" | "NOT_LOADED";
+
+export interface LeagueStage {
+  phase: "NOT_STARTED" | "PLAYING" | "FINISHED";
+  /** The week being played; null unless PLAYING. */
+  week: number | null;
+  /** The league's last, its final included. */
+  lastWeek: number;
+  /** What "points a week" is over. Empty unless PLAYING. */
+  weeks: number[];
+  /** The member's own team. Null without one, and unless PLAYING. */
+  mine: LeagueDoing | null;
+  playoffs: boolean;
+  /** Starting spots that are in nobody's total: "K", "D/ST", "LB". */
+  notCounted: string[];
+}
+
+/** Why a player has nothing this week. The last two say why he has no numbers at all. */
+export type Away = "BYE" | "OUT" | "RESERVE" | "NO_TEAM" | "BACKUP" | "NO_PROJECTION" | "NOT_MODELED";
+
+export interface LeaguePlayer {
+  /** Ours, and below zero for a team's defense. */
+  id: number;
+  /** Null for a defense, which has no page. */
+  playerId: number | null;
+  name: string;
+  position: string;
+  team: string | null;
+  opponent: string | null;
+  home: boolean | null;
+  kickoff: string | null;
+  started: boolean;
+  /** The number Rankings has. */
+  thisWeek: number | null;
+  /** The one Injuries has. */
+  usual: number | null;
+  /** A week over the weeks that are left; the season's once it is over. */
+  points: number | null;
+  /** By `points`, at his position in the NFL. */
+  rank: number | null;
+  status: string;
+  away: Away | null;
+  /** Who starts instead of a backup quarterback. */
+  instead: string | null;
+}
+
+export interface LeagueTeamLine {
+  rank: number;
+  externalTeamId: string;
+  name: string;
+  managerName: string | null;
+  mine: boolean;
+  wins: number;
+  losses: number;
+  ties: number;
+  points: number;
+  parts: { position: string; points: number; rank: number }[];
+  /** What kickers and defenses add; null when neither counts. */
+  others: number | null;
+  /** What the platform says it scored, and what was scored against it. */
+  pointsFor: number | null;
+  pointsAgainst: number | null;
+  /** Won in a row, or lost when below zero. */
+  streak: number | null;
+  out: boolean;
+  players: LeaguePlayer[];
+}
+
+export interface LeagueTable {
+  stage: LeagueStage;
+  teams: LeagueTeamLine[];
+  bestFree: LeaguePlayer[];
+  unmatched: number;
+}
+
+export interface MatchupSide {
+  externalTeamId: string;
+  name: string;
+  wins: number;
+  losses: number;
+  ties: number;
+  total: number;
+  scored: number;
+  toPlay: number;
+  /** Starters whose games have begun and whose points we don't have yet. */
+  waiting: number;
+}
+
+export interface MatchupStarter {
+  player: LeaguePlayer;
+  points: number;
+  scored: boolean;
+}
+
+export interface LeagueMatchup {
+  stage: LeagueStage;
+  week: number | null;
+  doing: LeagueDoing | null;
+  consolation: boolean;
+  /** The other week of a two-week round. Its points are in none of these. */
+  otherWeek: number | null;
+  mine: MatchupSide | null;
+  theirs: MatchupSide | null;
+  rows: { slot: string; label: string; mine: MatchupStarter | null; theirs: MatchupStarter | null }[];
+  others: { one: MatchupSide; two: MatchupSide; title: boolean }[];
+  /** `opponent` is null for a week off in the playoffs. */
+  later: { week: number; opponent: string | null; playoffs: boolean; consolation: boolean }[];
+  pointsUpdatedAt: string | null;
+}
+
+export interface LeagueRosterLine {
+  slot: string | null;
+  label: string | null;
+  player: LeaguePlayer | null;
+  points: number | null;
+  scored: boolean;
+  /** BENCHED: he is in the best lineup, and on the bench in the league. STARTED: the other way around. */
+  differs: "BENCHED" | "STARTED" | null;
+  lastThree: number | null;
+  snapShare: number | null;
+  /** The chance he plays, 0 to 1, for somebody on the injury list. */
+  odds: number | null;
+}
+
+export interface LeagueMove {
+  kind: "REPLACE" | "START" | "BACKUP" | "PICKUP";
+  player: LeaguePlayer;
+  other: LeaguePlayer | null;
+  odds: number | null;
+  points: { before: number; after: number } | null;
+}
+
+export interface LeagueRoster {
+  stage: LeagueStage;
+  total: number;
+  /** The lineup set in the league; null once the season is over. */
+  setTotal: number | null;
+  opponent: MatchupSide | null;
+  lineup: LeagueRosterLine[];
+  bench: LeagueRosterLine[];
+  reserve: LeagueRosterLine[];
+  next: LeagueMove[];
+  unmatched: number;
+  pointsUpdatedAt: string | null;
+}
+
+export interface LeagueWaivers {
+  stage: LeagueStage;
+  /** Points a week with the moves being tried. */
+  total: number;
+  before: number;
+  moves: { add: LeaguePlayer; drop: LeaguePlayer | null }[];
+  lineup: { slot: string; label: string; player: LeaguePlayer; points: number; starts: number; added: boolean }[];
+  best: { player: LeaguePlayer; drop: LeaguePlayer | null; points: { before: number; after: number } }[];
+  positions: string[];
+  free: LeaguePlayer[];
+  openSpot: boolean;
+  unmatched: number;
+  /** Free players left out, because one of them could be somebody on a roster we couldn't match. */
+  hidden: number;
+}
+
 // ---- Weekly projections: `GET /api/v1/projections` (ProjectionController) ----------------------
 
 /**
