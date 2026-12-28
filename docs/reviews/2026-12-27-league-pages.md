@@ -47,7 +47,7 @@ kicker, one of 32 teams, one saved by the version before, one whose playoffs we 
 Also a week half played, one whose last game has begun, and a league where one team's kicker can't be projected.
 
 **Tests that can fail.** 14 deliberate breaks in the backend and 32 in the site. All of the backend's were caught. Three of the
-site's slipped past the first time; those tests were made stricter and catch them now. The owner's four fixes had 15 and 22 more. Two
+site's slipped past the first time; those tests were made stricter and catch them now. The owner's first four fixes had 15 and 22 more. Two
 of the backend's got through at first: one test was missing, and one line turned out to do nothing and was taken out.
 
 **In a browser.** A production build against the real backend, with invented leagues. Moves are tried, taken back, and still
@@ -86,7 +86,7 @@ Found while reviewing, and fixed:
    "start him" with nobody to sit, and the page read the name of that nobody. Every test and picture had a full lineup. Found by
    reading the diff against what each field may leave out; a move always names who to start now, and both sides have a test.
 
-## The owner's four fixes, the same day
+## The owner's fixes, the same day
 
 1. **Waivers showed 12 players over two weeks**, most with "1 of 2 weeks". It is one lineup now, a row to a spot, for the first
    week that can still be changed. That is this week while any counted spot is still open and a game is left to start. The total
@@ -99,6 +99,10 @@ Found while reviewing, and fixed:
    counted", with his points and in no total. So is one we have no number for, or couldn't match to anybody.
 4. **The banner asked for a file beside a second Upload button.** The banner and the button at the top are decided in one place, so
    there is always exactly one.
+
+And one more: **the longer list of free players still had this week's points for a man whose game had begun.** Each has the first
+week he can still play for the member, and that week's points, by the same rule. That is also the week trying him shows. One
+with nothing left to add, such as a backup quarterback whose one start is over, says "no points left" and comes last.
 
 ## What was not fixed, and why
 
@@ -140,19 +144,19 @@ Also: trying moves ([1280](2026-12-27-league-pages/5-trying-moves-1280x720-dark.
 ## Gates
 
 ```text
-$ cd backend && ./mvnw -B clean test      (in three parts at once, 208 + 297 + 733)
-Tests run: 1238, Failures: 0, Errors: 0, Skipped: 0
+$ cd backend && ./mvnw -B clean test      (in four parts at once, 208 + 299 + 169 + 564)
+Tests run: 1240, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS, three times
 
 $ cd frontend && npx tsc --noEmit && npm run lint && npm test && npm run build
 types exit 0
 lint exit 0
-tests 657 · pass 657 · fail 0
+tests 658 · pass 658 · fail 0
 build exit 0
 
 $ ./scripts/session-check.sh --no-network
 FAIL  env         .env is missing
-ok    tests 1002 · endpoints 37 · backend 227 · frontend 190 · migrations 20
+ok    tests 1004 · endpoints 37 · backend 227 · frontend 190 · migrations 20
 1 FAIL · 0 drift · 3 warn · 6 unknown
 ```
 

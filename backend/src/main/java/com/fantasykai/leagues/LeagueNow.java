@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -160,16 +161,22 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
     }
 
     /**
-     * The positions a lineup can still be changed at that week. In the one being played, a spot is taken once its man's game
-     * has begun. None in a week the team is off: nothing a lineup does then counts.
+     * The positions a lineup can still be changed at that week, counted or not. In the one being played, a spot is taken once
+     * its man's game has begun. None in a week the team is off: nothing a lineup does then counts.
      */
     Set<String> open(String externalTeamId, Collection<Held> held, int week) {
+        Set<String> open = new HashSet<>(open(externalTeamId, held, week, slots));
+        open.addAll(open(externalTeamId, held, week, uncounted));
+        return open;
+    }
+
+    private Set<String> open(String externalTeamId, Collection<Held> held, int week, Map<RosterSlot, Integer> spots) {
         Doing doing = doing(externalTeamId, week);
         if (doing == Doing.BYE || doing == Doing.NO_GAME) {
             return Set.of();
         }
         Map<RosterSlot, Integer> open = new EnumMap<>(RosterSlot.class);
-        open.putAll(slots);
+        open.putAll(spots);
         if (thisWeek(week)) {
             held.stream().filter(man -> man.starting() != null && started(players.get(man.id())))
                     .forEach(man -> open.computeIfPresent(man.starting(), (slot, count) -> count - 1));
@@ -180,7 +187,7 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
 
     /** The first week the member can still change a lineup that counts, or the last there is. */
     int firstOpen(Collection<Held> held) {
-        return weeks.left().stream().filter(week -> !open(mine(), held, week).isEmpty()).findFirst()
+        return weeks.left().stream().filter(week -> !open(mine(), held, week, slots).isEmpty()).findFirst()
                 .orElse(weeks.left().getLast());
     }
 

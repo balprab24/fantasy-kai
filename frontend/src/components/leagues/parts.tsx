@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { pointsTone, rankTone, type BoxTone, type PointBands } from "@/lib/bands";
 import { kickoffShort } from "@/lib/kickoff";
-import { awayWords, doingWords, notCountedWords } from "@/lib/leaguePages";
+import { doingWords, notCountedWords } from "@/lib/leaguePages";
 import { platformName } from "@/lib/leagues";
 import { ordinal, positionHue, positionName } from "@/lib/positions";
 import { matchupShort } from "@/lib/teams";
@@ -121,9 +121,6 @@ export function gameOf(player: LeaguePlayer, scored = false): { who: string; whe
     when: scored ? "Final" : player.started ? "Started" : kickoffShort(player.kickoff),
   };
 }
-
-/** Under a man's points this week, when they are not what he should score. */
-export const noPointsCaption = (player: LeaguePlayer) => (player.away === null ? null : awayWords(player.away));
 
 export const Tag = ({ children, lit = false, title }: { children: ReactNode; lit?: boolean; title?: string }) => (
   <em

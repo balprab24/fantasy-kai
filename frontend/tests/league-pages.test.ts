@@ -238,11 +238,11 @@ describe("the moves in an address", () => {
 });
 
 describe("who is free", () => {
-  const free = [...Array(12).keys()].flatMap((i) => ["QB", "RB", "WR", "TE", "K", "DST"].map((position) => player({ id: i, position })));
+  const free = [...Array(12).keys()].flatMap((i) => ["QB", "RB", "WR", "TE", "K", "DST"].map((position) => ({ player: player({ id: i, position }), week: 16, points: 9 })));
 
   it("under All is nine at each of the three deep positions and three at the others, in the order they came", () => {
     const listed = freeUnder(free, null);
-    const count = (position: string) => listed.filter((p) => p.position === position).length;
+    const count = (position: string) => listed.filter((p) => p.player.position === position).length;
     assert.deepEqual(["QB", "RB", "WR", "TE", "K", "DST"].map(count), [3, 9, 9, 9, 3, 3]);
     assert.deepEqual(listed, free.filter((p) => listed.includes(p)));
   });

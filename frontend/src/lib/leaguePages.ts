@@ -3,7 +3,7 @@ import { easternTime } from "./kickoff";
 import { platformName } from "./leagues";
 import { ordinal } from "./positions";
 import type {
-  Away, LeagueDoing, LeagueLineupLine, LeagueMatchup, LeagueMove, LeaguePlayer, LeagueStage, LeagueTable, LeagueWaivers, MatchupSide,
+  Away, LeagueDoing, LeagueFreePlayer, LeagueLineupLine, LeagueMatchup, LeagueMove, LeaguePlayer, LeagueStage, LeagueTable, LeagueWaivers, MatchupSide,
 } from "./types";
 
 /**
@@ -258,10 +258,10 @@ const LISTED: Record<string, number> = { RB: 9, WR: 9, TE: 9 };
 const LISTED_OTHERWISE = 3;
 
 /** The free players under a tab, best first as the API sent them. */
-export function freeUnder(free: readonly LeaguePlayer[], position: string | null): LeaguePlayer[] {
-  if (position !== null) return free.filter((player) => player.position === position);
+export function freeUnder(free: readonly LeagueFreePlayer[], position: string | null): LeagueFreePlayer[] {
+  if (position !== null) return free.filter(({ player }) => player.position === position);
   const seen = new Map<string, number>();
-  return free.filter(({ position: at }) => {
+  return free.filter(({ player: { position: at } }) => {
     seen.set(at, (seen.get(at) ?? 0) + 1);
     return seen.get(at)! <= (LISTED[at] ?? LISTED_OTHERWISE);
   });

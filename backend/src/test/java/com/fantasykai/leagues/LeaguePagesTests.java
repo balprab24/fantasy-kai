@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -554,7 +555,7 @@ class LeaguePagesTests {
         long id = save(league());
         JsonNode waivers = page(id, "waivers");
         List<Long> team = list(mine(page(id, "table")).path("players")).stream().map(line -> line.path("id").asLong()).toList();
-        List<JsonNode> free = new ArrayList<>(list(waivers.path("free")));
+        List<JsonNode> free = new ArrayList<>(list(waivers.path("free")).stream().map(line -> line.path("player")).toList());
         list(waivers.path("best")).forEach(pick -> free.add(pick.path("player")));
         Map<String, Double> most = new HashMap<>();
         for (JsonNode player : free) {
@@ -593,7 +594,7 @@ class LeaguePagesTests {
         now = DURING;
         JsonNode waivers = page(id, "waivers");
         assertThat(waivers.path("week").asInt()).as("a spot is still open today").isEqualTo(16);
-        List<JsonNode> free = new ArrayList<>(list(waivers.path("free")));
+        List<JsonNode> free = new ArrayList<>(list(waivers.path("free")).stream().map(line -> line.path("player")).toList());
         list(waivers.path("best")).forEach(pick -> free.add(pick.path("player")));
         Set<Integer> weeks = new HashSet<>();
         Map<String, Double> most = new HashMap<>();
@@ -626,6 +627,66 @@ class LeaguePagesTests {
         }
     }
 
+    /** In the longer list too: a man whose game has begun has next week's number, and it is the one trying him shows. */
+    @Test
+    void everybodyFreeHasTheFirstWeekHeCanStillPlay() {
+        MadeUpLeague league = withOneSpotOpen();
+        // The back who is out this week: his number this week is 0.
+        league.team().values().forEach(team -> team.remove(man("RB", 5).espn()));
+        long id = save(league);
+        JsonNode before = page(id, "waivers");
+        JsonNode hurt = Stream.concat(list(before.path("free")).stream(), list(before.path("best")).stream())
+                .filter(line -> line.path("player").path("id").asLong() == man("RB", 5).id()).findFirst().orElseThrow();
+        assertThat(hurt.path("week").asInt()).as("before the first kickoff").isEqualTo(17);
+        assertThat(hurt.path("player").path("thisWeek").asDouble()).isZero();
+        assertThat(ints(before.path("free"), "week")).contains(16).doesNotContain(18);
+        now = DURING;
+        Set<Integer> weeks = new HashSet<>();
+        int begun = 0;
+        int inLineup = 0;
+        for (JsonNode free : page(id, "waivers").path("free")) {
+            JsonNode player = free.path("player");
+            JsonNode tried = page(id, "waivers?try=" + player.path("id").asLong());
+            assertThat(free.path("week")).as("%s", player).isEqualTo(tried.path("week"));
+            for (JsonNode row : tried.path("lineup")) {
+                if (row.path("added").asBoolean()) {
+                    assertThat(free.path("points")).as("%s", player).isEqualTo(row.path("points"));
+                    inLineup++;
+                }
+            }
+            weeks.add(free.path("week").asInt());
+            if (free.path("week").asInt() == 16) {
+                assertThat(free.path("points")).as("%s: the number Rankings has", player).isEqualTo(player.path("thisWeek"));
+            }
+            if (player.path("started").asBoolean()) {
+                begun++;
+                assertThat(free.path("week").asInt()).as("%s", player).isGreaterThan(16);
+            }
+            assertThat(free.path("points").asDouble()).isGreaterThan(0);
+        }
+        assertThat(begun).as("whose game had begun").isGreaterThan(5);
+        assertThat(weeks).containsExactlyInAnyOrder(16, 17, 18);
+        assertThat(inLineup).as("some of them make the lineup").isPositive();
+    }
+
+    /** The league's last week: once a man's game has begun there is no week left, and nobody like that is ahead of one who has. */
+    @Test
+    void aFreePlayerWithNoWeekLeftSaysSo() {
+        long id = save(withOneSpotOpen().season(14, 4).game(15, 1, 4, TITLE).game(15, 2, 3, TITLE).game(16, 1, 2, TITLE));
+        assertThat(page(id, "waivers").path("stage").path("lastWeek").asInt()).isEqualTo(16);
+        now = DURING;
+        Map<String, List<Boolean>> left = new HashMap<>();
+        for (JsonNode free : page(id, "waivers").path("free")) {
+            boolean none = free.path("week").isNull();
+            assertThat(none).as("%s", free).isEqualTo(free.path("points").isNull());
+            assertThat(none).as("%s", free).isEqualTo(free.path("player").path("started").asBoolean()
+                    || !Set.of("RB", "WR", "TE").contains(free.path("player").path("position").asString()));
+            left.computeIfAbsent(free.path("player").path("position").asString(), at -> new ArrayList<>()).add(none);
+        }
+        assertThat(left.get("RB")).contains(true, false);
+        left.values().forEach(none -> assertThat(none).isSorted());
+    }
+
     /** Every starter has kicked off, or the week's last game has: the lineup shown is next week's. */
     @Test
     void theLineupIsForTheFirstWeekThatCanStillBeChanged() {
@@ -656,7 +717,8 @@ class LeaguePagesTests {
         long id = save(withOneSpotOpen());
         now = DURING;
         Map<Integer, Long> one = new HashMap<>();
-        for (JsonNode player : page(id, "waivers").path("free")) {
+        for (JsonNode line : page(id, "waivers").path("free")) {
+            JsonNode player = line.path("player");
             one.putIfAbsent(page(id, "waivers?try=" + player.path("id").asLong()).path("week").asInt(), player.path("id").asLong());
         }
         assertThat(one).containsKeys(16, 17);
@@ -690,7 +752,7 @@ class LeaguePagesTests {
                 Set<Long> offered = new HashSet<>();
                 table.path("bestFree").forEach(line -> offered.add(line.path("id").asLong()));
                 JsonNode waivers = page(id, "waivers");
-                waivers.path("free").forEach(line -> offered.add(line.path("id").asLong()));
+                waivers.path("free").forEach(line -> offered.add(line.path("player").path("id").asLong()));
                 waivers.path("best").forEach(pick -> offered.add(pick.path("player").path("id").asLong()));
                 page(id, "roster").path("next").forEach(move -> {
                     if ("PICKUP".equals(move.path("kind").asString())) {
@@ -719,7 +781,7 @@ class LeaguePagesTests {
         assertThat(waivers.path("best")).isNotEmpty();
         waivers.path("best").forEach(pick -> assertThat(reserve).doesNotContain(pick.path("drop").path("id").asLong()));
         for (JsonNode free : waivers.path("free")) {
-            JsonNode tried = page(id, "waivers?try=" + free.path("id").asLong());
+            JsonNode tried = page(id, "waivers?try=" + free.path("player").path("id").asLong());
             assertThat(reserve).as("with nobody named").doesNotContain(tried.path("moves").get(0).path("drop").path("id").asLong());
         }
         assertThat(refused(id, "waivers?try=" + FREE_BACK.get().id() + ":" + man("TE", 15).id())).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -1076,6 +1138,18 @@ class LeaguePagesTests {
                 assertThat(row.path("unknown").asBoolean()).as("somebody is there").isTrue();
             }
             assertThat(spot(page(unmatched, "matchup").path("rows"), "K").path("mine").isNull()).isFalse();
+
+            // The free ones are still somebody to pick up, with a week and a number, and once his own has played it is next week.
+            for (Instant at : List.of(WEDNESDAY, DURING)) {
+                now = at;
+                List<JsonNode> free = list(page(id, "waivers").path("free")).stream()
+                        .filter(line -> "K".equals(line.path("player").path("position").asString())).toList();
+                assertThat(free).isNotEmpty().allSatisfy(line -> {
+                    assertThat(line.path("week").asInt()).isGreaterThanOrEqualTo(at == DURING ? 17 : 16);
+                    assertThat(line.path("points").asDouble()).isGreaterThan(5);
+                });
+            }
+            now = WEDNESDAY;
             assertThat(mine(table).path("others").asDouble()).as("the defense still counts").isGreaterThan(0);
             JsonNode counted = page(save(league()), "table");
             assertThat(mine(counted).path("others").asDouble()).isGreaterThan(mine(table).path("others").asDouble() + 5);
@@ -1266,6 +1340,10 @@ class LeaguePagesTests {
 
     private static JsonNode part(JsonNode team, String position) {
         return list(team.path("parts")).stream().filter(part -> position.equals(part.path("position").asString())).findFirst().orElseThrow();
+    }
+
+    private static List<Integer> ints(JsonNode array, String name) {
+        return list(array).stream().map(item -> item.path(name).asInt()).toList();
     }
 
     private static List<Integer> ints(JsonNode array) {

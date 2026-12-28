@@ -476,6 +476,12 @@ export interface LeagueLineupLine {
   added: boolean;
 }
 
+export interface LeagueFreePlayer {
+  player: LeaguePlayer;
+  week: number | null;
+  points: number | null;
+}
+
 export interface LeagueWaivers {
   stage: LeagueStage;
   /** The one the lineup is for: the first the member can still change and everybody being tried can play in. */
@@ -488,7 +494,8 @@ export interface LeagueWaivers {
   /** `week` is the first he can still play for the member, and `points` that week's lineup without him and with him. */
   best: { player: LeaguePlayer; drop: LeaguePlayer | null; week: number; points: { before: number; after: number } }[];
   positions: string[];
-  free: LeaguePlayer[];
+  /** The first week he can still play for the member and what he should score in it: both null with none left. */
+  free: LeagueFreePlayer[];
   openSpot: boolean;
   unmatched: number;
   /** Free players left out, because one of them could be somebody on a roster we couldn't match. */

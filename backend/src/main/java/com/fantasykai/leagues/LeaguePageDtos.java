@@ -156,11 +156,12 @@ final class LeaguePageDtos {
      * @param before    without them
      * @param lineup    spot by spot. {@code total} is the sum of the ones that count
      * @param positions the ones the league starts, in order
-     * @param free      on no team in the league, the best of each position first
+     * @param free      on no team in the league and not in {@code best}, the most points a week first. Whoever has no week
+     *                  left to play for the member comes last
      * @param hidden    how many free players are left out because one of them may be a man we could not match
      */
     record Waivers(Stage stage, Integer week, double total, double before, List<Move> moves, List<LineupLine> lineup,
-            List<Pickup> best, List<String> positions, List<PlayerLine> free, boolean openSpot, int unmatched,
+            List<Pickup> best, List<String> positions, List<FreePlayer> free, boolean openSpot, int unmatched,
             int hidden) {}
 
     record Move(PlayerLine add, PlayerLine drop) {}
@@ -170,6 +171,12 @@ final class LeaguePageDtos {
      * @param points that week's lineup before and after it, with the moves already tried in both
      */
     record Pickup(PlayerLine player, PlayerLine drop, int week, Change points) {}
+
+    /**
+     * @param week   the first he can still play for the member; null for none
+     * @param points what he should score that week; null with no week
+     */
+    record FreePlayer(PlayerLine player, Integer week, Double points) {}
 
     /**
      * @param player  null for a spot nobody can fill, or see {@code unknown}

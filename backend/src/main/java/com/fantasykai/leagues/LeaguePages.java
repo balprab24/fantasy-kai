@@ -4,6 +4,7 @@ import com.fantasykai.leagues.LeagueLoader.Loaded;
 import com.fantasykai.leagues.LeagueNow.Doing;
 import com.fantasykai.leagues.LeagueNow.Held;
 import com.fantasykai.leagues.LeagueNow.Plan;
+import com.fantasykai.leagues.LeaguePageDtos.FreePlayer;
 import com.fantasykai.leagues.LeaguePageDtos.LaterWeek;
 import com.fantasykai.leagues.LeaguePageDtos.LineupLine;
 import com.fantasykai.leagues.LeaguePageDtos.Matchup;
@@ -409,8 +410,13 @@ class LeaguePages {
                         new LeaguePageDtos.Change(round(pick.before()), round(pick.after())))).toList(),
                 positions(league),
                 left.stream().filter(player -> !suggested.contains(player.id()))
+                        .sorted(Comparator.comparing(player -> pickups.weekOf(player) == null))
                         .filter(player -> listed.merge(player.position(), 1, Integer::sum) <= FREE_AT_A_POSITION)
-                        .map(player -> line(league, player)).toList(),
+                        .map(player -> {
+                            Integer his = pickups.weekOf(player);
+                            return new FreePlayer(line(league, player), his,
+                                    his == null ? null : (Double) round(inWeek(league, his, scores).applyAsDouble(player)));
+                        }).toList(),
                 pickups.openSpot(), unmatched(league, mine), free.hidden());
     }
 

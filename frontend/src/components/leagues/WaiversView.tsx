@@ -19,7 +19,7 @@ import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
   AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, RankBox, ROW, SIDE, SIDE_HEADING, Tag,
-  Instead, VIEW_AND_PANEL, noPointsCaption, positionLetters, toneOf,
+  Instead, VIEW_AND_PANEL, positionLetters, toneOf,
 } from "./parts";
 
 const TRY =
@@ -149,34 +149,27 @@ export function WaiversView() {
           {listed.length === 0 ? (
             <p className="px-2.5 pb-1 text-soft md:px-[18px]">Nobody we project is free{position ? " at this position" : ""}.</p>
           ) : (
-            <FreeTable caption="Everyone else who’s free, most points a week first" figure="This week">
-              {listed.map((player) => {
-                const caption = noPointsCaption(player);
-                return (
-                  <tr key={player.id} className={ROW}>
-                    <Who player={player} />
-                    <Figure name={caption ?? "this week"} className="max-md:hidden">
-                      <Box
-                        lead
-                        size="h-[34px]"
-                        tone={toneOf(player.position, player.thisWeek, bands)}
-                        value={player.thisWeek === null ? null : points(player.thisWeek)}
-                      />
-                    </Figure>
-                    <Figure name="rank">
-                      <RankBox size="h-[34px]" player={player} over={false} />
-                    </Figure>
-                    <TryIt player={player} disabled={busy || trying.has(player.id)} onTry={() => attempt(player, null)} title={openSpot ? undefined : "Drops whoever costs you least"} />
-                  </tr>
-                );
-              })}
+            <FreeTable caption="Everyone else who’s free, most points a week first" figure="Points">
+              {listed.map(({ player, week, points: his }) => (
+                <tr key={player.id} className={ROW}>
+                  <Who player={player} />
+                  <Figure name={week === null ? "no points left" : `week ${week}`} className="max-md:hidden">
+                    <Box lead size="h-[34px]" tone={toneOf(player.position, his, bands)} value={his === null ? null : points(his)} missing="none" />
+                  </Figure>
+                  <Figure name="rank">
+                    <RankBox size="h-[34px]" player={player} over={false} />
+                  </Figure>
+                  <TryIt player={player} disabled={busy || trying.has(player.id)} onTry={() => attempt(player, null)} title={openSpot ? undefined : "Drops whoever costs you least"} />
+                </tr>
+              ))}
             </FreeTable>
           )}
           <Notes stage={stage} unmatched={unmatched}>
             {leftOut && <p>{leftOut}</p>}
             <p>
               What a pickup adds is your best lineup with him, less your best lineup without him, in the first week he can still play for you. The drop is whoever
-              costs you least over the weeks left, and never somebody on injured reserve.
+              costs you least over the weeks left, and never somebody on injured reserve. Everyone else&rsquo;s points are for the
+              first week he can still play for you too.
             </p>
             <BandsNote />
           </Notes>

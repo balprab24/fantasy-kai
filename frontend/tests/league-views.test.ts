@@ -15,7 +15,7 @@ import type {
 } from "../src/lib/types.ts";
 
 const { ApiError } = await import("../src/lib/api.ts");
-const { points } = await import("../src/lib/leaguePages.ts");
+const { freeUnder, points } = await import("../src/lib/leaguePages.ts");
 const { LeagueContext } = await import("../src/components/leagues/LeagueContext.ts");
 const { LeagueSettings } = await import("../src/components/leagues/LeagueSettings.tsx");
 const { LeagueShell } = await import("../src/components/leagues/LeagueShell.tsx");
@@ -361,11 +361,23 @@ describe("Waivers", () => {
     assert.equal(tabs.length, 1 + waivers.positions.length);
     assert.ok(waivers.positions.includes("K") && waivers.positions.includes("DST"));
     const rest = text(html.slice(html.indexOf("Everyone else")));
-    for (const player of waivers.free.filter((p) => p.position === "RB")) assert.ok(rest.includes(player.name), player.name);
+    for (const { player } of waivers.free.filter((p) => p.player.position === "RB")) assert.ok(rest.includes(player.name), player.name);
+  });
+
+  it("gives each of them the first week he can still play for the member, and that week's points", () => {
+    const list = (from: string) => from.slice(from.indexOf("Everyone else"), from.indexOf("<aside"));
+    const begun = waivers.free.filter(({ player }) => player.started);
+    assert.ok(begun.length > 0 && begun.every(({ week }) => week! > waivers.stage.week!), "one whose game has begun");
+    const [one] = waivers.free;
+    for (const free of [...freeUnder(waivers.free, null), { ...one, week: 16 }, { ...one, week: null, points: null }]) {
+      const line = text(row(list(draw("waivers", { answer: { free: [free] } })), free.player.name));
+      assert.ok(line.includes(free.week === null ? " no points left – none rank" : ` week ${free.week} ${points(free.points!)} rank`), line);
+      assert.doesNotMatch(line, /this week|started|bye/);
+    }
   });
 
   it("shows no rostered player anywhere but in the lineup and as a drop", () => {
-    const listed = [...waivers.best.map((b) => b.player), ...waivers.free].map((p) => p.playerId).filter((id) => id !== null);
+    const listed = [...waivers.best.map((b) => b.player), ...waivers.free.map((f) => f.player)].map((p) => p.playerId).filter((id) => id !== null);
     const held = new Set(regular.league.teams.flatMap((team) => team.roster.map((spot) => spot.playerId)));
     assert.ok(held.size > 10);
     assert.deepEqual(listed.filter((id) => held.has(id)), []);
