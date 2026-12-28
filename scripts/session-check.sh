@@ -45,11 +45,11 @@ cd "$repo" || exit 70
 EXPECT_STAT_ROWS=114479     # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_PLAYERS=25066        # docs/architecture.md "Measured numbers" (re-measured 2026-09-21)
 EXPECT_GAMES=1965           # baseline
-EXPECT_TESTS=958            # baseline
-EXPECT_ENDPOINTS=33         # baseline (includes board/performance, projection, league, needs, version, games, injuries and streamers routes)
-EXPECT_MIGRATIONS=19         # baseline ("V1 … V19")
-EXPECT_BACKEND_FILES=212     # baseline
-EXPECT_FRONTEND_FILES=168   # baseline (.ts/.tsx under frontend/src)
+EXPECT_TESTS=996            # baseline
+EXPECT_ENDPOINTS=37         # baseline (includes board/performance, projection, league, needs, the four league pages, version, games, injuries and streamers routes)
+EXPECT_MIGRATIONS=20         # baseline ("V1 … V20")
+EXPECT_BACKEND_FILES=227     # baseline
+EXPECT_FRONTEND_FILES=190   # baseline (.ts/.tsx under frontend/src)
 EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xml enforcer
 
 # The deployed API's hostname, and it is deliberately empty until Phase 5d has

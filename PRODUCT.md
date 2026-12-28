@@ -53,9 +53,10 @@ enough to act on it, because every number can be traced to the stat lines that p
   points, the line and the forecast, on a map), Injuries, Kickers and defenses, player workspace (weekly chart, game
   log, career), scoring ruleset builder, landing page, My Teams (Sleeper league import, with team needs from rest-of-season projections).
 - Built and not live: ESPN league import, by link for a public league and from a saved file for a private
-  one. It never asks for an ESPN password or cookie.
-- Not built, and never presented as working: Yahoo league import, start/sit and waivers,
-  trades, market consensus, draft tools, a player index, the iPhone app.
+  one. It never asks for an ESPN password or cookie. And the league pages: every team ranked by the points its
+  best lineup should score, the week's matchup, the member's best lineup with up to three things to do next,
+  and waivers, where a move can be tried before it is made.
+- Not built, and never presented as working: Yahoo league import, live scoring, a chance of winning, trades, market consensus, draft tools, a player index, the iPhone app.
 - Every page renders per request under a nonce-based CSP: images and fonts only from the site itself,
   no third-party script.
 - v1 scores and ranks QB, RB, WR and TE only; every position is stored.
