@@ -183,7 +183,10 @@ describe("what to do next", () => {
   });
 
   it("starts the better man, has a backup ready, and picks somebody up", () => {
-    assert.deepEqual(moveWords(move({ points: { before: 90, after: 91.5 } })), { title: "Start Ravi Fixture over Quinn Fixture", body: "Adds 1.5 points this week." });
+    assert.deepEqual(moveWords(move({ points: { before: 90, after: 91.5 } })), { title: "Start Quinn Fixture over Ravi Fixture", body: "Adds 1.5 points this week." });
+    assert.deepEqual(moveWords(move({ other: null, points: { before: 90, after: 101.5 } })), {
+      title: "Start Quinn Fixture", body: "Adds 11.5 points this week. You have an empty spot he can fill.",
+    });
     assert.deepEqual(moveWords(move({ kind: "BACKUP", odds: 0.62 })), {
       title: "Have a backup ready for Quinn Fixture",
       body: "Quinn Fixture is 62% to play. Ravi Fixture is your best option still to play, 12.0 points.",

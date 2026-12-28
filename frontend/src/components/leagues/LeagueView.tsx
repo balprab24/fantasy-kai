@@ -179,8 +179,10 @@ function Opened({ team, of, stage, place, bestFree }: {
       </div>
       {team.players.length === 0 && <p className="pt-3.5 text-soft">This roster is empty.</p>}
       <dl className="mt-3.5 flex flex-wrap gap-x-7 gap-y-1 border-t border-seam pt-3 text-[14px]">
-        <dt className="sr-only">From</dt>
-        <dd className="text-mute">{from} says</dd>
+        <div className="flex gap-1 text-mute">
+          <dt>From</dt>
+          <dd>{from}</dd>
+        </div>
         {facts.map(
           ([name, value]) =>
             value !== null && (

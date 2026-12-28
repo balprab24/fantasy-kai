@@ -125,9 +125,10 @@ final class LeaguePageDtos {
             Double lastThree, Double snapShare, Double odds) {}
 
     /**
-     * @param kind   REPLACE: {@code player} starts and will not play. BACKUP: he may not. START: {@code other} is on the
-     *               bench and better than {@code player}. PICKUP: {@code player} is free, and {@code other} goes
-     * @param other  the man to use, or to drop; null when there is nobody, or an open spot
+     * @param kind   REPLACE: {@code player} starts and will not play. BACKUP: he may not. START: {@code player} is on the
+     *               bench and better than {@code other}. PICKUP: {@code player} is free, and {@code other} goes
+     * @param player who it is about: never null
+     * @param other  the man to use, to sit or to drop; null when there is nobody, or an open spot
      * @param points the lineup before and after, this week's for a change of lineup and a week's for a pickup; null for a
      *               BACKUP
      */

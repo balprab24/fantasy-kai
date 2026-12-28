@@ -858,6 +858,18 @@ class LeaguePagesTests {
     }
 
     @Test
+    void levelRecordsArePlacedByPointsScored() {
+        long id = save(league());
+        jdbc.update("""
+                UPDATE league_teams SET wins = 7, losses = 7,
+                       points_for = CASE external_team_id WHEN '1' THEN 1400 WHEN '3' THEN 1500 WHEN '4' THEN 1450.5 END
+                 WHERE league_id = ?
+                """, id);
+        assertThat(list(page(id, "").path("teams")).stream().map(team -> team.path("externalTeamId").asString()).toList())
+                .as("and one whose points nobody said is last of them").containsExactly("3", "4", "1", "2");
+    }
+
+    @Test
     void aSuperflexStartsASecondQuarterback() {
         long id = save(everyStage().get("superflex"));
         JsonNode roster = page(id, "roster");
@@ -930,9 +942,29 @@ class LeaguePagesTests {
             }
         });
         assertThat(next.get(1).path("points").path("after")).as("two moves make the best lineup").isEqualTo(roster.path("total"));
+        assertThat(list(roster.path("lineup")).stream().map(row -> row.path("player").path("id").asLong()).toList())
+                .as("who to start, and who to sit").contains(next.get(1).path("player").path("id").asLong())
+                .doesNotContain(next.get(1).path("other").path("id").asLong(0));
         assertThat(list(roster.path("lineup")).stream().filter(row -> "BENCHED".equals(row.path("differs").asString(""))).count())
                 .isEqualTo(list(roster.path("bench")).stream().filter(row -> "STARTED".equals(row.path("differs").asString(""))).count())
                 .isEqualTo(2);
+    }
+
+    /** A spot left empty on the platform, with a man on the bench who can fill it: he starts, and nobody sits. */
+    @Test
+    void anEmptySpotIsFilledFromTheBench() {
+        MadeUpLeague league = league();
+        Integer star = league.team(1).entrySet().stream().filter(spot -> spot.getKey() / 1000 == 2 && spot.getValue() == RB)
+                .map(Map.Entry::getKey).min(Integer::compare).orElseThrow();
+        league.team(1).put(star, BENCH);
+        JsonNode roster = page(save(league), "roster");
+        JsonNode move = roster.path("next").get(0);
+
+        assertThat(move.path("kind").asString()).isEqualTo("START");
+        assertThat(espn(move.path("player"))).isEqualTo(star);
+        assertThat(move.path("other").isNull()).as("nobody sits for him").isTrue();
+        assertThat(move.path("points").path("before")).isEqualTo(roster.path("setTotal"));
+        assertThat(move.path("points").path("after").asDouble()).isGreaterThan(move.path("points").path("before").asDouble() + 5);
     }
 
     /** Once his game has begun nobody can move him, so nothing may say to. */

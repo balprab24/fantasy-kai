@@ -292,6 +292,12 @@ describe("Roster", () => {
     assert.match(text(made([line("Fit", "RB", 9)], undefined, stage(roster, { mine: "OUT" }))), /Nothing\. Your season is over\./);
   });
 
+  it("fills a spot left empty in the league, with nobody to sit for him", () => {
+    const { player } = roster.lineup[0];
+    const filled = made([line("Fit", "RB", 9)], undefined, { next: [{ kind: "START", player, other: null, odds: null, points: { before: 90, after: 101.5 } }] });
+    assert.ok(text(filled).includes(`Start ${player!.name} Adds 11.5 points this week. You have an empty spot he can fill.`));
+  });
+
   it("is what they scored once the league is finished, with no dashes and nothing to do", () => {
     const last = draw("roster", { from: over });
     assert.ok(text(last).includes(points(over.roster.total)));

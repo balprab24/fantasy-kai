@@ -245,11 +245,12 @@ public class LeagueRepository {
         return ids;
     }
 
+    /** The standings. Level records go by points scored, as both platforms do it unless a league chose another way. */
     public List<TeamRow> teams(long leagueId, long userId) {
         return jdbc.query("""
                 SELECT external_team_id, name, manager_name, wins, losses, ties, points_for, points_against, streak
                   FROM league_teams WHERE league_id = ? AND user_id = ?
-                 ORDER BY wins DESC, ties DESC, losses, name
+                 ORDER BY wins DESC, ties DESC, losses, points_for DESC NULLS LAST, name
                 """, (rs, n) -> new TeamRow(rs.getString("external_team_id"), rs.getString("name"),
                 rs.getString("manager_name"), rs.getInt("wins"), rs.getInt("losses"),
                 rs.getInt("ties"), new Totals(rs.getBigDecimal("points_for"), rs.getBigDecimal("points_against"),

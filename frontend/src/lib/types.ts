@@ -433,7 +433,9 @@ export interface LeagueRosterLine {
 
 export interface LeagueMove {
   kind: "REPLACE" | "START" | "BACKUP" | "PICKUP";
+  /** Who starts and won't, or may not, play; who to start; or who to pick up. */
   player: LeaguePlayer;
+  /** Who to use, to sit or to drop. Null for nobody, or an open spot. */
   other: LeaguePlayer | null;
   odds: number | null;
   points: { before: number; after: number } | null;

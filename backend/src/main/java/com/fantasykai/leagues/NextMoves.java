@@ -112,7 +112,7 @@ final class NextMoves {
         }
         if (use != null) {
             swap(sit, use);
-            next.add(new NextMove("START", sit == null ? null : line.apply(player(sit)), line.apply(player(use)), null,
+            next.add(new NextMove("START", line.apply(player(use)), sit == null ? null : line.apply(player(sit)), null,
                     change(before, total(starters))));
         }
     }

@@ -204,7 +204,9 @@ export function moveWords({ kind, player, other, odds, points }: LeagueMove): { 
         ? { title: `Start ${other.name} for ${player.name}`, body: `${goneWords(player)} ${other.name} adds ${adds} points this week.` }
         : { title: `Replace ${player.name}`, body: `${goneWords(player)} Nobody on your bench can start for him.` };
     case "START":
-      return { title: `Start ${other!.name} over ${player.name}`, body: `Adds ${adds} points this week.` };
+      return other
+        ? { title: `Start ${player.name} over ${other.name}`, body: `Adds ${adds} points this week.` }
+        : { title: `Start ${player.name}`, body: `Adds ${adds} points this week. You have an empty spot he can fill.` };
     case "BACKUP": {
       const chance = `${player.name} is ${Math.round(odds! * 100)}% to play.`;
       return {

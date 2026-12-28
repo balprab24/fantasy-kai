@@ -109,11 +109,12 @@ describe("the palettes' contrast", () => {
   const ROWS = ["list", "hover", "tier"] as const;
   const BOXES = ["great", "good", "fair", "poor"] as const;
   const TEXT = [
-    ["text", [...GROUNDS, ...ROWS, "field", "tray", "chosen"]],
+    ["text", [...GROUNDS, ...ROWS, "field", "tray", "chosen", "unlit"]],
     ["soft", [...GROUNDS, ...ROWS, "tray", "chosen", "plain"]],
     ["mute", [...GROUNDS, ...ROWS, "field", "tray"]],
     ["lit", [...GROUNDS, ...ROWS, "chosen", "plain"]],
     ["on-fill", ["fill", "fill-hover"]],
+    ["on-part", ["part-qb", "part-rb", "part-wr", "part-te"]],
     ...BOXES.map((box) => [`on-${box}`, [box]] as const),
     ...["pos-qb", "pos-rb", "pos-wr", "pos-te"].map((position) => [position, [...GROUNDS, ...ROWS]] as const),
   ] as const;
