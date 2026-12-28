@@ -8,9 +8,6 @@ export interface LeagueHere {
   league: League;
   /** What a week's points are judged by under its scoring; null until that is known. */
   bands: PointBands | null;
-  /** Reads the league again, or asks for a new file where we can't. */
-  update: () => void;
-  updateLabel: string;
   /** Says which team is the member's. */
   chooseTeam: (externalTeamId: string) => void;
   choosing: boolean;

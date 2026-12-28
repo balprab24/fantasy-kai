@@ -122,7 +122,9 @@ GET /api/v1/leagues/{id}/table | matchup | roster | waivers?try=<add>:<drop>
 ```
 
 "Points a week" is the best lineup of each week that is left, averaged. A pickup is worth the best lineup after it less the
-best before it (`Pickups`), so the number shown is the number a member gets. Nothing any of the four works out is stored.
+best before it (`Pickups`) in one week, the first he can still play for the member, so the number shown is the number a member
+gets. Waivers' own lineup is one week's too: the first that can still be changed. A kicker or defense who isn't counted is on
+every lineup, marked, and in no total. Nothing any of the four works out is stored.
 
 `/api/v1/scoring-profiles` serves `user_id IS NULL OR user_id = ?` bound to the JWT
 subject — **in the query, not the service**. Until 2026-09-29 a logged-out caller bound `null`,

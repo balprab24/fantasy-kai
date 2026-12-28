@@ -91,10 +91,18 @@ final class LeaguePageDtos {
     record Side(String externalTeamId, String name, int wins, int losses, int ties, double total, double scored,
             int toPlay, int waiting) {}
 
-    record MatchupLine(String slot, String label, Starter mine, Starter theirs) {}
+    /**
+     * @param counted false for a spot that is in nobody's total: a kicker's or a defense's, when not every team has one we can
+     *                project. Who starts there is shown all the same
+     */
+    record MatchupLine(String slot, String label, Starter mine, Starter theirs, boolean counted) {}
 
-    /** @param scored whether {@code points} is what he scored, or what he should */
-    record Starter(PlayerLine player, double points, boolean scored) {}
+    /**
+     * @param player null for somebody the platform has there whom we could not match
+     * @param points null for a man with no number, in a spot that is not counted
+     * @param scored whether {@code points} is what he scored, or what he should
+     */
+    record Starter(PlayerLine player, Double points, boolean scored) {}
 
     record OtherMatchup(Side one, Side two, boolean title) {}
 
@@ -113,26 +121,28 @@ final class LeaguePageDtos {
 
     /**
      * @param slot      null on the bench
-     * @param player    null for a spot nobody can fill
+     * @param player    null for a spot nobody can fill, or see {@code unknown}
      * @param points    this week's: scored if {@code scored}, else projected. After the season, the season's
+     * @param counted   as on {@link MatchupLine}
+     * @param unknown   the platform has somebody there whom we could not match
      * @param differs   BENCHED when he is in the best lineup and the platform has him on the bench, STARTED the other
      *                  way around, else null
      * @param lastThree points a game over his last three
      * @param snapShare his share of his team's snaps lately
      * @param odds      the chance he plays, for a man on the injury list who may
      */
-    record RosterLine(String slot, String label, PlayerLine player, Double points, boolean scored, String differs,
-            Double lastThree, Double snapShare, Double odds) {}
+    record RosterLine(String slot, String label, PlayerLine player, Double points, boolean scored, boolean counted,
+            boolean unknown, String differs, Double lastThree, Double snapShare, Double odds) {}
 
     /**
      * @param kind   REPLACE: {@code player} starts and will not play. BACKUP: he may not. START: {@code player} is on the
      *               bench and better than {@code other}. PICKUP: {@code player} is free, and {@code other} goes
      * @param player who it is about: never null
      * @param other  the man to use, to sit or to drop; null when there is nobody, or an open spot
-     * @param points the lineup before and after, this week's for a change of lineup and a week's for a pickup; null for a
-     *               BACKUP
+     * @param week   the one {@code points} is about: this one, or for a pickup the first he can play for the member
+     * @param points that week's lineup before and after; null for a BACKUP
      */
-    record NextMove(String kind, PlayerLine player, PlayerLine other, Double odds, Change points) {}
+    record NextMove(String kind, PlayerLine player, PlayerLine other, Double odds, Integer week, Change points) {}
 
     /** So that what a screen says was gained is always the difference of the two totals it shows. */
     record Change(double before, double after) {}
@@ -140,24 +150,34 @@ final class LeaguePageDtos {
     // ---------------------------------------------------------------- Waivers
 
     /**
-     * @param total     points a week with the moves in {@code moves}
+     * @param week      the one the lineup is for: the first the member can still change, or the first that everybody in
+     *                  {@code moves} can play in. Null unless {@code PLAYING}
+     * @param total     that week's best lineup, with the moves in {@code moves}
      * @param before    without them
+     * @param lineup    spot by spot. {@code total} is the sum of the ones that count
      * @param positions the ones the league starts, in order
      * @param free      on no team in the league, the best of each position first
      * @param hidden    how many free players are left out because one of them may be a man we could not match
      */
-    record Waivers(Stage stage, double total, double before, List<Move> moves, List<LineupLine> lineup,
+    record Waivers(Stage stage, Integer week, double total, double before, List<Move> moves, List<LineupLine> lineup,
             List<Pickup> best, List<String> positions, List<PlayerLine> free, boolean openSpot, int unmatched,
             int hidden) {}
 
     record Move(PlayerLine add, PlayerLine drop) {}
 
-    /** @param points the lineup before and after it, with the moves already tried in both */
-    record Pickup(PlayerLine player, PlayerLine drop, Change points) {}
+    /**
+     * @param week   the first he can still play for the member
+     * @param points that week's lineup before and after it, with the moves already tried in both
+     */
+    record Pickup(PlayerLine player, PlayerLine drop, int week, Change points) {}
 
     /**
-     * @param points what he adds to the total: his points in the weeks he starts, over all of them
-     * @param starts how many of the weeks he starts in
+     * @param player  null for a spot nobody can fill, or see {@code unknown}
+     * @param points  his that week: scored if {@code scored}, else projected
+     * @param counted as on {@link MatchupLine}
+     * @param unknown as on {@link RosterLine}
+     * @param added   by one of the moves
      */
-    record LineupLine(String slot, String label, PlayerLine player, double points, int starts, boolean added) {}
+    record LineupLine(String slot, String label, PlayerLine player, Double points, boolean scored, boolean counted,
+            boolean unknown, boolean added) {}
 }

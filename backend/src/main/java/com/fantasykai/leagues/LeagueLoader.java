@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -99,20 +100,21 @@ class LeagueLoader {
         Map<Integer, Game> games = weeks.playing() ? played.games(league.season(), weeks.week()) : Map.of();
 
         Map<RosterSlot, Integer> slots = new EnumMap<>(RosterSlot.class);
-        List<String> notCounted = new ArrayList<>();
+        Map<RosterSlot, Integer> uncounted = new EnumMap<>(RosterSlot.class);
         slots(league.rosterSlots()).forEach((slot, count) -> {
             if (!slot.starts() || count <= 0) {
                 return;
             }
             if (slot.eligible().stream().allMatch(position -> streams(position)
                     && !everyTeamHas(position, rosters.values(), projection))) {
-                notCounted.add(LeagueNow.LABELS.get(slot));
+                uncounted.put(slot, count);
             } else {
                 slots.put(slot, count);
             }
         });
-        notCounted.addAll(unmodeledSlots(league).keySet());
-        return new Loaded(new LeagueNow(league, now, weeks, slots, List.copyOf(notCounted), teams, rosters,
+        List<String> notCounted = Stream.concat(uncounted.keySet().stream().map(LeagueNow.LABELS::get),
+                unmodeledSlots(league).keySet().stream()).toList();
+        return new Loaded(new LeagueNow(league, now, weeks, slots, uncounted, notCounted, teams, rosters,
                 projection.players(), games, leagues.matchups(leagueId, userId), leagues.byes(leagueId, userId)),
                 rules, kdst);
     }

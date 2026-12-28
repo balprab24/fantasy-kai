@@ -3,7 +3,7 @@ import { easternTime } from "./kickoff";
 import { platformName } from "./leagues";
 import { ordinal } from "./positions";
 import type {
-  Away, LeagueDoing, LeagueMatchup, LeagueMove, LeaguePlayer, LeagueStage, LeagueTable, MatchupSide,
+  Away, LeagueDoing, LeagueLineupLine, LeagueMatchup, LeagueMove, LeaguePlayer, LeagueStage, LeagueTable, LeagueWaivers, MatchupSide,
 } from "./types";
 
 /**
@@ -162,6 +162,11 @@ export function pointsCaption(scored: boolean, player: LeaguePlayer): string {
   return player.started ? "started" : "projected";
 }
 
+/** Instead of a caption, for a starter who is in nobody's total. */
+export const NOT_COUNTED = "not counted";
+/** A starting spot whose man we have no name for. */
+export const UNKNOWN_STARTER = "Somebody we couldn’t match";
+
 /** When the points came in, and when more do. */
 export function pointsStamp(updatedAt: string | null): string {
   const when = "Points come in the morning after a game.";
@@ -196,7 +201,7 @@ function goneWords(player: LeaguePlayer): string {
 }
 
 /** One thing to do next: what, why, and where to see more. */
-export function moveWords({ kind, player, other, odds, points }: LeagueMove): { title: string; body: string } {
+export function moveWords({ kind, player, other, odds, week, points }: LeagueMove): { title: string; body: string } {
   const adds = points === null ? null : formatPoints(gained(points));
   switch (kind) {
     case "REPLACE":
@@ -219,7 +224,7 @@ export function moveWords({ kind, player, other, odds, points }: LeagueMove): { 
     case "PICKUP":
       return {
         title: other ? `Pick up ${player.name}, drop ${other.name}` : `Pick up ${player.name}`,
-        body: `Adds ${adds} points a week to your best lineup.${other ? "" : " You have an open spot."}`,
+        body: `Adds ${adds} points to your best lineup in week ${week}.${other ? "" : " You have an open spot."}`,
       };
   }
 }
@@ -269,5 +274,19 @@ export function hiddenWords(hidden: number, unmatched: number, platform: string)
   return `${who} listed, because we can’t be sure they’re free: ${platformName(platform)} has ${unmatched === 1 ? "somebody" : "people"} on a roster we couldn’t match.`;
 }
 
-/** "3 of 4 weeks" for somebody who starts in only some of them; null for all of them. */
-export const startsWords = (starts: number, weeks: number) => (starts >= weeks ? null : `${starts} of ${weeks} weeks`);
+/** Why the lineup under "Try a move" is that week's, when it isn't this week's. */
+export function weekWords({ stage, week, moves }: Pick<LeagueWaivers, "stage" | "week" | "moves">): string | null {
+  if (week === null || week === stage.week) return null;
+  if (moves.length > 0) return `Week ${week} is the first you can still change with ${moves.length === 1 ? "him" : "all of them"} in it.`;
+  return stage.mine === "BYE" || stage.mine === "NO_GAME"
+    ? `You have no game in week ${stage.week}, so this is week ${week}.`
+    : `It’s too late to change week ${stage.week}, so this is week ${week}.`;
+}
+
+/** After a man's name in that lineup: what the other pages have under his points, unless they are simply what he should score. */
+export function lineupNote({ counted, scored, player }: LeagueLineupLine, thisWeek: boolean): string | null {
+  if (!counted) return NOT_COUNTED;
+  if (!thisWeek || player === null) return null;
+  const caption = pointsCaption(scored, player);
+  return caption === "projected" ? null : caption;
+}

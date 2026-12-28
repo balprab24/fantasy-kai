@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { doingWords, gapWords, points, pointsCaption, pointsStamp, roundWords, sideWords } from "@/lib/leaguePages";
+import { NOT_COUNTED, UNKNOWN_STARTER, doingWords, gapWords, points, pointsCaption, pointsStamp, roundWords, sideWords } from "@/lib/leaguePages";
 import { record } from "@/lib/leagues";
 import { positionHue } from "@/lib/positions";
 import { useLeaguePage } from "@/lib/queries";
@@ -11,7 +11,7 @@ import { TeamChip } from "../ui/TeamChip";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, SIDE, SIDE_HEADING, StageNote, VIEW_AND_PANEL,
+  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, SIDE, SIDE_HEADING, VIEW_AND_PANEL,
   Instead, gameOf, toneOf,
 } from "./parts";
 
@@ -37,7 +37,6 @@ export function MatchupView() {
   return (
     <div className={VIEW_AND_PANEL}>
       <div className={`${LIST} min-w-0`}>
-        <StageNoteInside matchup={matchup.data} />
         <Totals mine={mine} theirs={theirs}>
           {theirs ? <Gap mine={mine} theirs={theirs} /> : doingWords(doing ?? "NO_GAME")}
         </Totals>
@@ -69,14 +68,14 @@ export function MatchupView() {
             {rows.map((row, i) => (
               <tr key={i} className="[&>*]:h-[60px] [&>*]:border-t [&>*]:border-line [&>*]:py-1 [&:first-child>*]:border-t-0">
                 <Who starter={row.mine} />
-                <Points starter={row.mine} />
+                <Points starter={row.mine} counted={row.counted} />
                 <th scope="row" className="text-center text-[12px] font-[650] md:text-[14px]" style={{ color: positionHue(row.slot) }}>
                   {/* The longest one breaks in two on a phone. */}
                   {row.label.replace("Superflex", "Super\u00ADflex")}
                 </th>
                 {theirs && (
                   <>
-                    <Points starter={row.theirs} />
+                    <Points starter={row.theirs} counted={row.counted} />
                     <Who starter={row.theirs} right />
                   </>
                 )}
@@ -122,14 +121,6 @@ export function MatchupView() {
       </aside>
     </div>
   );
-}
-
-function StageNoteInside({ matchup }: { matchup: LeagueMatchup }) {
-  return matchup.stage.mine === "NOT_LOADED" ? (
-    <div className="p-3 pb-1 md:p-3">
-      <StageNote stage={matchup.stage} />
-    </div>
-  ) : null;
 }
 
 /** Both totals, and what is between them. */
@@ -187,13 +178,13 @@ function Who({ starter, right = false }: { starter: MatchupStarter | null; right
           </span>
         </span>
       ) : (
-        <span className="text-[14.5px] text-mute">Empty</span>
+        <span className="text-[14.5px] text-mute">{starter ? UNKNOWN_STARTER : "Empty"}</span>
       )}
     </td>
   );
 }
 
-function Points({ starter }: { starter: MatchupStarter | null }) {
+function Points({ starter, counted }: { starter: MatchupStarter | null; counted: boolean }) {
   const { bands } = useLeagueHere();
   return (
     <td className="px-0.5 md:px-1">
@@ -201,12 +192,14 @@ function Points({ starter }: { starter: MatchupStarter | null }) {
         <>
           <Box
             lead
-            tone={starter.scored ? "plain" : toneOf(starter.player.position, starter.points, bands)}
-            value={points(starter.points)}
+            tone={!counted || starter.player === null ? "none" : starter.scored ? "plain" : toneOf(starter.player.position, starter.points, bands)}
+            value={starter.points === null ? null : points(starter.points)}
             size="h-9"
             className="text-[15px]! md:text-[19px]!"
           />
-          <small className="block text-center text-[12px] leading-[1.3] text-mute">{pointsCaption(starter.scored, starter.player)}</small>
+          <small className="block text-center text-[12px] leading-[1.3] text-mute">
+            {counted && starter.player ? pointsCaption(starter.scored, starter.player) : NOT_COUNTED}
+          </small>
         </>
       )}
     </td>

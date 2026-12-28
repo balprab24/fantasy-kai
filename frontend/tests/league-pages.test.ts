@@ -7,8 +7,8 @@ import type { LeagueMatchup, LeagueMove, LeaguePlayer, LeagueStage, LeagueTeamLi
 const { gainTone, rankTone } = await import("../src/lib/bands.ts");
 const { lastLeague, leagueToOpen, rememberLeague } = await import("../src/lib/lastLeague.ts");
 const {
-  MOST_MOVES, added, barWords, doingWords, freeUnder, gained, gapWords, hiddenWords, moveWords, movesSearch, notCountedWords, noteOnSet, pageHint,
-  parseMoves, points, pointsCaption, pointsStamp, pointsUnit, roundWords, sideWords, signed, startsWords, streakWords, viewPath, weeksWords,
+  MOST_MOVES, added, barWords, doingWords, freeUnder, gained, gapWords, hiddenWords, lineupNote, moveWords, movesSearch, notCountedWords, noteOnSet, pageHint,
+  parseMoves, points, pointsCaption, pointsStamp, pointsUnit, roundWords, sideWords, signed, streakWords, viewPath, weekWords, weeksWords,
 } = await import("../src/lib/leaguePages.ts");
 
 const STAGE: LeagueStage = { phase: "PLAYING", week: 16, lastWeek: 17, weeks: [16, 17], mine: "PLAYING", playoffs: true, notCounted: [] };
@@ -50,9 +50,27 @@ describe("the weeks a figure is over", () => {
     assert.deepEqual([[], [17], [16, 17], [14, 15, 16, 17]].map(weeksWords), ["", "week 17", "weeks 16 and 17", "weeks 14 to 17"]);
   });
 
-  it("are given to somebody who starts in only some of them", () => {
-    assert.equal(startsWords(2, 2), null);
-    assert.equal(startsWords(1, 2), "1 of 2 weeks");
+  it("are explained when the lineup under Try a move isn't this week's", () => {
+    const move = { add: player(), drop: null };
+    assert.equal(weekWords({ stage: STAGE, week: 16, moves: [] }), null);
+    assert.equal(weekWords({ stage: STAGE, week: 16, moves: [move] }), null);
+    assert.equal(weekWords({ stage: STAGE, week: 17, moves: [] }), "It’s too late to change week 16, so this is week 17.");
+    for (const mine of ["BYE", "NO_GAME"] as const) assert.equal(weekWords({ stage: { ...STAGE, mine }, week: 17, moves: [] }), "You have no game in week 16, so this is week 17.");
+    assert.equal(weekWords({ stage: STAGE, week: 17, moves: [move] }), "Week 17 is the first you can still change with him in it.");
+    assert.match(weekWords({ stage: STAGE, week: 17, moves: [move, move] })!, /with all of them in it\.$/);
+    assert.equal(weekWords({ stage: FINISHED, week: null, moves: [] }), null);
+  });
+
+  it("decide what is said after a starter's name", () => {
+    const line = { slot: "QB", label: "QB", player: player(), points: 18, scored: false, counted: true, unknown: false, added: false };
+    assert.equal(lineupNote(line, true), null);
+    assert.equal(lineupNote({ ...line, player: player({ started: true }) }, true), "started");
+    assert.equal(lineupNote({ ...line, player: player({ started: true }), scored: true }, true), "scored");
+    assert.equal(lineupNote({ ...line, player: player({ started: true, away: "OUT" }) }, true), "out");
+    // His game this week says nothing about the next one.
+    assert.equal(lineupNote({ ...line, player: player({ started: true }) }, false), null);
+    for (const thisWeek of [true, false]) assert.equal(lineupNote({ ...line, scored: true, counted: false }, thisWeek), "not counted");
+    assert.equal(lineupNote({ ...line, player: null, points: null }, true), null);
   });
 });
 
@@ -170,7 +188,7 @@ describe("a team", () => {
 
 describe("what to do next", () => {
   const he = player(), other = player({ id: 8, name: "Ravi Fixture", position: "RB", thisWeek: 12.04 });
-  const move = (over: Partial<LeagueMove>): LeagueMove => ({ kind: "START", player: he, other, odds: null, points: null, ...over });
+  const move = (over: Partial<LeagueMove>): LeagueMove => ({ kind: "START", player: he, other, odds: null, week: 16, points: null, ...over });
 
   it("replaces a man who won't play, with why and what it adds", () => {
     const words = moveWords(move({ kind: "REPLACE", player: player({ away: "BYE" }), points: { before: 90.02, after: 102.06 } }));
@@ -191,8 +209,8 @@ describe("what to do next", () => {
       title: "Have a backup ready for Quinn Fixture",
       body: "Quinn Fixture is 62% to play. Ravi Fixture is your best option still to play, 12.0 points.",
     });
-    assert.deepEqual(moveWords(move({ kind: "PICKUP", points: { before: 113.5, after: 115 } })), {
-      title: "Pick up Quinn Fixture, drop Ravi Fixture", body: "Adds 1.5 points a week to your best lineup.",
+    assert.deepEqual(moveWords(move({ kind: "PICKUP", week: 17, points: { before: 113.5, after: 115 } })), {
+      title: "Pick up Quinn Fixture, drop Ravi Fixture", body: "Adds 1.5 points to your best lineup in week 17.",
     });
     assert.match(moveWords(move({ kind: "PICKUP", other: null, points: { before: 113.5, after: 115 } })).body, /You have an open spot\.$/);
   });

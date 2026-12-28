@@ -75,8 +75,8 @@ final class NextMoves {
         }
         if (doing != Doing.OUT && next.size() < MOST) {
             pickups.best(free).stream().findFirst().ifPresent(pick -> next.add(new NextMove("PICKUP",
-                    line.apply(pick.add()), pick.drop() == null ? null : line.apply(pick.drop()), null,
-                    change(pickups.before().total(), pick.after().total()))));
+                    line.apply(pick.add()), pick.drop() == null ? null : line.apply(pick.drop()), null, pick.week(),
+                    change(pick.before(), pick.after()))));
         }
         return next.stream().limit(MOST).toList();
     }
@@ -90,7 +90,7 @@ final class NextMoves {
                     Held use = instead(man, before);
                     swap(man, use);
                     next.add(new NextMove("REPLACE", line.apply(player(man)), use == null ? null : line.apply(player(use)),
-                            null, change(before, total(starters))));
+                            null, week, change(before, total(starters))));
                 });
     }
 
@@ -112,7 +112,7 @@ final class NextMoves {
         }
         if (use != null) {
             swap(sit, use);
-            next.add(new NextMove("START", line.apply(player(use)), sit == null ? null : line.apply(player(sit)), null,
+            next.add(new NextMove("START", line.apply(player(use)), sit == null ? null : line.apply(player(sit)), null, week,
                     change(before, total(starters))));
         }
     }
@@ -123,7 +123,7 @@ final class NextMoves {
                 .ifPresent(man -> {
                     Held use = instead(man, total(swapped(man, null)));
                     next.add(new NextMove("BACKUP", line.apply(player(man)), use == null ? null : line.apply(player(use)),
-                            odds.get(man.id()), null));
+                            odds.get(man.id()), week, null));
                 });
     }
 

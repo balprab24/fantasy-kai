@@ -16,11 +16,12 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 /**
  * One league as it stands, with everybody's points, for one request. Every page builds its lineups here, so two pages
@@ -28,7 +29,8 @@ import java.util.function.ToDoubleFunction;
  *
  * @param now        when the request was made
  * @param weeks      where the season is
- * @param slots      the starting spots that count. K and D/ST are not in it when {@code notCounted} has them
+ * @param slots      the starting spots that count
+ * @param uncounted  K and D/ST, when they are in nobody's total: who starts there is shown and never added
  * @param notCounted starting spots left out of every total, by their name on screen: K or D/ST when they cannot be projected
  *                   for every team, and the ones we have no numbers for at all, like a linebacker's
  * @param rosters    by the platform's team id
@@ -36,7 +38,7 @@ import java.util.function.ToDoubleFunction;
  * @param games      the week being played, by our id for the NFL team
  */
 record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlot, Integer> slots,
-        List<String> notCounted, List<TeamRow> teams, Map<String, List<RosterRow>> rosters,
+        Map<RosterSlot, Integer> uncounted, List<String> notCounted, List<TeamRow> teams, Map<String, List<RosterRow>> rosters,
         Map<Long, Outlook> players, Map<Integer, Game> games, List<MatchupRow> matchups,
         Map<Integer, Set<String>> byes) {
 
@@ -69,14 +71,16 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
         }
     }
 
+    /** What one man adds to a plan's total: his points in the weeks he starts, over all of the weeks. */
+    record Share(long id, double points) {}
+
     /**
-     * One man's part in a plan.
+     * Who starts in a spot that is in nobody's total.
      *
-     * @param slot   the one he fills most often
-     * @param points what he adds to the plan's total: his points in the weeks he starts, over all of the weeks
-     * @param starts how many of the weeks he starts in
+     * @param id      null for nobody, or somebody we could not match
+     * @param unknown the platform has somebody there whom we could not match
      */
-    record Share(RosterSlot slot, long id, double points, int starts) {}
+    record Uncounted(RosterSlot slot, Long id, boolean unknown) {}
 
     /** Every week's best lineup, averaged. {@code total} is the sum of the shares, to the last bit. */
     record Plan(double total, List<Share> shares) {}
@@ -84,7 +88,7 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
     /** The same league with one week's games in front of it: the one being played, or one of a season that is over. */
     LeagueNow during(int week, Map<Integer, Game> itsGames) {
         return new LeagueNow(league, now, new LeagueWeeks(weeks.phase(), week, weeks.last(), weeks.left()), slots,
-                notCounted, teams, rosters, players, itsGames, matchups, byes);
+                uncounted, notCounted, teams, rosters, players, itsGames, matchups, byes);
     }
 
     String mine() {
@@ -121,7 +125,7 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
      * @param worth what each is worth that week
      */
     Lineup lineup(Collection<Held> held, int week, ToDoubleFunction<Outlook> worth) {
-        boolean thisWeek = weeks.week() != null && week == weeks.week();
+        boolean thisWeek = thisWeek(week);
         Map<RosterSlot, Integer> open = new EnumMap<>(RosterSlot.class);
         open.putAll(slots);
         List<Spot> spots = new ArrayList<>();
@@ -151,29 +155,70 @@ record LeagueNow(LeagueRow league, Instant now, LeagueWeeks weeks, Map<RosterSlo
         return lineup(held, week, player -> player.week(week));
     }
 
+    private boolean thisWeek(int week) {
+        return weeks.week() != null && week == weeks.week();
+    }
+
+    /**
+     * The positions a lineup can still be changed at that week. In the one being played, a spot is taken once its man's game
+     * has begun. None in a week the team is off: nothing a lineup does then counts.
+     */
+    Set<String> open(String externalTeamId, Collection<Held> held, int week) {
+        Doing doing = doing(externalTeamId, week);
+        if (doing == Doing.BYE || doing == Doing.NO_GAME) {
+            return Set.of();
+        }
+        Map<RosterSlot, Integer> open = new EnumMap<>(RosterSlot.class);
+        open.putAll(slots);
+        if (thisWeek(week)) {
+            held.stream().filter(man -> man.starting() != null && started(players.get(man.id())))
+                    .forEach(man -> open.computeIfPresent(man.starting(), (slot, count) -> count - 1));
+        }
+        return open.entrySet().stream().filter(slot -> slot.getValue() > 0)
+                .flatMap(slot -> slot.getKey().eligible().stream()).collect(Collectors.toSet());
+    }
+
+    /** The first week the member can still change a lineup that counts, or the last there is. */
+    int firstOpen(Collection<Held> held) {
+        return weeks.left().stream().filter(week -> !open(mine(), held, week).isEmpty()).findFirst()
+                .orElse(weeks.left().getLast());
+    }
+
+    /**
+     * Who starts in the spots that are in nobody's total: whoever the platform has there, else the best there is.
+     *
+     * @param held his team, with any moves being tried in it
+     */
+    List<Uncounted> uncounted(String externalTeamId, Collection<Held> held, ToDoubleFunction<Outlook> worth) {
+        List<Uncounted> spots = new ArrayList<>();
+        uncounted.forEach((slot, count) -> {
+            List<Held> men = held.stream().filter(man -> !man.dropped() && (man.starting() == slot
+                            || !man.reserve() && slot.eligible().contains(players.get(man.id()).position())))
+                    .sorted(Comparator.comparing((Held man) -> man.starting() != slot)
+                            .thenComparing(man -> -worth.applyAsDouble(players.get(man.id()))).thenComparingLong(Held::id)).toList();
+            long unknown = rosters.getOrDefault(externalTeamId, List.of()).stream()
+                    .filter(spot -> spot.candidate() == null && slot.name().equals(spot.slot())).count();
+            for (int i = 0; i < count; i++) {
+                spots.add(i < unknown ? new Uncounted(slot, null, true)
+                        : new Uncounted(slot, i - unknown < men.size() ? men.get((int) (i - unknown)).id() : null, false));
+            }
+        });
+        return spots;
+    }
+
     /** Points a week over what is left, or over the whole season when it is over. */
     Plan plan(Collection<Held> held) {
-        record Tally(double points, int starts, Map<RosterSlot, Integer> slots) {}
-        Map<Long, Tally> tallies = new LinkedHashMap<>();
+        Map<Long, Double> points = new TreeMap<>();
         for (int week : weeks.left()) {
             for (Spot spot : lineup(held, week).spots()) {
-                if (spot.playerId() == null) {
-                    continue;
+                if (spot.playerId() != null) {
+                    points.merge(spot.playerId(), spot.points(), Double::sum);
                 }
-                Tally before = tallies.getOrDefault(spot.playerId(), new Tally(0, 0, new EnumMap<>(RosterSlot.class)));
-                before.slots().merge(spot.slot(), 1, Integer::sum);
-                tallies.put(spot.playerId(),
-                        new Tally(before.points() + spot.points(), before.starts() + 1, before.slots()));
             }
         }
-        List<Share> shares = new ArrayList<>();
-        tallies.forEach((id, tally) -> shares.add(new Share(tally.slots().entrySet().stream()
-                .max(Map.Entry.<RosterSlot, Integer>comparingByValue()
-                        .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder())))
-                .orElseThrow().getKey(), id, tally.points() / weeks.left().size(), tally.starts())));
-        shares.sort(Comparator.comparing(Share::slot).thenComparing(Comparator.comparingDouble(Share::points).reversed())
-                .thenComparingLong(Share::id));
-        return new Plan(shares.stream().mapToDouble(Share::points).reduce(0, Double::sum), List.copyOf(shares));
+        List<Share> shares = points.entrySet().stream()
+                .map(his -> new Share(his.getKey(), his.getValue() / weeks.left().size())).toList();
+        return new Plan(shares.stream().mapToDouble(Share::points).reduce(0, Double::sum), shares);
     }
 
     /** What a team is doing in a week. */

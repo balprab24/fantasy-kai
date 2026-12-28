@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { chanceTone, snapTone } from "@/lib/bands";
-import { gapWords, moveWords, noteOnSet, points, pointsCaption, pointsStamp, viewPath } from "@/lib/leaguePages";
+import { NOT_COUNTED, UNKNOWN_STARTER, gapWords, moveWords, noteOnSet, points, pointsCaption, pointsStamp, viewPath } from "@/lib/leaguePages";
 import { platformName, slotLabel, spotName } from "@/lib/leagues";
 import { useLeaguePage } from "@/lib/queries";
 import type { LeagueMove, LeagueRoster, LeagueRosterLine } from "@/lib/types";
@@ -13,7 +13,7 @@ import { useLeagueHere } from "./LeagueContext";
 import { NeedsPanel } from "./NeedsPanel";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, Notes, PlayerName, PositionAndTeam, ROW, SIDE, SIDE_HEADING, StageNote, Tag,
+  AskForTeam, BandsNote, Box, Failed, LIST, Notes, PlayerName, PositionAndTeam, ROW, SIDE, SIDE_HEADING, Tag,
   Instead, VIEW_AND_PANEL, gameOf, toneOf,
 } from "./parts";
 
@@ -38,7 +38,6 @@ export function RosterView() {
   const over = stage.phase === "FINISHED";
   return (
     <div className="flex min-h-0 flex-1 flex-col md:max-wide:overflow-y-auto">
-      <StageNote stage={stage} />
       <Strip roster={roster.data} />
       <div className={`${VIEW_AND_PANEL} max-wide:flex-none! max-wide:overflow-visible! max-md:flex max-md:flex-col`}>
         <div className={`${LIST} min-w-0 max-md:order-2 max-md:mt-3.5`}>
@@ -178,7 +177,7 @@ function Table({ lineup, bench, reserve, over }: Pick<LeagueRoster, "lineup" | "
 
 function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
   const { bands, league } = useLeagueHere();
-  const { player, label, points: figure, scored, differs, lastThree, snapShare, odds } = line;
+  const { player, label, points: figure, scored, counted, unknown, differs, lastThree, snapShare, odds } = line;
   const spot = (
     <td className="pl-2.5 text-[13px] text-mute md:pl-[18px] md:text-[16px]">
       {label ?? <span className="sr-only">Bench</span>}
@@ -189,12 +188,13 @@ function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
       <tr className={ROW}>
         {spot}
         <td colSpan={over ? 4 : 6} className="px-2 text-mute md:px-3">
-          Empty: nobody on your roster can start here
+          {unknown ? `${UNKNOWN_STARTER}, ${NOT_COUNTED}` : "Empty: nobody on your roster can start here"}
         </td>
       </tr>
     );
   }
   const game = gameOf(player, scored);
+  const caption = counted ? pointsCaption(scored, player) : NOT_COUNTED;
   const percent = snapShare === null ? null : Math.round(snapShare * 100);
   return (
     <tr className={ROW}>
@@ -230,13 +230,11 @@ function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
         <Box
           lead
           size="h-9"
-          tone={over || scored ? "plain" : toneOf(player.position, figure, bands)}
+          tone={!counted ? "none" : over || scored ? "plain" : toneOf(player.position, figure, bands)}
           value={figure === null ? null : points(figure)}
           missing={pointsCaption(scored, player)}
         />
-        {!over && (
-          <small className="block text-center text-[12px] leading-[1.3] text-mute">{pointsCaption(scored, player)}</small>
-        )}
+        {(!over || !counted) && <small className="block text-center text-[12px] leading-[1.3] text-mute">{caption}</small>}
       </td>
       <td className="px-1.5 max-md:hidden">
         <Box tone={toneOf(player.position, player.usual, bands)} value={player.usual === null ? null : points(player.usual)} />

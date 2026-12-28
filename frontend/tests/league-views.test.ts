@@ -50,7 +50,7 @@ function draw(view: View | typeof LeagueSettings, { from = regular, answer, leag
   }
   if (from.needs) client.setQueryData(["league-needs", mine.id], from.needs);
   visit(`/teams/${mine.id}`, search.slice(1));
-  const here = { id: mine.id, league: mine, bands, update: () => {}, updateLabel: "Upload a new file", chooseTeam: () => {}, choosing: false };
+  const here = { id: mine.id, league: mine, bands, chooseTeam: () => {}, choosing: false };
   const page = typeof view === "string" ? createElement(VIEWS[view]) : createElement(view, { onClose: () => {} });
   const html = render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, createElement(LeagueContext, { value: here }, page))), {});
   client.clear();
@@ -147,9 +147,24 @@ describe("Matchup", () => {
     assert.equal(lines.length, matchup.rows.length);
     matchup.rows.forEach(({ label, mine, theirs }, i) => {
       const line = text(lines[i]).replaceAll("\u00AD", "");
-      assert.ok(line.includes(label) && line.includes(mine!.player.name) && line.includes(theirs!.player.name), line);
-      assert.ok(line.includes(points(mine!.points)) && line.includes(points(theirs!.points)), line);
+      assert.ok(line.includes(label) && line.includes(mine!.player!.name) && line.includes(theirs!.player!.name), line);
+      assert.ok(line.includes(points(mine!.points!)) && line.includes(points(theirs!.points!)), line);
     });
+  });
+
+  it("shows both kickers when kickers aren't counted, and says so under each", () => {
+    const at = matchup.rows.findIndex((r) => !r.counted);
+    assert.equal(matchup.rows[at].slot, "K");
+    const { mine, theirs } = matchup.rows[at];
+    const line = rows(html)[at + 1];
+    assert.ok(text(line).includes(mine!.player!.name) && text(line).includes(theirs!.player!.name));
+    assert.equal(text(line).split("not counted").length, 3);
+    assert.doesNotMatch(text(line), /projected|scored|started/);
+    assert.equal(tone(line, points(mine!.points!)), "none");
+    assert.equal(text(html).split("not counted").length, 3, "and under nobody else");
+    // One we have no name for is still a kicker who starts.
+    const unknown = { ...matchup.rows[at], mine: { player: null, points: null, scored: false } };
+    assert.match(text(rows(draw("matchup", { answer: { rows: [unknown] } }))[1]), /^Somebody we couldn’t match – no numbers yet not counted K /);
   });
 
   it("gives both totals, the gap, and how many each has left", () => {
@@ -167,10 +182,11 @@ describe("Matchup", () => {
 
   it("says when the points were updated, and doesn't grade what is already scored", () => {
     assert.match(said, /Points come in the morning after a game\. Last updated \w{3} \d+:\d\d [AP]M ET\./);
-    const scored = matchup.rows.map((r) => r.mine!).find((m) => m.scored)!;
-    assert.equal(tone(row(html, scored.player.name), points(scored.points)), "plain");
-    const ahead = matchup.rows.map((r) => r.mine!).find((m) => !m.scored && m.points >= 8 && ["RB", "WR"].includes(m.player.position))!;
-    assert.notEqual(tone(row(html, ahead.player.name), points(ahead.points)), "plain");
+    const counted = matchup.rows.filter((r) => r.counted).map((r) => r.mine!);
+    const scored = counted.find((m) => m.scored)!;
+    assert.equal(tone(row(html, scored.player!.name), points(scored.points!)), "plain");
+    const ahead = counted.find((m) => !m.scored && m.points! >= 8 && ["RB", "WR"].includes(m.player!.position))!;
+    assert.notEqual(tone(row(html, ahead.player!.name), points(ahead.points!)), "plain");
   });
 
   it("has the league's other games beside it", () => {
@@ -234,8 +250,22 @@ describe("Roster", () => {
     assert.doesNotMatch(said, /Not matched/);
   });
 
+  it("keeps a kicker who isn't counted in the lineup, and says so", () => {
+    const kicker = roster.lineup.find((l) => !l.counted)!;
+    assert.equal(kicker.slot, "K");
+    const his = row(html, kicker.player!.name);
+    assert.match(text(his), new RegExp(`^K .*${kicker.player!.name} .* ${points(kicker.points!)} not counted`));
+    assert.equal(tone(his, points(kicker.points!)), "none");
+    assert.equal(said.split("not counted").length, 2, "and nobody else is marked");
+    // What is left adds up to the total over it.
+    const sum = roster.lineup.filter((l) => l.counted).reduce((all, l) => all + (l.points ?? 0), 0);
+    assert.ok(Math.abs(sum - roster.total) < 0.05, `${sum} ${roster.total}`);
+    assert.match(text(made([line("Nobody", "K", null, { player: null, counted: false, unknown: true })])), /K Somebody we couldn’t match, not counted/);
+    assert.match(text(row(draw("roster", { from: over, answer: { lineup: [line("Kai", "K", 101, { counted: false })] } }), "Kai")), /101\.0 not counted/);
+  });
+
   const line = (name: string, position: string, figure: number | null, over: Partial<LeagueRosterLine> = {}, his: Partial<LeaguePlayer> = {}): LeagueRosterLine => ({
-    ...roster.lineup[0], slot: position, label: position, points: figure, scored: false, differs: null, lastThree: null, snapShare: null, odds: null,
+    ...roster.lineup[0], slot: position, label: position, points: figure, scored: false, counted: true, unknown: false, differs: null, lastThree: null, snapShare: null, odds: null,
     player: { ...roster.lineup[0].player!, id: name.length, name, position, started: false, away: null, usual: null, ...his }, ...over,
   });
   const made = (lineup: LeagueRosterLine[], bands: PointBands | null = [20, 14, 8], answer = {}) =>
@@ -282,9 +312,12 @@ describe("Roster", () => {
   });
 
   it("has what to do next beside it, each with a way there, then the team's needs, and no trades", () => {
-    const { player, other } = roster.next.find((move) => move.kind === "PICKUP")!;
+    const { player, other, week, points: change } = roster.next.find((move) => move.kind === "PICKUP")!;
+    const first = regular.waivers.best[0];
+    assert.deepEqual([player.id, other!.id, week, change], [first.player.id, first.drop!.id, first.week, first.points], "the one Waivers has first");
     const beside = html.slice(html.indexOf("Do these next"));
-    assert.ok(text(beside).includes(`Pick up ${player.name}, drop ${other!.name}`));
+    const adds = (Number(points(change!.after)) - Number(points(change!.before))).toFixed(1);
+    assert.ok(text(beside).includes(`Pick up ${player.name}, drop ${other!.name} Adds ${adds} points to your best lineup in week ${week}.`));
     assert.ok(tags(beside, "a").some((a) => attribute(a, "href") === `/teams/${regular.league.id}/waivers?try=${player.id}:${other!.id}`));
     assert.ok(beside.indexOf("Team needs") > 0);
     assert.doesNotMatch(said, /trade/i);
@@ -294,7 +327,7 @@ describe("Roster", () => {
 
   it("fills a spot left empty in the league, with nobody to sit for him", () => {
     const { player } = roster.lineup[0];
-    const filled = made([line("Fit", "RB", 9)], undefined, { next: [{ kind: "START", player, other: null, odds: null, points: { before: 90, after: 101.5 } }] });
+    const filled = made([line("Fit", "RB", 9)], undefined, { next: [{ kind: "START", player, other: null, odds: null, week: 16, points: { before: 90, after: 101.5 } }] });
     assert.ok(text(filled).includes(`Start ${player!.name} Adds 11.5 points this week. You have an empty spot he can fill.`));
   });
 
@@ -312,10 +345,12 @@ describe("Waivers", () => {
   const html = draw("waivers");
   const best = html.slice(html.indexOf("Best pickups for you"), html.indexOf("Everyone else"));
 
-  it("leads with the best pickups: what each adds, printed as its two totals differ, and who to drop", () => {
+  it("leads with the best pickups: what each adds, printed as its two totals differ, in which week, and who to drop", () => {
     assert.equal(rows(best).filter((r) => r.includes("<button")).length, waivers.best.length);
-    for (const { player, drop, points: change } of waivers.best) {
+    assert.ok(new Set(waivers.best.map((pick) => pick.week)).size > 1, "one for this week and one for the next");
+    for (const { player, drop, week, points: change } of waivers.best) {
       const line = text(row(best, player.name));
+      assert.ok(line.includes(`adds in week ${week} +`), line);
       assert.ok(line.includes(`+${(Number(points(change.after)) - Number(points(change.before))).toFixed(1)}`), line);
       assert.ok(line.includes(drop ? `Drop ${drop.name}` : "You have an open spot"), line);
     }
@@ -334,6 +369,30 @@ describe("Waivers", () => {
     const held = new Set(regular.league.teams.flatMap((team) => team.roster.map((spot) => spot.playerId)));
     assert.ok(held.size > 10);
     assert.deepEqual(listed.filter((id) => held.has(id)), []);
+  });
+
+  it("shows one lineup for one week: a row for each spot, and a total that is the sum of them", () => {
+    const starts = Object.entries(regular.league.rosterSlots).filter(([slot]) => !["BENCH", "IR"].includes(slot)).reduce((n, [, count]) => n + count, 0);
+    for (const [answer, search] of [[waivers, ""], [tried, `?try=${tried.moves[0].add.id}`]] as const) {
+      const beside = draw("waivers", { answer, search }).split("<aside")[1];
+      const drawn = rows(beside).map((r) => text(r));
+      assert.equal(drawn.length, starts);
+      answer.lineup.forEach(({ label, player, points: his }, i) => assert.ok(drawn[i].startsWith(`${label} ${player!.name}`) && drawn[i].endsWith(points(his!)), drawn[i]));
+      assert.match(text(`<aside${beside}`), new RegExp(`${points(answer.total)} points in week ${answer.week} `));
+      assert.doesNotMatch(text(beside), /of \d weeks|a week/);
+      const sum = answer.lineup.filter((l) => l.counted).reduce((all, l) => all + (l.points ?? 0), 0);
+      assert.ok(Math.abs(sum - answer.total) < 0.05, `${sum} ${answer.total}`);
+    }
+  });
+
+  it("marks the kicker who isn't counted in that lineup, a spot nobody can fill, and says why it is a later week's", () => {
+    const kicker = waivers.lineup.find((l) => !l.counted)!;
+    assert.match(text(row(html.split("<aside")[1], kicker.player!.name)), /^K .* not counted /);
+    const empty = { ...waivers.lineup[0], player: null, points: null };
+    const later = draw("waivers", { answer: { week: 17, lineup: [empty, { ...empty, slot: "K", label: "K", counted: false, unknown: true }] } }).split("<aside")[1];
+    assert.deepEqual(rows(later).map((r) => text(r)), ["QB Empty", "K Somebody we couldn’t match not counted"]);
+    assert.match(text(later), /It’s too late to change week 16, so this is week 17\./);
+    assert.doesNotMatch(text(html), /too late to change/);
   });
 
   it("says nobody helps when nobody does", () => {
@@ -388,11 +447,11 @@ describe("every view", () => {
   });
 
   it("says a player's points this week the same wherever he is", () => {
-    const matchup = new Map(regular.matchup.rows.flatMap((r) => [r.mine!]).map((m) => [m.player.name, m]));
+    const matchup = new Map(regular.matchup.rows.flatMap((r) => [r.mine!]).map((m) => [m.player!.name, m]));
     for (const line of regular.roster.lineup) {
       const there = matchup.get(line.player!.name)!;
-      assert.ok(text(row(draw("matchup"), line.player!.name)).includes(points(there.points)));
-      assert.equal(points(line.points!), points(there.points), line.player!.name);
+      assert.ok(text(row(draw("matchup"), line.player!.name)).includes(points(there.points!)));
+      assert.equal(points(line.points!), points(there.points!), line.player!.name);
     }
   });
 });
@@ -410,17 +469,35 @@ describe("what the old league page had", () => {
     assert.match(settings, /Remove this league/);
   });
 
-  it("is on its frame: each league, each view with its own address, reading it again, and adding another", () => {
+  /** The league's frame, on its Matchup, with how its own team stands this week. */
+  const frame = (mine: LeagueStage["mine"], platform = "espn") => {
+    const league = { ...regular.league, platform, fromFile: platform === "espn" };
     const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     const other = { ...regular.league, id: 88, name: "Another League", numTeams: 14 };
-    client.setQueryData(["league", regular.league.id], regular.league);
-    client.setQueryData(["leagues"], [regular.league, other]);
-    client.setQueryData(["league-page", regular.league.id, "table", ""], regular.table);
+    client.setQueryData(["league", league.id], league);
+    client.setQueryData(["leagues"], [league, other]);
+    client.setQueryData(["league-page", league.id, "table", ""], { ...regular.table, ...stage(regular.table, { mine }) });
     client.setQueryData(["league-page", regular.league.id, "matchup", ""], regular.matchup);
     visit(`/teams/${regular.league.id}/matchup`);
-    const frame = createElement(LeagueShell, { id: regular.league.id } as never, "the view");
-    const html = render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, frame)), {});
+    const shell = createElement(LeagueShell, { id: regular.league.id } as never, "the view");
+    const html = render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, shell)), {});
     client.clear();
+    return html;
+  };
+
+  it("has one button to bring it up to date: the banner's while there is one, and the bar's when there isn't", () => {
+    for (const [platform, label] of [["espn", "Upload a new file"], ["sleeper", "Sync now"]]) {
+      const [behind, fine] = [frame("NOT_LOADED", platform), frame("PLAYING", platform)];
+      for (const html of [behind, fine]) assert.equal(text(html).split(label).length, 2, `${platform}: once`);
+      assert.ok(text(behind).includes(`Bring it up to date to load them. ${label} the view`), text(behind));
+      assert.doesNotMatch(text(fine), /Bring it up to date/);
+      assert.doesNotMatch(fine, /class="[^"]*\binvisible\b/);
+      assert.ok(text(fine).indexOf(label) < text(fine).indexOf("Settings"));
+    }
+  });
+
+  it("is on its frame: each league, each view with its own address, reading it again, and adding another", () => {
+    const html = frame("PLAYING");
     assert.deepEqual(tags(html, "a").map((a) => attribute(a, "href")).filter((href) => href?.startsWith("/teams")), [
       ...["", "/matchup", "/roster", "/waivers"].map((view) => `/teams/${regular.league.id}${view}`), "/teams/add",
     ]);

@@ -396,8 +396,10 @@ export interface MatchupSide {
 }
 
 export interface MatchupStarter {
-  player: LeaguePlayer;
-  points: number;
+  /** Null for somebody the platform has there whom we couldn't match. */
+  player: LeaguePlayer | null;
+  /** Null for a man with no number, in a spot that isn't counted. */
+  points: number | null;
   scored: boolean;
 }
 
@@ -410,7 +412,8 @@ export interface LeagueMatchup {
   otherWeek: number | null;
   mine: MatchupSide | null;
   theirs: MatchupSide | null;
-  rows: { slot: string; label: string; mine: MatchupStarter | null; theirs: MatchupStarter | null }[];
+  /** `counted` is false for a spot that is in nobody's total: who starts there is shown all the same. */
+  rows: { slot: string; label: string; mine: MatchupStarter | null; theirs: MatchupStarter | null; counted: boolean }[];
   others: { one: MatchupSide; two: MatchupSide; title: boolean }[];
   /** `opponent` is null for a week off in the playoffs. */
   later: { week: number; opponent: string | null; playoffs: boolean; consolation: boolean }[];
@@ -423,6 +426,10 @@ export interface LeagueRosterLine {
   player: LeaguePlayer | null;
   points: number | null;
   scored: boolean;
+  /** False for a starting spot that is in nobody's total. */
+  counted: boolean;
+  /** `player` is null because we couldn't match whoever the platform has there. */
+  unknown: boolean;
   /** BENCHED: he is in the best lineup, and on the bench in the league. STARTED: the other way around. */
   differs: "BENCHED" | "STARTED" | null;
   lastThree: number | null;
@@ -438,6 +445,8 @@ export interface LeagueMove {
   /** Who to use, to sit or to drop. Null for nobody, or an open spot. */
   other: LeaguePlayer | null;
   odds: number | null;
+  /** The week `points` is about. For a pickup, the first he can play for the member. */
+  week: number;
   points: { before: number; after: number } | null;
 }
 
@@ -455,14 +464,29 @@ export interface LeagueRoster {
   pointsUpdatedAt: string | null;
 }
 
+/** A spot of one week's lineup; `counted` and `unknown` as on `LeagueRosterLine`. */
+export interface LeagueLineupLine {
+  slot: string;
+  label: string;
+  player: LeaguePlayer | null;
+  points: number | null;
+  scored: boolean;
+  counted: boolean;
+  unknown: boolean;
+  added: boolean;
+}
+
 export interface LeagueWaivers {
   stage: LeagueStage;
-  /** Points a week with the moves being tried. */
+  /** The one the lineup is for: the first the member can still change and everybody being tried can play in. */
+  week: number | null;
+  /** That week's, with the moves being tried. */
   total: number;
   before: number;
   moves: { add: LeaguePlayer; drop: LeaguePlayer | null }[];
-  lineup: { slot: string; label: string; player: LeaguePlayer; points: number; starts: number; added: boolean }[];
-  best: { player: LeaguePlayer; drop: LeaguePlayer | null; points: { before: number; after: number } }[];
+  lineup: LeagueLineupLine[];
+  /** `week` is the first he can still play for the member, and `points` that week's lineup without him and with him. */
+  best: { player: LeaguePlayer; drop: LeaguePlayer | null; week: number; points: { before: number; after: number } }[];
   positions: string[];
   free: LeaguePlayer[];
   openSpot: boolean;

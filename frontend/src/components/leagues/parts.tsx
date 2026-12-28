@@ -10,7 +10,7 @@ import { ordinal, positionHue, positionName } from "@/lib/positions";
 import { matchupShort } from "@/lib/teams";
 import type { LeaguePlayer, LeagueStage } from "@/lib/types";
 import { ListCredits } from "../Attribution";
-import { BUTTON_SECONDARY, LINK_QUIET } from "../ui/buttons";
+import { LINK_QUIET } from "../ui/buttons";
 import { Select } from "../ui/Select";
 import { StatBox } from "../ui/StatBox";
 import { useLeagueHere } from "./LeagueContext";
@@ -179,18 +179,14 @@ export function Instead({ children }: { children: ReactNode }) {
 }
 
 /** What stands in the way of a page being about this week, and what to do about it. */
-export function StageNote({ stage }: { stage: LeagueStage }) {
-  const { update, updateLabel } = useLeagueHere();
-  if (stage.mine !== "NOT_LOADED") return null;
+export function StageNote({ stage, children }: { stage: LeagueStage; children: ReactNode }) {
   return (
-    <div role="status" className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-list border border-edge px-[18px] py-2.5 text-[15px]">
+    <div role="status" className="mb-3 flex flex-none flex-wrap items-center gap-x-4 gap-y-2 rounded-list border border-edge px-[18px] py-2.5 text-[15px]">
       <p className="min-w-0 flex-1 basis-64">
         {stage.playoffs ? "The playoffs have started since we last read this league, so we don’t know who plays whom." : doingWords("NOT_LOADED")} Bring it up to date
         to load them.
       </p>
-      <button type="button" onClick={update} className={BUTTON_SECONDARY}>
-        {updateLabel}
-      </button>
+      {children}
     </div>
   );
 }

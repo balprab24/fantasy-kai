@@ -38,15 +38,17 @@ week is worked out from when its playoffs start and how many teams are in them, 
 
 **The numbers.** One test asks all four pages and Rankings for the same players and compares: the same man has the same points
 everywhere. Another adds up every lineup on every page, for eight kinds of league, against the total printed over it. Every
-pickup shown is made for real, in the database, and the page asked again: the lineup rises by the number that was shown. Nobody on
-any team is ever suggested, including a player who might be the one we couldn't match on somebody's roster. The search for the
-best pickup is compared with trying every player against every drop.
+pickup shown is made for real, in the database, and the page asked again: the lineup rises by the number that was shown, in the week
+that was named. Nobody on any team is ever suggested, including a player who might be the one we couldn't match on somebody's
+roster. The search for the best pickup is compared with trying every free player, 600 times over.
 
 **The seasons.** Regular season, playoffs, a week off, a two-week round, knocked out, finished, a superflex league, one without a
 kicker, one of 32 teams, one saved by the version before, one whose playoffs we couldn't read, and one with no team chosen.
+Also a week half played, one whose last game has begun, and a league where one team's kicker can't be projected.
 
 **Tests that can fail.** 14 deliberate breaks in the backend and 32 in the site. All of the backend's were caught. Three of the
-site's slipped past the first time; those tests were made stricter and catch them now.
+site's slipped past the first time; those tests were made stricter and catch them now. The owner's four fixes had 15 and 22 more. Two
+of the backend's got through at first: one test was missing, and one line turned out to do nothing and was taken out.
 
 **In a browser.** A production build against the real backend, with invented leagues. Moves are tried, taken back, and still
 there after a reload; a player opens over the page and Escape gives the focus back to his name; a league that isn't there, or a move that
@@ -66,7 +68,9 @@ pages answer, so going back needs no database work.
   Sleeper league in its playoffs has been through this. Read wrongly, a league gets a week too many or too few, not a wrong point.
 - **Standings within equal records** go by points scored, which is both platforms' usual rule. A league that chose another
   rule, or has divisions, can be placed differently on its own site.
-- **How often we are right.** "Adds 2.1 a week" is the difference between two projections. It says nothing of how sure either is.
+- **How often we are right.** "+2.1 in week 17" is the difference between two projections. It says nothing of how sure either is.
+- **When a league lets a claim through.** A pickup counts for this week until the player's own game begins. A league whose waivers
+  clear on Wednesday won't hand him over by Monday night, and neither platform's file says so in a way we read.
 
 ## Findings
 
@@ -81,6 +85,20 @@ Found while reviewing, and fixed:
 7. **A spot left empty in the league, with somebody on the bench who could fill it, would have broken Roster.** The server sent
    "start him" with nobody to sit, and the page read the name of that nobody. Every test and picture had a full lineup. Found by
    reading the diff against what each field may leave out; a move always names who to start now, and both sides have a test.
+
+## The owner's four fixes, the same day
+
+1. **Waivers showed 12 players over two weeks**, most with "1 of 2 weeks". It is one lineup now, a row to a spot, for the first
+   week that can still be changed. That is this week while any counted spot is still open and a game is left to start. The total
+   stays, and is that week's, so that it is still the sum of the rows under it. When a move being tried can't count until a later
+   week, the lineup moves to that week and says why.
+2. **"Adds a week" averaged in a week that was nearly over.** A pickup shows what he adds in the first week he can still play for the
+   member, names it, and is ranked by it. "Do these next" uses the same one. Who to drop is still whoever costs least over all the
+   weeks left, so nobody is told to drop a star who has a bye, and a pickup that costs more later than he adds is left out.
+3. **A kicker who wasn't counted disappeared.** He is on Matchup, on both sides, on Roster and in Waivers' lineup, marked "not
+   counted", with his points and in no total. So is one we have no number for, or couldn't match to anybody.
+4. **The banner asked for a file beside a second Upload button.** The banner and the button at the top are decided in one place, so
+   there is always exactly one.
 
 ## What was not fixed, and why
 
@@ -97,7 +115,7 @@ The league most members will open first is the one that is over. This ships arou
 everybody sees the finished state, the one with least on it, and the pages built for the season wait until September. And "Do these
 next" gives advice from a model that has never been graded as advice: its points are tested, its moves aren't.
 
-What limits it: nothing it says is sent anywhere, every move can be tried first, and under 0.2 points a week it says nothing.
+What limits it: nothing it says is sent anywhere, every move can be tried first, and under 0.2 points it says nothing.
 What would prove it wrong: a season of its first suggestions, each against doing nothing. That can be measured from September.
 
 ## Pictures
@@ -116,24 +134,25 @@ Also: trying moves ([1280](2026-12-27-league-pages/5-trying-moves-1280x720-dark.
 [Matchup](2026-12-27-league-pages/7-finished-matchup-1280x720-dark.webp), [Roster](2026-12-27-league-pages/7-finished-roster-1280x720-dark.webp)) ·
 [knocked out](2026-12-27-league-pages/8-knocked-out-matchup-1280x720-dark.webp) · [a week off](2026-12-27-league-pages/9-bye-matchup-1280x720-dark.webp) ·
 [a two-week round](2026-12-27-league-pages/9-two-week-round-matchup-1280x720-dark.webp) ·
-[superflex, without a kicker](2026-12-27-league-pages/9-superflex-roster-1280x720-dark.webp)
+[superflex, without a kicker](2026-12-27-league-pages/9-superflex-roster-1280x720-dark.webp) · asked for a new file
+([Roster](2026-12-27-league-pages/10-needs-a-new-file-roster-1280x720-dark.webp), [phone](2026-12-27-league-pages/10-needs-a-new-file-waivers-390x844-light.webp))
 
 ## Gates
 
 ```text
-$ cd backend && ./mvnw -B clean test      (in three parts at once, 208 + 291 + 733)
-Tests run: 1232, Failures: 0, Errors: 0, Skipped: 0
+$ cd backend && ./mvnw -B clean test      (in three parts at once, 208 + 297 + 733)
+Tests run: 1238, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS, three times
 
 $ cd frontend && npx tsc --noEmit && npm run lint && npm test && npm run build
 types exit 0
 lint exit 0
-tests 651 · pass 651 · fail 0
+tests 657 · pass 657 · fail 0
 build exit 0
 
 $ ./scripts/session-check.sh --no-network
 FAIL  env         .env is missing
-ok    tests 996 · endpoints 37 · backend 227 · frontend 190 · migrations 20
+ok    tests 1002 · endpoints 37 · backend 227 · frontend 190 · migrations 20
 1 FAIL · 0 drift · 3 warn · 6 unknown
 ```
 

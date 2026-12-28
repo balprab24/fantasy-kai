@@ -477,7 +477,8 @@ class LeaguePagesTests {
                 for (String side : List.of("mine", "theirs")) {
                     if (!matchup.path(side).isNull()) {
                         adds(stage + ", matchup, " + side, matchup.path(side).path("total").asDouble(),
-                                list(matchup.path("rows")).stream().map(row -> row.path(side)).toList(), "points");
+                                list(matchup.path("rows")).stream().filter(row -> row.path("counted").asBoolean())
+                                        .map(row -> row.path(side)).toList(), "points");
                         adds(stage + ", what is scored, " + side, matchup.path(side).path("scored").asDouble(),
                                 list(matchup.path("rows")).stream().map(row -> row.path(side))
                                         .filter(starter -> starter.path("scored").asBoolean(false)).toList(), "points");
@@ -492,16 +493,33 @@ class LeaguePagesTests {
 
                 JsonNode waivers = page(id, "waivers");
                 adds(stage + ", waivers", waivers.path("total").asDouble(), list(waivers.path("lineup")), "points");
-                assertThat(waivers.path("total")).as("%s: the same team as the league's", stage).isEqualTo(mine(table).path("points"));
+                assertThat(slots(waivers)).as("%s: a normal lineup, one man to a spot", stage).isEqualTo(slots(roster));
+                assertThat(lines(waivers.path("lineup"))).as(stage).doesNotHaveDuplicates();
+                boolean off = "BYE".equals(waivers.path("stage").path("mine").asString()) || list(roster.path("lineup")).stream()
+                        .allMatch(row -> row.path("player").path("started").asBoolean(false));
+                int last = ints(waivers.path("stage").path("weeks")).getLast();
+                assertThat(waivers.path("week").asInt()).as("%s: a week it can do nothing about is not shown, unless it is the last", stage)
+                        .isEqualTo(off ? Math.min(17, last) : 16);
+                if (waivers.path("week").asInt() == 16) {
+                    assertThat(waivers.path("total")).as("%s: Roster's lineup, and its points", stage).isEqualTo(roster.path("total"));
+                }
                 for (JsonNode pick : waivers.path("best")) {
                     JsonNode tried = page(id, "waivers?try=" + pick.path("player").path("id").asLong() + ":"
                             + pick.path("drop").path("id").asLong());
                     adds(stage + ", with a move", tried.path("total").asDouble(), list(tried.path("lineup")), "points");
+                    assertThat(slots(tried)).as(stage).isEqualTo(slots(roster));
+                    assertThat(tried.path("week")).as("%s: the week it named", stage).isEqualTo(pick.path("week"));
                     assertThat(tried.path("total")).as("%s: what it says it makes", stage).isEqualTo(pick.path("points").path("after"));
                     assertThat(tried.path("before")).isEqualTo(pick.path("points").path("before"));
+                    assertThat(list(tried.path("lineup")).stream().filter(row -> row.path("added").asBoolean()).toList())
+                            .as("%s: he is in it", stage).hasSize(1);
                 }
             });
         }
+    }
+
+    private static List<String> slots(JsonNode page) {
+        return list(page.path("lineup")).stream().map(row -> row.path("slot").asString()).toList();
     }
 
     // ---------------------------------------------------------------- pickups
@@ -517,9 +535,11 @@ class LeaguePagesTests {
                 assertThat(after.team(1).remove(espn(pick.path("drop")))).as(stage).isNotNull();
                 after.team(1).put(espn(pick.path("player")), BENCH);
 
-                assertThat(mine(page(save(after), "table")).path("points").asDouble())
+                JsonNode really = page(save(after), "waivers");
+                assertThat(really.path("week")).as("%s: nobody has played", stage).isEqualTo(pick.path("week"));
+                assertThat(really.path("total"))
                         .as("%s: %s for %s", stage, pick.path("player").path("name"), pick.path("drop").path("name"))
-                        .isEqualTo(pick.path("points").path("after").asDouble());
+                        .isEqualTo(pick.path("points").path("after"));
                 assertThat(pick.path("points").path("after").asDouble() - pick.path("points").path("before").asDouble())
                         .isGreaterThanOrEqualTo(Pickups.WORTH_DOING - 0.01);
                 made.incrementAndGet();
@@ -538,12 +558,13 @@ class LeaguePagesTests {
         list(waivers.path("best")).forEach(pick -> free.add(pick.path("player")));
         Map<String, Double> most = new HashMap<>();
         for (JsonNode player : free) {
-            for (long drop : team) {
-                double total = page(id, "waivers?try=" + player.path("id").asLong() + ":" + drop).path("total").asDouble();
-                most.merge(player.path("position").asString(), total, Math::max);
-            }
+            JsonNode tried = page(id, "waivers?try=" + player.path("id").asLong());
+            // Whoever costs least over the season goes, so a week's number can't be had by dropping somebody better.
+            assertThat(team).contains(tried.path("moves").get(0).path("drop").path("id").asLong());
+            most.merge(player.path("position").asString(), tried.path("total").asDouble(), Math::max);
         }
         double before = waivers.path("total").asDouble();
+        list(waivers.path("best")).forEach(pick -> assertThat(pick.path("week").asInt()).isEqualTo(16));
         assertThat(list(waivers.path("best")).stream().map(pick -> pick.path("points").path("after").asDouble()).toList())
                 .isEqualTo(most.values().stream().filter(after -> after - before >= Pickups.WORTH_DOING - 0.005)
                         .sorted(java.util.Comparator.reverseOrder()).limit(3).toList());
@@ -551,6 +572,108 @@ class LeaguePagesTests {
                 .isEqualTo(FREE_BACK.get().id());
         assertThat(list(waivers.path("best")).stream().map(pick -> pick.path("player").path("position").asString()).toList())
                 .as("one a position").doesNotHaveDuplicates();
+    }
+
+    /** Its flex is a back of KC's, so on Sunday afternoon it is the one spot that can still be changed. */
+    private static MadeUpLeague withOneSpotOpen() {
+        MadeUpLeague league = league();
+        Map<Integer, Integer> mine = league.team(1);
+        mine.replaceAll((espn, slot) -> slot == FLEX ? BENCH : slot);
+        assertThat(mine.put(man("RB", 11).espn(), FLEX)).as("on the team, on the bench").isEqualTo(BENCH);
+        return league;
+    }
+
+    /**
+     * On Sunday afternoon only KC and DEN have still to play, and both are off in week 17. So one of theirs who can fill the
+     * open flex counts today, one who can't counts in week 18, and everybody else counts next week.
+     */
+    @Test
+    void aPickupIsForTheFirstWeekHeCanStillPlay() {
+        long id = save(withOneSpotOpen());
+        now = DURING;
+        JsonNode waivers = page(id, "waivers");
+        assertThat(waivers.path("week").asInt()).as("a spot is still open today").isEqualTo(16);
+        List<JsonNode> free = new ArrayList<>(list(waivers.path("free")));
+        list(waivers.path("best")).forEach(pick -> free.add(pick.path("player")));
+        Set<Integer> weeks = new HashSet<>();
+        Map<String, Double> most = new HashMap<>();
+        for (JsonNode player : free) {
+            JsonNode tried = page(id, "waivers?try=" + player.path("id").asLong());
+            boolean late = Set.of("KC", "DEN").contains(player.path("team").asString());
+            boolean flex = Set.of("RB", "WR", "TE").contains(player.path("position").asString());
+            assertThat(tried.path("week").asInt()).as("%s", player).isEqualTo(!late ? 17 : flex ? 16 : 18);
+            assertThat(slots(tried)).isEqualTo(slots(waivers));
+            adds("" + player.path("name"), tried.path("total").asDouble(), list(tried.path("lineup")), "points");
+            weeks.add(tried.path("week").asInt());
+            most.merge(player.path("position").asString(), tried.path("total").asDouble() - tried.path("before").asDouble(), Math::max);
+        }
+        assertThat(weeks).as("all three kinds").containsExactlyInAnyOrder(16, 17, 18);
+
+        List<Double> gains = list(waivers.path("best")).stream().map(pick ->
+                pick.path("points").path("after").asDouble() - pick.path("points").path("before").asDouble()).toList();
+        assertThat(gains).as("ranked by what each adds in its own week").isNotEmpty().isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        List<Double> expected = most.values().stream().filter(gain -> gain >= Pickups.WORTH_DOING - 0.005)
+                .sorted(java.util.Comparator.reverseOrder()).limit(3).toList();
+        assertThat(gains).hasSameSizeAs(expected);
+        for (int i = 0; i < gains.size(); i++) {
+            assertThat(gains.get(i)).isEqualTo(expected.get(i), within(0.011));
+        }
+
+        JsonNode move = list(page(id, "roster").path("next")).stream().filter(next -> "PICKUP".equals(next.path("kind").asString()))
+                .findFirst().orElseThrow();
+        for (String same : List.of("player", "week", "points")) {
+            assertThat(move.path(same)).as("the one Waivers has first, with its %s", same).isEqualTo(waivers.path("best").get(0).path(same));
+        }
+    }
+
+    /** Every starter has kicked off, or the week's last game has: the lineup shown is next week's. */
+    @Test
+    void theLineupIsForTheFirstWeekThatCanStillBeChanged() {
+        long id = save(league());
+        long open = save(withOneSpotOpen());
+        MadeUpLeague short1 = league();
+        short1.team(1).values().removeIf(slot -> slot == FLEX);
+        long empty = save(short1);
+        assertThat(List.of(id, open, empty)).allSatisfy(league -> assertThat(page(league, "waivers").path("week").asInt()).isEqualTo(16));
+
+        now = DURING;
+        assertThat(page(id, "waivers").path("week").asInt()).as("nobody in it can be moved").isEqualTo(17);
+        assertThat(page(open, "waivers").path("week").asInt()).isEqualTo(16);
+        assertThat(page(empty, "waivers").path("week").asInt()).as("an empty spot can be filled").isEqualTo(16);
+
+        now = SUNDAY.plus(Duration.ofHours(5));
+        for (long league : List.of(id, open, empty)) {
+            JsonNode waivers = page(league, "waivers");
+            assertThat(waivers.path("stage").path("week").asInt()).as("still being played").isEqualTo(16);
+            assertThat(waivers.path("week").asInt()).as("the last game has begun").isEqualTo(17);
+            waivers.path("best").forEach(pick -> assertThat(pick.path("week").asInt()).isGreaterThanOrEqualTo(17));
+        }
+    }
+
+    /** Two moves for two different weeks: the lineup is for the later one, where both of them can be in it. */
+    @Test
+    void movesForDifferentWeeksAreShownInTheLaterOne() {
+        long id = save(withOneSpotOpen());
+        now = DURING;
+        Map<Integer, Long> one = new HashMap<>();
+        for (JsonNode player : page(id, "waivers").path("free")) {
+            one.putIfAbsent(page(id, "waivers?try=" + player.path("id").asLong()).path("week").asInt(), player.path("id").asLong());
+        }
+        assertThat(one).containsKeys(16, 17);
+        for (String order : List.of("try=" + one.get(16) + "&try=" + one.get(17), "try=" + one.get(17) + "&try=" + one.get(16))) {
+            JsonNode both = page(id, "waivers?" + order);
+            assertThat(both.path("week").asInt()).as(order).isGreaterThanOrEqualTo(17);
+            both.path("best").forEach(pick -> assertThat(pick.path("week").asInt()).isGreaterThanOrEqualTo(both.path("week").asInt()));
+            for (JsonNode pick : both.path("best")) {
+                JsonNode three = page(id, "waivers?" + "try=" + both.path("moves").get(0).path("add").path("id").asLong() + ":"
+                        + both.path("moves").get(0).path("drop").path("id").asLong() + "&try="
+                        + both.path("moves").get(1).path("add").path("id").asLong() + ":"
+                        + both.path("moves").get(1).path("drop").path("id").asLong() + "&try="
+                        + pick.path("player").path("id").asLong() + ":" + pick.path("drop").path("id").asLong());
+                assertThat(three.path("total")).as("it moves the total by what it says").isEqualTo(pick.path("points").path("after"));
+                assertThat(three.path("week")).isEqualTo(pick.path("week"));
+            }
+        }
     }
 
     @Test
@@ -735,7 +858,11 @@ class LeaguePagesTests {
         assertThat(matchup.path("others")).hasSize(1);
         assertThat(list(page(id, "roster").path("next")).stream().map(move -> move.path("kind").asString()).toList())
                 .as("its lineup does not count this week").containsExactly("PICKUP");
-        assertThat(page(id, "waivers").path("best")).isNotEmpty();
+        JsonNode waivers = page(id, "waivers");
+        assertThat(waivers.path("week").asInt()).as("the round it plays in").isEqualTo(17);
+        assertThat(waivers.path("best")).isNotEmpty();
+        waivers.path("best").forEach(pick -> assertThat(pick.path("week").asInt()).isEqualTo(17));
+        assertThat(page(id, "roster").path("next").get(0).path("week").asInt()).isEqualTo(17);
     }
 
     @Test
@@ -901,9 +1028,54 @@ class LeaguePagesTests {
             MadeUpLeague league = league();
             league.team(4).keySet().removeIf(espn -> espn / 1000 == 5);
             league.team(4).put(5999, K);
-            JsonNode table = page(save(league), "table");
+            long id = save(league);
+            JsonNode table = page(id, "table");
 
             assertThat(texts(table.path("stage").path("notCounted"))).containsExactly("K");
+            long hisOwn = lines(mine(table)).stream().filter(line -> "K".equals(line.path("position").asString()))
+                    .findFirst().orElseThrow().path("id").asLong();
+            JsonNode roster = page(id, "roster");
+            for (JsonNode lineup : List.of(roster, page(id, "waivers"))) {
+                JsonNode kicker = spot(lineup.path("lineup"), "K");
+                assertThat(kicker.path("player").path("id").asLong()).as("still in the lineup").isEqualTo(hisOwn);
+                assertThat(kicker.path("counted").asBoolean()).isFalse();
+                assertThat(kicker.path("points").asDouble()).as("with the number we do have").isGreaterThan(5);
+                List<JsonNode> counted = list(lineup.path("lineup")).stream().filter(row -> row.path("counted").asBoolean()).toList();
+                assertThat(counted).hasSize(8);
+                adds("without the kicker", lineup.path("total").asDouble(), counted, "points");
+            }
+            assertThat(lines(roster.path("bench"))).extracting(line -> line.path("id").asLong()).doesNotContain(hisOwn);
+            JsonNode matchup = page(id, "matchup");
+            JsonNode kickers = spot(matchup.path("rows"), "K");
+            assertThat(kickers.path("counted").asBoolean()).isFalse();
+            assertThat(kickers.path("mine").path("player").path("id").asLong()).isEqualTo(hisOwn);
+            assertThat(kickers.path("theirs").path("player").path("position").asString()).isEqualTo("K");
+            assertThat(matchup.path("mine").path("total")).isEqualTo(roster.path("total"));
+
+            // Two of them: the one the platform starts is shown, though the other is better.
+            MadeUpLeague two = league();
+            two.team(4).keySet().removeIf(espn -> espn / 1000 == 5);
+            two.team(4).put(5999, K);
+            two.team(1).put(man("K", 0).espn(), BENCH);
+            JsonNode both = page(save(two), "roster");
+            assertThat(spot(both.path("lineup"), "K").path("player").path("id").asLong()).isEqualTo(hisOwn);
+            assertThat(lines(both.path("bench"))).extracting(line -> line.path("id").asLong()).contains(man("K", 0).id());
+
+            // The other way round: the member's own is the one with no number, and one nobody could match.
+            MadeUpLeague his = league();
+            his.team(1).keySet().removeIf(espn -> espn / 1000 == 5);
+            his.team(1).put(5999, K);
+            JsonNode without = spot(page(save(his), "roster").path("lineup"), "K");
+            assertThat(without.path("player").path("id").asLong()).isEqualTo(cut);
+            assertThat(without.path("points").isNull()).as("no number is not 0").isTrue();
+            his.team(1).remove(5999);
+            his.team(1).put(999_998, K);
+            long unmatched = save(his);
+            for (JsonNode row : List.of(spot(page(unmatched, "roster").path("lineup"), "K"), spot(page(unmatched, "waivers").path("lineup"), "K"))) {
+                assertThat(row.path("player").isNull()).isTrue();
+                assertThat(row.path("unknown").asBoolean()).as("somebody is there").isTrue();
+            }
+            assertThat(spot(page(unmatched, "matchup").path("rows"), "K").path("mine").isNull()).isFalse();
             assertThat(mine(table).path("others").asDouble()).as("the defense still counts").isGreaterThan(0);
             JsonNode counted = page(save(league()), "table");
             assertThat(mine(counted).path("others").asDouble()).isGreaterThan(mine(table).path("others").asDouble() + 5);
@@ -1086,6 +1258,10 @@ class LeaguePagesTests {
     private static int espn(JsonNode player) {
         long id = player.path("id").asLong();
         return MEN.values().stream().flatMap(List::stream).filter(man -> man.id() == id).findFirst().orElseThrow().espn();
+    }
+
+    private static JsonNode spot(JsonNode rows, String slot) {
+        return list(rows).stream().filter(row -> slot.equals(row.path("slot").asString())).findFirst().orElseThrow();
     }
 
     private static JsonNode part(JsonNode team, String position) {

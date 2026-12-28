@@ -176,10 +176,12 @@ class LeaguePages {
         String opponent = game == null ? null : game.opponentExternalTeamId();
         Lineup ours = lineup(then, mine, shown, scores);
         Lineup theirs = opponent == null ? null : lineup(then, opponent, shown, scores);
-        List<MatchupLine> rows = IntStream.range(0, ours.spots().size()).mapToObj(i -> new MatchupLine(
-                ours.spots().get(i).slot().name(), LeagueNow.LABELS.get(ours.spots().get(i).slot()),
-                starter(then, ours.spots().get(i), scores),
-                theirs == null ? null : starter(then, theirs.spots().get(i), scores))).toList();
+        ToDoubleFunction<Outlook> worth = worth(then, shown, scores);
+        List<StartingSpot> our = spots(then, mine, then.held(mine), ours, worth);
+        List<StartingSpot> their = opponent == null ? null : spots(then, opponent, then.held(opponent), theirs, worth);
+        List<MatchupLine> rows = IntStream.range(0, our.size()).mapToObj(i -> new MatchupLine(
+                our.get(i).slot().name(), LeagueNow.LABELS.get(our.get(i).slot()), starter(then, our.get(i), scores),
+                their == null ? null : starter(then, their.get(i), scores), our.get(i).counted())).toList();
         List<OtherMatchup> others = then.matchups().stream().filter(row -> row.week() == shown)
                 .filter(row -> row.externalTeamId().compareTo(row.opponentExternalTeamId()) < 0)
                 .filter(row -> !row.externalTeamId().equals(mine) && !row.opponentExternalTeamId().equals(mine))
@@ -260,12 +262,32 @@ class LeaguePages {
                 toPlay, waiting);
     }
 
-    private static Starter starter(LeagueNow league, Spot spot, Scores scores) {
-        if (spot.playerId() == null) {
-            return null;
+    /**
+     * A starting spot, counted or not.
+     *
+     * @param id      null for nobody, or for somebody we could not match when {@code unknown}
+     * @param points  null for a man with no number
+     */
+    private record StartingSpot(RosterSlot slot, Long id, Double points, boolean counted, boolean unknown) {}
+
+    /** Every spot the league starts, in order: the lineup, and beside it who starts where nobody is counted. */
+    private static List<StartingSpot> spots(LeagueNow league, String team, List<Held> held, Lineup lineup,
+            ToDoubleFunction<Outlook> worth) {
+        return Stream.concat(
+                lineup.spots().stream().map(spot -> new StartingSpot(spot.slot(), spot.playerId(), spot.points(), true, false)),
+                league.uncounted(team, held, worth).stream().map(spot -> {
+                    Outlook player = spot.id() == null ? null : league.players().get(spot.id());
+                    return new StartingSpot(spot.slot(), spot.id(), player == null || player.usual() == null ? null
+                            : (Double) worth.applyAsDouble(player), false, spot.unknown());
+                })).sorted(Comparator.comparing(StartingSpot::slot)).toList();
+    }
+
+    private static Starter starter(LeagueNow league, StartingSpot spot, Scores scores) {
+        if (spot.id() == null) {
+            return spot.unknown() ? new Starter(null, null, false) : null;
         }
-        Outlook player = league.players().get(spot.playerId());
-        return new Starter(line(league, player), round(spot.points()), scored(league, player, scores) != null);
+        Outlook player = league.players().get(spot.id());
+        return new Starter(line(league, player), number(spot.points()), scored(league, player, scores) != null);
     }
 
     // ---------------------------------------------------------------- Roster
@@ -280,26 +302,25 @@ class LeaguePages {
         ToDoubleFunction<Outlook> worth = worth(league, week, scores);
         List<Held> held = league.held(mine);
         Lineup best = league.lineup(held, week, worth);
-        Set<Long> starting = best.spots().stream().map(Spot::playerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<StartingSpot> spots = spots(league, mine, held, best, worth);
+        Set<Long> starting = spots.stream().map(StartingSpot::id).filter(Objects::nonNull).collect(Collectors.toSet());
         List<Held> set = held.stream().filter(man -> league.slots().containsKey(man.starting())).toList();
         Set<Long> setIds = set.stream().map(Held::id).collect(Collectors.toSet());
 
         RosterFacts.Facts known = facts.of(league, held.stream().map(man -> league.players().get(man.id())).toList(),
                 loaded.rules(), loaded.kdst());
-        List<RosterLine> lineup = best.spots().stream().map(spot -> {
-            Outlook player = spot.playerId() == null ? null : league.players().get(spot.playerId());
-            return rosterLine(league, spot.slot(), player, round(spot.points()), scores, known,
-                    playing && player != null && !setIds.contains(player.id()) ? "BENCHED" : null);
-        }).toList();
+        List<RosterLine> lineup = spots.stream().map(spot -> rosterLine(league, spot,
+                spot.id() == null ? null : league.players().get(spot.id()), scores, known,
+                playing && spot.counted() && spot.id() != null && !setIds.contains(spot.id()) ? "BENCHED" : null)).toList();
         List<RosterLine> bench = new ArrayList<>();
         List<RosterLine> reserve = new ArrayList<>();
         held.stream().filter(man -> !starting.contains(man.id())).sorted(Comparator
                 .comparing((Held man) -> league.players().get(man.id()), Comparator.comparingDouble(worth).reversed()
                         .thenComparing(BY_POINTS))).forEach(man -> {
                     Outlook player = league.players().get(man.id());
-                    (man.reserve() ? reserve : bench).add(rosterLine(league, null, player,
-                            player.usual() == null ? null : (Double) round(worth.applyAsDouble(player)), scores, known,
-                            playing && setIds.contains(man.id()) ? "STARTED" : null));
+                    (man.reserve() ? reserve : bench).add(rosterLine(league, new StartingSpot(null, man.id(),
+                            player.usual() == null ? null : (Double) worth.applyAsDouble(player), true, false), player, scores,
+                            known, playing && setIds.contains(man.id()) ? "STARTED" : null));
                 });
 
         MatchupRow game = playing ? league.matchup(mine, week) : null;
@@ -308,16 +329,19 @@ class LeaguePages {
         return new RosterPage(stage(league), round(best.total()),
                 playing ? (Double) round(set.stream().map(man -> league.players().get(man.id())).mapToDouble(worth).sum()) : null,
                 opponent, lineup, bench, reserve,
-                playing ? NextMoves.of(league, held, worth, known.odds(), pickups(league, held, Set.of()),
+                playing ? NextMoves.of(league, held, worth, known.odds(),
+                        pickups(league, held, scores, league.firstOpen(held), Set.of()),
                         free(league).players(), player -> line(league, player)) : List.of(),
                 unmatched(league, mine), playing ? played.updatedAt() : null);
     }
 
-    private static RosterLine rosterLine(LeagueNow league, RosterSlot slot, Outlook player, Double points, Scores scores,
+    /** @param spot its slot is null on the bench */
+    private static RosterLine rosterLine(LeagueNow league, StartingSpot spot, Outlook player, Scores scores,
             RosterFacts.Facts known, String differs) {
-        return new RosterLine(slot == null ? null : slot.name(), slot == null ? null : LeagueNow.LABELS.get(slot),
-                player == null ? null : line(league, player), player == null ? null : points,
-                player != null && scored(league, player, scores) != null, differs,
+        return new RosterLine(spot.slot() == null ? null : spot.slot().name(),
+                spot.slot() == null ? null : LeagueNow.LABELS.get(spot.slot()),
+                player == null ? null : line(league, player), player == null ? null : number(spot.points()),
+                player != null && scored(league, player, scores) != null, spot.counted(), spot.unknown(), differs,
                 player == null ? null : number(known.lastThree().get(player.id())),
                 player == null || player.line() == null ? null : player.line().snapShare(),
                 player == null ? null : known.odds().get(player.id()));
@@ -326,14 +350,18 @@ class LeaguePages {
     // ---------------------------------------------------------------- Waivers
 
     Waivers waivers(long userId, long leagueId, List<Trial> trials) {
-        LeagueNow league = loader.load(userId, leagueId).league();
+        Loaded loaded = loader.load(userId, leagueId);
+        LeagueNow league = loaded.league();
         String mine = team(league);
-        List<Held> held = league.held(mine);
-        double before = league.plan(held).total();
+        List<Held> before = league.held(mine);
         if (!league.weeks().playing()) {
-            return new Waivers(stage(league), round(before), round(before), List.of(), List.of(), List.of(), List.of(),
+            double season = league.plan(before).total();
+            return new Waivers(stage(league), null, round(season), round(season), List.of(), List.of(), List.of(), List.of(),
                     List.of(), false, unmatched(league, mine), 0);
         }
+        Scores scores = played.scores(league.league().season(), league.weeks().week(), loaded.rules(), loaded.kdst());
+        List<Held> held = before;
+        int week = league.firstOpen(before);
         Free free = free(league);
         Map<Long, Outlook> pool = free.players().stream().collect(Collectors.toMap(Outlook::id, player -> player));
         Set<Long> added = new HashSet<>();
@@ -343,10 +371,14 @@ class LeaguePages {
             if (add == null || !added.add(trial.add())) {
                 throw new IllegalArgumentException("One of the players you are trying is not free in this league any more.");
             }
+            Pickups pickups = pickups(league, held, scores, week, added);
+            // The lineup is for a week everybody being tried can play in, so what one adds is what the total moves by.
+            Integer his = pickups.weekOf(add);
+            week = his == null ? week : his;
             Outlook drop = null;
             if (trial.drop() == null) {
-                drop = pickups(league, held, added).of(add).orElseThrow(() -> new IllegalArgumentException(
-                        "There is nobody on your team we could suggest dropping for " + add.name() + ".")).drop();
+                drop = pickups.openSpot() ? null : pickups.dropFor(add).orElseThrow(() -> new IllegalArgumentException(
+                        "There is nobody on your team we could suggest dropping for " + add.name() + "."));
             } else if (held.stream().anyMatch(man -> man.id() == trial.drop() && !man.dropped() && !man.reserve()
                     && !added.contains(man.id()))) {
                 drop = league.players().get(trial.drop());
@@ -356,20 +388,25 @@ class LeaguePages {
             held = Pickups.with(held, add, drop);
             moves.add(new Move(line(league, add), drop == null ? null : line(league, drop)));
         }
-        Pickups pickups = pickups(league, held, added);
+        Pickups pickups = pickups(league, held, scores, week, added);
         List<Outlook> left = free.players().stream().filter(player -> !added.contains(player.id())).toList();
         List<Pick> best = pickups.best(left);
         Set<Long> suggested = best.stream().map(pick -> pick.add().id()).collect(Collectors.toSet());
         Map<String, Integer> listed = new HashMap<>();
-        double now = pickups.before().total();
-        return new Waivers(stage(league), round(now), round(before), moves,
-                // One who is stuck in the lineup with nothing adds nothing.
-                pickups.before().shares().stream().filter(share -> share.points() > 0).map(share -> new LineupLine(share.slot().name(),
-                        LeagueNow.LABELS.get(share.slot()), line(league, league.players().get(share.id())),
-                        round(share.points()), share.starts(), added.contains(share.id()))).toList(),
+        ToDoubleFunction<Outlook> worth = inWeek(league, week, scores);
+        Lineup lineup = league.lineup(held, week, worth);
+        boolean thisWeek = week == league.weeks().week();
+        return new Waivers(stage(league), week, round(lineup.total()), round(league.lineup(before, week, worth).total()), moves,
+                spots(league, mine, held, lineup, worth).stream().map(spot -> {
+                    Outlook player = spot.id() == null ? null : league.players().get(spot.id());
+                    return new LineupLine(spot.slot().name(), LeagueNow.LABELS.get(spot.slot()),
+                            player == null ? null : line(league, player), number(spot.points()),
+                            thisWeek && player != null && scored(league, player, scores) != null, spot.counted(),
+                            spot.unknown(), added.contains(spot.id()));
+                }).toList(),
                 best.stream().map(pick -> new Pickup(line(league, pick.add()),
-                        pick.drop() == null ? null : line(league, pick.drop()),
-                        new LeaguePageDtos.Change(round(now), round(pick.after().total())))).toList(),
+                        pick.drop() == null ? null : line(league, pick.drop()), pick.week(),
+                        new LeaguePageDtos.Change(round(pick.before()), round(pick.after())))).toList(),
                 positions(league),
                 left.stream().filter(player -> !suggested.contains(player.id()))
                         .filter(player -> listed.merge(player.position(), 1, Integer::sum) <= FREE_AT_A_POSITION)
@@ -377,8 +414,14 @@ class LeaguePages {
                 pickups.openSpot(), unmatched(league, mine), free.hidden());
     }
 
-    private Pickups pickups(LeagueNow league, List<Held> held, Set<Long> added) {
-        return new Pickups(league, held, loader.rosterSize(league.league()), (int) league.rosters()
+    /** What everybody is worth in any week that is left: scored in the one being played, when it is in, else projected. */
+    private static ToDoubleFunction<Outlook> inWeek(LeagueNow league, int week, Scores scores) {
+        return worth(league, week, week == league.weeks().week() ? scores : Scores.NONE);
+    }
+
+    private Pickups pickups(LeagueNow league, List<Held> held, Scores scores, int from, Set<Long> added) {
+        return new Pickups(league, held, week -> inWeek(league, week, scores), from, loader.rosterSize(league.league()),
+                (int) league.rosters()
                 .getOrDefault(league.mine(), List.of()).stream().filter(spot -> spot.candidate() == null
                         && !"IR".equals(spot.slot()) && !"TAXI".equals(spot.slot())).count(), added);
     }

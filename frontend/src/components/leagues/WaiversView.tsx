@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { ApiError } from "@/lib/api";
 import { gainTone } from "@/lib/bands";
 import {
-  MOST_MOVES, added, freeUnder, gained, hiddenWords, movesSearch, parseMoves, points, pointsUnit, signed, startsWords, weeksWords,
+  MOST_MOVES, UNKNOWN_STARTER, added, freeUnder, gained, hiddenWords, lineupNote, movesSearch, parseMoves, points, signed, weekWords,
 } from "@/lib/leaguePages";
 import { platformName } from "@/lib/leagues";
 import { positionHue } from "@/lib/positions";
@@ -18,7 +18,7 @@ import { LINK_QUIET } from "../ui/buttons";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, RankBox, ROW, SIDE, SIDE_HEADING, StageNote, Tag,
+  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, RankBox, ROW, SIDE, SIDE_HEADING, Tag,
   Instead, VIEW_AND_PANEL, noPointsCaption, positionLetters, toneOf,
 } from "./parts";
 
@@ -115,7 +115,6 @@ export function WaiversView() {
   return (
     <div className={VIEW_AND_PANEL}>
       <div className="flex min-h-0 min-w-0 flex-col">
-        <StageNote stage={stage} />
         <div className={LIST}>
           <h2 className={HEADING}>Best pickups for you</h2>
           {best.length === 0 ? (
@@ -123,11 +122,11 @@ export function WaiversView() {
               {moves.length > 0 ? "Nobody else who’s free would make this lineup better." : "Nobody who’s free would make your best lineup better."}
             </p>
           ) : (
-            <FreeTable caption="Best pickups for you" figure="Adds, in points a week">
-              {best.map(({ player, drop, points: change }) => (
+            <FreeTable caption="Best pickups for you" figure="Adds, in points">
+              {best.map(({ player, drop, week, points: change }) => (
                 <tr key={player.id} className={ROW}>
                   <Who player={player}>{drop ? `Drop ${drop.name}` : "You have an open spot"}</Who>
-                  <Figure name="adds a week">
+                  <Figure name={<><span className="max-md:hidden">adds </span>in week {week}</>}>
                     <Box lead size="h-[34px]" tone={gainTone(gained(change))} value={signed(gained(change))} />
                   </Figure>
                   <Figure name="rank" className="max-md:hidden">
@@ -176,8 +175,8 @@ export function WaiversView() {
           <Notes stage={stage} unmatched={unmatched}>
             {leftOut && <p>{leftOut}</p>}
             <p>
-              What a pickup adds is your best lineup with him, less your best lineup now, a week over {weeksWords(stage.weeks)}, after dropping whoever costs you
-              least. Nobody on injured reserve is ever the drop.
+              What a pickup adds is your best lineup with him, less your best lineup without him, in the first week he can still play for you. The drop is whoever
+              costs you least over the weeks left, and never somebody on injured reserve.
             </p>
             <BandsNote />
           </Notes>
@@ -227,9 +226,9 @@ function FreeTable({ caption, figure, children }: { caption: string; figure: str
       <caption className="sr-only">{caption}</caption>
       <colgroup>
         <col />
-        <col className="w-[74px] md:w-[98px]" />
+        <col className="w-[74px] md:w-[108px]" />
         {/* A phone has room for one of the two. */}
-        <col className="w-[98px] max-md:hidden" />
+        <col className="w-[108px] max-md:hidden" />
         <col className="w-[70px] md:w-[92px]" />
       </colgroup>
       <thead className="sr-only">
@@ -245,9 +244,9 @@ function FreeTable({ caption, figure, children }: { caption: string; figure: str
   );
 }
 
-function Figure({ name, className = "", children }: { name: string; className?: string; children: ReactNode }) {
+function Figure({ name, className = "", children }: { name: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <td className={`w-[74px] px-[5px] py-1 md:w-[98px] ${className}`}>
+    <td className={`w-[74px] px-[5px] py-1 md:w-[108px] ${className}`}>
       <small className="block text-center text-[12px] leading-[1.35] whitespace-nowrap text-mute">{name}</small>
       {children}
     </td>
@@ -263,7 +262,7 @@ const TryIt = ({ player, disabled, onTry, title }: { player: LeaguePlayer; disab
 );
 
 /** The lineup with the moves in it, the total beside what it was, and a way back from each. */
-function Lineup({ waivers: { stage, total, before, moves, lineup }, working, undo, heading, onUndo, full }: {
+function Lineup({ waivers, working, undo, heading, onUndo, full }: {
   waivers: LeagueWaivers;
   working: boolean;
   undo: RefObject<HTMLButtonElement | null>;
@@ -272,7 +271,9 @@ function Lineup({ waivers: { stage, total, before, moves, lineup }, working, und
   full: boolean;
 }) {
   const { league, bands } = useLeagueHere();
+  const { stage, week, total, before, moves, lineup } = waivers;
   const by = gained({ before, after: total });
+  const why = weekWords(waivers);
   return (
     <>
       <h2 ref={heading} tabIndex={-1} className={`mt-5 ${SIDE_HEADING}`}>
@@ -281,7 +282,7 @@ function Lineup({ waivers: { stage, total, before, moves, lineup }, working, und
       <p role="status" aria-busy={working} className="mt-3 mb-2 flex items-center gap-3.5">
         <strong className="text-[46px] leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{points(total)}</strong>
         <span className="leading-[1.35] text-soft">
-          {pointsUnit(stage)}
+          points in week {week}
           <br />
           {moves.length === 0 ? "as you are now" : `${by === 0 ? "no change" : signed(by)} from ${points(before)}`}
         </span>
@@ -311,28 +312,35 @@ function Lineup({ waivers: { stage, total, before, moves, lineup }, working, und
       ) : (
         <p className={NOTE}>Press Try on a player to see your best lineup with him in it. Nothing changes in your real league.</p>
       )}
-      <h3 className="mt-6 mb-2 text-[15px] text-soft">Best lineup</h3>
-      {lineup.length === 0 ? (
-        <p className="text-soft">Your roster is empty.</p>
-      ) : (
+      <h3 className="mt-6 mb-2 text-[15px] text-soft">Best lineup, week {week}</h3>
+      {lineup.length > 0 && (
         <table className="w-full">
-          <caption className="sr-only">Your best lineup over {weeksWords(stage.weeks)}, points a week</caption>
+          <caption className="sr-only">Your best lineup in week {week}, spot by spot</caption>
           <tbody>
             {lineup.map((line, i) => {
-              const some = startsWords(line.starts, stage.weeks.length);
+              const note = lineupNote(line, week === stage.week);
               return (
-                <tr key={`${line.slot}-${line.player.id}-${i}`} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam">
+                <tr key={`${line.slot}-${i}`} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam">
                   <th scope="row" className="w-[52px] text-left font-[650]" style={{ color: positionHue(line.slot) }}>
                     {line.label}
                   </th>
                   <td className="relative py-1 leading-5">
-                    <PlayerName player={line.player} className="text-[16px]! font-[420]!" />
+                    {line.player ? (
+                      <PlayerName player={line.player} className="text-[16px]! font-[420]!" />
+                    ) : (
+                      <span className="text-mute">{line.unknown ? UNKNOWN_STARTER : "Empty"}</span>
+                    )}
                     {line.added && <Tag lit>New</Tag>}
-                    {some && <span className="ml-2 text-[13.5px] whitespace-nowrap text-mute">{some}</span>}
+                    {note && <span className="ml-2 text-[13.5px] whitespace-nowrap text-mute">{note}</span>}
                   </td>
                   <td className="w-[62px]">
-                    {/* His part of the total. One who starts in only some of the weeks isn't judged by it. */}
-                    <Box size="h-[34px]" tone={some ? "plain" : toneOf(line.player.position, line.points, bands)} value={points(line.points)} />
+                    {line.player && (
+                      <Box
+                        size="h-[34px]"
+                        tone={!line.counted ? "none" : line.scored ? "plain" : toneOf(line.player.position, line.points, bands)}
+                        value={line.points === null ? null : points(line.points)}
+                      />
+                    )}
                   </td>
                 </tr>
               );
@@ -341,7 +349,7 @@ function Lineup({ waivers: { stage, total, before, moves, lineup }, working, und
         </table>
       )}
       <p className={`mt-3 ${NOTE}`}>
-        Each line is what he adds a week over {weeksWords(stage.weeks)}. Nothing changes in your real league: make the move on {platformName(league.platform)}.
+        {why && `${why} `}Nothing changes in your real league: make the move on {platformName(league.platform)}.
       </p>
     </>
   );

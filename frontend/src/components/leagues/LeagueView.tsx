@@ -9,7 +9,7 @@ import type { LeaguePlayer, LeagueStage, LeagueTeamLine } from "@/lib/types";
 import { Skeleton } from "../ui/StatusMessage";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
-import { AskForTeam, Failed, Notes, PlayerName, RankBox, StageNote, Tag, VIEW } from "./parts";
+import { AskForTeam, Failed, Notes, PlayerName, RankBox, Tag, VIEW } from "./parts";
 
 /** Each position's part of a bar, by its token. */
 const PART: Record<string, string> = { QB: "var(--part-qb)", RB: "var(--part-rb)", WR: "var(--part-wr)", TE: "var(--part-te)" };
@@ -29,7 +29,6 @@ export function LeagueView() {
   const best = Math.max(...teams.map((team) => team.points));
   return (
     <div className={VIEW}>
-      <StageNote stage={stage} />
       {league.myTeamExternalId === null && (
         <div className="mb-6">
           <AskForTeam />

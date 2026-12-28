@@ -30,261 +30,34 @@
    "teams": [
     {"externalTeamId": "2", "name": "Night Kitchen", "managerName": null, "wins": 11, "losses": 3, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "3", "name": "Fourth and Forever", "managerName": null, "wins": 9, "losses": 5, "ties": 0, "mine": false, "roster": []},
-    {
-     "externalTeamId": "1",
-     "name": "Paper Tigers",
-     "managerName": null,
-     "wins": 7,
-     "losses": 7,
-     "ties": 0,
-     "mine": true,
-     "roster": [
-      {"externalPlayerId": "3915511", "slot": "QB", "kind": "PLAYER", "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "espnId": "3915511"},
-      {"externalPlayerId": "4242335", "slot": "RB", "kind": "PLAYER", "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "espnId": "4242335"},
-      {"externalPlayerId": "4596448", "slot": "RB", "kind": "PLAYER", "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "espnId": "4596448"},
-      {"externalPlayerId": "4239993", "slot": "WR", "kind": "PLAYER", "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "espnId": "4239993"},
-      {"externalPlayerId": "4428718", "slot": "WR", "kind": "PLAYER", "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "espnId": "4428718"},
-      {"externalPlayerId": "4361307", "slot": "TE", "kind": "PLAYER", "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "espnId": "4361307"},
-      {"externalPlayerId": "4432665", "slot": "FLEX_RWT", "kind": "PLAYER", "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "espnId": "4432665"},
-      {"externalPlayerId": "17427", "slot": "K", "kind": "PLAYER", "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "espnId": "17427"},
-      {"externalPlayerId": "DAL", "slot": "DST", "kind": "TEAM_DEFENSE", "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "espnId": null},
-      {"externalPlayerId": "3054850", "slot": "BENCH", "kind": "PLAYER", "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "espnId": "3054850"},
-      {"externalPlayerId": "3122840", "slot": "BENCH", "kind": "PLAYER", "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "espnId": "3122840"},
-      {"externalPlayerId": "4569603", "slot": "BENCH", "kind": "PLAYER", "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "espnId": "4569603"},
-      {"externalPlayerId": "4575131", "slot": "BENCH", "kind": "PLAYER", "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "espnId": "4575131"},
-      {"externalPlayerId": "4711533", "slot": "BENCH", "kind": "PLAYER", "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "espnId": "4711533"},
-      {"externalPlayerId": "4883647", "slot": "BENCH", "kind": "PLAYER", "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "espnId": "4883647"},
-      {"externalPlayerId": "4887558", "slot": "BENCH", "kind": "PLAYER", "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "espnId": "4887558"}
-     ]
-    },
-    {"externalTeamId": "7", "name": "Long Snappers", "managerName": null, "wins": 6, "losses": 8, "ties": 0, "mine": false, "roster": []},
+    {"externalTeamId": "1", "name": "Paper Tigers", "managerName": null, "wins": 7, "losses": 7, "ties": 0, "mine": true, "roster": [{"externalPlayerId": "3915511", "slot": "QB", "kind": "PLAYER", "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "espnId": "3915511"}, {"externalPlayerId": "4242335", "slot": "RB", "kind": "PLAYER", "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "espnId": "4242335"}, {"externalPlayerId": "4596448", "slot": "RB", "kind": "PLAYER", "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "espnId": "4596448"}, {"externalPlayerId": "4239993", "slot": "WR", "kind": "PLAYER", "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "espnId": "4239993"}, {"externalPlayerId": "4428718", "slot": "WR", "kind": "PLAYER", "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "espnId": "4428718"}, {"externalPlayerId": "4361307", "slot": "TE", "kind": "PLAYER", "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "espnId": "4361307"}, {"externalPlayerId": "4432665", "slot": "FLEX_RWT", "kind": "PLAYER", "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "espnId": "4432665"}, {"externalPlayerId": "17427", "slot": "K", "kind": "PLAYER", "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "espnId": "17427"}, {"externalPlayerId": "DAL", "slot": "DST", "kind": "TEAM_DEFENSE", "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "espnId": null}, {"externalPlayerId": "3054850", "slot": "BENCH", "kind": "PLAYER", "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "espnId": "3054850"}, {"externalPlayerId": "3122840", "slot": "BENCH", "kind": "PLAYER", "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "espnId": "3122840"}, {"externalPlayerId": "4569603", "slot": "BENCH", "kind": "PLAYER", "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "espnId": "4569603"}, {"externalPlayerId": "4575131", "slot": "BENCH", "kind": "PLAYER", "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "espnId": "4575131"}, {"externalPlayerId": "4711533", "slot": "BENCH", "kind": "PLAYER", "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "espnId": "4711533"}, {"externalPlayerId": "4883647", "slot": "BENCH", "kind": "PLAYER", "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "espnId": "4883647"}, {"externalPlayerId": "4887558", "slot": "BENCH", "kind": "PLAYER", "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "espnId": "4887558"}]},
     {"externalTeamId": "4", "name": "Salt Flats", "managerName": null, "wins": 6, "losses": 8, "ties": 0, "mine": false, "roster": []},
+    {"externalTeamId": "7", "name": "Long Snappers", "managerName": null, "wins": 6, "losses": 8, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "10", "name": "Bye Week Blues", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "5", "name": "Monday Movers", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "8", "name": "Rust Belt Rovers", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "6", "name": "Two Point Tries", "managerName": null, "wins": 4, "losses": 10, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "9", "name": "Quiet Storm", "managerName": null, "wins": 3, "losses": 11, "ties": 0, "mine": false, "roster": []}
    ],
-   "schedule": [{"week": 16, "opponentExternalTeamId": "7", "opponentName": "Long Snappers"}, {"week": 17, "opponentExternalTeamId": "8", "opponentName": "Rust Belt Rovers"}],
+   "schedule": [
+    {"week": 16, "opponentExternalTeamId": "7", "opponentName": "Long Snappers"},
+    {"week": 17, "opponentExternalTeamId": "8", "opponentName": "Rust Belt Rovers"}
+   ],
    "unmatched": 0
   },
   "table": {
    "stage": {"phase": "PLAYING", "week": 16, "lastWeek": 18, "weeks": [16, 17, 18], "mine": "PLAYING", "playoffs": false, "notCounted": ["K"]},
    "teams": [
-    {
-     "rank": 1,
-     "externalTeamId": "3",
-     "name": "Fourth and Forever",
-     "managerName": null,
-     "mine": false,
-     "wins": 9,
-     "losses": 5,
-     "ties": 0,
-     "points": 122.92,
-     "parts": [{"position": "QB", "points": 19.92, "rank": 6}, {"position": "RB", "points": 42.84, "rank": 5}, {"position": "WR", "points": 40.9, "rank": 4}, {"position": "TE", "points": 12.3, "rank": 5}],
-     "others": 6.96,
-     "pointsFor": 1693.23,
-     "pointsAgainst": 1599.86,
-     "streak": -3,
-     "out": false,
-     "players": [
-      {"id": 8314, "playerId": 8314, "name": "Jahmyr Gibbs", "position": "RB", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 23.31, "usual": 30.29, "points": 27.96, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 4085, "playerId": 4085, "name": "Ja'Marr Chase", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 20.55, "usual": 20.49, "points": 20.51, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 24525, "playerId": 24525, "name": "Cam Ward", "position": "QB", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 21.13, "usual": 19.31, "points": 19.92, "rank": 8, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": "SEA", "home": false, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 11.57, "usual": 16.53, "points": 14.88, "rank": 13, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 11.64, "usual": 13.59, "points": 12.94, "rank": 22, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 10590, "playerId": 10590, "name": "T.J. Hockenson", "position": "TE", "team": "MIN", "opponent": "WAS", "home": true, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 12.3, "usual": 12.3, "points": 12.3, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 23695, "playerId": 23695, "name": "Tommy Tremble", "position": "TE", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.22, "usual": 11, "points": 10.74, "rank": 8, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 22860, "playerId": 22860, "name": "Carnell Tate", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 0, "usual": 15.95, "points": 10.64, "rank": 29, "status": "OUT", "away": "OUT", "instead": null},
-      {"id": 6029, "playerId": 6029, "name": "Stefon Diggs", "position": "WR", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.94, "usual": 11.37, "points": 10.56, "rank": 30, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 14367, "playerId": 14367, "name": "Drake London", "position": "WR", "team": "ATL", "opponent": "TB", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 14.63, "points": 9.76, "rank": 37, "status": "OUT", "away": "OUT", "instead": null},
-      {"id": 24267, "playerId": 24267, "name": "Jaylen Waddle", "position": "WR", "team": "DEN", "opponent": "BUF", "home": true, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 9.68, "usual": 9.59, "points": 9.62, "rank": 38, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 1344, "playerId": 1344, "name": "Tyler Bass", "position": "K", "team": "BUF", "opponent": "DEN", "home": false, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 8.61, "usual": 8.15, "points": 8.15, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 13546, "playerId": 13546, "name": "Cooper Kupp", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 6.43, "usual": 8.91, "points": 8.08, "rank": 55, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": "NE", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 7.94, "usual": 6.96, "points": 6.96, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 1926, "playerId": 1926, "name": "Kaelon Black", "position": "RB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 6.07, "usual": 6.9, "points": 6.62, "rank": 48, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 68, "playerId": 68, "name": "Davante Adams", "position": "WR", "team": "LA", "opponent": "SEA", "home": false, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 0, "usual": 15.99, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}
-     ]
-    },
-    {
-     "rank": 2,
-     "externalTeamId": "8",
-     "name": "Rust Belt Rovers",
-     "managerName": null,
-     "mine": false,
-     "wins": 5,
-     "losses": 9,
-     "ties": 0,
-     "points": 121.38,
-     "parts": [{"position": "QB", "points": 22.36, "rank": 3}, {"position": "RB", "points": 34.83, "rank": 6}, {"position": "WR", "points": 44.85, "rank": 3}, {"position": "TE", "points": 13.28, "rank": 3}],
-     "others": 6.07,
-     "pointsFor": 1419.12,
-     "pointsAgainst": 1685.94,
-     "streak": -2,
-     "out": false,
-     "players": [{"id": 19050, "playerId": 19050, "name": "Brock Purdy", "position": "QB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 21.09, "usual": 22.99, "points": 22.36, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 3,
-     "externalTeamId": "9",
-     "name": "Quiet Storm",
-     "managerName": null,
-     "mine": false,
-     "wins": 3,
-     "losses": 11,
-     "ties": 0,
-     "points": 120.37,
-     "parts": [{"position": "QB", "points": 16.79, "rank": 8}, {"position": "RB", "points": 52.59, "rank": 1}, {"position": "WR", "points": 34.52, "rank": 5}, {"position": "TE", "points": 10.05, "rank": 6}],
-     "others": 6.43,
-     "pointsFor": 1375.16,
-     "pointsAgainst": 1651.66,
-     "streak": 2,
-     "out": false,
-     "players": [{"id": 15285, "playerId": 15285, "name": "Christian McCaffrey", "position": "RB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 20.12, "usual": 22.91, "points": 21.98, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 4,
-     "externalTeamId": "1",
-     "name": "Paper Tigers",
-     "managerName": null,
-     "mine": true,
-     "wins": 7,
-     "losses": 7,
-     "ties": 0,
-     "points": 113.54,
-     "parts": [{"position": "QB", "points": 21.33, "rank": 4}, {"position": "RB", "points": 29.9, "rank": 8}, {"position": "WR", "points": 26.44, "rank": 7}, {"position": "TE", "points": 31.05, "rank": 1}],
-     "others": 4.82,
-     "pointsFor": 1625.05,
-     "pointsAgainst": 1706.26,
-     "streak": 3,
-     "out": false,
-     "players": [
-      {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null},
-      {"id": 25806, "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 12.53, "usual": 11.03, "points": 11.53, "rank": 24, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 8625, "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.85, "usual": 11.12, "points": 11.03, "rank": 31, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 9.78, "usual": 9.75, "points": 9.76, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 5152, "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.33, "usual": 10.29, "points": 9.63, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null},
-      {"id": 24662, "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 8.4, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null},
-      {"id": 24726, "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "opponent": "BAL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 15.93, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}
-     ]
-    },
-    {
-     "rank": 5,
-     "externalTeamId": "2",
-     "name": "Night Kitchen",
-     "managerName": null,
-     "mine": false,
-     "wins": 11,
-     "losses": 3,
-     "ties": 0,
-     "points": 112.19,
-     "parts": [{"position": "QB", "points": 23.48, "rank": 1}, {"position": "RB", "points": 47.27, "rank": 3}, {"position": "WR", "points": 25.89, "rank": 9}, {"position": "TE", "points": 9.46, "rank": 7}],
-     "others": 6.09,
-     "pointsFor": 1761.86,
-     "pointsAgainst": 1632.97,
-     "streak": -3,
-     "out": false,
-     "players": [{"id": 369, "playerId": 369, "name": "Josh Allen", "position": "QB", "team": "BUF", "opponent": "DEN", "home": false, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 23.97, "usual": 23.24, "points": 23.48, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 6,
-     "externalTeamId": "5",
-     "name": "Monday Movers",
-     "managerName": null,
-     "mine": false,
-     "wins": 5,
-     "losses": 9,
-     "ties": 0,
-     "points": 111.76,
-     "parts": [{"position": "QB", "points": 14.77, "rank": 9}, {"position": "RB", "points": 51.86, "rank": 2}, {"position": "WR", "points": 26.07, "rank": 8}, {"position": "TE", "points": 13.07, "rank": 4}],
-     "others": 6,
-     "pointsFor": 1693.31,
-     "pointsAgainst": 1717.79,
-     "streak": 1,
-     "out": false,
-     "players": [{"id": 11001, "playerId": 11001, "name": "Chuba Hubbard", "position": "RB", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 22.45, "usual": 26.51, "points": 25.16, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 7,
-     "externalTeamId": "4",
-     "name": "Salt Flats",
-     "managerName": null,
-     "mine": false,
-     "wins": 6,
-     "losses": 8,
-     "ties": 0,
-     "points": 110.1,
-     "parts": [{"position": "QB", "points": 22.8, "rank": 2}, {"position": "RB", "points": 30.11, "rank": 7}, {"position": "WR", "points": 25.05, "rank": 10}, {"position": "TE", "points": 26.82, "rank": 2}],
-     "others": 5.31,
-     "pointsFor": 1697.67,
-     "pointsAgainst": 1639.16,
-     "streak": 2,
-     "out": false,
-     "players": [{"id": 18898, "playerId": 18898, "name": "Dak Prescott", "position": "QB", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 23.03, "usual": 22.69, "points": 22.8, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 8,
-     "externalTeamId": "10",
-     "name": "Bye Week Blues",
-     "managerName": null,
-     "mine": false,
-     "wins": 5,
-     "losses": 9,
-     "ties": 0,
-     "points": 108.44,
-     "parts": [{"position": "QB", "points": 20.52, "rank": 5}, {"position": "RB", "points": 23.54, "rank": 9}, {"position": "WR", "points": 48.65, "rank": 2}, {"position": "TE", "points": 8.77, "rank": 8}],
-     "others": 6.96,
-     "pointsFor": 1759.75,
-     "pointsAgainst": 1442.45,
-     "streak": 3,
-     "out": false,
-     "players": [{"id": 26346, "playerId": 26346, "name": "Bryce Young", "position": "QB", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 19.74, "usual": 20.91, "points": 20.52, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 9,
-     "externalTeamId": "7",
-     "name": "Long Snappers",
-     "managerName": null,
-     "mine": false,
-     "wins": 6,
-     "losses": 8,
-     "ties": 0,
-     "points": 102.14,
-     "parts": [{"position": "QB", "points": 19.08, "rank": 7}, {"position": "RB", "points": 18.15, "rank": 10}, {"position": "WR", "points": 55.15, "rank": 1}, {"position": "TE", "points": 6.05, "rank": 9}],
-     "others": 3.7,
-     "pointsFor": 1668.87,
-     "pointsAgainst": 1591.92,
-     "streak": 3,
-     "out": false,
-     "players": [{"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 15.79, "usual": 24.01, "points": 21.27, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}]
-    },
-    {
-     "rank": 10,
-     "externalTeamId": "6",
-     "name": "Two Point Tries",
-     "managerName": null,
-     "mine": false,
-     "wins": 4,
-     "losses": 10,
-     "ties": 0,
-     "points": 96.72,
-     "parts": [{"position": "QB", "points": 14.7, "rank": 10}, {"position": "RB", "points": 43.94, "rank": 4}, {"position": "WR", "points": 28.03, "rank": 6}, {"position": "TE", "points": 5.6, "rank": 10}],
-     "others": 4.46,
-     "pointsFor": 1405.59,
-     "pointsAgainst": 1514.42,
-     "streak": -1,
-     "out": false,
-     "players": [{"id": 14462, "playerId": 14462, "name": "Jordan Love", "position": "QB", "team": "GB", "opponent": "CHI", "home": false, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 19.73, "usual": 22.05, "points": 21.27, "rank": 5, "status": "AVAILABLE", "away": null, "instead": null}]
-    }
+    {"rank": 1, "externalTeamId": "3", "name": "Fourth and Forever", "managerName": null, "mine": false, "wins": 9, "losses": 5, "ties": 0, "points": 122.92, "parts": [{"position": "QB", "points": 19.92, "rank": 6}, {"position": "RB", "points": 42.84, "rank": 5}, {"position": "WR", "points": 40.9, "rank": 4}, {"position": "TE", "points": 12.3, "rank": 5}], "others": 6.96, "pointsFor": 1693.23, "pointsAgainst": 1599.86, "streak": -3, "out": false, "players": [{"id": 8314, "playerId": 8314, "name": "Jahmyr Gibbs", "position": "RB", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 23.31, "usual": 30.29, "points": 27.96, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 4085, "playerId": 4085, "name": "Ja'Marr Chase", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 20.55, "usual": 20.49, "points": 20.51, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 24525, "playerId": 24525, "name": "Cam Ward", "position": "QB", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 21.13, "usual": 19.31, "points": 19.92, "rank": 8, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": "SEA", "home": false, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 11.57, "usual": 16.53, "points": 14.88, "rank": 13, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 11.64, "usual": 13.59, "points": 12.94, "rank": 22, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 10590, "playerId": 10590, "name": "T.J. Hockenson", "position": "TE", "team": "MIN", "opponent": "WAS", "home": true, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 12.3, "usual": 12.3, "points": 12.3, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 23695, "playerId": 23695, "name": "Tommy Tremble", "position": "TE", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.22, "usual": 11, "points": 10.74, "rank": 8, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 22860, "playerId": 22860, "name": "Carnell Tate", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 0, "usual": 15.95, "points": 10.64, "rank": 29, "status": "OUT", "away": "OUT", "instead": null}, {"id": 6029, "playerId": 6029, "name": "Stefon Diggs", "position": "WR", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.94, "usual": 11.37, "points": 10.56, "rank": 30, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 14367, "playerId": 14367, "name": "Drake London", "position": "WR", "team": "ATL", "opponent": "TB", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 14.63, "points": 9.76, "rank": 37, "status": "OUT", "away": "OUT", "instead": null}, {"id": 24267, "playerId": 24267, "name": "Jaylen Waddle", "position": "WR", "team": "DEN", "opponent": "BUF", "home": true, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 9.68, "usual": 9.59, "points": 9.62, "rank": 38, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 1344, "playerId": 1344, "name": "Tyler Bass", "position": "K", "team": "BUF", "opponent": "DEN", "home": false, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 8.61, "usual": 8.15, "points": 8.15, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 13546, "playerId": 13546, "name": "Cooper Kupp", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 6.43, "usual": 8.91, "points": 8.08, "rank": 55, "status": "AVAILABLE", "away": null, "instead": null}, {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": "NE", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 7.94, "usual": 6.96, "points": 6.96, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 1926, "playerId": 1926, "name": "Kaelon Black", "position": "RB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 6.07, "usual": 6.9, "points": 6.62, "rank": 48, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 68, "playerId": 68, "name": "Davante Adams", "position": "WR", "team": "LA", "opponent": "SEA", "home": false, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 0, "usual": 15.99, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}]},
+    {"rank": 2, "externalTeamId": "8", "name": "Rust Belt Rovers", "managerName": null, "mine": false, "wins": 5, "losses": 9, "ties": 0, "points": 121.38, "parts": [{"position": "QB", "points": 22.36, "rank": 3}, {"position": "RB", "points": 34.83, "rank": 6}, {"position": "WR", "points": 44.85, "rank": 3}, {"position": "TE", "points": 13.28, "rank": 3}], "others": 6.07, "pointsFor": 1419.12, "pointsAgainst": 1685.94, "streak": -2, "out": false, "players": [{"id": 19050, "playerId": 19050, "name": "Brock Purdy", "position": "QB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 21.09, "usual": 22.99, "points": 22.36, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 3, "externalTeamId": "9", "name": "Quiet Storm", "managerName": null, "mine": false, "wins": 3, "losses": 11, "ties": 0, "points": 120.37, "parts": [{"position": "QB", "points": 16.79, "rank": 8}, {"position": "RB", "points": 52.59, "rank": 1}, {"position": "WR", "points": 34.52, "rank": 5}, {"position": "TE", "points": 10.05, "rank": 6}], "others": 6.43, "pointsFor": 1375.16, "pointsAgainst": 1651.66, "streak": 2, "out": false, "players": [{"id": 15285, "playerId": 15285, "name": "Christian McCaffrey", "position": "RB", "team": "SF", "opponent": "KC", "home": false, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 20.12, "usual": 22.91, "points": 21.98, "rank": 3, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 4, "externalTeamId": "1", "name": "Paper Tigers", "managerName": null, "mine": true, "wins": 7, "losses": 7, "ties": 0, "points": 113.54, "parts": [{"position": "QB", "points": 21.33, "rank": 4}, {"position": "RB", "points": 29.9, "rank": 8}, {"position": "WR", "points": 26.44, "rank": 7}, {"position": "TE", "points": 31.05, "rank": 1}], "others": 4.82, "pointsFor": 1625.05, "pointsAgainst": 1706.26, "streak": 3, "out": false, "players": [{"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, {"id": 25806, "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 12.53, "usual": 11.03, "points": 11.53, "rank": 24, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 8625, "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.85, "usual": 11.12, "points": 11.03, "rank": 31, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 9.78, "usual": 9.75, "points": 9.76, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 5152, "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.33, "usual": 10.29, "points": 9.63, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null}, {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, {"id": 24662, "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 8.4, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}, {"id": 24726, "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "opponent": "BAL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 15.93, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}]},
+    {"rank": 5, "externalTeamId": "2", "name": "Night Kitchen", "managerName": null, "mine": false, "wins": 11, "losses": 3, "ties": 0, "points": 112.19, "parts": [{"position": "QB", "points": 23.48, "rank": 1}, {"position": "RB", "points": 47.27, "rank": 3}, {"position": "WR", "points": 25.89, "rank": 9}, {"position": "TE", "points": 9.46, "rank": 7}], "others": 6.09, "pointsFor": 1761.86, "pointsAgainst": 1632.97, "streak": -3, "out": false, "players": [{"id": 369, "playerId": 369, "name": "Josh Allen", "position": "QB", "team": "BUF", "opponent": "DEN", "home": false, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 23.97, "usual": 23.24, "points": 23.48, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 6, "externalTeamId": "5", "name": "Monday Movers", "managerName": null, "mine": false, "wins": 5, "losses": 9, "ties": 0, "points": 111.76, "parts": [{"position": "QB", "points": 14.77, "rank": 9}, {"position": "RB", "points": 51.86, "rank": 2}, {"position": "WR", "points": 26.07, "rank": 8}, {"position": "TE", "points": 13.07, "rank": 4}], "others": 6, "pointsFor": 1693.31, "pointsAgainst": 1717.79, "streak": 1, "out": false, "players": [{"id": 11001, "playerId": 11001, "name": "Chuba Hubbard", "position": "RB", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 22.45, "usual": 26.51, "points": 25.16, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 7, "externalTeamId": "4", "name": "Salt Flats", "managerName": null, "mine": false, "wins": 6, "losses": 8, "ties": 0, "points": 110.1, "parts": [{"position": "QB", "points": 22.8, "rank": 2}, {"position": "RB", "points": 30.11, "rank": 7}, {"position": "WR", "points": 25.05, "rank": 10}, {"position": "TE", "points": 26.82, "rank": 2}], "others": 5.31, "pointsFor": 1697.67, "pointsAgainst": 1639.16, "streak": 2, "out": false, "players": [{"id": 18898, "playerId": 18898, "name": "Dak Prescott", "position": "QB", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 23.03, "usual": 22.69, "points": 22.8, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 8, "externalTeamId": "10", "name": "Bye Week Blues", "managerName": null, "mine": false, "wins": 5, "losses": 9, "ties": 0, "points": 108.44, "parts": [{"position": "QB", "points": 20.52, "rank": 5}, {"position": "RB", "points": 23.54, "rank": 9}, {"position": "WR", "points": 48.65, "rank": 2}, {"position": "TE", "points": 8.77, "rank": 8}], "others": 6.96, "pointsFor": 1759.75, "pointsAgainst": 1442.45, "streak": 3, "out": false, "players": [{"id": 26346, "playerId": 26346, "name": "Bryce Young", "position": "QB", "team": "CAR", "opponent": "PIT", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 19.74, "usual": 20.91, "points": 20.52, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 9, "externalTeamId": "7", "name": "Long Snappers", "managerName": null, "mine": false, "wins": 6, "losses": 8, "ties": 0, "points": 102.14, "parts": [{"position": "QB", "points": 19.08, "rank": 7}, {"position": "RB", "points": 18.15, "rank": 10}, {"position": "WR", "points": 55.15, "rank": 1}, {"position": "TE", "points": 6.05, "rank": 9}], "others": 3.7, "pointsFor": 1668.87, "pointsAgainst": 1591.92, "streak": 3, "out": false, "players": [{"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 15.79, "usual": 24.01, "points": 21.27, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}]},
+    {"rank": 10, "externalTeamId": "6", "name": "Two Point Tries", "managerName": null, "mine": false, "wins": 4, "losses": 10, "ties": 0, "points": 96.72, "parts": [{"position": "QB", "points": 14.7, "rank": 10}, {"position": "RB", "points": 43.94, "rank": 4}, {"position": "WR", "points": 28.03, "rank": 6}, {"position": "TE", "points": 5.6, "rank": 10}], "others": 4.46, "pointsFor": 1405.59, "pointsAgainst": 1514.42, "streak": -1, "out": false, "players": [{"id": 14462, "playerId": 14462, "name": "Jordan Love", "position": "QB", "team": "GB", "opponent": "CHI", "home": false, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 19.73, "usual": 22.05, "points": 21.27, "rank": 5, "status": "AVAILABLE", "away": null, "instead": null}]}
    ],
    "bestFree": [
     {"id": 15950, "playerId": 15950, "name": "Fernando Mendoza", "position": "QB", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 18.77, "usual": 16.39, "points": 17.19, "rank": 9, "status": "AVAILABLE", "away": null, "instead": null},
@@ -305,54 +78,15 @@
    "mine": {"externalTeamId": "1", "name": "Paper Tigers", "wins": 7, "losses": 7, "ties": 0, "total": 83.57, "scored": 42.28, "toPlay": 1, "waiting": 4},
    "theirs": {"externalTeamId": "7", "name": "Long Snappers", "wins": 6, "losses": 8, "ties": 0, "total": 75.85, "scored": 36.8, "toPlay": 0, "waiting": 4},
    "rows": [
-    {
-     "slot": "QB",
-     "label": "QB",
-     "mine": {"player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.48, "scored": true},
-     "theirs": {"player": {"id": 14734, "playerId": 14734, "name": "Patrick Mahomes", "position": "QB", "team": "KC", "opponent": "SF", "home": true, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 14.96, "usual": 15.27, "points": 15.17, "rank": 16, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.96, "scored": false}
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "mine": {"player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.5, "scored": true},
-     "theirs": {"player": {"id": 12088, "playerId": 12088, "name": "Emmett Johnson", "position": "RB", "team": "KC", "opponent": "SF", "home": true, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 7.53, "usual": 10.46, "points": 9.49, "rank": 37, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.53, "scored": false}
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "mine": {"player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false},
-     "theirs": {"player": {"id": 4067, "playerId": 4067, "name": "Zach Charbonnet", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 0, "usual": 13, "points": 8.67, "rank": 41, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": true}
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "mine": {"player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 8.98, "scored": false},
-     "theirs": {"player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 15.79, "usual": 24.01, "points": 21.27, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 27.2, "scored": true}
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "mine": {"player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.3, "scored": true},
-     "theirs": {"player": {"id": 17675, "playerId": 17675, "name": "Chris Olave", "position": "WR", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 16.56, "usual": 16.56, "points": 16.56, "rank": 9, "status": "AVAILABLE", "away": null, "instead": null}, "points": 16.56, "scored": false}
-    },
-    {
-     "slot": "TE",
-     "label": "TE",
-     "mine": {"player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.18, "scored": false},
-     "theirs": {"player": {"id": 7842, "playerId": 7842, "name": "Pat Freiermuth", "position": "TE", "team": "PIT", "opponent": "CAR", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 9.07, "points": 6.05, "rank": 27, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false}
-    },
-    {
-     "slot": "FLEX_RWT",
-     "label": "Flex",
-     "mine": {"player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.65, "scored": false},
-     "theirs": {"player": {"id": 17580, "playerId": 17580, "name": "Rome Odunze", "position": "WR", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 15.14, "usual": 15.33, "points": 15.27, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 9.6, "scored": true}
-    },
-    {
-     "slot": "DST",
-     "label": "D/ST",
-     "mine": {"player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "points": 2.48, "scored": false},
-     "theirs": {"player": {"id": -14, "playerId": null, "name": "IND D/ST", "position": "DST", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 0.69, "usual": 3.7, "points": 3.7, "rank": 32, "status": "AVAILABLE", "away": null, "instead": null}, "points": 0, "scored": true}
-    }
+    {"slot": "QB", "label": "QB", "mine": {"player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.48, "scored": true}, "theirs": {"player": {"id": 14734, "playerId": 14734, "name": "Patrick Mahomes", "position": "QB", "team": "KC", "opponent": "SF", "home": true, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 14.96, "usual": 15.27, "points": 15.17, "rank": 16, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.96, "scored": false}, "counted": true},
+    {"slot": "RB", "label": "RB", "mine": {"player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.5, "scored": true}, "theirs": {"player": {"id": 12088, "playerId": 12088, "name": "Emmett Johnson", "position": "RB", "team": "KC", "opponent": "SF", "home": true, "kickoff": "2026-12-27T21:25:00Z", "started": true, "thisWeek": 7.53, "usual": 10.46, "points": 9.49, "rank": 37, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.53, "scored": false}, "counted": true},
+    {"slot": "RB", "label": "RB", "mine": {"player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false}, "theirs": {"player": {"id": 4067, "playerId": 4067, "name": "Zach Charbonnet", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 0, "usual": 13, "points": 8.67, "rank": 41, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": true}, "counted": true},
+    {"slot": "WR", "label": "WR", "mine": {"player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 8.98, "scored": false}, "theirs": {"player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 15.79, "usual": 24.01, "points": 21.27, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 27.2, "scored": true}, "counted": true},
+    {"slot": "WR", "label": "WR", "mine": {"player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.3, "scored": true}, "theirs": {"player": {"id": 17675, "playerId": 17675, "name": "Chris Olave", "position": "WR", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 16.56, "usual": 16.56, "points": 16.56, "rank": 9, "status": "AVAILABLE", "away": null, "instead": null}, "points": 16.56, "scored": false}, "counted": true},
+    {"slot": "TE", "label": "TE", "mine": {"player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.18, "scored": false}, "theirs": {"player": {"id": 7842, "playerId": 7842, "name": "Pat Freiermuth", "position": "TE", "team": "PIT", "opponent": "CAR", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 9.07, "points": 6.05, "rank": 27, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false}, "counted": true},
+    {"slot": "FLEX_RWT", "label": "Flex", "mine": {"player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.65, "scored": false}, "theirs": {"player": {"id": 17580, "playerId": 17580, "name": "Rome Odunze", "position": "WR", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 15.14, "usual": 15.33, "points": 15.27, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 9.6, "scored": true}, "counted": true},
+    {"slot": "K", "label": "K", "mine": {"player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 3, "scored": true}, "theirs": {"player": {"id": 15854, "playerId": 15854, "name": "Evan McPherson", "position": "K", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 9.37, "usual": 8.5, "points": 8.5, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13, "scored": true}, "counted": false},
+    {"slot": "DST", "label": "D/ST", "mine": {"player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "points": 2.48, "scored": false}, "theirs": {"player": {"id": -14, "playerId": null, "name": "IND D/ST", "position": "DST", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 0.69, "usual": 3.7, "points": 3.7, "rank": 32, "status": "AVAILABLE", "away": null, "instead": null}, "points": 0, "scored": true}, "counted": true}
    ],
    "others": [
     {"one": {"externalTeamId": "10", "name": "Bye Week Blues", "wins": 5, "losses": 9, "ties": 0, "total": 107.62, "scored": 25.5, "toPlay": 3, "waiting": 3}, "two": {"externalTeamId": "4", "name": "Salt Flats", "wins": 6, "losses": 8, "ties": 0, "total": 90.84, "scored": 43.16, "toPlay": 1, "waiting": 3}, "title": false},
@@ -360,7 +94,9 @@
     {"one": {"externalTeamId": "5", "name": "Monday Movers", "wins": 5, "losses": 9, "ties": 0, "total": 100.49, "scored": 22, "toPlay": 1, "waiting": 6}, "two": {"externalTeamId": "9", "name": "Quiet Storm", "wins": 3, "losses": 11, "ties": 0, "total": 115.15, "scored": 30.5, "toPlay": 3, "waiting": 2}, "title": false},
     {"one": {"externalTeamId": "6", "name": "Two Point Tries", "wins": 4, "losses": 10, "ties": 0, "total": 51.83, "scored": 0, "toPlay": 3, "waiting": 2}, "two": {"externalTeamId": "8", "name": "Rust Belt Rovers", "wins": 5, "losses": 9, "ties": 0, "total": 122.62, "scored": 30.7, "toPlay": 1, "waiting": 5}, "title": false}
    ],
-   "later": [{"week": 17, "opponent": "Rust Belt Rovers", "playoffs": false, "consolation": false}],
+   "later": [
+    {"week": 17, "opponent": "Rust Belt Rovers", "playoffs": false, "consolation": false}
+   ],
    "pointsUpdatedAt": "2026-12-27T18:50:47.407275Z"
   },
   "roster": {
@@ -369,224 +105,52 @@
    "setTotal": 83.57,
    "opponent": {"externalTeamId": "7", "name": "Long Snappers", "wins": 6, "losses": 8, "ties": 0, "total": 75.85, "scored": 36.8, "toPlay": 0, "waiting": 4},
    "lineup": [
-    {
-     "slot": "QB",
-     "label": "QB",
-     "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 21.48,
-     "scored": true,
-     "differs": null,
-     "lastThree": 13.7,
-     "snapShare": null,
-     "odds": 0.9734754024030832
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 13.5,
-     "scored": true,
-     "differs": null,
-     "lastThree": 22,
-     "snapShare": 0.7772740628202581,
-     "odds": null
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null},
-     "points": 0,
-     "scored": false,
-     "differs": null,
-     "lastThree": 20.1,
-     "snapShare": 0.6908707684704057,
-     "odds": null
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 8.98,
-     "scored": false,
-     "differs": null,
-     "lastThree": 10.87,
-     "snapShare": 0.6898999955406504,
-     "odds": null
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 7.3,
-     "scored": true,
-     "differs": null,
-     "lastThree": 13.83,
-     "snapShare": 0.7965753078329549,
-     "odds": null
-    },
-    {
-     "slot": "TE",
-     "label": "TE",
-     "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 15.18,
-     "scored": false,
-     "differs": null,
-     "lastThree": 15.07,
-     "snapShare": 0.8919911748454039,
-     "odds": null
-    },
-    {
-     "slot": "FLEX_RWT",
-     "label": "Flex",
-     "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 14.65,
-     "scored": false,
-     "differs": null,
-     "lastThree": 10.77,
-     "snapShare": 0.716074790120147,
-     "odds": 0.9734754024030832
-    },
-    {
-     "slot": "DST",
-     "label": "D/ST",
-     "player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 2.48,
-     "scored": false,
-     "differs": null,
-     "lastThree": -0.33,
-     "snapShare": null,
-     "odds": null
-    }
+    {"slot": "QB", "label": "QB", "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.48, "scored": true, "counted": true, "unknown": false, "differs": null, "lastThree": 13.7, "snapShare": null, "odds": 0.9734754024030832},
+    {"slot": "RB", "label": "RB", "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.5, "scored": true, "counted": true, "unknown": false, "differs": null, "lastThree": 22, "snapShare": 0.7772740628202581, "odds": null},
+    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 20.1, "snapShare": 0.6908707684704057, "odds": null},
+    {"slot": "WR", "label": "WR", "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 8.98, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 10.87, "snapShare": 0.6898999955406504, "odds": null},
+    {"slot": "WR", "label": "WR", "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.3, "scored": true, "counted": true, "unknown": false, "differs": null, "lastThree": 13.83, "snapShare": 0.7965753078329549, "odds": null},
+    {"slot": "TE", "label": "TE", "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.18, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 15.07, "snapShare": 0.8919911748454039, "odds": null},
+    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.65, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 10.77, "snapShare": 0.716074790120147, "odds": 0.9734754024030832},
+    {"slot": "K", "label": "K", "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 3, "scored": true, "counted": false, "unknown": false, "differs": null, "lastThree": 8.67, "snapShare": null, "odds": null},
+    {"slot": "DST", "label": "D/ST", "player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "points": 2.48, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": -0.33, "snapShare": null, "odds": null}
    ],
    "bench": [
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 5152, "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.33, "usual": 10.29, "points": 9.63, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 21.2,
-     "scored": true,
-     "differs": null,
-     "lastThree": 9.23,
-     "snapShare": 0.46396809772880154,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 25806, "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 12.53, "usual": 11.03, "points": 11.53, "rank": 24, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 13.9,
-     "scored": true,
-     "differs": null,
-     "lastThree": 10,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 8625, "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.85, "usual": 11.12, "points": 11.03, "rank": 31, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 10.85,
-     "scored": false,
-     "differs": null,
-     "lastThree": 10.87,
-     "snapShare": 0.641811637946125,
-     "odds": 0.9734754024030832
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 9.78, "usual": 9.75, "points": 9.76, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 9.78,
-     "scored": false,
-     "differs": null,
-     "lastThree": 12.43,
-     "snapShare": 0.720707875913433,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 5.13,
-     "scored": false,
-     "differs": null,
-     "lastThree": 1.63,
-     "snapShare": 0.21515102151151985,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": 3,
-     "scored": true,
-     "differs": null,
-     "lastThree": 8.67,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 24662, "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 8.4, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null},
-     "points": 0,
-     "scored": false,
-     "differs": null,
-     "lastThree": 7.92,
-     "snapShare": 0.6850242973055877,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 24726, "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "opponent": "BAL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 15.93, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null},
-     "points": 0,
-     "scored": false,
-     "differs": null,
-     "lastThree": 16.65,
-     "snapShare": null,
-     "odds": null
-    }
+    {"slot": null, "label": null, "player": {"id": 5152, "playerId": 5152, "name": "Jacory Croskey-Merritt", "position": "RB", "team": "WAS", "opponent": "MIN", "home": false, "kickoff": "2026-12-27T01:00:00Z", "started": true, "thisWeek": 8.33, "usual": 10.29, "points": 9.63, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.2, "scored": true, "counted": true, "unknown": false, "differs": null, "lastThree": 9.23, "snapShare": 0.46396809772880154, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 25806, "playerId": 25806, "name": "Emanuel Wilson", "position": "RB", "team": "SEA", "opponent": "LA", "home": true, "kickoff": "2026-12-26T01:15:00Z", "started": true, "thisWeek": 12.53, "usual": 11.03, "points": 11.53, "rank": 24, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.9, "scored": true, "counted": true, "unknown": false, "differs": null, "lastThree": 10, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 8625, "playerId": 8625, "name": "Ollie Gordon II", "position": "RB", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.85, "usual": 11.12, "points": 11.03, "rank": 31, "status": "AVAILABLE", "away": null, "instead": null}, "points": 10.85, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 10.87, "snapShare": 0.641811637946125, "odds": 0.9734754024030832},
+    {"slot": null, "label": null, "player": {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "LV", "home": false, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 9.78, "usual": 9.75, "points": 9.76, "rank": 36, "status": "AVAILABLE", "away": null, "instead": null}, "points": 9.78, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 12.43, "snapShare": 0.720707875913433, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null}, "points": 5.13, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 1.63, "snapShare": 0.21515102151151985, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 24662, "playerId": 24662, "name": "Malik Washington", "position": "WR", "team": "MIA", "opponent": "LAC", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 8.4, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}, "points": 0, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 7.92, "snapShare": 0.6850242973055877, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 24726, "playerId": 24726, "name": "Deshaun Watson", "position": "QB", "team": "CLE", "opponent": "BAL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 15.93, "points": 0, "rank": null, "status": "RESERVE", "away": "RESERVE", "instead": null}, "points": 0, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 16.65, "snapShare": null, "odds": null}
    ],
    "reserve": [],
    "next": [
-    {
-     "kind": "PICKUP",
-     "player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null},
-     "other": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null},
-     "odds": null,
-     "points": {"before": 113.54, "after": 115.57}
-    }
+    {"kind": "PICKUP", "player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, "other": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "odds": null, "week": 16, "points": {"before": 83.57, "after": 88.57}}
    ],
    "unmatched": 0,
    "pointsUpdatedAt": "2026-12-27T18:50:47.407275Z"
   },
   "waivers": {
    "stage": {"phase": "PLAYING", "week": 16, "lastWeek": 18, "weeks": [16, 17, 18], "mine": "PLAYING", "playoffs": false, "notCounted": ["K"]},
-   "total": 113.54,
-   "before": 113.54,
+   "week": 16,
+   "total": 83.57,
+   "before": 83.57,
    "moves": [],
    "lineup": [
-    {"slot": "QB", "label": "QB", "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.33, "starts": 3, "added": false},
-    {"slot": "RB", "label": "RB", "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 17.08, "starts": 3, "added": false},
-    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 12.83, "starts": 3, "added": false},
-    {"slot": "WR", "label": "WR", "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 16.67, "starts": 3, "added": false},
-    {"slot": "WR", "label": "WR", "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 9.77, "starts": 3, "added": false},
-    {"slot": "TE", "label": "TE", "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.77, "starts": 3, "added": false},
-    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.28, "starts": 3, "added": false},
-    {"slot": "DST", "label": "D/ST", "player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "points": 4.82, "starts": 3, "added": false}
+    {"slot": "QB", "label": "QB", "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.48, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "RB", "label": "RB", "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.5, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "WR", "label": "WR", "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 8.98, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "WR", "label": "WR", "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.3, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "TE", "label": "TE", "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.18, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.65, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "K", "label": "K", "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 3, "scored": true, "counted": false, "unknown": false, "added": false},
+    {"slot": "DST", "label": "D/ST", "player": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "points": 2.48, "scored": false, "counted": true, "unknown": false, "added": false}
    ],
    "best": [
-    {
-     "player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null},
-     "drop": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": {"before": 113.54, "after": 115.57}
-    },
-    {
-     "player": {"id": 24442, "playerId": 24442, "name": "Harrison Wallace III", "position": "WR", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.46, "usual": 11.88, "points": 11.41, "rank": 26, "status": "AVAILABLE", "away": null, "instead": null},
-     "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": {"before": 113.54, "after": 114.69}
-    }
+    {"player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, "drop": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}, "week": 16, "points": {"before": 83.57, "after": 88.57}},
+    {"player": {"id": 24442, "playerId": 24442, "name": "Harrison Wallace III", "position": "WR", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.46, "usual": 11.88, "points": 11.41, "rank": 26, "status": "AVAILABLE", "away": null, "instead": null}, "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null}, "week": 17, "points": {"before": 121.39, "after": 123.11}}
    ],
    "positions": ["QB", "RB", "WR", "TE", "K", "DST"],
    "free": [
@@ -645,35 +209,26 @@
   },
   "tried": {
    "stage": {"phase": "PLAYING", "week": 16, "lastWeek": 18, "weeks": [16, 17, 18], "mine": "PLAYING", "playoffs": false, "notCounted": ["K"]},
-   "total": 115.57,
-   "before": 113.54,
+   "week": 16,
+   "total": 88.57,
+   "before": 83.57,
    "moves": [
-    {
-     "add": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null},
-     "drop": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}
-    }
+    {"add": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, "drop": {"id": -9, "playerId": null, "name": "DAL D/ST", "position": "DST", "team": "DAL", "opponent": "JAX", "home": true, "kickoff": "2026-12-28T01:20:00Z", "started": false, "thisWeek": 2.48, "usual": 4.82, "points": 4.82, "rank": 29, "status": "AVAILABLE", "away": null, "instead": null}}
    ],
    "lineup": [
-    {"slot": "QB", "label": "QB", "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.33, "starts": 3, "added": false},
-    {"slot": "RB", "label": "RB", "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 17.08, "starts": 3, "added": false},
-    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 12.83, "starts": 3, "added": false},
-    {"slot": "WR", "label": "WR", "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 16.67, "starts": 3, "added": false},
-    {"slot": "WR", "label": "WR", "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 9.77, "starts": 3, "added": false},
-    {"slot": "TE", "label": "TE", "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.77, "starts": 3, "added": false},
-    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.28, "starts": 3, "added": false},
-    {"slot": "DST", "label": "D/ST", "player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, "points": 6.85, "starts": 3, "added": true}
+    {"slot": "QB", "label": "QB", "player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 23.25, "usual": 20.36, "points": 21.33, "rank": 4, "status": "AVAILABLE", "away": null, "instead": null}, "points": 21.48, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "RB", "label": "RB", "player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "CIN", "home": true, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 18.41, "usual": 16.41, "points": 17.08, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 13.5, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "ATL", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 0, "usual": 19.24, "points": 12.83, "rank": 19, "status": "OUT", "away": "OUT", "instead": null}, "points": 0, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "WR", "label": "WR", "player": {"id": 23782, "playerId": 23782, "name": "Tre Tucker", "position": "WR", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 8.98, "usual": 10.16, "points": 9.77, "rank": 35, "status": "AVAILABLE", "away": null, "instead": null}, "points": 8.98, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "WR", "label": "WR", "player": {"id": 10397, "playerId": 10397, "name": "Tee Higgins", "position": "WR", "team": "CIN", "opponent": "IND", "home": false, "kickoff": "2026-12-26T21:30:00Z", "started": true, "thisWeek": 15.42, "usual": 17.3, "points": 16.67, "rank": 7, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.3, "scored": true, "counted": true, "unknown": false, "added": false},
+    {"slot": "TE", "label": "TE", "player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 15.18, "usual": 15.33, "points": 15.28, "rank": 2, "status": "AVAILABLE", "away": null, "instead": null}, "points": 15.18, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 2309, "playerId": 2309, "name": "Brock Bowers", "position": "TE", "team": "LV", "opponent": "TEN", "home": true, "kickoff": "2026-12-27T21:05:00Z", "started": true, "thisWeek": 14.65, "usual": 16.32, "points": 15.77, "rank": 1, "status": "AVAILABLE", "away": null, "instead": null}, "points": 14.65, "scored": false, "counted": true, "unknown": false, "added": false},
+    {"slot": "K", "label": "K", "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "GB", "home": true, "kickoff": "2026-12-25T18:00:00Z", "started": true, "thisWeek": 8.2, "usual": 7.99, "points": 7.99, "rank": 12, "status": "AVAILABLE", "away": null, "instead": null}, "points": 3, "scored": true, "counted": false, "unknown": false, "added": false},
+    {"slot": "DST", "label": "D/ST", "player": {"id": -11, "playerId": null, "name": "DET D/ST", "position": "DST", "team": "DET", "opponent": "NYG", "home": true, "kickoff": "2026-12-29T01:15:00Z", "started": false, "thisWeek": 7.47, "usual": 6.85, "points": 6.85, "rank": 6, "status": "AVAILABLE", "away": null, "instead": null}, "points": 7.47, "scored": false, "counted": true, "unknown": false, "added": true}
    ],
    "best": [
-    {
-     "player": {"id": 24442, "playerId": 24442, "name": "Harrison Wallace III", "position": "WR", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.46, "usual": 11.88, "points": 11.41, "rank": 26, "status": "AVAILABLE", "away": null, "instead": null},
-     "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": {"before": 115.57, "after": 116.71}
-    },
-    {
-     "player": {"id": -10, "playerId": null, "name": "DEN D/ST", "position": "DST", "team": "DEN", "opponent": "BUF", "home": true, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 3.28, "usual": 5.82, "points": 5.82, "rank": 19, "status": "AVAILABLE", "away": null, "instead": null},
-     "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null},
-     "points": {"before": 115.57, "after": 115.94}
-    }
+    {"player": {"id": 24442, "playerId": 24442, "name": "Harrison Wallace III", "position": "WR", "team": "ARI", "opponent": "NO", "home": false, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 10.46, "usual": 11.88, "points": 11.41, "rank": 26, "status": "AVAILABLE", "away": null, "instead": null}, "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null}, "week": 17, "points": {"before": 121.63, "after": 123.35}},
+    {"player": {"id": -10, "playerId": null, "name": "DEN D/ST", "position": "DST", "team": "DEN", "opponent": "BUF", "home": true, "kickoff": "2026-12-25T21:30:00Z", "started": true, "thisWeek": 3.28, "usual": 5.82, "points": 5.82, "rank": 19, "status": "AVAILABLE", "away": null, "instead": null}, "drop": {"id": 12868, "playerId": 12868, "name": "Alvin Kamara", "position": "RB", "team": "NO", "opponent": "ARI", "home": true, "kickoff": "2026-12-27T18:00:00Z", "started": true, "thisWeek": 5.13, "usual": 5.82, "points": 5.59, "rank": 57, "status": "AVAILABLE", "away": null, "instead": null}, "week": 17, "points": {"before": 121.63, "after": 122.01}}
    ],
    "positions": ["QB", "RB", "WR", "TE", "K", "DST"],
    "free": [
@@ -724,240 +279,30 @@
     {"externalTeamId": "8", "name": "Rust Belt Rovers", "managerName": null, "wins": 7, "losses": 7, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "2", "name": "Night Kitchen", "managerName": null, "wins": 6, "losses": 8, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "9", "name": "Quiet Storm", "managerName": null, "wins": 6, "losses": 8, "ties": 0, "mine": false, "roster": []},
-    {"externalTeamId": "7", "name": "Long Snappers", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
     {"externalTeamId": "6", "name": "Two Point Tries", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
-    {"externalTeamId": "10", "name": "Bye Week Blues", "managerName": null, "wins": 4, "losses": 10, "ties": 0, "mine": false, "roster": []},
-    {
-     "externalTeamId": "1",
-     "name": "Paper Tigers",
-     "managerName": null,
-     "wins": 4,
-     "losses": 10,
-     "ties": 0,
-     "mine": true,
-     "roster": [
-      {"externalPlayerId": "4360310", "slot": "QB", "kind": "PLAYER", "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "espnId": "4360310"},
-      {"externalPlayerId": "4429096", "slot": "RB", "kind": "PLAYER", "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "espnId": "4429096"},
-      {"externalPlayerId": "4596448", "slot": "RB", "kind": "PLAYER", "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "espnId": "4596448"},
-      {"externalPlayerId": "4430878", "slot": "WR", "kind": "PLAYER", "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "espnId": "4430878"},
-      {"externalPlayerId": "4870653", "slot": "WR", "kind": "PLAYER", "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "espnId": "4870653"},
-      {"externalPlayerId": "3046439", "slot": "TE", "kind": "PLAYER", "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "espnId": "3046439"},
-      {"externalPlayerId": "15847", "slot": "FLEX_RWT", "kind": "PLAYER", "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "espnId": "15847"},
-      {"externalPlayerId": "17427", "slot": "K", "kind": "PLAYER", "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "espnId": "17427"},
-      {"externalPlayerId": "NYJ", "slot": "DST", "kind": "TEAM_DEFENSE", "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "espnId": null},
-      {"externalPlayerId": "15818", "slot": "BENCH", "kind": "PLAYER", "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "espnId": "15818"},
-      {"externalPlayerId": "16737", "slot": "BENCH", "kind": "PLAYER", "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "espnId": "16737"},
-      {"externalPlayerId": "4239996", "slot": "BENCH", "kind": "PLAYER", "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "espnId": "4239996"},
-      {"externalPlayerId": "4426348", "slot": "BENCH", "kind": "PLAYER", "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "espnId": "4426348"},
-      {"externalPlayerId": "4428331", "slot": "BENCH", "kind": "PLAYER", "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "espnId": "4428331"},
-      {"externalPlayerId": "4682648", "slot": "BENCH", "kind": "PLAYER", "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "espnId": "4682648"},
-      {"externalPlayerId": "4702555", "slot": "BENCH", "kind": "PLAYER", "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "espnId": "4702555"}
-     ]
-    }
+    {"externalTeamId": "7", "name": "Long Snappers", "managerName": null, "wins": 5, "losses": 9, "ties": 0, "mine": false, "roster": []},
+    {"externalTeamId": "1", "name": "Paper Tigers", "managerName": null, "wins": 4, "losses": 10, "ties": 0, "mine": true, "roster": [{"externalPlayerId": "4360310", "slot": "QB", "kind": "PLAYER", "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "espnId": "4360310"}, {"externalPlayerId": "4429096", "slot": "RB", "kind": "PLAYER", "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "espnId": "4429096"}, {"externalPlayerId": "4596448", "slot": "RB", "kind": "PLAYER", "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "espnId": "4596448"}, {"externalPlayerId": "4430878", "slot": "WR", "kind": "PLAYER", "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "espnId": "4430878"}, {"externalPlayerId": "4870653", "slot": "WR", "kind": "PLAYER", "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "espnId": "4870653"}, {"externalPlayerId": "3046439", "slot": "TE", "kind": "PLAYER", "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "espnId": "3046439"}, {"externalPlayerId": "15847", "slot": "FLEX_RWT", "kind": "PLAYER", "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "espnId": "15847"}, {"externalPlayerId": "17427", "slot": "K", "kind": "PLAYER", "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "espnId": "17427"}, {"externalPlayerId": "NYJ", "slot": "DST", "kind": "TEAM_DEFENSE", "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "espnId": null}, {"externalPlayerId": "15818", "slot": "BENCH", "kind": "PLAYER", "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "espnId": "15818"}, {"externalPlayerId": "16737", "slot": "BENCH", "kind": "PLAYER", "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "espnId": "16737"}, {"externalPlayerId": "4239996", "slot": "BENCH", "kind": "PLAYER", "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "espnId": "4239996"}, {"externalPlayerId": "4426348", "slot": "BENCH", "kind": "PLAYER", "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "espnId": "4426348"}, {"externalPlayerId": "4428331", "slot": "BENCH", "kind": "PLAYER", "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "espnId": "4428331"}, {"externalPlayerId": "4682648", "slot": "BENCH", "kind": "PLAYER", "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "espnId": "4682648"}, {"externalPlayerId": "4702555", "slot": "BENCH", "kind": "PLAYER", "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "espnId": "4702555"}]},
+    {"externalTeamId": "10", "name": "Bye Week Blues", "managerName": null, "wins": 4, "losses": 10, "ties": 0, "mine": false, "roster": []}
    ],
-   "schedule": [{"week": 14, "opponentExternalTeamId": "4", "opponentName": "Salt Flats"}, {"week": 15, "opponentExternalTeamId": "2", "opponentName": "Night Kitchen"}],
+   "schedule": [
+    {"week": 14, "opponentExternalTeamId": "4", "opponentName": "Salt Flats"},
+    {"week": 15, "opponentExternalTeamId": "2", "opponentName": "Night Kitchen"}
+   ],
    "unmatched": 0
   },
   "table": {
    "stage": {"phase": "FINISHED", "week": null, "lastWeek": 15, "weeks": [], "mine": null, "playoffs": false, "notCounted": []},
    "teams": [
-    {
-     "rank": 1,
-     "externalTeamId": "6",
-     "name": "Two Point Tries",
-     "managerName": null,
-     "mine": false,
-     "wins": 5,
-     "losses": 9,
-     "ties": 0,
-     "points": 1855.62,
-     "parts": [{"position": "QB", "points": 277.52, "rank": 6}, {"position": "RB", "points": 566.4, "rank": 6}, {"position": "WR", "points": 344.2, "rank": 9}, {"position": "TE", "points": 406.5, "rank": 1}],
-     "others": 261,
-     "pointsFor": 1464.09,
-     "pointsAgainst": 1410.42,
-     "streak": -4,
-     "out": false,
-     "players": [{"id": 11001, "playerId": 11001, "name": "Chuba Hubbard", "position": "RB", "team": "CAR", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 23.54, "points": 329.5, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 2,
-     "externalTeamId": "2",
-     "name": "Night Kitchen",
-     "managerName": null,
-     "mine": false,
-     "wins": 6,
-     "losses": 8,
-     "ties": 0,
-     "points": 1847.62,
-     "parts": [{"position": "QB", "points": 333.92, "rank": 2}, {"position": "RB", "points": 648.1, "rank": 3}, {"position": "WR", "points": 416.1, "rank": 6}, {"position": "TE", "points": 231.5, "rank": 2}],
-     "others": 218,
-     "pointsFor": 1739.09,
-     "pointsAgainst": 1431,
-     "streak": 2,
-     "out": false,
-     "players": [{"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 22.26, "points": 333.92, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 3,
-     "externalTeamId": "4",
-     "name": "Salt Flats",
-     "managerName": null,
-     "mine": false,
-     "wins": 10,
-     "losses": 4,
-     "ties": 0,
-     "points": 1824.34,
-     "parts": [{"position": "QB", "points": 296.54, "rank": 5}, {"position": "RB", "points": 844.9, "rank": 1}, {"position": "WR", "points": 361.2, "rank": 8}, {"position": "TE", "points": 120.7, "rank": 8}],
-     "others": 201,
-     "pointsFor": 1641.84,
-     "pointsAgainst": 1711.18,
-     "streak": -3,
-     "out": false,
-     "players": [{"id": 8314, "playerId": 8314, "name": "Jahmyr Gibbs", "position": "RB", "team": "DET", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 29.47, "points": 383.1, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 4,
-     "externalTeamId": "1",
-     "name": "Paper Tigers",
-     "managerName": null,
-     "mine": true,
-     "wins": 4,
-     "losses": 10,
-     "ties": 0,
-     "points": 1751.54,
-     "parts": [{"position": "QB", "points": 220.88, "rank": 10}, {"position": "RB", "points": 613, "rank": 5}, {"position": "WR", "points": 533.26, "rank": 5}, {"position": "TE", "points": 181.4, "rank": 3}],
-     "others": 203,
-     "pointsFor": 1667.12,
-     "pointsAgainst": 1499.39,
-     "streak": -2,
-     "out": false,
-     "players": [
-      {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.57, "points": 202.38, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 4565, "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.15, "points": 166.6, "rank": 21, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 7031, "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.24, "points": 145.6, "rank": 32, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 373, "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.6, "points": 134.4, "rank": 38, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 19592, "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.18, "points": 112, "rank": 48, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 6975, "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 11.06, "points": 99.5, "rank": 39, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": 7346, "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 6.96, "points": 97.4, "rank": 60, "status": "UNKNOWN", "away": null, "instead": null},
-      {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null}
-     ]
-    },
-    {
-     "rank": 5,
-     "externalTeamId": "3",
-     "name": "Fourth and Forever",
-     "managerName": null,
-     "mine": false,
-     "wins": 8,
-     "losses": 6,
-     "ties": 0,
-     "points": 1751.42,
-     "parts": [{"position": "QB", "points": 354.22, "rank": 1}, {"position": "RB", "points": 492.8, "rank": 7}, {"position": "WR", "points": 542.1, "rank": 4}, {"position": "TE", "points": 178.3, "rank": 4}],
-     "others": 184,
-     "pointsFor": 1421.43,
-     "pointsAgainst": 1548.68,
-     "streak": -2,
-     "out": false,
-     "players": [{"id": 369, "playerId": 369, "name": "Josh Allen", "position": "QB", "team": "BUF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 23.61, "points": 354.22, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 6,
-     "externalTeamId": "10",
-     "name": "Bye Week Blues",
-     "managerName": null,
-     "mine": false,
-     "wins": 4,
-     "losses": 10,
-     "ties": 0,
-     "points": 1703.56,
-     "parts": [{"position": "QB", "points": 227.96, "rank": 9}, {"position": "RB", "points": 805.7, "rank": 2}, {"position": "WR", "points": 313.6, "rank": 10}, {"position": "TE", "points": 175.3, "rank": 5}],
-     "others": 181,
-     "pointsFor": 1582.13,
-     "pointsAgainst": 1608.48,
-     "streak": -4,
-     "out": false,
-     "players": [{"id": 15285, "playerId": 15285, "name": "Christian McCaffrey", "position": "RB", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 22.35, "points": 312.9, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 7,
-     "externalTeamId": "5",
-     "name": "Monday Movers",
-     "managerName": null,
-     "mine": false,
-     "wins": 11,
-     "losses": 3,
-     "ties": 0,
-     "points": 1694.56,
-     "parts": [{"position": "QB", "points": 251.7, "rank": 8}, {"position": "RB", "points": 267.7, "rank": 10}, {"position": "WR", "points": 768.96, "rank": 1}, {"position": "TE", "points": 142.2, "rank": 6}],
-     "others": 264,
-     "pointsFor": 1409.18,
-     "pointsAgainst": 1558.27,
-     "streak": -4,
-     "out": false,
-     "players": [{"id": 13635, "playerId": 13635, "name": "CeeDee Lamb", "position": "WR", "team": "DAL", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 21.26, "points": 297.6, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 8,
-     "externalTeamId": "7",
-     "name": "Long Snappers",
-     "managerName": null,
-     "mine": false,
-     "wins": 5,
-     "losses": 9,
-     "ties": 0,
-     "points": 1691.66,
-     "parts": [{"position": "QB", "points": 299.16, "rank": 4}, {"position": "RB", "points": 291.9, "rank": 8}, {"position": "WR", "points": 727, "rank": 2}, {"position": "TE", "points": 137.6, "rank": 7}],
-     "others": 236,
-     "pointsFor": 1424.72,
-     "pointsAgainst": 1465.63,
-     "streak": 3,
-     "out": false,
-     "players": [{"id": 18898, "playerId": 18898, "name": "Dak Prescott", "position": "QB", "team": "DAL", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 21.37, "points": 299.16, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 9,
-     "externalTeamId": "8",
-     "name": "Rust Belt Rovers",
-     "managerName": null,
-     "mine": false,
-     "wins": 7,
-     "losses": 7,
-     "ties": 0,
-     "points": 1609.06,
-     "parts": [{"position": "QB", "points": 299.98, "rank": 3}, {"position": "RB", "points": 621.98, "rank": 4}, {"position": "WR", "points": 378.3, "rank": 7}, {"position": "TE", "points": 114.8, "rank": 9}],
-     "others": 194,
-     "pointsFor": 1689.16,
-     "pointsAgainst": 1674.87,
-     "streak": 3,
-     "out": false,
-     "players": [{"id": 14462, "playerId": 14462, "name": "Jordan Love", "position": "QB", "team": "GB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 20, "points": 299.98, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}]
-    },
-    {
-     "rank": 10,
-     "externalTeamId": "9",
-     "name": "Quiet Storm",
-     "managerName": null,
-     "mine": false,
-     "wins": 6,
-     "losses": 8,
-     "ties": 0,
-     "points": 1544.78,
-     "parts": [{"position": "QB", "points": 269.68, "rank": 7}, {"position": "RB", "points": 290.4, "rank": 9}, {"position": "WR", "points": 697.7, "rank": 3}, {"position": "TE", "points": 103, "rank": 10}],
-     "others": 184,
-     "pointsFor": 1664.96,
-     "pointsAgainst": 1494.91,
-     "streak": 2,
-     "out": false,
-     "players": [{"id": 26346, "playerId": 26346, "name": "Bryce Young", "position": "QB", "team": "CAR", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 19.26, "points": 269.68, "rank": 7, "status": "UNKNOWN", "away": null, "instead": null}]
-    }
+    {"rank": 1, "externalTeamId": "6", "name": "Two Point Tries", "managerName": null, "mine": false, "wins": 5, "losses": 9, "ties": 0, "points": 1855.62, "parts": [{"position": "QB", "points": 277.52, "rank": 6}, {"position": "RB", "points": 566.4, "rank": 6}, {"position": "WR", "points": 344.2, "rank": 9}, {"position": "TE", "points": 406.5, "rank": 1}], "others": 261, "pointsFor": 1464.09, "pointsAgainst": 1410.42, "streak": -4, "out": false, "players": [{"id": 11001, "playerId": 11001, "name": "Chuba Hubbard", "position": "RB", "team": "CAR", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 23.54, "points": 329.5, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 2, "externalTeamId": "2", "name": "Night Kitchen", "managerName": null, "mine": false, "wins": 6, "losses": 8, "ties": 0, "points": 1847.62, "parts": [{"position": "QB", "points": 333.92, "rank": 2}, {"position": "RB", "points": 648.1, "rank": 3}, {"position": "WR", "points": 416.1, "rank": 6}, {"position": "TE", "points": 231.5, "rank": 2}], "others": 218, "pointsFor": 1739.09, "pointsAgainst": 1431, "streak": 2, "out": false, "players": [{"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 22.26, "points": 333.92, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 3, "externalTeamId": "4", "name": "Salt Flats", "managerName": null, "mine": false, "wins": 10, "losses": 4, "ties": 0, "points": 1824.34, "parts": [{"position": "QB", "points": 296.54, "rank": 5}, {"position": "RB", "points": 844.9, "rank": 1}, {"position": "WR", "points": 361.2, "rank": 8}, {"position": "TE", "points": 120.7, "rank": 8}], "others": 201, "pointsFor": 1641.84, "pointsAgainst": 1711.18, "streak": -3, "out": false, "players": [{"id": 8314, "playerId": 8314, "name": "Jahmyr Gibbs", "position": "RB", "team": "DET", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 29.47, "points": 383.1, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 4, "externalTeamId": "1", "name": "Paper Tigers", "managerName": null, "mine": true, "wins": 4, "losses": 10, "ties": 0, "points": 1751.54, "parts": [{"position": "QB", "points": 220.88, "rank": 10}, {"position": "RB", "points": 613, "rank": 5}, {"position": "WR", "points": 533.26, "rank": 5}, {"position": "TE", "points": 181.4, "rank": 3}], "others": 203, "pointsFor": 1667.12, "pointsAgainst": 1499.39, "streak": -2, "out": false, "players": [{"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.57, "points": 202.38, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 4565, "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.15, "points": 166.6, "rank": 21, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 7031, "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.24, "points": 145.6, "rank": 32, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 373, "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.6, "points": 134.4, "rank": 38, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 19592, "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.18, "points": 112, "rank": 48, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 6975, "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 11.06, "points": 99.5, "rank": 39, "status": "UNKNOWN", "away": null, "instead": null}, {"id": 7346, "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 6.96, "points": 97.4, "rank": 60, "status": "UNKNOWN", "away": null, "instead": null}, {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 5, "externalTeamId": "3", "name": "Fourth and Forever", "managerName": null, "mine": false, "wins": 8, "losses": 6, "ties": 0, "points": 1751.42, "parts": [{"position": "QB", "points": 354.22, "rank": 1}, {"position": "RB", "points": 492.8, "rank": 7}, {"position": "WR", "points": 542.1, "rank": 4}, {"position": "TE", "points": 178.3, "rank": 4}], "others": 184, "pointsFor": 1421.43, "pointsAgainst": 1548.68, "streak": -2, "out": false, "players": [{"id": 369, "playerId": 369, "name": "Josh Allen", "position": "QB", "team": "BUF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 23.61, "points": 354.22, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 6, "externalTeamId": "10", "name": "Bye Week Blues", "managerName": null, "mine": false, "wins": 4, "losses": 10, "ties": 0, "points": 1703.56, "parts": [{"position": "QB", "points": 227.96, "rank": 9}, {"position": "RB", "points": 805.7, "rank": 2}, {"position": "WR", "points": 313.6, "rank": 10}, {"position": "TE", "points": 175.3, "rank": 5}], "others": 181, "pointsFor": 1582.13, "pointsAgainst": 1608.48, "streak": -4, "out": false, "players": [{"id": 15285, "playerId": 15285, "name": "Christian McCaffrey", "position": "RB", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 22.35, "points": 312.9, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 7, "externalTeamId": "5", "name": "Monday Movers", "managerName": null, "mine": false, "wins": 11, "losses": 3, "ties": 0, "points": 1694.56, "parts": [{"position": "QB", "points": 251.7, "rank": 8}, {"position": "RB", "points": 267.7, "rank": 10}, {"position": "WR", "points": 768.96, "rank": 1}, {"position": "TE", "points": 142.2, "rank": 6}], "others": 264, "pointsFor": 1409.18, "pointsAgainst": 1558.27, "streak": -4, "out": false, "players": [{"id": 13635, "playerId": 13635, "name": "CeeDee Lamb", "position": "WR", "team": "DAL", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 21.26, "points": 297.6, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 8, "externalTeamId": "7", "name": "Long Snappers", "managerName": null, "mine": false, "wins": 5, "losses": 9, "ties": 0, "points": 1691.66, "parts": [{"position": "QB", "points": 299.16, "rank": 4}, {"position": "RB", "points": 291.9, "rank": 8}, {"position": "WR", "points": 727, "rank": 2}, {"position": "TE", "points": 137.6, "rank": 7}], "others": 236, "pointsFor": 1424.72, "pointsAgainst": 1465.63, "streak": 3, "out": false, "players": [{"id": 18898, "playerId": 18898, "name": "Dak Prescott", "position": "QB", "team": "DAL", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 21.37, "points": 299.16, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 9, "externalTeamId": "8", "name": "Rust Belt Rovers", "managerName": null, "mine": false, "wins": 7, "losses": 7, "ties": 0, "points": 1609.06, "parts": [{"position": "QB", "points": 299.98, "rank": 3}, {"position": "RB", "points": 621.98, "rank": 4}, {"position": "WR", "points": 378.3, "rank": 7}, {"position": "TE", "points": 114.8, "rank": 9}], "others": 194, "pointsFor": 1689.16, "pointsAgainst": 1674.87, "streak": 3, "out": false, "players": [{"id": 14462, "playerId": 14462, "name": "Jordan Love", "position": "QB", "team": "GB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 20, "points": 299.98, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}]},
+    {"rank": 10, "externalTeamId": "9", "name": "Quiet Storm", "managerName": null, "mine": false, "wins": 6, "losses": 8, "ties": 0, "points": 1544.78, "parts": [{"position": "QB", "points": 269.68, "rank": 7}, {"position": "RB", "points": 290.4, "rank": 9}, {"position": "WR", "points": 697.7, "rank": 3}, {"position": "TE", "points": 103, "rank": 10}], "others": 184, "pointsFor": 1664.96, "pointsAgainst": 1494.91, "streak": 2, "out": false, "players": [{"id": 26346, "playerId": 26346, "name": "Bryce Young", "position": "QB", "team": "CAR", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 19.26, "points": 269.68, "rank": 7, "status": "UNKNOWN", "away": null, "instead": null}]}
    ],
    "bestFree": [],
    "unmatched": 0
@@ -971,62 +316,19 @@
    "mine": {"externalTeamId": "1", "name": "Paper Tigers", "wins": 4, "losses": 10, "ties": 0, "total": 85.7, "scored": 85.7, "toPlay": 0, "waiting": 0},
    "theirs": {"externalTeamId": "2", "name": "Night Kitchen", "wins": 6, "losses": 8, "ties": 0, "total": 118.98, "scored": 118.98, "toPlay": 0, "waiting": 0},
    "rows": [
-    {
-     "slot": "QB",
-     "label": "QB",
-     "mine": {"player": {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": "HOU", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 0, "scored": true},
-     "theirs": {"player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 22.26, "points": 333.92, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}, "points": 16.18, "scored": true}
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "mine": {"player": {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": "DAL", "home": true, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, "points": 23.4, "scored": true},
-     "theirs": {"player": {"id": 25556, "playerId": 25556, "name": "Kyren Williams", "position": "RB", "team": "LA", "opponent": "DAL", "home": true, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 14.09, "points": 211.3, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 13.9, "scored": true}
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "mine": {"player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "NO", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null}, "points": 0, "scored": true},
-     "theirs": {"player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "TEN", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 16.81, "points": 252.1, "rank": 6, "status": "UNKNOWN", "away": null, "instead": null}, "points": 9.6, "scored": true}
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "mine": {"player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "PHI", "home": false, "kickoff": "2026-12-19T22:00:00Z", "started": true, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, "points": 17.5, "scored": true},
-     "theirs": {"player": {"id": 4085, "playerId": 4085, "name": "Ja'Marr Chase", "position": "WR", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 19.31, "points": 289.7, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}, "points": 27.1, "scored": true}
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "mine": {"player": {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": "NYG", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null}, "points": 5.6, "scored": true},
-     "theirs": {"player": {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "IND", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 7.63, "points": 106.8, "rank": 51, "status": "UNKNOWN", "away": null, "instead": null}, "points": 19, "scored": true}
-    },
-    {
-     "slot": "TE",
-     "label": "TE",
-     "mine": {"player": {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": "KC", "home": false, "kickoff": "2026-12-22T01:15:00Z", "started": true, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null}, "points": 15, "scored": true},
-     "theirs": {"player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NYJ", "home": true, "kickoff": "2026-12-20T21:05:00Z", "started": true, "thisWeek": null, "usual": 16.54, "points": 231.5, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, "points": 13.1, "scored": true}
-    },
-    {
-     "slot": "FLEX_RWT",
-     "label": "Flex",
-     "mine": {"player": {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": "NE", "home": true, "kickoff": "2026-12-22T01:15:00Z", "started": true, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}, "points": 11.2, "scored": true},
-     "theirs": {"player": {"id": 2816, "playerId": 2816, "name": "Chase Brown", "position": "RB", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 13.19, "points": 184.7, "rank": 18, "status": "UNKNOWN", "away": null, "instead": null}, "points": 11.1, "scored": true}
-    },
-    {
-     "slot": "K",
-     "label": "K",
-     "mine": {"player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "BUF", "home": false, "kickoff": "2026-12-20T01:20:00Z", "started": true, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 3, "scored": true},
-     "theirs": {"player": {"id": 21533, "playerId": 21533, "name": "Trey Smack", "position": "K", "team": "GB", "opponent": "MIA", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 7.8, "points": 117, "rank": 18, "status": "UNKNOWN", "away": null, "instead": null}, "points": 4, "scored": true}
-    },
-    {
-     "slot": "DST",
-     "label": "D/ST",
-     "mine": {"player": {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": "ARI", "home": false, "kickoff": "2026-12-20T21:05:00Z", "started": true, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null}, "points": 10, "scored": true},
-     "theirs": {"player": {"id": -10, "playerId": null, "name": "DEN D/ST", "position": "DST", "team": "DEN", "opponent": "LV", "home": false, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 6.73, "points": 101, "rank": 7, "status": "UNKNOWN", "away": null, "instead": null}, "points": 5, "scored": true}
-    }
+    {"slot": "QB", "label": "QB", "mine": {"player": {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": "HOU", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 0, "scored": true}, "theirs": {"player": {"id": 3346, "playerId": 3346, "name": "Joe Burrow", "position": "QB", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 22.26, "points": 333.92, "rank": 2, "status": "UNKNOWN", "away": null, "instead": null}, "points": 16.18, "scored": true}, "counted": true},
+    {"slot": "RB", "label": "RB", "mine": {"player": {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": "DAL", "home": true, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, "points": 23.4, "scored": true}, "theirs": {"player": {"id": 25556, "playerId": 25556, "name": "Kyren Williams", "position": "RB", "team": "LA", "opponent": "DAL", "home": true, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 14.09, "points": 211.3, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 13.9, "scored": true}, "counted": true},
+    {"slot": "RB", "label": "RB", "mine": {"player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": "NO", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null}, "points": 0, "scored": true}, "theirs": {"player": {"id": 22955, "playerId": 22955, "name": "Jonathan Taylor", "position": "RB", "team": "IND", "opponent": "TEN", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 16.81, "points": 252.1, "rank": 6, "status": "UNKNOWN", "away": null, "instead": null}, "points": 9.6, "scored": true}, "counted": true},
+    {"slot": "WR", "label": "WR", "mine": {"player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": "PHI", "home": false, "kickoff": "2026-12-19T22:00:00Z", "started": true, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, "points": 17.5, "scored": true}, "theirs": {"player": {"id": 4085, "playerId": 4085, "name": "Ja'Marr Chase", "position": "WR", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 19.31, "points": 289.7, "rank": 3, "status": "UNKNOWN", "away": null, "instead": null}, "points": 27.1, "scored": true}, "counted": true},
+    {"slot": "WR", "label": "WR", "mine": {"player": {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": "NYG", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null}, "points": 5.6, "scored": true}, "theirs": {"player": {"id": 885, "playerId": 885, "name": "Elic Ayomanor", "position": "WR", "team": "TEN", "opponent": "IND", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 7.63, "points": 106.8, "rank": 51, "status": "UNKNOWN", "away": null, "instead": null}, "points": 19, "scored": true}, "counted": true},
+    {"slot": "TE", "label": "TE", "mine": {"player": {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": "KC", "home": false, "kickoff": "2026-12-22T01:15:00Z", "started": true, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null}, "points": 15, "scored": true}, "theirs": {"player": {"id": 15278, "playerId": 15278, "name": "Trey McBride", "position": "TE", "team": "ARI", "opponent": "NYJ", "home": true, "kickoff": "2026-12-20T21:05:00Z", "started": true, "thisWeek": null, "usual": 16.54, "points": 231.5, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, "points": 13.1, "scored": true}, "counted": true},
+    {"slot": "FLEX_RWT", "label": "Flex", "mine": {"player": {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": "NE", "home": true, "kickoff": "2026-12-22T01:15:00Z", "started": true, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}, "points": 11.2, "scored": true}, "theirs": {"player": {"id": 2816, "playerId": 2816, "name": "Chase Brown", "position": "RB", "team": "CIN", "opponent": "CAR", "home": false, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 13.19, "points": 184.7, "rank": 18, "status": "UNKNOWN", "away": null, "instead": null}, "points": 11.1, "scored": true}, "counted": true},
+    {"slot": "K", "label": "K", "mine": {"player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": "BUF", "home": false, "kickoff": "2026-12-20T01:20:00Z", "started": true, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 3, "scored": true}, "theirs": {"player": {"id": 21533, "playerId": 21533, "name": "Trey Smack", "position": "K", "team": "GB", "opponent": "MIA", "home": true, "kickoff": "2026-12-20T18:00:00Z", "started": true, "thisWeek": null, "usual": 7.8, "points": 117, "rank": 18, "status": "UNKNOWN", "away": null, "instead": null}, "points": 4, "scored": true}, "counted": true},
+    {"slot": "DST", "label": "D/ST", "mine": {"player": {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": "ARI", "home": false, "kickoff": "2026-12-20T21:05:00Z", "started": true, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null}, "points": 10, "scored": true}, "theirs": {"player": {"id": -10, "playerId": null, "name": "DEN D/ST", "position": "DST", "team": "DEN", "opponent": "LV", "home": false, "kickoff": "2026-12-20T21:25:00Z", "started": true, "thisWeek": null, "usual": 6.73, "points": 101, "rank": 7, "status": "UNKNOWN", "away": null, "instead": null}, "points": 5, "scored": true}, "counted": true}
    ],
-   "others": [{"one": {"externalTeamId": "3", "name": "Fourth and Forever", "wins": 8, "losses": 6, "ties": 0, "total": 147.24, "scored": 147.24, "toPlay": 0, "waiting": 0}, "two": {"externalTeamId": "4", "name": "Salt Flats", "wins": 10, "losses": 4, "ties": 0, "total": 125.98, "scored": 125.98, "toPlay": 0, "waiting": 0}, "title": false}],
+   "others": [
+    {"one": {"externalTeamId": "3", "name": "Fourth and Forever", "wins": 8, "losses": 6, "ties": 0, "total": 147.24, "scored": 147.24, "toPlay": 0, "waiting": 0}, "two": {"externalTeamId": "4", "name": "Salt Flats", "wins": 10, "losses": 4, "ties": 0, "total": 125.98, "scored": 125.98, "toPlay": 0, "waiting": 0}, "title": false}
+   ],
    "later": [],
    "pointsUpdatedAt": "2026-12-27T18:50:47.407275Z"
   },
@@ -1036,190 +338,43 @@
    "setTotal": null,
    "opponent": null,
    "lineup": [
-    {
-     "slot": "QB",
-     "label": "QB",
-     "player": {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 220.88,
-     "scored": false,
-     "differs": null,
-     "lastThree": 11.39,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 238.4,
-     "scored": false,
-     "differs": null,
-     "lastThree": 20.1,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "RB",
-     "label": "RB",
-     "player": {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 208,
-     "scored": false,
-     "differs": null,
-     "lastThree": 17,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 381.96,
-     "scored": false,
-     "differs": null,
-     "lastThree": 28.93,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "WR",
-     "label": "WR",
-     "player": {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 151.3,
-     "scored": false,
-     "differs": null,
-     "lastThree": 13.3,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "TE",
-     "label": "TE",
-     "player": {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 181.4,
-     "scored": false,
-     "differs": null,
-     "lastThree": 13.53,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "FLEX_RWT",
-     "label": "Flex",
-     "player": {"id": 4565, "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.15, "points": 166.6, "rank": 21, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 166.6,
-     "scored": false,
-     "differs": null,
-     "lastThree": 12.43,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "K",
-     "label": "K",
-     "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 124,
-     "scored": false,
-     "differs": null,
-     "lastThree": 6.67,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": "DST",
-     "label": "D/ST",
-     "player": {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 79,
-     "scored": false,
-     "differs": null,
-     "lastThree": 9.33,
-     "snapShare": null,
-     "odds": null
-    }
+    {"slot": "QB", "label": "QB", "player": {"id": 13843, "playerId": 13843, "name": "Trevor Lawrence", "position": "QB", "team": "JAX", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 16.99, "points": 220.88, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 220.88, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 11.39, "snapShare": null, "odds": null},
+    {"slot": "RB", "label": "RB", "player": {"id": 11346, "playerId": 11346, "name": "Bucky Irving", "position": "RB", "team": "TB", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 18.34, "points": 238.4, "rank": 9, "status": "UNKNOWN", "away": null, "instead": null}, "points": 238.4, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 20.1, "snapShare": null, "odds": null},
+    {"slot": "RB", "label": "RB", "player": {"id": 4919, "playerId": 4919, "name": "Blake Corum", "position": "RB", "team": "LA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.87, "points": 208, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, "points": 208, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 17, "snapShare": null, "odds": null},
+    {"slot": "WR", "label": "WR", "player": {"id": 21922, "playerId": 21922, "name": "Jaxon Smith-Njigba", "position": "WR", "team": "SEA", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 25.46, "points": 381.96, "rank": 1, "status": "UNKNOWN", "away": null, "instead": null}, "points": 381.96, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 28.93, "snapShare": null, "odds": null},
+    {"slot": "WR", "label": "WR", "player": {"id": 4714, "playerId": 4714, "name": "KC Concepcion", "position": "WR", "team": "CLE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.81, "points": 151.3, "rank": 28, "status": "UNKNOWN", "away": null, "instead": null}, "points": 151.3, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 13.3, "snapShare": null, "odds": null},
+    {"slot": "TE", "label": "TE", "player": {"id": 12983, "playerId": 12983, "name": "Travis Kelce", "position": "TE", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 12.96, "points": 181.4, "rank": 4, "status": "UNKNOWN", "away": null, "instead": null}, "points": 181.4, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 13.53, "snapShare": null, "odds": null},
+    {"slot": "FLEX_RWT", "label": "Flex", "player": {"id": 4565, "playerId": 4565, "name": "Jonah Coleman", "position": "RB", "team": "DEN", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.15, "points": 166.6, "rank": 21, "status": "UNKNOWN", "away": null, "instead": null}, "points": 166.6, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 12.43, "snapShare": null, "odds": null},
+    {"slot": "K", "label": "K", "player": {"id": 20585, "playerId": 20585, "name": "Cairo Santos", "position": "K", "team": "CHI", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 8.27, "points": 124, "rank": 14, "status": "UNKNOWN", "away": null, "instead": null}, "points": 124, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 6.67, "snapShare": null, "odds": null},
+    {"slot": "DST", "label": "D/ST", "player": {"id": -26, "playerId": null, "name": "NYJ D/ST", "position": "DST", "team": "NYJ", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 5.64, "points": 79, "rank": 17, "status": "UNKNOWN", "away": null, "instead": null}, "points": 79, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 9.33, "snapShare": null, "odds": null}
    ],
    "bench": [
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.57, "points": 202.38, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 202.38,
-     "scored": false,
-     "differs": null,
-     "lastThree": 13.95,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 7031, "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.24, "points": 145.6, "rank": 32, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 145.6,
-     "scored": false,
-     "differs": null,
-     "lastThree": 9.27,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 373, "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.6, "points": 134.4, "rank": 38, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 134.4,
-     "scored": false,
-     "differs": null,
-     "lastThree": 10.7,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 126.7,
-     "scored": false,
-     "differs": null,
-     "lastThree": 11.2,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 19592, "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.18, "points": 112, "rank": 48, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 112,
-     "scored": false,
-     "differs": null,
-     "lastThree": 5.8,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 6975, "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 11.06, "points": 99.5, "rank": 39, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 99.5,
-     "scored": false,
-     "differs": null,
-     "lastThree": 14.23,
-     "snapShare": null,
-     "odds": null
-    },
-    {
-     "slot": null,
-     "label": null,
-     "player": {"id": 7346, "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 6.96, "points": 97.4, "rank": 60, "status": "UNKNOWN", "away": null, "instead": null},
-     "points": 97.4,
-     "scored": false,
-     "differs": null,
-     "lastThree": 1.97,
-     "snapShare": null,
-     "odds": null
-    }
+    {"slot": null, "label": null, "player": {"id": 5393, "playerId": 5393, "name": "Jayden Daniels", "position": "QB", "team": "WAS", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 15.57, "points": 202.38, "rank": 15, "status": "UNKNOWN", "away": null, "instead": null}, "points": 202.38, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 13.95, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 7031, "playerId": 7031, "name": "Mike Evans", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 13.24, "points": 145.6, "rank": 32, "status": "UNKNOWN", "away": null, "instead": null}, "points": 145.6, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 9.27, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 373, "playerId": 373, "name": "Keenan Allen", "position": "WR", "team": "SF", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.6, "points": 134.4, "rank": 38, "status": "UNKNOWN", "away": null, "instead": null}, "points": 134.4, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 10.7, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 10236, "playerId": 10236, "name": "Hunter Henry", "position": "TE", "team": "NE", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 9.05, "points": 126.7, "rank": 12, "status": "UNKNOWN", "away": null, "instead": null}, "points": 126.7, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 11.2, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 19592, "playerId": 19592, "name": "Rashee Rice", "position": "WR", "team": "KC", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 10.18, "points": 112, "rank": 48, "status": "UNKNOWN", "away": null, "instead": null}, "points": 112, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 5.8, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 6975, "playerId": 6975, "name": "Travis Etienne", "position": "RB", "team": "NO", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 11.06, "points": 99.5, "rank": 39, "status": "UNKNOWN", "away": null, "instead": null}, "points": 99.5, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 14.23, "snapShare": null, "odds": null},
+    {"slot": null, "label": null, "player": {"id": 7346, "playerId": 7346, "name": "Malachi Fields", "position": "WR", "team": "NYG", "opponent": null, "home": null, "kickoff": null, "started": false, "thisWeek": null, "usual": 6.96, "points": 97.4, "rank": 60, "status": "UNKNOWN", "away": null, "instead": null}, "points": 97.4, "scored": false, "counted": true, "unknown": false, "differs": null, "lastThree": 1.97, "snapShare": null, "odds": null}
    ],
    "reserve": [],
    "next": [],
    "unmatched": 0,
    "pointsUpdatedAt": null
   },
-  "waivers": {"stage": {"phase": "FINISHED", "week": null, "lastWeek": 15, "weeks": [], "mine": null, "playoffs": false, "notCounted": []}, "total": 1751.54, "before": 1751.54, "moves": [], "lineup": [], "best": [], "positions": [], "free": [], "openSpot": false, "unmatched": 0, "hidden": 0}
+  "waivers": {
+   "stage": {"phase": "FINISHED", "week": null, "lastWeek": 15, "weeks": [], "mine": null, "playoffs": false, "notCounted": []},
+   "week": null,
+   "total": 1751.54,
+   "before": 1751.54,
+   "moves": [],
+   "lineup": [],
+   "best": [],
+   "positions": [],
+   "free": [],
+   "openSpot": false,
+   "unmatched": 0,
+   "hidden": 0
+  }
  }
 }

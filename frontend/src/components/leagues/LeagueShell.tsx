@@ -25,6 +25,7 @@ import { EspnFileSteps } from "./EspnFileSteps";
 import { LeagueContext } from "./LeagueContext";
 import { LeagueSettings } from "./LeagueSettings";
 import { leagueError } from "./leagueError";
+import { StageNote } from "./parts";
 
 /** In the bar: words from md, and on a phone the drawing alone, the width of a thumb. */
 const BAR_BUTTON = `${BUTTON_SECONDARY} max-md:size-11 max-md:px-0 md:h-10 md:px-3 lg:px-3.5 md:text-[15px]`;
@@ -135,6 +136,8 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
     setOpen("file");
   };
   const updateLabel = fromFile ? "Upload a new file" : sync.isPending ? "Syncing…" : "Sync now";
+  // The banner asks for the same thing, with the reason. Then its button is the only one.
+  const behind = table.data?.stage.mine === "NOT_LOADED" ? table.data.stage : null;
   const hint = data && pageHint(segment, table.data?.stage ?? null, matchup.data ?? null);
   // Until the list is in, the one that is open is on it.
   const choices = leagues.data ?? (data ? [data] : []);
@@ -166,9 +169,12 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           {data && hint && `${hint} ${fromFile ? "Updated" : "Synced"} ${syncedAgo(data.syncedAt)}.`}
         </p>
         <div className="flex gap-2 max-md:order-1 md:order-1 md:ml-auto">
-          <button type="button" onClick={update} disabled={!data || sync.isPending} className={BAR_BUTTON}>
-            <BarWords icon={fromFile ? "upload" : "refresh"}>{updateLabel}</BarWords>
-          </button>
+          {!behind && (
+            // Its place is kept until we know, so it doesn't come and go.
+            <button type="button" onClick={update} disabled={!data || sync.isPending} className={`${BAR_BUTTON} ${table.isPending ? "invisible" : ""}`}>
+              <BarWords icon={fromFile ? "upload" : "refresh"}>{updateLabel}</BarWords>
+            </button>
+          )}
           <button type="button" onClick={() => setOpen("settings")} disabled={!data} className={BAR_BUTTON}>
             <BarWords icon="settings">Settings</BarWords>
           </button>
@@ -186,7 +192,14 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           ),
       )}
       {data ? (
-        <LeagueContext value={{ id, league: data, bands, update, updateLabel, chooseTeam: (team) => chooseTeam.mutate(team), choosing: chooseTeam.isPending }}>
+        <LeagueContext value={{ id, league: data, bands, chooseTeam: (team) => chooseTeam.mutate(team), choosing: chooseTeam.isPending }}>
+          {behind && (
+            <StageNote stage={behind}>
+              <button type="button" onClick={update} disabled={sync.isPending} className={BUTTON_SECONDARY}>
+                {updateLabel}
+              </button>
+            </StageNote>
+          )}
           {children}
           {open === "settings" && <LeagueSettings onClose={() => setOpen(null)} />}
           {open === "file" && (
