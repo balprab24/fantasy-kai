@@ -109,11 +109,12 @@ describe("the palettes' contrast", () => {
   const ROWS = ["list", "hover", "tier"] as const;
   const BOXES = ["great", "good", "fair", "poor"] as const;
   const TEXT = [
-    ["text", [...GROUNDS, ...ROWS, "field", "tray", "chosen"]],
+    ["text", [...GROUNDS, ...ROWS, "field", "tray", "chosen", "unlit"]],
     ["soft", [...GROUNDS, ...ROWS, "tray", "chosen", "plain"]],
     ["mute", [...GROUNDS, ...ROWS, "field", "tray"]],
     ["lit", [...GROUNDS, ...ROWS, "chosen", "plain"]],
     ["on-fill", ["fill", "fill-hover"]],
+    ["on-part", ["part-qb", "part-rb", "part-wr", "part-te"]],
     ...BOXES.map((box) => [`on-${box}`, [box]] as const),
     ...["pos-qb", "pos-rb", "pos-wr", "pos-te"].map((position) => [position, [...GROUNDS, ...ROWS]] as const),
   ] as const;
@@ -209,11 +210,11 @@ describe("a status message that stands in for a page", () => {
     assert.match(message, />\{title\}<\/Title>/);
   });
 
-  it("is the h1 of a team that does not exist, and of one that would not load", () => {
-    const page = read("app/(app)/teams/[id]/page.tsx");
+  it("is the h1 of a league that does not exist, and of one that would not load", () => {
+    const page = read("components/leagues/LeagueShell.tsx");
     const messages = tagsNamed(page, "StatusMessage");
     const notFound = messages.filter(({ tag }) => tag.includes('title="No such league"'));
-    const failed = messages.filter(({ tag }) => tag.includes('title="The league could not be loaded"'));
+    const failed = messages.filter(({ tag }) => tag.includes('title="The league didn’t load"'));
     assert.equal(notFound.length, 1, "the not-found message was not found");
     assert.equal(failed.length, 1, "the load-failure message was not found");
     for (const { tag } of [...notFound, ...failed]) assert.match(tag, /\bheading="h1"/, tag);

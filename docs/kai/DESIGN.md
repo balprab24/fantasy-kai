@@ -27,6 +27,11 @@ Dark, Light and Auto, for every page but the landing, which is always dark. The 
 | QB | `#ffe0a3` | `#7d5a00` | The same |
 | TE | `#d9c6ff` | `#6a41c4` | The same |
 | WR | `#5caeff` | `#0a5fc0` | The same |
+| part-qb | `#ffd98a` | `#ffd98a` | A quarterback's part of a team bar. All four are the same in both themes |
+| part-rb | `#ff9d57` | `#ff9d57` | The same, for running backs |
+| part-wr | `#74baff` | `#74baff` | The same, for receivers |
+| part-te | `#d3bdff` | `#d3bdff` | The same, for tight ends |
+| on-part | `#14110a` | `#14110a` | Words on any of the four |
 
 A stat box, its ground and then the figure on it:
 
@@ -69,13 +74,17 @@ Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 - Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, with the top bar and the column names staying at the top, and a row keeps one figure. The rest is in the sheet.
 - Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with the credits at its end. Under 1180px the panel comes after the strip and the page scrolls.
 - Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
-- Nav: My Teams, Rankings, Waivers, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings.
+- My Teams is a list page about one league, with four views in one row, each with its own address: League, Matchup, Roster, Waivers. A picker beside the name changes the league and keeps the view. League is rows that open where they are. The other three have a panel beside the list, 380px, and 440 from 1500. Settings is a dialog.
+- Nav: My Teams, Rankings, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings, and Waivers is a view of My Teams.
 - Anything you tap is at least 44px tall on phones.
 
 ## Pieces
 
 - **Stat box.** One figure on its color. A game's points go by the table above. Snaps, targets and the rest go by quarters at his position, from three seasons of games. Kickers and defenses go by quarters of this week's list. A figure nobody judges gets a plain box: a player's usual points, games played, a quarterback's snaps. A missing one gets a dash and no box.
 - **Tier.** Where the points drop most, up to five groups in the top 60: Blazing, Bright, Lit, Glowing, Dim. Each has a lamp, brightest first.
+- **Team bar.** One bar a team on League: as long as the points a week its best lineup should score, against the best team's. Its parts are the four positions, and each says where the team ranks in the league at it. Kickers and defenses are the plain end of it. A part too narrow for its rank says its position only.
+- **Rank box.** "RB8": a player's place at his position for the rest of the season, on the color of how many teams of twelve start somebody like him.
+- **Try.** Puts a free player in the lineup beside the list and takes the drop out, with Undo for each. It says that nothing changes in the real league.
 - **Team chip.** The team's letters on its own color, before a name. The team is always written out beside it.
 - **Stadium photo.** The top of a panel: where he plays this week, under his team's color, with his name over it. All 30 stadiums have one. The photo's author and license are always under it. A game played anywhere else has no picture: the panel starts on plain ground.
 - **Beam.** A bar from zero. Position color fades in from the left. Points gained this week are `hot`. Points lost are an empty dashed end.

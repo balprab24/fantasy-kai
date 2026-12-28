@@ -133,13 +133,6 @@ export function signedDiff(diff: number): string {
   return rounded > 0 ? `+${rounded.toFixed(1)}` : `−${Math.abs(rounded).toFixed(1)}`;
 }
 
-/** "weeks 9–14" or "week 14": the span the averages cover. */
-export function weekSpan(weeks: number[]): string {
-  if (weeks.length === 0) return "";
-  if (weeks.length === 1) return `week ${weeks[0]}`;
-  return `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`;
-}
-
 /** The modelled slot furthest below the league median: where a member reads first. */
 export function weakestSlot(slots: SlotNeed[]): SlotNeed | null {
   const scored = slots.filter((s) => s.modeled && s.diff !== null);

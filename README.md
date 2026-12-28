@@ -177,8 +177,8 @@ Future work, not yet built. See [`docs/north-star.md`](docs/north-star.md) for t
 - **Explained projections:** next-week projections whose numbers break down into their parts.
 - **League import:** Sleeper is live (a username imports a league, its scoring becomes a ruleset).
   ESPN is built, by link or from a saved file, and checked against two real leagues on ESPN's default scoring. Yahoo follows.
-- **Roster tools:** lineup optimizer, a trade evaluator that values a trade as the change in your
-  expected wins, and a waiver board.
+- **Roster tools:** built, not live yet: every team in your league ranked by its best lineup, your matchup, your best
+  lineup with what to do next, and waivers with a way to try a move first. A trade evaluator follows.
 - **Market consensus board** built from real draft and roster data.
 - **Performance pass:** ranking cache, materialized view and indexes, measured against the baseline above.
 

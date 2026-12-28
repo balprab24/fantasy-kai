@@ -69,6 +69,11 @@
   --ache: #ff9a42; /* the light where he is hurt, */
   --hot-spot: #fff3dd; /* and the middle of it */
   --thumb: #3b4a43; /* a scrollbar */
+  --part-qb: #ffd98a; /* a team's bar, by position, the same in both palettes, */
+  --part-rb: #ff9d57;
+  --part-wr: #74baff;
+  --part-te: #d3bdff;
+  --on-part: #14110a; /* and what is written on it */
   --tier: #121b17; /* the row a tier's name is in, */
   --tier-1: #fff3dd; /* and its lamp, brightest first */
   --tier-2: #ffe2b4;
@@ -134,6 +139,11 @@
   --ache: #f07a1a;
   --hot-spot: #fff3dd;
   --thumb: #c3cfc7;
+  --part-qb: #ffd98a;
+  --part-rb: #ff9d57;
+  --part-wr: #74baff;
+  --part-te: #d3bdff;
+  --on-part: #14110a;
   --tier: #eaf0ec;
   --tier-1: #f0a21c;
   --tier-2: #f7bd4e;
@@ -196,6 +206,7 @@
   --color-speck: var(--speck);
   --color-cord: var(--cord);
   --color-tier: var(--tier);
+  --color-on-part: var(--on-part);
 
   --shadow-float: var(--float); /* things that float: a tooltip, a popover, the player view */
   --shadow-lift: var(--lift); /* the chosen segment */

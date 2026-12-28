@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class StatIngestor implements Ingestor {
 
-    static final String SOURCE = "nflverse.stats_player_week";
+    public static final String SOURCE = "nflverse.stats_player_week";
 
     private static final Logger log = LoggerFactory.getLogger(StatIngestor.class);
 

@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fantasykai.leagues.LeagueProvider.Bracket;
 import com.fantasykai.leagues.LeagueProvider.Pairing;
 import com.fantasykai.leagues.LeagueProvider.Reading;
+import com.fantasykai.leagues.LeagueProvider.Schedule;
 import com.fantasykai.leagues.LeagueSnapshot.LeagueType;
 import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
+import com.fantasykai.leagues.LeagueSnapshot.Totals;
 import com.fantasykai.scoring.RulesetValidator;
 import com.fantasykai.scoring.StatKey;
 import java.util.List;
@@ -58,7 +61,10 @@ class EspnLeagueParserTests {
         assertThat(league.playoffTeams()).isEqualTo(3);
         assertThat(league.teams()).extracting(Team::name).as("ESPN had a location and a nickname before a name")
                 .containsExactly("Fixture Falcons", "Second Stringers", "Third Time Lucky", "Team Lanternhook");
-        assertThat(league.teams().get(2)).isEqualTo(new Team("3", "Third Time Lucky", null, Set.of(), 5, 5, 1));
+        assertThat(league.teams().get(2)).isEqualTo(new Team("3", "Third Time Lucky", null, Set.of(), 5, 5, 1,
+                Totals.of(1177.3, 1180.08, null)));
+        assertThat(league.teams()).extracting(team -> team.totals().streak()).as("won, lost and tied")
+                .containsExactly(3, -1, null, -4);
         assertThat(league.scoring().ruleset().positionOverrides()).isEqualTo(Map.of("TE", Map.of(StatKey.REC, 1.5)));
         assertThat(league.scoring().ruleset().bonuses()).hasSize(2);
     }
@@ -72,14 +78,15 @@ class EspnLeagueParserTests {
 
         assertThat(sent.path("myTeamExternalId").asString()).isEqualTo("1");
         assertThat(cut.snapshot()).isEqualTo(whole.snapshot());
-        assertThat(cut.pairings().apply(Set.of())).isEqualTo(whole.pairings().apply(Set.of()));
+        assertThat(cut.schedule().apply(Set.of())).isEqualTo(whole.schedule().apply(Set.of()));
+        assertThat(cut.rewritten()).isEqualTo(whole.rewritten());
         assertThat(sent.path("league").toString()).as("and nothing in it is skipped here")
                 .isEqualTo(EspnFixtures.file("upload.json").path("league").toString());
     }
 
     /** Nobody's name, account id or stats get past the reader, whatever happens to the league later. */
     @Test
-    void nothingAboutPeopleOrPointsIsKept() {
+    void nothingAboutPeopleOrTheirPlayersPointsIsKept() {
         String kept = EspnJson.league(EspnFixtures.stream(EspnFixtures.league())).toString();
 
         assertThat(kept).contains("Fixture Falcons", "9000001").doesNotContain(EspnFixtures.PRIVATE)
@@ -153,7 +160,7 @@ class EspnLeagueParserTests {
     @Test
     void aTwoWeekMatchupIsAGameInBothWeeks() {
         Reading reading = read(EspnFixtures.league());
-        Map<Integer, List<Pairing>> pairings = reading.pairings().apply(Set.of());
+        Map<Integer, List<Pairing>> pairings = reading.schedule().apply(Set.of()).games();
 
         assertThat(reading.snapshot().remainingWeeks()).as("from this week, the matchup's second").containsExactly(12, 13, 14);
         assertThat(reading.snapshot().playoffWeekStart()).isEqualTo(15);
@@ -161,8 +168,69 @@ class EspnLeagueParserTests {
         assertThat(pairings.get(12)).containsExactlyInAnyOrder(new Pairing("1", "3"), new Pairing("3", "1"),
                 new Pairing("2", "4"), new Pairing("4", "2"));
         assertThat(pairings.get(13)).contains(new Pairing("1", "4")).isEqualTo(pairings.get(14));
-        assertThat(reading.pairingsChange()).as("a commissioner can move a game").isTrue();
-        assertThat(reading.pairings().apply(Set.of(12, 13, 14))).as("so stored weeks are written again").isEqualTo(pairings);
+        assertThat(reading.rewritten()).as("a commissioner can move a game, and a bracket fills in")
+                .containsExactlyInAnyOrder(12, 13, 14, 15, 16, 17);
+        assertThat(reading.schedule().apply(Set.of(12, 13, 14)).games()).as("so stored weeks are written again")
+                .isEqualTo(pairings);
+    }
+
+    /** Three teams, so two rounds: the first lasts weeks 15 and 16, and the final is week 17. */
+    @Test
+    void aLeagueEndsWithItsFinal() {
+        assertThat(read(EspnFixtures.league()).snapshot().lastWeek()).isEqualTo(17);
+        assertThat(readChanged(l -> object(l, "settings", "scheduleSettings").put("playoffTeamCount", 2)).snapshot().lastWeek())
+                .as("one round, of two weeks").isEqualTo(16);
+        assertThat(readChanged(l -> object(l, "settings", "scheduleSettings").put("playoffTeamCount", 0)).snapshot().lastWeek())
+                .as("no playoffs, whatever weeks ESPN lists after them").isEqualTo(14);
+    }
+
+    @Test
+    void aTwoWeekRoundIsAGameInBothWeeksAndTheTopTeamRests() {
+        ObjectNode league = EspnFixtures.league().put("scoringPeriodId", 16);
+        ArrayNode schedule = (ArrayNode) league.get("schedule");
+        game(schedule, 13, 2, 3).put("playoffTierType", "WINNERS_BRACKET");
+        schedule.addObject().put("matchupPeriodId", 13).put("playoffTierType", "LOSERS_CONSOLATION_LADDER")
+                .putObject("home").put("teamId", 4);
+        game(schedule, 14, 1, 2).put("playoffTierType", "WINNERS_BRACKET");
+
+        Schedule playoffs = read(league).schedule().apply(Set.of());
+
+        assertThat(playoffs.games()).as("the final is not known while its first round is on").containsOnlyKeys(15, 16);
+        assertThat(playoffs.games().get(15)).containsExactly(new Pairing("2", "3", Bracket.TITLE),
+                new Pairing("3", "2", Bracket.TITLE)).isEqualTo(playoffs.games().get(16));
+        assertThat(playoffs.byes()).as("team 4 has no game either, but nothing to wait for")
+                .isEqualTo(Map.of(15, Set.of("1"), 16, Set.of("1")));
+
+        Schedule last = read(league.put("scoringPeriodId", 17)).schedule().apply(Set.of());
+        assertThat(last.games()).containsOnlyKeys(15, 16, 17);
+        assertThat(last.byes()).containsOnlyKeys(15, 16);
+    }
+
+    @Test
+    void aGameForNothingIsNotOneForTheTitle() {
+        for (String tier : List.of("WINNERS_CONSOLATION_LADDER", "LOSERS_CONSOLATION_LADDER")) {
+            Reading reading = readChanged(l -> game((ArrayNode) l.put("scoringPeriodId", 15).get("schedule"), 13, 2, 3)
+                    .put("playoffTierType", tier));
+            assertThat(reading.schedule().apply(Set.of()).games().get(15)).as(tier)
+                    .contains(new Pairing("2", "3", Bracket.CONSOLATION));
+        }
+        assertThat(readChanged(l -> game((ArrayNode) l.put("scoringPeriodId", 15).get("schedule"), 13, 2, 3)
+                .put("playoffTierType", "A NEW KIND")).schedule().apply(Set.of()).games().get(15))
+                .as("we do not guess which").contains(new Pairing("2", "3", null));
+    }
+
+    /** They are only shown, so a strange one costs that figure and never the league. */
+    @Test
+    void aTeamsOwnPointsAndStreakAreOptional() {
+        LeagueSnapshot league = readChanged(l -> {
+            object(l, "teams", "0", "record", "overall").put("pointsFor", "a lot").put("streakType", "WON");
+            object(l, "teams", "1", "record", "overall").put("pointsAgainst", 1e300).put("streakLength", 1_000_000);
+            object(l, "teams", "2", "record", "overall").removeAll();
+        }).snapshot();
+
+        assertThat(league.teams().get(0).totals()).isEqualTo(Totals.of(null, 1140.02, null));
+        assertThat(league.teams().get(1).totals()).isEqualTo(Totals.of(1190.5, null, null));
+        assertThat(league.teams().get(2).totals()).isEqualTo(Totals.UNKNOWN);
     }
 
     @Test
@@ -187,7 +255,8 @@ class EspnLeagueParserTests {
         });
         assertThat(points.snapshot().playoffWeekStart()).isNull();
         assertThat(points.snapshot().remainingWeeks()).isEmpty();
-        assertThat(points.pairings().apply(Set.of())).isEmpty();
+        assertThat(points.snapshot().lastWeek()).isNull();
+        assertThat(points.schedule().apply(Set.of())).isEqualTo(new Schedule(Map.of(), Map.of()));
     }
 
     @Test
@@ -200,13 +269,14 @@ class EspnLeagueParserTests {
             game(schedule, 99, 2, 3);
             game(schedule, 13, 2, 3);
         });
-        assertThat(reading.pairings().apply(Set.of())).isEmpty();
+        assertThat(reading.schedule().apply(Set.of())).isEqualTo(new Schedule(Map.of(), Map.of()));
     }
 
-    private static void game(ArrayNode schedule, int period, int home, int away) {
+    private static ObjectNode game(ArrayNode schedule, int period, int home, int away) {
         ObjectNode game = schedule.addObject().put("matchupPeriodId", period);
         game.putObject("home").put("teamId", home);
         game.putObject("away").put("teamId", away);
+        return game;
     }
 
     @Test

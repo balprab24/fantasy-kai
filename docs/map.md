@@ -180,7 +180,7 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
 | `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
 
-#### `leagues/` — League plan S1 and S4a · 40 files
+#### `leagues/` — League plan S1 and S4a, and the league pages · 53 files
 
 | Class | Does |
 |---|---|
@@ -198,10 +198,15 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to the two league controllers |
 | `EspnLeagueController` | **S4a.** `POST /leagues/espn/preview` and `/leagues/espn` by link, `/leagues/espn/file/preview` and `/leagues/espn/file` from a file. The previews store nothing |
 | `LeagueProperties` · ten exceptions | Configuration; 400 / 403 / 404 / 409 / 413 / 429 / 502 / 503. A private league is a 403 and never ESPN's own 401, which our site would take for an expired session |
-| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. His usual line every week: the week's signals (P7) are not in it. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
+| `RestOfSeason` | **S2.** Everybody's expected points for every week left, through the league's final, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. This week is the number Rankings has, signals and all; every later week is his usual line. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
 | `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST are slots like any other since P9; individual defenders are listed, unfilled, equal for every team |
 | `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset. K and D/ST are `modeled` once anyone at that position has a projection |
 | `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, read with its platform's table for points allowed, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
+| `LeagueWeeks` · `PlayoffRounds` | Where a league is in its season, and which weeks are left. The last week is the platform's own when it said one (`V20`), else worked out from when its playoffs start and how many teams are in them |
+| `LeagueLoader` → `LeagueNow` | A member's league for one request: rosters, slots, games, byes, everybody's points, and the only `lineup()` the four pages use. K and D/ST count when every team has one we can project, and are named in `notCounted` when not: `uncounted()` still says who starts there. `firstOpen()` is the first week a lineup can still be changed |
+| `LeaguePages` · `LeaguePageController` · `LeaguePageDtos` | `GET /leagues/{id}/table`, `/matchup`, `/roster` and `/waivers?try=add:drop` (ten at most). A finished league's are what the season's numbers were. A league with no team chosen is a 409 on the last three |
+| `Pickups` | What a free player adds in the first week he can still play for the team: that week's best lineup after, with the drop gone, less the best before. The drop is whoever costs least over all the weeks left; never somebody on injured reserve, never one it just added, and never one paid for with the weeks after. Worth suggesting from 0.2 points, one to a position, three at most |
+| `NextMoves` · `RosterFacts` · `WeekPlayed` · `RankedPlayers` | Roster's "Do these next", in order and each with the ones before it done; a player's last three games and snaps; a week's games and what was scored in them; everybody's rest-of-season place at his position |
 | `ProjectionUncertainty` | **S2.** σ = a + b·μ by position, fitted on production's own error 2021-2025 (`backtest.sh uncertainty`); the QB–pass-catcher correlation. Read by S3 |
 | `WinProbability` | **S3 held.** Normal matchup model and stack covariance. No trade endpoint or evaluator: three calibration attempts failed; see `perf/trade-calibration.md` |
 
@@ -215,6 +220,7 @@ backend/src/main/resources/
                                    V16 week signals · V17 kickers and defenses
                                    V18 what streamers-v3 knows about a defense
                                    V19 role and EPA signals
+                                   V20 a league's playoffs, and its own points for and against
 backend/
   Dockerfile                       multi-stage, Temurin 25, Alpine runtime. arm64 + amd64;
                                    3.82s from docker restart to a 200 on liveness
@@ -292,6 +298,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    Read by the Games page and the landing alike
   src/lib/gameLayers.ts            what can light the Games map (points, weather, hurt, stars, the
                                    member's own team), who each counts, and its words
+  src/lib/leaguePages.ts           a league's four pages in words: the gap, why a man has no points,
+                                   what to do next, and the moves being tried as an address
+  src/lib/lastLeague.ts            the league My Teams opens on: the last one open, else the first
   src/lib/useMyLeague.ts           the member's league with its rosters, for whose player is whose
                                    on Games and Injuries. Both are whole without it
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
@@ -401,7 +410,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/app/                         (site): / -- the landing page and its header
                                    (auth): /login /register -- the form over the map picture
                                    (app): /rankings /games /injuries /streamers /players/[id] /teams; /week goes to /rankings
-                                   /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
+                                   /teams/[id] and its /matchup /roster /waivers, /teams/add, /profiles /more (the phone's
+                                   fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
                                    with the TypeScript already here); contrast read off the
@@ -608,6 +618,8 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
+| Sleeper's playoff fields are undocumented | How long a round lasts (`playoff_round_type`), the streak and who has a first-round bye are read as other open projects read them, and no real Sleeper league in its playoffs has been through it. ESPN's `playoffTierType` is the same. A league read wrongly here gets a week too many or too few, never a wrong point |
+| A two-week round is shown a week at a time | Matchup gives one week's points and says that the other week counts too. The two are not added up |
 | ESPN import is proven on default scoring only | Two real leagues, 2026-12-27: our points were ESPN's own on every weekly line. **A tight end premium, a two-week matchup and custom rules have met no real league**; what still rests on trust is in [`reviews/2026-12-27-leagues-espn.md`](reviews/2026-12-27-leagues-espn.md) |
 
 ### Follow-ups from the security headers — **new** 2026-09-29
@@ -692,7 +704,7 @@ Projection board ordering now uses raw totals. Evidence and limitations:
 V11 adds `league_connections`, `leagues`, `league_teams`, `league_rosters` and
 `league_matchups`, one copy per member, each child keyed to its league by `(id, user_id)`.
 A Sleeper connection cannot hold a credential (a CHECK). `/teams` and `/teams/[id]` are the
-frontend; My Teams moved from Coming to the primary nav. Evidence and what is still open:
+frontend (redrawn 2026-12-27, below); My Teams moved from Coming to the primary nav. Evidence and what is still open:
 [2026-10-30 S1 review](reviews/2026-10-30-leagues-s1.md).
 
 ### S2 rest of season and team needs — 2026-10-30
@@ -700,3 +712,9 @@ frontend; My Teams moved from Coming to the primary nav. Evidence and what is st
 `scoring/ExplainedScore` is the explained number the invariant table names, now real and used by
 the projection read and the league outlook alike. `JdbcProjectionInputs` gained a player-filtered
 read. Nothing new is stored. Evidence: [2026-10-30 S2 review](reviews/2026-10-30-leagues-s2.md).
+
+### The league pages — 2026-12-27
+
+My Teams opens on a league, and a league is four views: League, Matchup, Roster, Waivers. `V20` adds what a league's
+playoffs need, so nothing goes blank the week they start. What each old part of the page became, what was measured and
+what is not known: [2026-12-27 review](reviews/2026-12-27-league-pages.md).

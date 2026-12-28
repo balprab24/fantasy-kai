@@ -127,6 +127,17 @@ public final class AvailabilityRules {
         return sleeperInjury != null && !QUESTIONABLE.equals(sleeperInjury) && !DOUBTFUL.equals(sleeperInjury);
     }
 
+    /**
+     * Whether he should be back after this week, if he is away at all. Out and Doubtful are about one game. A reserve
+     * list, or any other word Sleeper has for being away, lasts.
+     *
+     * @param sleeperInjury {@code player_day.injury_status}, or null for none
+     */
+    public static boolean backLater(AvailabilityStatus status, String sleeperInjury) {
+        return status != AvailabilityStatus.RESERVE && status != AvailabilityStatus.NOT_ON_ROSTER
+                && (!ruledOut(sleeperInjury) || OUT.equals(sleeperInjury));
+    }
+
     /** Sleeper has him on injured reserve or the physically-unable list, which last for weeks. */
     public static boolean onReserve(String sleeperInjury) {
         return "IR".equals(sleeperInjury) || "PUP".equals(sleeperInjury);

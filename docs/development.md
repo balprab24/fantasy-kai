@@ -580,6 +580,12 @@ and Phase 11 re-captures before it compares anything.
   rebuilt the board under the overlay, so closing it left keyboard focus nowhere. `PlayerWorkspace`
   writes a URL only when it changes. Both found on 2026-12-24 by checking which element had focus after
   Escape; every outline on screen was fine.
+- **A parallel slot needs a page for every address, or that address is a 404 on reload.** `@modal/teams/` has one
+  empty file for each of My Teams' addresses. One optional catch-all in their place is refused at build: it has
+  "the same specificity" as `/teams` (Next 16.5, 2026-12-27). A new page under `/teams` needs one more.
+- **A difference of two rounded numbers is not the rounded difference.** Matchup said "ahead by 7.7" over totals
+  7.8 apart. `lib/leaguePages.ts` takes the difference of the two figures as they are printed, and rounds as
+  `formatPoints` does: `Math.round(x * 10) / 10` and `toFixed(1)` disagree on 77.85.
 - **`useSearchParams` on a prerendered route needs a `<Suspense>` boundary, and `next dev` hides
   it.** Dev renders on demand, so a missing boundary works there and fails `npm run build`. `/`
   and `/rankings` wrap the board; its fallback copies the header, control-row and row heights so

@@ -120,6 +120,9 @@ describe("a saved league", () => {
         changed((page) => {
           const settings = page.settings as unknown as Record<string, Record<string, unknown>>;
           settings.scoringSettings.scoringType = "Avery's scoring";
+          const record = (page.teams[0] as unknown as { record: { overall: Record<string, unknown> } }).record.overall;
+          Object.assign(record, { pointsFor: "Avery", pointsAgainst: { of: "Avery" }, streakLength: "Avery", streakType: "Avery's" });
+          (page.schedule as Record<string, unknown>[])[0].playoffTierType = "Avery won";
           settings.scheduleSettings.matchupPeriods = { 1: ["Avery"], Avery: [1] };
           settings.rosterSettings.lineupSlotCounts = { 0: "Avery", Avery: 1 };
           (page as Record<string, unknown>).scoringPeriodId = "Avery";

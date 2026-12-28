@@ -1,10 +1,13 @@
 package com.fantasykai.leagues;
 
+import com.fantasykai.leagues.LeagueProvider.Bracket;
 import com.fantasykai.leagues.LeagueProvider.Pairing;
 import com.fantasykai.leagues.LeagueProvider.Reading;
+import com.fantasykai.leagues.LeagueProvider.Schedule;
 import com.fantasykai.leagues.LeagueSnapshot.LeagueType;
 import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
+import com.fantasykai.leagues.LeagueSnapshot.Totals;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -12,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -114,22 +118,29 @@ public class EspnLeagueParser {
             }
         }
 
-        Map<Integer, List<Integer>> regularSeason = regularSeason(settings.path("scheduleSettings"));
+        JsonNode calendar = settings.path("scheduleSettings");
+        Integer playoffTeams = calendar.hasNonNull("playoffTeamCount") ? whole(calendar, "playoffTeamCount", 0, 100) : null;
+        int regularMatchups = optional(calendar, "matchupPeriodCount", 0, 100);
+        int lastMatchup = regularMatchups + PlayoffRounds.of(playoffTeams == null ? 0 : playoffTeams);
+        // Cut off at the final: ESPN lists the matchups after it too, when there are NFL weeks left for them.
+        TreeMap<Integer, List<Integer>> weeksOf = weeksOf(calendar.path("matchupPeriods"), lastMatchup);
+        Map<Integer, List<Integer>> regularSeason = weeksOf.headMap(regularMatchups, true);
+        Map<Integer, List<Integer>> playoffs = weeksOf.tailMap(regularMatchups, false);
         List<Integer> remaining = regularSeason.values().stream().flatMap(List::stream).distinct().sorted()
                 .filter(w -> w >= week).toList();
-        // The week after the last one that counts, with or without playoffs: it is where the rest of the season ends.
-        Integer over = regularSeason.values().stream().flatMap(List::stream).max(Integer::compare)
-                .map(last -> last + 1).orElse(null);
+        Integer over = last(regularSeason).map(last -> last + 1).orElse(null);
 
         LeagueSnapshot snapshot = new LeagueSnapshot(String.valueOf(id), name("ESPN league", settings, "name"), season,
                 numTeams(settings, teams), optional(settings.path("draftSettings"), "keeperCount", 0, 100) > 0
                         ? LeagueType.KEEPER : LeagueType.REDRAFT,
                 scoring(settings.path("scoringSettings")), slots, unmodeledSlots,
-                settings.path("scheduleSettings").hasNonNull("playoffTeamCount")
-                        ? whole(settings.path("scheduleSettings"), "playoffTeamCount", 0, 100) : null, over,
-                null, remaining, teams, new ArrayList<>(roster.values()));
-        Map<Integer, List<Pairing>> pairings = pairings(league.path("schedule"), regularSeason, remaining, teams);
-        return new Reading(snapshot, stored -> pairings, true);
+                playoffTeams, over, last(weeksOf).orElse(null), null, remaining, teams, new ArrayList<>(roster.values()));
+        Set<Integer> rewritten = new TreeSet<>(remaining);
+        playoffs.values().forEach(rewritten::addAll);
+        // A round is known once the one before it is over, and not on the strength of a bracket drawn up in advance.
+        playoffs.values().removeIf(weeks -> weeks.getFirst() > week);
+        Schedule schedule = schedule(league.path("schedule"), weeksOf, regularMatchups, remaining, teams);
+        return new Reading(snapshot, stored -> schedule, rewritten);
     }
 
     private static Team team(JsonNode team) {
@@ -137,7 +148,24 @@ public class EspnLeagueParser {
         JsonNode record = team.path("record").path("overall");
         return new Team(String.valueOf(id), name("Team " + id, team, "name", "location", "nickname"), null, Set.of(),
                 optional(record, "wins", 0, 1_000), optional(record, "losses", 0, 1_000),
-                optional(record, "ties", 0, 1_000));
+                optional(record, "ties", 0, 1_000),
+                Totals.of(fact(record, "pointsFor"), fact(record, "pointsAgainst"), streak(record)));
+    }
+
+    /** A number to show and nothing else, so a strange one is not worth refusing the league over. */
+    private static Double fact(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        double number = value.isNumber() ? value.asDouble(Double.NaN) : Double.NaN;
+        return Double.isFinite(number) ? number : null;
+    }
+
+    private static Integer streak(JsonNode record) {
+        Double length = fact(record, "streakLength");
+        return length == null ? null : switch (text(record, "streakType")) {
+            case "WIN" -> length.intValue();
+            case "LOSS" -> -length.intValue();
+            default -> null;
+        };
     }
 
     /** A defense by its team, as Sleeper has it. An id we don't know stays a number, and shows as not matched. */
@@ -168,15 +196,13 @@ public class EspnLeagueParser {
         return scoring.map(!BY_POINTS.contains(type), items.values());
     }
 
-    /** Each regular-season matchup's NFL weeks. A matchup can last two. */
-    private static Map<Integer, List<Integer>> regularSeason(JsonNode settings) {
-        Map<Integer, List<Integer>> weeks = new TreeMap<>();
-        int matchups = optional(settings, "matchupPeriodCount", 0, 100);
-        JsonNode periods = settings.path("matchupPeriods");
+    /** Each matchup's NFL weeks, up to the league's last. A matchup can last two. */
+    private static TreeMap<Integer, List<Integer>> weeksOf(JsonNode periods, int lastMatchup) {
+        TreeMap<Integer, List<Integer>> weeks = new TreeMap<>();
         for (String name : periods.propertyNames()) {
             int matchup = number(name);
-            if (matchup > matchups) {
-                continue; // the playoffs
+            if (matchup > lastMatchup) {
+                continue;
             }
             Set<Integer> its = new TreeSet<>();
             for (int i = 0; i < periods.path(name).size(); i++) {
@@ -186,37 +212,64 @@ public class EspnLeagueParser {
                 }
                 its.add(week.asInt(0));
             }
-            weeks.put(matchup, List.copyOf(its));
+            if (!its.isEmpty()) {
+                weeks.put(matchup, List.copyOf(its));
+            }
         }
         return weeks;
     }
 
-    /** Both sides of every game still to play. A team with a week off has no other side, and so no game. */
-    private static Map<Integer, List<Pairing>> pairings(JsonNode schedule, Map<Integer, List<Integer>> regularSeason,
+    private static Optional<Integer> last(Map<Integer, List<Integer>> weeksOf) {
+        return weeksOf.values().stream().flatMap(List::stream).max(Integer::compare);
+    }
+
+    /**
+     * Both sides of every regular-season game still to play, and of every playoff game so far. A team with a week off
+     * has no other side, and so no game; one that is in the playoffs has a bye.
+     */
+    private static Schedule schedule(JsonNode schedule, Map<Integer, List<Integer>> weeksOf, int regularMatchups,
             List<Integer> remaining, List<Team> teams) {
         Set<String> known = new HashSet<>();
         teams.forEach(team -> known.add(team.externalTeamId()));
-        Map<Integer, List<Pairing>> pairings = new TreeMap<>();
+        Map<Integer, List<Pairing>> games = new TreeMap<>();
+        Map<Integer, Set<String>> byes = new TreeMap<>();
         for (JsonNode game : schedule) {
-            String home = side(game.path("home"));
-            String away = side(game.path("away"));
-            if (home == null || away == null || home.equals(away) || !known.contains(home) || !known.contains(away)) {
-                continue;
-            }
-            for (int week : regularSeason.getOrDefault(optional(game, "matchupPeriodId", 0, 1_000), List.of())) {
-                if (remaining.contains(week)) {
-                    List<Pairing> games = pairings.computeIfAbsent(week, ignored -> new ArrayList<>());
-                    games.add(new Pairing(home, away));
-                    games.add(new Pairing(away, home));
+            String home = side(game.path("home"), known);
+            String away = side(game.path("away"), known);
+            int matchup = optional(game, "matchupPeriodId", 0, 1_000);
+            boolean playoffs = matchup > regularMatchups;
+            Bracket bracket = playoffs ? bracket(text(game, "playoffTierType")) : null;
+            for (int week : weeksOf.getOrDefault(matchup, List.of())) {
+                if (!playoffs && !remaining.contains(week)) {
+                    continue;
+                }
+                if (home != null && away != null && !home.equals(away)) {
+                    List<Pairing> its = games.computeIfAbsent(week, ignored -> new ArrayList<>());
+                    its.add(new Pairing(home, away, bracket));
+                    its.add(new Pairing(away, home, bracket));
+                } else if (bracket == Bracket.TITLE && (home == null) != (away == null)
+                        && game.path(home == null ? "home" : "away").path("teamId").isMissingNode()) {
+                    byes.computeIfAbsent(week, ignored -> new TreeSet<>()).add(home == null ? away : home);
                 }
             }
         }
-        return pairings;
+        return new Schedule(games, byes);
     }
 
-    private static String side(JsonNode side) {
+    /** ESPN's own words for the three sets of games it plays once the regular season is over. */
+    private static Bracket bracket(String tier) {
+        return switch (tier) {
+            case "WINNERS_BRACKET" -> Bracket.TITLE;
+            case "WINNERS_CONSOLATION_LADDER", "LOSERS_CONSOLATION_LADDER" -> Bracket.CONSOLATION;
+            default -> null;
+        };
+    }
+
+    /** Null when there is no such side, or it is no team of this league. */
+    private static String side(JsonNode side, Set<String> known) {
         JsonNode team = side.path("teamId");
-        return team.isIntegralNumber() ? String.valueOf(team.asLong(0)) : null;
+        String id = team.isIntegralNumber() ? String.valueOf(team.asLong(0)) : null;
+        return id != null && known.contains(id) ? id : null;
     }
 
     /** Its size, or the teams it has: a league can be waiting for its last ones to join. */

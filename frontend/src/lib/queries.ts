@@ -13,7 +13,11 @@ import type {
   GameWeek,
   InjuryWeek,
   League,
+  LeagueMatchup,
+  LeagueRoster,
   LeagueSummary,
+  LeagueTable,
+  LeagueWaivers,
   Page,
   PlayerDetail,
   PlayerProjection,
@@ -196,6 +200,28 @@ export function useLeagues(enabled: boolean) {
 /** One league with its rosters and schedule, under the league page's own key. */
 export function useLeague(id: number | null) {
   return useQuery({ queryKey: ["league", id], enabled: id !== null, queryFn: () => api<League>(`/api/v1/leagues/${id}`) });
+}
+
+interface LeaguePages {
+  table: LeagueTable;
+  matchup: LeagueMatchup;
+  roster: LeagueRoster;
+  waivers: LeagueWaivers;
+}
+
+/**
+ * One of a league's four pages. Every figure on them is the API's, worked out from one set of numbers, so nothing is
+ * added up here a second time.
+ *
+ * @param search for Waivers, the moves being tried. The last answer stays up while the next one is worked out.
+ */
+export function useLeaguePage<P extends keyof LeaguePages>(id: number, page: P, enabled = true, search = "") {
+  return useQuery<LeaguePages[P]>({
+    queryKey: ["league-page", id, page, search],
+    enabled,
+    queryFn: () => api<LeaguePages[P]>(`/api/v1/leagues/${id}/${page}${search}`),
+    placeholderData: page === "waivers" ? (last: LeaguePages[P] | undefined) => last as never : undefined,
+  });
 }
 
 export function usePlayer(id: number) {

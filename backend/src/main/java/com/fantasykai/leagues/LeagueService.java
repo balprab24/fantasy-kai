@@ -11,8 +11,8 @@ import com.fantasykai.leagues.LeagueDtos.TeamView;
 import com.fantasykai.leagues.LeagueDtos.WeekView;
 import com.fantasykai.leagues.LeagueProvider.Account;
 import com.fantasykai.leagues.LeagueProvider.LeagueSummary;
-import com.fantasykai.leagues.LeagueProvider.Pairing;
 import com.fantasykai.leagues.LeagueProvider.Reading;
+import com.fantasykai.leagues.LeagueProvider.Schedule;
 import com.fantasykai.leagues.LeagueRepository.LeagueFields;
 import com.fantasykai.leagues.LeagueRepository.LeagueRow;
 import com.fantasykai.leagues.LeagueRepository.RosterRow;
@@ -191,7 +191,7 @@ public class LeagueService {
 
     private long insert(long userId, LeagueProvider provider, String externalUserId, Reading reading, String myTeam) {
         LeagueSnapshot snapshot = reading.snapshot();
-        Map<Integer, List<Pairing>> schedule = reading.pairings().apply(Set.of());
+        Schedule schedule = reading.schedule().apply(Set.of());
         Map<String, Long> playerIds = leagues.resolvePlayerIds(provider.platform(), playerIds(snapshot));
         return transaction.execute(status -> {
             long connection = leagues.upsertConnection(userId, provider.platform(), externalUserId);
@@ -199,7 +199,7 @@ public class LeagueService {
             long id = leagues.insertLeague(userId, connection, provider.platform(), snapshot.externalLeagueId(),
                     snapshot.season(), fields(snapshot, profile, myTeam));
             leagues.replaceSnapshot(id, userId, snapshot.teams(), snapshot.roster(), playerIds);
-            leagues.addMatchups(id, userId, schedule);
+            leagues.addSchedule(id, userId, schedule);
             return id;
         });
     }
@@ -207,7 +207,7 @@ public class LeagueService {
     private void update(long userId, LeagueRow row, String externalUserId, Reading reading, String myTeam) {
         LeagueProvider provider = provider(row.platform());
         LeagueSnapshot snapshot = reading.snapshot();
-        Map<Integer, List<Pairing>> schedule = reading.pairings().apply(leagues.storedWeeks(row.id(), userId));
+        Schedule schedule = reading.schedule().apply(leagues.storedWeeks(row.id(), userId));
         Map<String, Long> playerIds = leagues.resolvePlayerIds(provider.platform(), playerIds(snapshot));
         transaction.executeWithoutResult(status -> {
             Long profile = writeProfile(userId, row.scoringProfileId(), snapshot, provider.label());
@@ -218,10 +218,8 @@ public class LeagueService {
                 leagues.reconnect(row.id(), userId, leagues.upsertConnection(userId, provider.platform(), externalUserId));
             }
             leagues.replaceSnapshot(row.id(), userId, snapshot.teams(), snapshot.roster(), playerIds);
-            if (reading.pairingsChange()) {
-                leagues.removeMatchups(row.id(), userId, snapshot.remainingWeeks());
-            }
-            leagues.addMatchups(row.id(), userId, schedule);
+            leagues.removeSchedule(row.id(), userId, reading.rewritten());
+            leagues.addSchedule(row.id(), userId, schedule);
         });
     }
 
@@ -363,7 +361,7 @@ public class LeagueService {
         return new LeagueFields(snapshot.name(), snapshot.numTeams(), snapshot.type().name(), profile,
                 snapshot.scoring().error() == null ? null
                         : "This league's scoring could not become a profile: " + snapshot.scoring().error(),
-                write(slots), snapshot.playoffTeams(), snapshot.playoffWeekStart(),
+                write(slots), snapshot.playoffTeams(), snapshot.playoffWeekStart(), snapshot.lastWeek(),
                 snapshot.tradeDeadline(), myTeam, write(stored), Instant.now(clock));
     }
 

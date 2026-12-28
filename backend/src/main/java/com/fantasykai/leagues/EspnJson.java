@@ -58,10 +58,12 @@ final class EspnJson {
                             "scoringItems", new Items(500, new Fields(Map.of("statId", VALUE, "points", VALUE,
                                     "pointsOverrides", new Numbered(100, VALUE)))))))),
             "teams", new Items(32, new Fields(Map.of("id", VALUE, "name", VALUE, "location", VALUE, "nickname", VALUE,
-                    "record", new Fields(Map.of("overall", new Fields(Map.of("wins", VALUE, "losses", VALUE, "ties", VALUE)))),
+                    "record", new Fields(Map.of("overall", new Fields(Map.of("wins", VALUE, "losses", VALUE, "ties", VALUE,
+                            "pointsFor", VALUE, "pointsAgainst", VALUE, "streakLength", VALUE, "streakType", VALUE)))),
                     "roster", new Fields(Map.of("entries",
                             new Items(100, new Fields(Map.of("playerId", VALUE, "lineupSlotId", VALUE)))))))),
-            "schedule", new Items(1_000, new Fields(Map.of("matchupPeriodId", VALUE, "home", SIDE, "away", SIDE)))));
+            "schedule", new Items(1_000, new Fields(Map.of("matchupPeriodId", VALUE, "playoffTierType", VALUE,
+                    "home", SIDE, "away", SIDE)))));
 
     /** What our own site sends: the league, and which of its teams is the member's. */
     private static final Fields UPLOAD = new Fields(Map.of("myTeamExternalId", VALUE, "league", LEAGUE));
