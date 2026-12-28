@@ -177,6 +177,7 @@ Future work, not yet built. See [`docs/north-star.md`](docs/north-star.md) for t
 - **Explained projections:** next-week projections whose numbers break down into their parts.
 - **League import:** Sleeper is live (a username imports a league, its scoring becomes a ruleset).
   ESPN is built, by link or from a saved file, and checked against two real leagues on ESPN's default scoring. Yahoo follows.
+  A [browser extension](extension/README.md) that brings a private ESPN league in with one press is built, and not published.
 - **Roster tools:** built, not live yet: every team in your league ranked by its best lineup, your matchup, your best
   lineup with what to do next, and waivers with a way to try a move first. A trade evaluator follows.
 - **Market consensus board** built from real draft and roster data.
@@ -213,6 +214,7 @@ Create an account at `http://localhost:3000/register`; every read requires one.
 ```bash
 (cd backend && ./mvnw -B verify)                           # needs Docker (Testcontainers)
 (cd frontend && npm run lint && npm test && npm run build)
+(cd extension && npm test)                          # the ESPN browser extension
 ```
 
 **Projection backtest** (needs the local PostgreSQL loaded with data):

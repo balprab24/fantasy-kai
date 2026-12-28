@@ -5,7 +5,8 @@
  * The file has everybody's real name in it, their ESPN account ids and a season of stats. The server skips all of that,
  * but it should never arrive: this builds a new league out of the fields the server reads (`EspnJson`), and nothing
  * else is ever copied. Pure, so `node --test` checks it without a browser; both sides are tested on
- * `backend/src/test/resources/espn/upload.json`.
+ * `backend/src/test/resources/espn/upload.json`. The browser extension is built with this file too (`extension/`), so it
+ * imports nothing.
  */
 
 /** The server's own cap, `EspnUpload.MAX_BYTES`. */
@@ -42,11 +43,14 @@ function fromLink(text: string): string | null {
   return /\/leagues\/(\d+)/.exec(url.pathname)?.[1] ?? null;
 }
 
+/** The parts of a league the server reads. */
+const EVERYTHING = ["mSettings", "mTeam", "mRoster", "mMatchup", "mStatus"];
+
 /** The page to save: the one the server reads for a public league, which ESPN shows a member who is signed in. */
-export function espnDataPage(externalLeagueId: string, season: number): string {
+export function espnDataPage(externalLeagueId: string, season: number, views: readonly string[] = EVERYTHING): string {
   return (
     `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${externalLeagueId}` +
-    "?view=mSettings&view=mTeam&view=mRoster&view=mMatchup&view=mStatus"
+    `?${views.map((view) => `view=${view}`).join("&")}`
   );
 }
 
@@ -62,6 +66,8 @@ export interface EspnFile {
   teamNames: Map<string, string>;
   /** Names that had somebody's real name in them, and what is sent instead. */
   replaced: { from: string; to: string }[];
+  /** How many people's names were looked for. None means that ESPN left its members out, and a name could be in there. */
+  people: number;
 }
 
 /** The file a member chose, read and cut down, with both caps checked. Throws `EspnFileError`, in words for them. */
@@ -183,6 +189,7 @@ export function readEspnFile(text: string): EspnFile {
       })),
     },
     replaced,
+    people: people.length,
   };
 }
 

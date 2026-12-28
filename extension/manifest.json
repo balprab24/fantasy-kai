@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Fantasy Kai for ESPN",
+  "version": "1.0.0",
+  "description": "Brings the ESPN fantasy football leagues you pick into Fantasy Kai. It never reads your password or your cookies.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://fantasy.espn.com/*", "https://lm-api-reads.fantasy.espn.com/*"],
+  "externally_connectable": { "matches": ["https://fantasykai.com/*", "https://www.fantasykai.com/*"] },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; connect-src https://lm-api-reads.fantasy.espn.com"
+  },
+  "incognito": "not_allowed"
+}

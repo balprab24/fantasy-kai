@@ -233,12 +233,12 @@ describe("the two caps", () => {
 });
 
 describe("ESPN's sign-in cookies", () => {
-  /** Owner decision, 2026-12-27: a private league comes in as a file. We never ask for, read or name their cookies. */
-  it("are named nowhere in the site or the API", () => {
-    for (const root of ["../src/", "../../backend/src/main/"]) {
+  /** Owner decision, 2026-12-27: a private league comes in as a file, or by the extension. We never ask for, read or name their cookies. */
+  it("are named nowhere in the site, the API or the browser extension", () => {
+    for (const [root, least] of [["../src/", 50], ["../../backend/src/main/", 50], ["../../extension/src/", 5]] as const) {
       const base = new URL(root, import.meta.url);
       const files = readdirSync(base, { recursive: true, encoding: "utf8" }).filter((f) => /\.(tsx?|java|yml|sql)$/.test(f));
-      assert.ok(files.length > 50, root);
+      assert.ok(files.length >= least, root);
       for (const file of files) {
         assert.doesNotMatch(readFileSync(new URL(file, base), "utf8"), /espn_?s2|\bswid\b/i, file);
       }

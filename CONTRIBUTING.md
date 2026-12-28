@@ -53,6 +53,7 @@ Every hunk, including tests, docs, scripts and config. Not a summary of the diff
 ./scripts/session-check.sh                            # ~3s
 (cd backend && ./mvnw -B verify)                    # JDK 25, Docker running
 (cd frontend && npm run lint && npm test && npm run build)
+(cd extension && npm test)                          # the ESPN browser extension
 ```
 
 A gate you did not run is reported as **not run**. Never as passing, never omitted. If a gate is

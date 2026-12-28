@@ -64,6 +64,12 @@ jobs:
         working-directory: frontend
         run: npm test
 
+      # The ESPN browser extension: our own files, no packages of its own. Its tests build it and read what would be
+      # published, so a wider permission fails here.
+      - name: Browser extension
+        working-directory: extension
+        run: ../frontend/node_modules/.bin/tsc -p . && npm test
+
       - name: Build
         working-directory: frontend
         run: npm run build
