@@ -5,12 +5,14 @@ import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "@/lib/api";
-import { EspnFileError, openEspnFile } from "@/lib/espn";
+import { EspnFileError, openEspnFile, type EspnFile } from "@/lib/espn";
+import { ExtensionError, notInstalled, readLeague } from "@/lib/espnExtension";
 import { rememberLeague } from "@/lib/lastLeague";
 import { VIEWS, pageHint, viewPath, type ViewSegment } from "@/lib/leaguePages";
 import { syncedAgo } from "@/lib/leagues";
 import { useLeague, useLeaguePage, useLeagues, usePointBands } from "@/lib/queries";
 import type { League } from "@/lib/types";
+import { useEspnExtension } from "@/lib/useEspnExtension";
 import { Icon, type IconName } from "../ui/Icon";
 import { FormError } from "../ui/FormError";
 import { ListSkeleton } from "../ui/ListTable";
@@ -21,6 +23,7 @@ import { LIST_PAGE } from "../ui/SidePanel";
 import { StatusMessage } from "../ui/StatusMessage";
 import { ViewTabs } from "../ui/ViewTabs";
 import { BUTTON_SECONDARY, LINK_QUIET } from "../ui/buttons";
+import { GetExtension } from "./EspnExtension";
 import { EspnFileSteps } from "./EspnFileSteps";
 import { LeagueContext } from "./LeagueContext";
 import { LeagueSettings } from "./LeagueSettings";
@@ -29,6 +32,13 @@ import { StageNote } from "./parts";
 
 /** In the bar: words from md, and on a phone the drawing alone, the width of a thumb. */
 const BAR_BUTTON = `${BUTTON_SECONDARY} max-md:size-11 max-md:px-0 md:h-10 md:px-3 lg:px-3.5 md:text-[15px]`;
+
+/** What the button that reads a league again says. One press is enough where our extension can be had; without, a file is. */
+export function updateWords({ fromFile, extension, updating }: { fromFile: boolean; extension: boolean; updating: boolean }): string {
+  if (fromFile && !extension) return "Upload a new file";
+  if (fromFile) return updating ? "Updating…" : "Update";
+  return updating ? "Syncing…" : "Sync now";
+}
 
 function BarWords({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -58,6 +68,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
   const table = useLeaguePage(id, "table", league.isSuccess);
   const matchup = useLeaguePage(id, "matchup", segment === "matchup" && data?.myTeamExternalId != null);
   const [open, setOpen] = useState<"settings" | "file" | null>(null);
+  const extension = useEspnExtension();
 
   useEffect(() => {
     if (data) rememberLeague(data.id);
@@ -76,31 +87,52 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
     void queryClient.invalidateQueries({ queryKey: ["profiles"] });
   };
 
+  /** A league only its members can see, as this member has it now. */
+  const storeFile = async (file: EspnFile) => {
+    if (file.externalLeagueId !== data?.externalLeagueId || file.season !== data.season) {
+      throw new EspnFileError("That file is another league, or another season of this one.");
+    }
+    return api<League>("/api/v1/leagues/espn/file", { method: "POST", body: { myTeamExternalId: null, league: file.league } });
+  };
+  const storedFile = (updated: League) => {
+    storeAll(updated);
+    sync.reset();
+    setOpen(null);
+  };
+
   const sync = useMutation({
     mutationFn: () => api<League>(`/api/v1/leagues/${id}/sync`, { method: "POST" }),
     onSuccess: storeAll,
     onError: (error) => {
-      // The platform showed it to everybody and no longer does: its file is the way in now.
-      if (error instanceof ApiError && error.status === 403) setOpen("file");
+      // The platform showed it to everybody and no longer does: only its members have it now.
+      if (error instanceof ApiError && error.status === 403) askMember();
     },
   });
   const wentPrivate = sync.error instanceof ApiError && sync.error.status === 403;
 
-  // An ESPN league nobody but its members can see: they save its page again, and we read the file.
-  const upload = useMutation({
-    mutationFn: async (chosen: File) => {
-      const file = await openEspnFile(chosen);
-      if (file.externalLeagueId !== data?.externalLeagueId || file.season !== data.season) {
-        throw new EspnFileError("That file is another league, or another season of this one.");
-      }
-      return api<League>("/api/v1/leagues/espn/file", { method: "POST", body: { myTeamExternalId: null, league: file.league } });
-    },
-    onSuccess: (updated) => {
-      storeAll(updated);
-      sync.reset();
-      setOpen(null);
+  // An ESPN league nobody but its members can see: our extension reads it as them, in one press.
+  const read = useMutation({
+    mutationFn: async ({ externalLeagueId: league, season }: League) => storeFile(await readLeague({ id: league, season })),
+    onSuccess: storedFile,
+    // Without the extension, or when it can't: the file is the other way.
+    onError: (error) => {
+      if (error instanceof ExtensionError) setOpen("file");
     },
   });
+
+  // Or they save its page again, and we read the file.
+  const upload = useMutation({
+    mutationFn: async (chosen: File) => storeFile(await openEspnFile(chosen)),
+    onSuccess: storedFile,
+  });
+
+  const askMember = () => {
+    upload.reset();
+    read.reset();
+    if (!extension || !data) return setOpen("file");
+    setOpen(null);
+    read.mutate(data);
+  };
 
   const chooseTeam = useMutation({
     mutationFn: (externalTeamId: string) => api<League>(`/api/v1/leagues/${id}/my-team`, { method: "PUT", body: { externalTeamId } }),
@@ -130,12 +162,9 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
   }
 
   const fromFile = data?.fromFile ?? false;
-  const update = () => {
-    if (!fromFile) return sync.mutate();
-    upload.reset();
-    setOpen("file");
-  };
-  const updateLabel = fromFile ? "Upload a new file" : sync.isPending ? "Syncing…" : "Sync now";
+  const update = () => (fromFile ? askMember() : sync.mutate());
+  const updating = sync.isPending || read.isPending;
+  const updateLabel = updateWords({ fromFile, extension, updating });
   // The banner asks for the same thing, with the reason. Then its button is the only one.
   const behind = table.data?.stage.mine === "NOT_LOADED" ? table.data.stage : null;
   const hint = data && pageHint(segment, table.data?.stage ?? null, matchup.data ?? null);
@@ -171,8 +200,8 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
         <div className="flex gap-2 max-md:order-1 md:order-1 md:ml-auto">
           {!behind && (
             // Its place is kept until we know, so it doesn't come and go.
-            <button type="button" onClick={update} disabled={!data || sync.isPending} className={`${BAR_BUTTON} ${table.isPending ? "invisible" : ""}`}>
-              <BarWords icon={fromFile ? "upload" : "refresh"}>{updateLabel}</BarWords>
+            <button type="button" onClick={update} disabled={!data || updating} className={`${BAR_BUTTON} ${table.isPending ? "invisible" : ""}`}>
+              <BarWords icon={fromFile && !extension ? "upload" : "refresh"}>{updateLabel}</BarWords>
             </button>
           )}
           <button type="button" onClick={() => setOpen("settings")} disabled={!data} className={BAR_BUTTON}>
@@ -183,7 +212,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           </Link>
         </div>
       </PageBar>
-      {[sync.isError && !wentPrivate ? sync.error : null, chooseTeam.error].map(
+      {[sync.isError && !wentPrivate ? sync.error : null, read.error instanceof ExtensionError ? null : read.error, chooseTeam.error].map(
         (error, i) =>
           error && (
             <div key={i} className="pb-3">
@@ -195,7 +224,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
         <LeagueContext value={{ id, league: data, bands, chooseTeam: (team) => chooseTeam.mutate(team), choosing: chooseTeam.isPending }}>
           {behind && (
             <StageNote stage={behind}>
-              <button type="button" onClick={update} disabled={sync.isPending} className={BUTTON_SECONDARY}>
+              <button type="button" onClick={update} disabled={updating} className={BUTTON_SECONDARY}>
                 {updateLabel}
               </button>
             </StageNote>
@@ -203,10 +232,18 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           {children}
           {open === "settings" && <LeagueSettings onClose={() => setOpen(null)} />}
           {open === "file" && (
-            <Modal title="Upload a new file" onClose={() => setOpen(null)}>
-              {wentPrivate && (
-                <p className="mt-3 text-soft">ESPN only shows this league to its members now. Save it yourself and give us the file.</p>
+            <Modal title={read.error ? "Update this league" : "Upload a new file"} onClose={() => setOpen(null)}>
+              {read.error ? (
+                <div className="mt-4 border-b border-seam pb-5">
+                  {notInstalled(read.error) ? <GetExtension press="Update" /> : <FormError>{leagueError(read.error, "espn")}</FormError>}
+                  <button type="button" onClick={askMember} className={`mt-3 ${BUTTON_SECONDARY}`}>
+                    Try again
+                  </button>
+                </div>
+              ) : (
+                wentPrivate && <p className="mt-3 text-soft">ESPN only shows this league to its members now. Save it yourself and give us the file.</p>
               )}
+              {read.error && <p className="mt-4 text-soft">Or save the league yourself and give us the file.</p>}
               <EspnFileSteps
                 externalLeagueId={data.externalLeagueId}
                 season={data.season}

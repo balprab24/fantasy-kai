@@ -111,6 +111,9 @@ cd frontend && nvm use && npm ci
 npm run dev                               # :3000, expects the API on :8080
 npm run lint && npm test && npm run build # what CI runs (npm test = node --test, no dependency)
 
+# the ESPN browser extension. How to load it in Chrome is in extension/README.md
+cd extension && npm test && node build.mjs --local
+
 # the deploy image, built and run against the compose Postgres
 cd backend && docker build -t fantasykai-backend:local .
 ```

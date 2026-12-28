@@ -49,7 +49,7 @@ EXPECT_TESTS=1004           # baseline
 EXPECT_ENDPOINTS=37         # baseline (includes board/performance, projection, league, needs, the four league pages, version, games, injuries and streamers routes)
 EXPECT_MIGRATIONS=20         # baseline ("V1 … V20")
 EXPECT_BACKEND_FILES=227     # baseline
-EXPECT_FRONTEND_FILES=190   # baseline (.ts/.tsx under frontend/src)
+EXPECT_FRONTEND_FILES=194   # baseline (.ts/.tsx under frontend/src)
 EXPECT_JDK=25               # docs/development.md "Commands" · README · pom.xml enforcer
 
 # The deployed API's hostname, and it is deliberately empty until Phase 5d has

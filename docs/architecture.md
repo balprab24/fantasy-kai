@@ -58,6 +58,7 @@ backend/src/test/java/com/fantasykai/projection/
                the jar
 frontend/src/  Next.js App Router: app/(site) public pages, app/(app) the signed-in workspace,
                components/, lib/ (api.ts holds the only access token, in memory)
+extension/     the browser extension that reads a private ESPN league as its member. Not published, and off (its README)
 deploy/        production Compose stack, Caddyfile, runbook, acceptance checks
 perf/          k6 load script
 scripts/       session check, packaging, one-shot ingest, backtest, database restore

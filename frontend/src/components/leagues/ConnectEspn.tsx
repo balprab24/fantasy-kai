@@ -8,20 +8,24 @@ import { type EspnFile, espnLeagueId, openEspnFile } from "@/lib/espn";
 import { record } from "@/lib/leagues";
 import { currentSeason, seasons } from "@/lib/season";
 import type { League, LeaguePreview } from "@/lib/types";
+import { useEspnExtension } from "@/lib/useEspnExtension";
 import { PanelPart } from "@/components/ui/DetailPanel";
 import { FormError } from "@/components/ui/FormError";
 import { SeasonSelect } from "@/components/ui/SeasonSelect";
 import { Select } from "@/components/ui/Select";
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "@/components/ui/buttons";
+import { EspnExtension } from "./EspnExtension";
 import { EspnFileSteps } from "./EspnFileSteps";
 import { leagueError } from "./leagueError";
 import { useLeagueImported } from "./useLeagueImported";
 
 /**
  * Finds an ESPN league by its link. ESPN shows a public one to everybody; for a private one the member saves its page
- * and gives us the file. Nothing is stored until they say which team is theirs and import it.
+ * and gives us the file. Nothing is stored until they say which team is theirs and import it. Where our extension can be
+ * installed it comes first, and this is the other way.
  */
 export function ConnectEspn({ coming }: { coming: boolean }) {
+  const extension = useEspnExtension();
   const [link, setLink] = useState("");
   const [season, setSeason] = useState(currentSeason());
   const [formError, setFormError] = useState<string | null>(null);
@@ -60,9 +64,10 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
 
   return (
     <>
-      <p className="mt-4 text-soft">
-        Paste the link to your league. If it&rsquo;s private, we&rsquo;ll show you how to bring it in with a file.
-        There&rsquo;s no password to give.
+      {extension && <EspnExtension coming={coming} />}
+      <p className={extension ? "mt-6 border-t border-seam pt-5 text-soft" : "mt-4 text-soft"}>
+        {extension ? "Or paste" : "Paste"} the link to your league. If it&rsquo;s private, we&rsquo;ll show you how to bring it in
+        with a file. There&rsquo;s no password to give.
       </p>
       <form onSubmit={submit} className="mt-5">
         <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5">
@@ -84,7 +89,7 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
           </label>
           <div className="flex gap-2.5">
             <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 shrink-0" />
-            <button type="submit" disabled={find.isPending} className={`flex-1 ${BUTTON_PRIMARY}`}>
+            <button type="submit" disabled={find.isPending} className={`flex-1 ${extension ? BUTTON_SECONDARY : BUTTON_PRIMARY}`}>
               {find.isPending ? "Finding…" : "Find league"}
             </button>
           </div>
@@ -108,7 +113,10 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
         ) : isPrivate && searched ? (
           <PanelPart>
             <h3 className="type-name">This league is private</h3>
-            <p className="mt-1 text-soft">ESPN only shows it to its members. You can save it yourself and give us the file.</p>
+            <p className="mt-1 text-soft">
+              ESPN only shows it to its members. {extension && "Connect ESPN, above, brings it in with one press. Or "}
+              {extension ? "you" : "You"} can save it yourself and give us the file.
+            </p>
             <EspnFileSteps
               externalLeagueId={searched.league}
               season={searched.season}

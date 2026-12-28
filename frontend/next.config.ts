@@ -1,12 +1,15 @@
 import type { NextConfig } from "next";
 import { API_BASE } from "./src/lib/apiBase";
 import { apiOriginOf } from "./src/lib/csp";
+import { extensionId } from "./src/lib/espnExtension";
 
 // Parsed here, at build time, so a malformed NEXT_PUBLIC_API_URL (no scheme, a
 // typo) fails the build instead of shipping: proxy.ts parses the same value on
 // every request, and a throw there is a 500 on every page. An EMPTY value still
 // passes -- that is F11 (docs/deployment.md), owed its own refusal.
 apiOriginOf(API_BASE);
+// The same for the ESPN extension's id: a wrong one would send every member to a store page that isn't there.
+extensionId(process.env.NEXT_PUBLIC_ESPN_EXTENSION_ID);
 
 /**
  * Sent on every path, including built assets. The Content-Security-Policy is

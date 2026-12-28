@@ -718,3 +718,20 @@ read. Nothing new is stored. Evidence: [2026-10-30 S2 review](reviews/2026-10-30
 My Teams opens on a league, and a league is four views: League, Matchup, Roster, Waivers. `V20` adds what a league's
 playoffs need, so nothing goes blank the week they start. What each old part of the page became, what was measured and
 what is not known: [2026-12-27 review](reviews/2026-12-27-league-pages.md).
+
+### The ESPN extension — 2026-12-27
+
+`extension/` reads a private ESPN league in the member's own browser, on one press, and hands it to the import a saved file
+uses. No server code changed. It is off: `NEXT_PUBLIC_ESPN_EXTENSION_ID` is empty until the owner has published it.
+
+| Where | What |
+|---|---|
+| `extension/src/background.ts` | Answers two questions, `find` and `read`, one at a time |
+| `extension/src/questions.ts` | Who may ask (our site, in the tab that is showing) and what a question may hold |
+| `extension/src/teamPage.ts` · `read.ts` | Opens ESPN's team page behind the member's tab for the links to their leagues, and reads a league. Trimmed by the site's own `lib/espn.ts` |
+| `extension/build.mjs` | Puts it together: `build/store`, or `build/local` with `--local` |
+| `frontend/src/lib/espnMessages.ts` | The questions and answers, as types, for both sides |
+| `frontend/src/lib/espnExtension.ts` | The page's side: the setting, asking, and trimming once more |
+| `frontend/src/components/leagues/EspnExtension.tsx` | Connect ESPN, and picking the leagues. `LeagueShell` has Update |
+
+What was checked and what is not known: [2026-12-27 review](reviews/2026-12-27-espn-extension.md).
