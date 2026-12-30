@@ -1232,12 +1232,60 @@ class LeaguePagesTests {
             }
         });
         assertThat(next.get(1).path("points").path("after")).as("two moves make the best lineup").isEqualTo(roster.path("total"));
-        assertThat(list(roster.path("lineup")).stream().map(row -> row.path("player").path("id").asLong()).toList())
-                .as("who to start, and who to sit").contains(next.get(1).path("player").path("id").asLong())
-                .doesNotContain(next.get(1).path("other").path("id").asLong(0));
+        assertThat(List.of(next.get(1).path("player").path("name").asString(), next.get(1).path("other").path("name").asString()))
+                .as("who to start, and who to sit").containsExactly("Made-Up WR 8", "Made-Up WR 14");
         assertThat(list(roster.path("lineup")).stream().filter(row -> "BENCHED".equals(row.path("differs").asString(""))).count())
                 .isEqualTo(list(roster.path("bench")).stream().filter(row -> "STARTED".equals(row.path("differs").asString(""))).count())
                 .isEqualTo(2);
+    }
+
+    /** Every spot is taken in the lineup that is set, so somebody sits for whoever starts, and he is named. */
+    @Test
+    void aFullLineupSaysWhoSits() {
+        JsonNode roster = page(save(league()), "roster");
+        List<JsonNode> starts = starts(roster);
+
+        assertThat(starts.stream().map(LeaguePagesTests::over).toList()).containsExactly("Made-Up WR 8 over Made-Up WR 14");
+        assertThat(starts.getFirst().path("points").path("after").asDouble() - starts.getFirst().path("points").path("before").asDouble())
+                .isEqualTo(3.0, within(1e-9));
+        assertThat(starts.getFirst().path("points").path("before")).isEqualTo(roster.path("setTotal"));
+        assertThat(starts.getFirst().path("points").path("after")).isEqualTo(roster.path("total"));
+    }
+
+    /** Team 1's best back and two best receivers sit, and three who are worse start for them. */
+    private static MadeUpLeague threeOnTheBench() {
+        MadeUpLeague league = league();
+        Map<Integer, Integer> mine = league.team(1);
+        Map.of(man("RB", 0), BENCH, man("WR", 0), BENCH, man("WR", 7), BENCH, man("RB", 8), FLEX, man("RB", 11), RB, man("RB", 14), RB,
+                man("WR", 10), WR, man("WR", 13), WR).forEach((man, slot) -> assertThat(mine.put(man.espn(), slot)).isNotNull());
+        return league;
+    }
+
+    /** Three men on the bench who should start: each is there, the one who adds most first, and together they make the best lineup. */
+    @Test
+    void everySwapWorthMakingIsShown() {
+        JsonNode roster = page(save(threeOnTheBench()), "roster");
+        List<JsonNode> starts = starts(roster);
+
+        assertThat(list(roster.path("next"))).isEqualTo(starts);
+        assertThat(starts.stream().map(LeaguePagesTests::over).toList()).as("the receiver has a good week coming")
+                .containsExactly("Made-Up WR 1 over Made-Up RB 15", "Made-Up RB 1 over Made-Up WR 14", "Made-Up WR 8 over Made-Up RB 12");
+        assertThat(starts.getFirst().path("points").path("before")).isEqualTo(roster.path("setTotal"));
+        assertThat(starts.getLast().path("points").path("after")).as("nothing is left to say").isEqualTo(roster.path("total"));
+    }
+
+    /** The same, and one who starts either way may miss his game. */
+    @Test
+    void aStarterWhoMayNotPlayKeepsAPlaceForHisBackup() {
+        MadeUpLeague league = threeOnTheBench();
+        league.team().values().forEach(team -> team.remove(man("WR", 2).espn()));
+        league.team(1).put(man("WR", 2).espn(), league.team(1).remove(man("WR", 10).espn()));
+        List<JsonNode> next = list(page(save(league), "roster").path("next"));
+
+        assertThat(next.stream().map(move -> move.path("kind").asString()).toList()).containsExactly("START", "START", "BACKUP");
+        assertThat(next.getLast().path("player").path("id").asLong()).isEqualTo(man("WR", 2).id());
+        assertThat(next.getLast().path("odds").asDouble()).isBetween(0.01, 0.9);
+        assertThat(next.getLast().path("other").path("name").asString()).as("he is still on the bench").isEqualTo("Made-Up WR 8");
     }
 
     /** A spot left empty on the platform, with a man on the bench who can fill it: he starts, and nobody sits. */
@@ -1371,6 +1419,14 @@ class LeaguePagesTests {
             jdbc.update("INSERT INTO defense_game_stats (team_id, game_id, fumble_td, safeties, yards_allowed)"
                     + " VALUES (?, ?, 0, 0, 300)", TEAMS.get(team), game);
         }
+    }
+
+    private static List<JsonNode> starts(JsonNode roster) {
+        return list(roster.path("next")).stream().filter(move -> "START".equals(move.path("kind").asString())).toList();
+    }
+
+    private static String over(JsonNode move) {
+        return move.path("player").path("name").asString() + " over " + move.path("other").path("name").asString("nobody");
     }
 
     private static int espn(JsonNode player) {

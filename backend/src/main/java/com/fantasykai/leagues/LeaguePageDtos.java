@@ -138,7 +138,8 @@ final class LeaguePageDtos {
      * @param kind   REPLACE: {@code player} starts and will not play. BACKUP: he may not. START: {@code player} is on the
      *               bench and better than {@code other}. PICKUP: {@code player} is free, and {@code other} goes
      * @param player who it is about: never null
-     * @param other  the man to use, to sit or to drop; null when there is nobody, or an open spot
+     * @param other  the man to use, to sit or to drop; null when there is nobody to use, or a spot is empty or open. A START
+     *               without him is into a spot nobody at all is in
      * @param week   the one {@code points} is about: this one, or for a pickup the first he can play for the member
      * @param points that week's lineup before and after; null for a BACKUP
      */

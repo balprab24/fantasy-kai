@@ -216,6 +216,27 @@ describe("the lists", () => {
     assert.deepEqual(groups.map((g) => g.title), ["Saturday", "Day to be decided", "Already kicked off"]);
   });
 
+  it("have the days in the order they are played, whoever is most in doubt", () => {
+    // Week 17 as it was on December 30: the likeliest to sit plays on Saturday, and the next on Monday.
+    const plays = (name: string, kickoff: string | null, odds: number | null) => hurt({ player: person(name.length, name), kickoff, odds });
+    const [thursday, saturday, sunday, monday] = ["2027-01-01T01:15:00Z", "2027-01-02T21:30:00Z", "2027-01-03T18:00:00Z", "2027-01-05T01:15:00Z"];
+    const over = { ...plays("Over", "2026-12-30T18:00:00Z", 0.05), lockedAt: "2026-12-30T18:00:00Z" };
+    const week = [
+      plays("Sunday, sure", sunday, 0.97), plays("Unknown", null, 0.1), plays("Saturday", saturday, 0.42), plays("Thursday, sure", thursday, 0.97),
+      plays("Monday", monday, 0.5), over, plays("Thursday, unsure", thursday, 0.71), plays("Sunday, early", sunday, null), plays("Sunday, unsure", sunday, 0.6),
+    ];
+    const listed = groupByDay(byDoubt(week)).map((g) => [g.title, g.players.map((p) => p.player.name)]);
+    assert.deepEqual(listed, [
+      ["Thursday", ["Thursday, unsure", "Thursday, sure"]],
+      ["Saturday", ["Saturday"]],
+      ["Sunday", ["Sunday, unsure", "Sunday, sure", "Sunday, early"]],
+      ["Monday", ["Monday"]],
+      ["Day to be decided", ["Unknown"]],
+      ["Already kicked off", ["Over"]],
+    ]);
+    assert.deepEqual(groupByDay([...week].reverse()).map((g) => g.title), listed.map(([title]) => title), "whatever order they come in");
+  });
+
   it("put those ruled out apart, a low scorer among them, and keep a doubtful one in the list", () => {
     const low = { ...UNDER, status: "RESERVE" as const };
     const doubtful = hurt({ status: "DOUBTFUL", reason: "DOUBTFUL", odds: 0.011 });

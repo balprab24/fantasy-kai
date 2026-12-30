@@ -368,7 +368,10 @@ export function byWorth(players: readonly InjuredPlayer[]): InjuredPlayer[] {
   return [...players].sort((a, b) => worth(b) - worth(a));
 }
 
-/** By the day they play, in the order given. A game that has kicked off goes to the end: it is settled. */
+/**
+ * The days in the order they are played, each with its players in the order given. A game whose day isn't known comes after
+ * those, and one that has kicked off goes to the end: it is settled.
+ */
 export function groupByDay(players: readonly InjuredPlayer[]): DayGroup[] {
   const groups = new Map<string, InjuredPlayer[]>();
   const started: InjuredPlayer[] = [];
@@ -380,7 +383,9 @@ export function groupByDay(players: readonly InjuredPlayer[]): DayGroup[] {
     const day = p.kickoff === null ? "Day to be decided" : kickoffDay(p.kickoff);
     groups.set(day, [...(groups.get(day) ?? []), p]);
   }
-  const out = [...groups].map(([title, list]) => ({ title, players: list }));
+  // The players come most doubtful first, whichever day that is.
+  const at = (day: InjuredPlayer[]) => Math.min(...day.map((p) => (p.kickoff === null ? Infinity : Date.parse(p.kickoff))));
+  const out = [...groups].sort(([, a], [, b]) => at(a) - at(b)).map(([title, list]) => ({ title, players: list }));
   return started.length > 0 ? [...out, { title: "Already kicked off", players: started }] : out;
 }
 
