@@ -111,7 +111,11 @@ export async function openBrowser(): Promise<Browser> {
       const ended = new Promise((resolve) => chrome.once("exit", resolve));
       chrome.kill();
       await ended;
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+      try {
+        rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+      } catch {
+        // One of Chrome's own processes can still be writing here. A folder left in the computer's temporary files is no failure.
+      }
     },
   };
 }
