@@ -339,6 +339,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    self-hosted through next/font/local
   src/app/globals.css              the design tokens (DESIGN.md): the dark and the light palette and
                                    the pieces' own parts, type roles and lamps as @utility, the page's width,
+                                   every size the signed-in site has on a laptop (`lap:`), in one list,
                                    and the four animations, all off under reduced motion.
                                    Tailwind's palette is removed, so a colour that is not a token
                                    draws nothing; tests/look.test.ts fails on one
@@ -415,7 +416,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
                                    with the TypeScript already here); contrast read off the
-                                   tokens (a11y); DESIGN.md held to the source (look)
+                                   tokens (a11y); DESIGN.md held to the source (look); the
+                                   laptop's list of sizes (sizes), and every signed-in page
+                                   opened in Google Chrome to count rows and measure text and
+                                   buttons (laptop, through support/browser.ts)
 backend/src/test/
   java/com/fantasykai/             18 test classes + ApiFixture, Presets
   resources/application.properties test JWT secret, and Redis pointed at redis.invalid

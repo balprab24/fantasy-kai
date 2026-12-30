@@ -33,13 +33,13 @@ export function OddsFork({
           <span
             key={arm}
             data-arm={arm}
-            className={`flex-1 rounded-control pt-2.5 pb-[11px] text-center ${here ? "bg-raise" : ""}`}
+            className={`flex-1 rounded-control pt-2.5 pb-[11px] lap:pt-1.5 lap:pb-[7px] text-center ${here ? "bg-raise" : ""}`}
           >
             <span className={`flex items-center justify-center gap-[7px] type-small leading-[18px] ${here ? "text-text" : "text-mute"}`}>
               <PracticeLamp practice={lamp} size={13} />
               {label}
             </span>
-            <span className={`mt-[5px] block ${here ? "text-[22px] leading-[25px] font-semibold text-text" : "text-[18px] leading-[25px] font-[480] text-soft"}`}>
+            <span className={`mt-[5px] block ${here ? "text-[22px] leading-[25px] font-semibold text-text lap:text-about" : "text-[18px] leading-[25px] font-[480] text-soft lap:text-part"}`}>
               {chance === null ? (
                 <>
                   <span aria-hidden>–</span>

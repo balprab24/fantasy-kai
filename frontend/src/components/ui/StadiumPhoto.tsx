@@ -48,16 +48,16 @@ export function StadiumPhoto({
           // An ornament: the team is in words on the same picture, at full strength.
           <span
             aria-hidden
-            className="absolute right-3 -bottom-3 text-[104px] leading-none font-extrabold tracking-[-0.05em] text-text opacity-20 [font-stretch:80%]"
+            className="absolute right-3 -bottom-3 text-[104px] lap:text-[84px] leading-none font-extrabold tracking-[-0.05em] text-text opacity-20 [font-stretch:80%]"
           >
             {mark}
           </span>
         )}
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(transparent_10%,color-mix(in_srgb,var(--night)_95%,transparent))]" />
-        <div className="absolute inset-x-0 bottom-0 px-5 pb-3">{children}</div>
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-3 lap:px-inset lap:pb-2">{children}</div>
       </div>
       {photo && (
-        <p className="mt-[7px] px-5 text-[12px] leading-[17px] text-mute">
+        <p className="mt-[7px] lap:mt-[5px] px-5 lap:px-inset text-[12px] leading-[17px] text-mute">
           {photo.stadium}. Photo:{" "}
           <a href={photo.page} target="_blank" rel="noopener" className={CREDIT}>
             {photo.author}

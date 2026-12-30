@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { GroupHead, LIST_HEAD, LIST_ROW, LIST_TABLE, ListFrame, pressRow, rowLinkId } from "@/components/ui/ListTable";
+import { GroupHead, LIST_HEAD, LIST_ROW, LIST_TABLE, NAME, NAME_TEXT, ONE_LINE, ONE_LINE_CELL, UNDER_NAME, ListFrame, pressRow, rowLinkId } from "@/components/ui/ListTable";
 import { PosTag } from "@/components/ui/PosTag";
 import { PRACTICE_WORDS, PracticeLamp } from "@/components/ui/PracticeLamp";
 import { StatBox } from "@/components/ui/StatBox";
@@ -21,7 +21,7 @@ export interface InjuryGroup {
 export const injuryRowId = (playerId: number) => `i${playerId}`;
 export const injuredId = (row: string) => Number(row.slice(1));
 
-const TAG = "ml-2 rounded-[6px] px-[5px] text-[12px] font-semibold whitespace-nowrap";
+const TAG = "ml-2 lap:ml-0 lap:self-center rounded-[6px] px-[5px] text-[12px] font-semibold whitespace-nowrap";
 const YOURS = `${TAG} bg-fill text-on-fill`;
 const COLUMNS = 6;
 
@@ -58,13 +58,13 @@ export function InjuryTable({ label, caption, groups, days, whose, selected, onS
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className={LIST_HEAD}>
-            <th scope="col" className="text-left max-md:pl-3! md:w-[230px] md:pl-3! full:w-[270px]">
+            <th scope="col" className="text-left max-md:pl-3! md:w-[230px] md:pl-3! full:w-[270px] lap:w-who lap:full:w-[340px] lap:pl-2.5!">
               Player
             </th>
-            <th scope="col" className="text-left max-md:hidden">
+            <th scope="col" className="text-left max-md:hidden lap:w-[118px] lap:full:w-[150px]">
               Injury
             </th>
-            <th scope="col" className="text-left max-lg:hidden" title="How he practiced, by the day we read the report">
+            <th scope="col" className="text-left max-lg:hidden lap:w-px lap:pr-4" title="How he practiced, by the day we read the report">
               {days.length === 0 ? (
                 "Practice"
               ) : (
@@ -74,11 +74,11 @@ export function InjuryTable({ label, caption, groups, days, whose, selected, onS
                 </>
               )}
             </th>
-            <th scope="col">To play</th>
+            <th scope="col" className="lap:w-[74px]">To play</th>
             <th scope="col" className="pl-2! text-left">
               Next man up
             </th>
-            <th scope="col" className="pr-3! max-md:hidden" title="What the next man gains if he sits">
+            <th scope="col" className="pr-3! max-md:hidden lap:w-[74px] lap:pr-2!" title="What the next man gains if he sits">
               Gain
             </th>
           </tr>
@@ -96,7 +96,7 @@ export function InjuryTable({ label, caption, groups, days, whose, selected, onS
   );
 }
 
-const Days = ({ children }: { children: ReactNode }) => <span className="grid w-fit auto-cols-[30px] grid-flow-col justify-items-center">{children}</span>;
+const Days = ({ children }: { children: ReactNode }) => <span className="grid w-fit auto-cols-[30px] lap:auto-cols-[24px] grid-flow-col justify-items-center">{children}</span>;
 
 function Row({ player: p, days, whose, selected, onPress }: {
   player: InjuredPlayer;
@@ -109,6 +109,8 @@ function Row({ player: p, days, whose, selected, onPress }: {
   const side = whose(p.player.id);
   const nextIsMine = p.nextMan !== null && whose(p.nextMan.player.id) === "mine";
   const word = injuryWord(p.injury);
+  const sits = next.kind === "number" && next.whenHeSits;
+  const numbers = next.kind === "nobody" ? undefined : `${next.line}${sits ? " if he sits" : ""}${next.kind === "number" && next.hurt ? ", also hurt" : ""}`.replace(/^no/, "No");
   const started = p.lockedAt !== null;
   const words = [
     rowWords(p),
@@ -117,10 +119,10 @@ function Row({ player: p, days, whose, selected, onPress }: {
   ];
   return (
     <tr data-injury-row data-selected={selected || undefined} onClick={pressRow(onPress)} className={LIST_ROW}>
-      <td className="text-left">
-        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1">
+      <td className={`text-left ${ONE_LINE_CELL}`}>
+        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1 lap:gap-2">
           <TeamChip team={p.player.team} dim={started} className="max-[349px]:hidden" />
-          <span className="min-w-0 leading-[1.25]">
+          <span className={`leading-[1.25] ${ONE_LINE}`}>
             <button
               type="button"
               id={rowLinkId(injuryRowId(p.player.id))}
@@ -131,22 +133,24 @@ function Row({ player: p, days, whose, selected, onPress }: {
                 e.currentTarget.focus({ preventScroll: true });
                 onPress();
               }}
-              className={`block cursor-pointer text-left text-[16.5px] ${started ? "font-medium text-mute" : "font-semibold"}`}
+              className={`block cursor-pointer text-left text-[16.5px] lap:text-name ${NAME} ${started ? "font-medium text-mute" : "font-semibold"}`}
             >
-              {p.player.name}
+              <span title={p.player.name} className={NAME_TEXT}>
+                {p.player.name}
+              </span>
               {side === "mine" && <span className={YOURS}>Yours</span>}
               {side === "theirs" && <span className={`${TAG} border border-edge text-text`}>Theirs</span>}
             </button>
-            <span className="block text-[13.5px] text-mute">
+            <span className={`block text-[13.5px] lap:text-fine text-mute ${UNDER_NAME}`}>
               <PosTag position={p.player.position} team={p.player.team} />
               {word && <span className="md:hidden">, {word === "Achilles" ? word : word.toLowerCase()}</span>}
             </span>
           </span>
         </span>
       </td>
-      <td className="text-left text-soft max-md:hidden">
-        {word ?? "Not given"}
-        {p.status === "RESERVE" && <small className="block text-[13px] leading-[1.25] whitespace-nowrap text-mute">Injured reserve</small>}
+      <td className="text-left text-soft max-md:hidden lap:whitespace-nowrap">
+        {word ?? "Not given"}{" "}
+        {p.status === "RESERVE" && <small className="block text-[13px] leading-[1.25] whitespace-nowrap text-mute lap:inline lap:text-fine">Injured reserve</small>}
       </td>
       <td className="max-lg:hidden">
         {!started && !isOut(p) && (
@@ -167,23 +171,26 @@ function Row({ player: p, days, whose, selected, onPress }: {
       <td>
         <Chance player={p} />
       </td>
-      <td className="pl-2! text-left leading-[1.25] max-md:text-[15px]">
+      <td className={`pl-2! text-left leading-[1.25] max-md:text-[15px] ${ONE_LINE_CELL}`}>
         {next.kind === "nobody" ? (
           <span className="text-mute">Not on the chart</span>
         ) : (
-          <>
-            {next.name}
-            {nextIsMine && <span className={YOURS}>Yours</span>}
-            <small className="block text-[13px] text-mute">
-              {next.line.replace(/^no/, "No")}
-              {next.kind === "number" && `${next.whenHeSits ? " if he sits" : ""}${next.hurt ? ", also hurt" : ""}`}
-            </small>
-          </>
+          <div className={ONE_LINE}>
+            <span className={NAME}>
+              <span title={next.name} className={NAME_TEXT}>
+                {next.name}
+              </span>
+              {nextIsMine && <span className={YOURS}>Yours</span>}
+            </span>
+            {/* Under 1500px a laptop's column has no room for "if he sits". It is in the title, and in what the row says aloud. */}
+            <small title={numbers} className={`block text-[13px] text-mute lap:text-fine ${sits ? "lap:max-full:hidden" : ""} ${UNDER_NAME}`}>{numbers}</small>
+            {sits && <small title={numbers} className={`hidden text-mute lap:text-fine lap:max-full:block ${UNDER_NAME}`}>{numbers?.replace(" if he sits", "")}</small>}
+          </div>
         )}
       </td>
-      <td className="pr-3! max-md:hidden">
+      <td className="pr-3! max-md:hidden lap:pr-2!">
         {next.kind === "number" && next.gain && (
-          <StatBox tone="plain" className="h-[46px] min-w-16 text-[16.5px]">
+          <StatBox tone="plain" className="h-[46px] min-w-16 text-[16.5px] lap:h-box lap:min-w-[52px] lap:text-figure">
             <span className="text-lit">{next.gain}</span>
           </StatBox>
         )}
@@ -195,7 +202,7 @@ function Row({ player: p, days, whose, selected, onPress }: {
 /** Whether he plays, in its box. Once his game has begun the chance is only what it was, so it isn't graded. */
 function Chance({ player: p }: { player: InjuredPlayer }) {
   const odds = oddsOf(p);
-  const box = "h-[46px] min-w-[62px] md:min-w-16";
+  const box = "h-[46px] min-w-[62px] md:min-w-16 lap:h-box lap:min-w-[52px]";
   if (odds.kind === "chance") {
     return (
       <StatBox lead tone={p.lockedAt === null ? chanceTone(odds.percent) : "none"} title={odds.words.replace(/^./, (c) => c.toUpperCase())} className={box}>
@@ -204,7 +211,7 @@ function Chance({ player: p }: { player: InjuredPlayer }) {
     );
   }
   return (
-    <StatBox tone={odds.kind === "out" ? (p.lockedAt === null ? "poor" : "none") : "plain"} title={odds.words.replace(/^./, (c) => c.toUpperCase())} className={`${box} ${odds.kind === "out" ? "text-[16.5px]" : "text-[14px]"}`}>
+    <StatBox tone={odds.kind === "out" ? (p.lockedAt === null ? "poor" : "none") : "plain"} title={odds.words.replace(/^./, (c) => c.toUpperCase())} className={`${box} ${odds.kind === "out" ? "text-[16.5px] lap:text-figure" : "text-[14px] lap:text-fine"}`}>
       {odds.kind === "out" ? "Out" : odds.kind === "early" ? "Too early" : "No odds"}
     </StatBox>
   );

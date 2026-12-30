@@ -175,7 +175,7 @@ export function StadiumMap({
             <span key={stadium} className="pointer-events-none absolute size-0" style={{ left: `${at.u}%`, top: `${at.v}%` }}>
               <span
                 data-tag={stadium}
-                className={`absolute text-[12px] leading-none font-[650] whitespace-nowrap [text-shadow:0_0_6px_var(--night),0_0_3px_var(--night)] md:text-[14px] ${stadium === selected ? "[--gap:20px] md:[--gap:26px]" : "[--gap:8px] md:[--gap:16px]"} ${spotOf(stadium)}`}
+                className={`absolute text-[12px] leading-none font-[650] whitespace-nowrap [text-shadow:0_0_6px_var(--night),0_0_3px_var(--night)] md:text-[14px] lap:text-note ${stadium === selected ? "[--gap:20px] md:[--gap:26px]" : "[--gap:8px] md:[--gap:16px]"} ${spotOf(stadium)}`}
               >
                 {icon && <Icon name={icon} size={14} className="inline wide:hidden" />}
                 {tag && <span className={icon ? "max-wide:hidden" : ""}>{tag}</span>}

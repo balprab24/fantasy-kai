@@ -73,13 +73,13 @@ export function Tabs<K extends string>({
               else return;
               e.preventDefault();
             }}
-            className={`relative flex h-12 shrink-0 items-center gap-2 px-3 text-[15.5px] whitespace-nowrap hover:transition-colors first:pl-0 ${
+            className={`relative flex h-12 lap:h-control shrink-0 items-center gap-2 px-3 text-[15.5px] lap:text-note whitespace-nowrap hover:transition-colors first:pl-0 ${
               selected ? "font-semibold" : "text-soft hover:text-lit"
             }`}
           >
             {item.label}
             {item.meta && <span className="type-small font-[420] text-mute max-sm:hidden">{item.meta}</span>}
-            {selected && <span aria-hidden className="absolute bottom-1.5 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
+            {selected && <span aria-hidden className="absolute bottom-1.5 lap:bottom-0.5 left-1/2 h-[3px] w-[18px] -translate-x-1/2 rounded-full bg-lit" />}
           </button>
         );
       })}

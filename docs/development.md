@@ -110,6 +110,8 @@ docker compose exec postgres psql -U fantasykai -d fantasykai -c \
 cd frontend && nvm use && npm ci
 npm run dev                               # :3000, expects the API on :8080
 npm run lint && npm test && npm run build # what CI runs (npm test = node --test, no dependency)
+                                          # tests/laptop.test.ts opens pages in Google Chrome; without it
+                                          # those are skipped here and fail in CI. CHROME=<path> to name one
 
 # the ESPN browser extension. How to load it in Chrome is in extension/README.md
 cd extension && npm test && node build.mjs --local

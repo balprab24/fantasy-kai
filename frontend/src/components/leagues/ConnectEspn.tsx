@@ -13,7 +13,7 @@ import { PanelPart } from "@/components/ui/DetailPanel";
 import { FormError } from "@/components/ui/FormError";
 import { SeasonSelect } from "@/components/ui/SeasonSelect";
 import { Select } from "@/components/ui/Select";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "@/components/ui/buttons";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET, TALL } from "@/components/ui/buttons";
 import { EspnExtension } from "./EspnExtension";
 import { EspnFileSteps } from "./EspnFileSteps";
 import { leagueError } from "./leagueError";
@@ -65,13 +65,13 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
   return (
     <>
       {extension && <EspnExtension coming={coming} />}
-      <p className={extension ? "mt-6 border-t border-seam pt-5 text-soft" : "mt-4 text-soft"}>
+      <p className={extension ? "mt-6 border-t border-seam pt-5 text-soft lap:mt-4 lap:pt-3 lap:text-note" : "mt-4 text-soft lap:mt-2.5 lap:text-note"}>
         {extension ? "Or paste" : "Paste"} the link to your league. If it&rsquo;s private, we&rsquo;ll show you how to bring it in
         with a file. There&rsquo;s no password to give.
       </p>
-      <form onSubmit={submit} className="mt-5">
-        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5">
-          <label className="block text-[15.5px] text-soft">
+      <form onSubmit={submit} className="mt-5 lap:mt-3">
+        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-2">
+          <label className="block text-[15.5px] lap:text-note text-soft">
             ESPN league link
             <input
               value={link}
@@ -84,11 +84,11 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
               placeholder="fantasy.espn.com/football/…"
               aria-invalid={formError !== null}
               aria-describedby={failed ? "espn-error" : undefined}
-              className={`mt-2 ${FIELD_LARGE}`}
+              className={`mt-2 lap:mt-1 ${FIELD_LARGE}`}
             />
           </label>
           <div className="flex gap-2.5">
-            <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 shrink-0" />
+            <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 lap:w-24 shrink-0" />
             <button type="submit" disabled={find.isPending} className={`flex-1 ${extension ? BUTTON_SECONDARY : BUTTON_PRIMARY}`}>
               {find.isPending ? "Finding…" : "Find league"}
             </button>
@@ -106,7 +106,7 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
         {open.data ? (
           <PanelPart>
             <PickTeam key={open.submittedAt} preview={open.data.preview} file={open.data.file} />
-            <button type="button" onClick={() => open.reset()} className={`mt-2 min-h-11 text-soft ${LINK_QUIET}`}>
+            <button type="button" onClick={() => open.reset()} className={`mt-2 ${TALL} text-soft ${LINK_QUIET}`}>
               Choose another file
             </button>
           </PanelPart>
@@ -169,7 +169,7 @@ function PickTeam({ preview, file }: { preview: LeaguePreview; file: EspnFile | 
       {already && !file ? (
         <p className="mt-3 text-soft">
           You already have this league.{" "}
-          <Link href={`/teams/${preview.importedLeagueId}`} className={`inline-flex min-h-11 items-center text-text ${LINK_QUIET}`}>
+          <Link href={`/teams/${preview.importedLeagueId}`} className={`inline-flex min-h-11 lap:min-h-press items-center text-text ${LINK_QUIET}`}>
             Open it
           </Link>
         </p>
@@ -179,7 +179,7 @@ function PickTeam({ preview, file }: { preview: LeaguePreview; file: EspnFile | 
             <p className="text-soft">You already have this league. This file brings it up to date.</p>
           ) : (
             <div>
-              <p aria-hidden className="mb-2 text-[15.5px] text-soft">
+              <p aria-hidden className="mb-2 text-[15.5px] text-soft lap:mb-1 lap:text-note">
                 Which team is yours?
               </p>
               <Select

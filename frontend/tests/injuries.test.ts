@@ -426,7 +426,13 @@ describe("a row", () => {
     const cells = tags(row(hurt()), "td");
     const cell = row(hurt()).split("<td").findIndex((c) => c.includes("Samaje Perine<")) - 1;
     assert.doesNotMatch(cells[cell], /hidden/);
-    assert.equal(text(row(hurt())).match(/also hurt/g)?.length, 1);
+    // Two notes, and one of them shows: a laptop under 1500px has the one without "if he sits".
+    const notes = row(hurt()).match(/<small[^>]*>[^<]*also hurt<\/small>/g)!;
+    assert.deepEqual(notes.map(text), ["5.6 to 9.2 if he sits, also hurt", "5.6 to 9.2, also hurt"]);
+    const [whole, short] = notes.map((note) => attribute(note, "class")!.split(" "));
+    assert.ok(whole.includes("lap:max-full:hidden") && !whole.includes("hidden"));
+    assert.ok(short.includes("hidden") && short.includes("lap:max-full:block"));
+    assert.ok(notes.every((note) => attribute(note, "title") === "5.6 to 9.2 if he sits, also hurt"));
   });
 
   it("colors the chance by how good it is, and draws each kind of nothing with its words", () => {

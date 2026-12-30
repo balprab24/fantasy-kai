@@ -23,7 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** What a roster shows beside a player's points. Read for one team at a time. */
+/** What a list shows beside a player's points: one team's roster, or who is free. */
 @Component
 class RosterFacts {
 
@@ -51,6 +51,17 @@ class RosterFacts {
     }
 
     Facts of(LeagueNow league, List<Outlook> players, ResolvedRuleset rules, LeagueStreamerRules kdst) {
+        Map<Long, Double> odds = new HashMap<>();
+        if (league.weeks().playing()) {
+            injuries.calls(league.league().season(), league.weeks().week(), projections.provider()).stream()
+                    .filter(call -> call.odds() != null && call.odds() > 0)
+                    .forEach(call -> odds.put(call.player().id(), call.odds()));
+        }
+        return new Facts(lastThree(league, players, rules, kdst), odds);
+    }
+
+    /** {@link Facts#lastThree} alone. */
+    Map<Long, Double> lastThree(LeagueNow league, List<Outlook> players, ResolvedRuleset rules, LeagueStreamerRules kdst) {
         int season = league.league().season();
         Integer week = league.weeks().week();
         Map<Long, Double> lastThree = new HashMap<>();
@@ -80,14 +91,7 @@ class RosterFacts {
                 }
             }
         }
-
-        Map<Long, Double> odds = new HashMap<>();
-        if (league.weeks().playing()) {
-            injuries.calls(season, week, projections.provider()).stream()
-                    .filter(call -> call.odds() != null && call.odds() > 0)
-                    .forEach(call -> odds.put(call.player().id(), call.odds()));
-        }
-        return new Facts(lastThree, odds);
+        return lastThree;
     }
 
     private Map<Long, PlayerHistory> histories(int season, Integer week, Map<Long, String> players) {

@@ -71,7 +71,7 @@ export function InjuriesWorkspace() {
     <div className={LIST_PAGE}>
       <PageBar title="Injuries">
         <Segmented legend="Show" options={SHOWS} value={state.show} onChange={(show) => write({ show: show as Show })} />
-        <p className="min-w-0 text-[15px] leading-5 text-soft">
+        <p className="min-w-0 text-[15px] leading-5 text-soft lap:text-note">
           {CASES} {data?.updatedAt && `Updated ${updatedWords(data.updatedAt)}.`}
         </p>
       </PageBar>
@@ -210,8 +210,8 @@ function Week({ data, state, write, profileId, scoring }: {
   return (
     <>
       {note && (
-        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <p className="text-[15px] leading-5 text-soft">{note}</p>
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3 lap:mb-2 lap:gap-y-2">
+          <p className="text-[15px] leading-5 text-soft lap:text-note">{note}</p>
           {picker}
         </div>
       )}
@@ -333,7 +333,7 @@ export function InjuriesFallback() {
   return (
     <div className={LIST_PAGE}>
       <PageBar title="Injuries">
-        <p className="text-[15px] leading-5 text-soft">{CASES}</p>
+        <p className="text-[15px] leading-5 text-soft lap:text-note">{CASES}</p>
       </PageBar>
       <Loading />
     </div>

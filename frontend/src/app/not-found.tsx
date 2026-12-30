@@ -6,10 +6,10 @@ import { BUTTON_SECONDARY } from "@/components/ui/buttons";
 export default function NotFound() {
   return (
     <div className="page-width">
-      <div className="flex h-14 items-center md:h-16">
+      <div className="flex h-14 items-center min-[48rem]:h-16">
         <Brand />
       </div>
-      <main className="pt-4 pb-16 md:pt-14">
+      <main className="pt-4 pb-16 min-[48rem]:pt-14">
         <h1 className="type-title">There’s nothing here.</h1>
         <p className="mt-3 text-[17px] leading-[26px] text-soft">The address may be old, or have a typo in it.</p>
         <Link href="/" className={`mt-7 ${BUTTON_SECONDARY}`}>

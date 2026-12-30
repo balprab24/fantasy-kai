@@ -617,7 +617,7 @@ export function RankingsWorkspaceFallback() {
   return (
     <div className={LIST_PAGE} aria-busy>
       <PageBar title="Rankings">
-        <Skeleton className="h-[140px] flex-1 md:h-10" />
+        <Skeleton className="h-[140px] flex-1 md:h-10 lap:h-control" />
       </PageBar>
       <div className={LIST_AND_PANEL}>
         <ListSkeleton />

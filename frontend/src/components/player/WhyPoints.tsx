@@ -38,7 +38,7 @@ export function WhyPoints({
   const max = 1.12 * Math.max(1, ...rows.flatMap((r) => [r.from ?? 0, r.to ?? 0]));
   return (
     <section aria-labelledby="why" className="min-w-0">
-      <h2 id="why" className={`mb-3.5 ${SECTION_HEADING}`}>
+      <h2 id="why" className={`mb-3.5 lap:mb-1.5 ${SECTION_HEADING}`}>
         {title ?? `Why ${formatPoints(row.points)}`}
       </h2>
       {lead}
@@ -46,34 +46,34 @@ export function WhyPoints({
         {rows.map((r) => (
           <div
             key={r.key}
-            className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-4 border-t border-line pt-3 pb-[15px] md:min-h-[72px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_56px] md:gap-x-7 md:py-[11px]"
+            className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-4 border-t border-line pt-3 pb-[15px] md:min-h-[72px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_56px] md:gap-x-7 md:py-[11px] lap:min-h-0 lap:py-1.5"
           >
             <dt className="col-start-1 row-start-1 min-w-0 max-md:contents">
-              <span className="block text-[16.5px] leading-[23px] font-[560] md:text-[17px]">{r.label}</span>
-              <span className="block type-small text-soft max-md:col-span-2 max-md:row-start-2 md:leading-6">{r.reason}</span>
+              <span className="block text-[16.5px] leading-[23px] font-[560] md:text-[17px] lap:text-name lap:leading-[1.4]">{r.label}</span>
+              <span className="block type-small text-soft max-md:col-span-2 max-md:row-start-2 md:leading-6 lap:leading-[1.4]">{r.reason}</span>
             </dt>
             {r.from !== null && r.to !== null && (
               <dd aria-hidden className="max-md:col-span-2 max-md:row-start-3 max-md:mt-[9px] md:col-start-2">
                 <Piece row={r} from={r.from} to={r.to} max={max} hue={positionHue(row.position)} />
               </dd>
             )}
-            <dd className={`col-start-2 row-start-1 text-right text-[16.5px] font-semibold md:col-start-3 md:text-[18px] ${COLOUR[r.kind]}`}>{r.figure}</dd>
+            <dd className={`col-start-2 row-start-1 text-right text-[16.5px] font-semibold md:col-start-3 md:text-[18px] lap:text-figure ${COLOUR[r.kind]}`}>{r.figure}</dd>
           </div>
         ))}
         {(!counted || nothingNew(row)) && (
-          <div className="border-t border-line pt-3 pb-[15px] md:py-[11px]">
-            <dt className="text-[16.5px] leading-[23px] font-[560] md:text-[17px]">{counted ? "Nothing new" : "Not counted yet"}</dt>
-            <dd className="type-small text-soft md:leading-6">
+          <div className="border-t border-line pt-3 pb-[15px] md:py-[11px] lap:py-1.5">
+            <dt className="text-[16.5px] leading-[23px] font-[560] md:text-[17px] lap:text-name lap:leading-[1.4]">{counted ? "Nothing new" : "Not counted yet"}</dt>
+            <dd className="type-small text-soft md:leading-6 lap:leading-[1.4]">
               {counted ? "Nothing about this week changes his number." : `${COUNTED_FIRST}.`}
             </dd>
           </div>
         )}
-        <div className="flex items-baseline justify-between border-t border-line pt-3.5">
-          <dt className="text-[17px] font-semibold">{total}</dt>
-          <dd className="type-big text-[34px] leading-[44px] text-lit">{formatPoints(row.points)}</dd>
+        <div className="flex items-baseline justify-between border-t border-line pt-3.5 lap:pt-1.5">
+          <dt className="text-[17px] lap:text-name font-semibold">{total}</dt>
+          <dd className="type-big text-[34px] leading-[44px] lap:text-sum lap:leading-8 text-lit">{formatPoints(row.points)}</dd>
         </div>
       </dl>
-      <p className="mt-2 type-small text-mute">{children}</p>
+      <p className="mt-2 lap:mt-1 type-small text-mute">{children}</p>
     </section>
   );
 }
@@ -89,7 +89,7 @@ function Piece({ row, from, to, max, hue }: { row: WhyRow; from: number; to: num
     none: "",
   }[row.kind];
   return (
-    <span className="relative block h-3.5 overflow-hidden rounded-full bg-track" style={{ "--hue": hue } as React.CSSProperties}>
+    <span className="relative block h-3.5 lap:h-2.5 overflow-hidden rounded-full bg-track" style={{ "--hue": hue } as React.CSSProperties}>
       <span className={`absolute inset-y-0 ${look}`} style={{ left: `${left}%`, width: `${right - left}%` }} />
     </span>
   );

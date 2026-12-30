@@ -67,16 +67,41 @@ Mona Sans variable, self-hosted. `kai-zero.woff2` goes first in the stack: it's 
 
 Big type is tracked in by 2.2 to 3.5%. Numbers are tabular.
 
+## On a laptop
+
+The signed-in site is smaller from 761px wide, with a mouse or a trackpad. The public pages, phones and touch screens keep the sizes above. The sizes in this table are one list in `globals.css` ("Sizes on a laptop"), so changing one there changes it on every page.
+
+| | Size |
+|---|---|
+| The page's name | 20px |
+| A player's or a team's name, body text, a figure in a box | 14px |
+| Labels, notes, buttons, column names | 13px |
+| What comes after a name | 12.5px, and nothing is smaller |
+| The figure a row is about | 15.5px |
+| The figure a panel is about | 32px, 36 for a chance to play |
+| Top bar, a player's row | 36px |
+| A row two players share, on Matchup | 44px |
+| Column names, a tier, a button, a field | 32px |
+| A segment | 28px |
+| A stat box, and a team's square | 28px, 26px |
+| The panel beside a list | 330px, 360 on Games, 370 on My Teams |
+
+- A player is one line: his name, his rank or position, his team. So are the opponent and the kickoff. What doesn't fit ends in an ellipsis, and pointing at it says the rest. Matchup keeps two lines. In a window under 1280px, a list with a panel beside it has his position and team under his name, in a row no taller.
+- What a column holds is said once, over the column, and not on every row.
+- No headline is bigger than the page's name.
+- Nothing you press is under 24px, and two side by side are 28px or more.
+- Rankings shows 18 players at 1710 by 951 and 12 at 1280 by 720. Waivers shows 16 free players at 1710 by 951, and League a twelve-team league with one team open. `tests/laptop.test.ts` measures all of this in a browser.
+
 ## Layout
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
-- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row. The list and the panel scroll inside it, and the page itself stays still, so the data's credits are at the end of the list. Rankings and Injuries.
+- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row (330 on a laptop). The list and the panel scroll inside it, and the page itself stays still, so the data's credits are at the end of the list. Rankings and Injuries.
 - Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, with the top bar and the column names staying at the top, and a row keeps one figure. The rest is in the sheet.
-- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with the credits at its end. Under 1180px the panel comes after the strip and the page scrolls.
-- Lists are rows with one line between them, 48 to 78px tall. No cards around rows. One panel per page at most.
-- My Teams is a list page about one league, with four views in one row, each with its own address: League, Matchup, Roster, Waivers. A picker beside the name changes the league and keeps the view. League is rows that open where they are. The other three have a panel beside the list, 380px, and 440 from 1500. Settings is a dialog.
+- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with the credits at its end, or under the map on a laptop from 1500px. Under 1180px the panel comes after the strip and the page scrolls.
+- Lists are rows with one line between them, 48 to 78px tall, and 36 on a laptop. No cards around rows. One panel per page at most.
+- My Teams is a list page about one league, with four views in one row, each with its own address: League, Matchup, Roster, Waivers. A picker beside the name changes the league and keeps the view. League is rows that open where they are. The other three have a panel beside the list, 380px, and 440 from 1500 (370 on a laptop). Settings is a dialog.
 - Nav: My Teams, Rankings, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings, and Waivers is a view of My Teams.
-- Anything you tap is at least 44px tall on phones.
+- Anything you tap is at least 44px tall on phones, and on a touch screen of any width.
 
 ## Pieces
 

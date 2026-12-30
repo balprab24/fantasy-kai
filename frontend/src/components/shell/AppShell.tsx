@@ -14,7 +14,7 @@ import { TopNav } from "./TopNav";
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-app className="flex min-h-dvh flex-col lap:text-body lap:leading-[1.4]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-fill focus:px-4 focus:py-3 focus:font-semibold focus:text-on-fill"

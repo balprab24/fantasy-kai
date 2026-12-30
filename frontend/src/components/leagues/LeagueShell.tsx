@@ -31,7 +31,7 @@ import { leagueError } from "./leagueError";
 import { StageNote } from "./parts";
 
 /** In the bar: words from md, and on a phone the drawing alone, the width of a thumb. */
-const BAR_BUTTON = `${BUTTON_SECONDARY} max-md:size-11 max-md:px-0 md:h-10 md:px-3 lg:px-3.5 md:text-[15px]`;
+const BAR_BUTTON = `${BUTTON_SECONDARY} max-md:size-11 max-md:px-0 md:h-10 touch:h-11 md:px-3 lg:px-3.5 md:text-[15px]`;
 
 /** What the button that reads a league again says. One press is enough where our extension can be had; without, a file is. */
 export function updateWords({ fromFile, extension, updating }: { fromFile: boolean; extension: boolean; updating: boolean }): string {
@@ -147,7 +147,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           // Either message is all the page has to say, so its title is the page's h1.
           <StatusMessage tone="info" title="No such league" heading="h1">
             It may have been removed.{" "}
-            <Link href="/teams/add" className={`max-md:py-[11px] ${LINK_QUIET}`}>
+            <Link href="/teams/add" className={`max-md:py-[11px] lap:py-[3.5px] ${LINK_QUIET}`}>
               See your leagues
             </Link>
             .
@@ -177,7 +177,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
       <PageBar title="My Teams">
         <Select
           label="League"
-          className="max-md:w-0 max-md:flex-1 md:w-[270px] md:[&>select]:h-10"
+          className="max-md:w-0 max-md:flex-1 md:w-[270px] md:[&>select]:h-10 touch:[&>select]:h-11 lap:w-[210px] lap:full:w-[250px] lap:[&>select]:h-control"
           value={id}
           disabled={!data}
           onChange={(e) => router.push(viewPath(Number(e.target.value), segment))}
@@ -194,10 +194,10 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           className="max-md:order-2"
           views={VIEWS.map((view) => ({ label: view.label, href: viewPath(id, view.segment), current: view === current }))}
         />
-        <p className="min-w-0 text-[15px] leading-5 text-soft empty:hidden max-md:order-3 max-full:basis-full md:max-full:order-2 full:flex-1">
+        <p className="min-w-0 text-[15px] leading-5 text-soft empty:hidden max-md:order-3 max-full:basis-full md:max-full:order-2 full:flex-1 lap:text-note lap:leading-[1.3] lap:wide:order-none lap:wide:flex-1 lap:wide:basis-0">
           {data && hint && `${hint} ${fromFile ? "Updated" : "Synced"} ${syncedAgo(data.syncedAt)}.`}
         </p>
-        <div className="flex gap-2 max-md:order-1 md:order-1 md:ml-auto">
+        <div className="flex gap-2 max-md:order-1 md:order-1 md:ml-auto lap:gap-1.5">
           {!behind && (
             // Its place is kept until we know, so it doesn't come and go.
             <button type="button" onClick={update} disabled={!data || updating} className={`${BAR_BUTTON} ${table.isPending ? "invisible" : ""}`}>
@@ -215,7 +215,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
       {[sync.isError && !wentPrivate ? sync.error : null, read.error instanceof ExtensionError ? null : read.error, chooseTeam.error].map(
         (error, i) =>
           error && (
-            <div key={i} className="pb-3">
+            <div key={i} className="pb-3 lap:pb-2">
               <FormError>{leagueError(error, data?.platform ?? "espn")}</FormError>
             </div>
           ),
@@ -234,7 +234,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           {open === "file" && (
             <Modal title={read.error ? "Update this league" : "Upload a new file"} onClose={() => setOpen(null)}>
               {read.error ? (
-                <div className="mt-4 border-b border-seam pb-5">
+                <div className="mt-4 border-b border-seam pb-5 lap:mt-3 lap:pb-4">
                   {notInstalled(read.error) ? <GetExtension press="Update" /> : <FormError>{leagueError(read.error, "espn")}</FormError>}
                   <button type="button" onClick={askMember} className={`mt-3 ${BUTTON_SECONDARY}`}>
                     Try again

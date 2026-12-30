@@ -20,8 +20,8 @@ export function Section({
   const id = useId();
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b border-line pb-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-1 md:flex-row md:items-baseline md:justify-between">
+      <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b border-line pb-4 lap:gap-x-4 lap:gap-y-2 lap:pb-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-1 md:flex-row md:items-baseline md:justify-between lap:gap-x-4">
           <h2 id={id} className={`break-words ${SECTION_HEADING}`}>
             {title}
           </h2>
@@ -35,4 +35,4 @@ export function Section({
 }
 
 /** The type of a part's heading, for the panel's own. */
-export const SECTION_HEADING = "type-row text-[23px] md:text-[24px]";
+export const SECTION_HEADING = "type-row text-[23px] md:text-[24px] lap:text-part";

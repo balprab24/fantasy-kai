@@ -53,13 +53,13 @@ export function ConnectSleeper({ coming }: { coming: boolean }) {
 
   return (
     <>
-      <p className="mt-4 text-soft">
+      <p className="mt-4 text-soft lap:mt-2.5 lap:text-note">
         Your username is all it takes. Sleeper&rsquo;s league data is public, so there is no password to give
         and nothing secret is kept.
       </p>
-      <form onSubmit={find} className="mt-5">
-        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5">
-          <label className="block text-[15.5px] text-soft">
+      <form onSubmit={find} className="mt-5 lap:mt-3">
+        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-2">
+          <label className="block text-[15.5px] lap:text-note text-soft">
             Sleeper username
             <input
               value={username}
@@ -70,11 +70,11 @@ export function ConnectSleeper({ coming }: { coming: boolean }) {
               maxLength={40}
               aria-invalid={formError !== null}
               aria-describedby={formError ? "connect-error" : undefined}
-              className={`mt-2 ${FIELD_LARGE}`}
+              className={`mt-2 lap:mt-1 ${FIELD_LARGE}`}
             />
           </label>
           <div className="flex gap-2.5">
-            <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 shrink-0" />
+            <SeasonSelect value={season} options={seasons()} onChange={setSeason} className="w-28 lap:w-24 shrink-0" />
             <button type="submit" disabled={discover.isPending} className={`flex-1 ${BUTTON_PRIMARY}`}>
               {discover.isPending ? "Finding…" : "Find leagues"}
             </button>
@@ -100,13 +100,13 @@ export function ConnectSleeper({ coming }: { coming: boolean }) {
               const importing =
                 importLeague.isPending && importLeague.variables?.externalLeagueId === league.externalLeagueId;
               return (
-                <li key={league.externalLeagueId} className="flex min-h-[68px] items-center justify-between gap-5 border-b border-seam py-2 last:border-b-0">
+                <li key={league.externalLeagueId} className="flex min-h-[68px] items-center justify-between gap-5 border-b border-seam py-2 lap:min-h-pair lap:py-1 last:border-b-0">
                   <span className="min-w-0">
                     <span className="type-name block truncate">{league.name}</span>
                     <span className="block type-small text-soft">{league.numTeams} teams</span>
                   </span>
                   {league.importedLeagueId ? (
-                    <Link href={`/teams/${league.importedLeagueId}`} className={`inline-flex min-h-11 shrink-0 items-center ${LINK_QUIET}`}>
+                    <Link href={`/teams/${league.importedLeagueId}`} className={`inline-flex min-h-11 lap:min-h-press shrink-0 items-center ${LINK_QUIET}`}>
                       Open
                     </Link>
                   ) : (

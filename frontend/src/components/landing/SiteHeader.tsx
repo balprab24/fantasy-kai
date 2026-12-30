@@ -26,7 +26,7 @@ export function SiteHeader() {
 
   return (
     <header className="absolute inset-x-0 top-0 z-30">
-      <div className="landing-width flex h-14 items-center justify-between md:h-[76px]">
+      <div className="landing-width flex h-14 items-center justify-between min-[48rem]:h-[76px]">
         <Brand large />
         <Link href="/login" className="inline-flex h-11 items-center text-[16px] whitespace-nowrap hover:transition-colors hover:text-lit">
           Sign in

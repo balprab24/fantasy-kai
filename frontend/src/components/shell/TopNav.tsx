@@ -22,7 +22,7 @@ export function TopNav() {
   const back = PRIMARY_NAV.some((item) => item.back && isActive(item.href, pathname));
   return (
     <header className="relative z-[5] border-b border-bar max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-night">
-      <div className="app-width flex h-14 items-center gap-[clamp(14px,2vw,28px)]">
+      <div className="app-width flex h-14 items-center gap-[clamp(14px,2vw,28px)] lap:h-top lap:gap-5">
         {back && (
           <Link href={MORE.href} className="-ml-1.5 flex h-11 items-center gap-2 pr-3 text-[17px] text-soft hover:transition-colors hover:text-lit md:hidden">
             <Icon name="chevronLeft" size={20} />
@@ -32,7 +32,7 @@ export function TopNav() {
         <span className={back ? "max-md:hidden" : ""}>
           <Brand href="/rankings" />
         </span>
-        <nav aria-label="Main" className="hidden h-full gap-[clamp(14px,1.8vw,24px)] md:flex">
+        <nav aria-label="Main" className="hidden h-full gap-[clamp(14px,1.8vw,24px)] md:flex lap:gap-[clamp(12px,1.5vw,18px)]">
           {[...PRIMARY_NAV, MORE].map((item) => {
             const active = currentOf(item, pathname);
             return (
@@ -40,14 +40,14 @@ export function TopNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active}
-                className={`flex h-full items-center border-b-2 text-[15px] whitespace-nowrap focus-visible:-outline-offset-2 hover:transition-colors hover:text-lit ${item === MORE ? "xl:hidden" : onTheBar(item) ? "" : "max-xl:hidden"} ${active ? "border-lit font-semibold" : "border-transparent text-soft"}`}
+                className={`flex h-full items-center border-b-2 text-[15px] lap:text-note whitespace-nowrap focus-visible:-outline-offset-2 hover:transition-colors hover:text-lit ${item === MORE ? "xl:hidden" : onTheBar(item) ? "" : "max-xl:hidden"} ${active ? "border-lit font-semibold" : "border-transparent text-soft"}`}
               >
                 {item.label}
               </Link>
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-5">
+        <div className="ml-auto flex items-center gap-5 lap:gap-3.5">
           <ThemeSwitch className="max-lg:hidden" />
           <AccountButton />
         </div>

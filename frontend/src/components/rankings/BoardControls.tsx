@@ -24,8 +24,8 @@ const VIEWS = [
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 md:min-h-10 text-[15px] text-soft hover:text-text">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-[17px]" />
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 md:min-h-10 touch:min-h-11 text-[15px] text-soft hover:text-text lap:min-h-control lap:gap-2 lap:px-0.5 lap:text-note">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-[17px] lap:size-[15px]" />
       {label}
     </label>
   );
@@ -67,7 +67,7 @@ export function BoardControls({ state, week, write, profiles, profileId, onProfi
         value={state.board}
         onChange={(value) => (value === "week" ? write({ board: "week", sort: "points" }) : toSeason(now))}
       >
-        <span className="relative flex w-8 items-center justify-center rounded-segment text-mute has-focus-visible:outline-2 has-focus-visible:-outline-offset-1 has-focus-visible:outline-lit hover:text-lit">
+        <span className="relative flex w-8 lap:w-press items-center justify-center rounded-segment text-mute has-focus-visible:outline-2 has-focus-visible:-outline-offset-1 has-focus-visible:outline-lit hover:text-lit">
           <Icon name="chevronDown" size={14} />
           {/* The browser's own list over the arrow: every season, this one too, for the way back from an earlier one. */}
           <select
@@ -121,9 +121,9 @@ export function BoardControls({ state, week, write, profiles, profileId, onProfi
           <Check label="Tiers" checked={tiers} onChange={onTiers} />
         )}
       </div>
-      <div className="contents md:ml-auto md:flex md:gap-2">
-        <div className="flex gap-1 max-md:order-5 max-md:ml-auto">
-          <ScoringSelect profiles={profiles} profileId={profileId} onProfile={onProfile} className="w-[150px] md:[&>select]:h-10" />
+      <div className="contents md:ml-auto md:flex md:gap-2 lap:gap-[9px]">
+        <div className="flex gap-1 max-md:order-5 max-md:ml-auto lap:gap-0.5">
+          <ScoringSelect profiles={profiles} profileId={profileId} onProfile={onProfile} className="w-[150px] md:[&>select]:h-10 touch:[&>select]:h-11 lap:w-[112px] lap:full:w-[150px] lap:[&>select]:h-control" />
           <MethodButton />
         </div>
         <input
@@ -133,7 +133,7 @@ export function BoardControls({ state, week, write, profiles, profileId, onProfi
           value={find}
           onChange={(e) => onFind(e.target.value)}
           maxLength={60}
-          className={`${FIELD} max-md:order-1 max-md:w-0 max-md:flex-1 md:h-10 md:w-[210px]`}
+          className={`${FIELD} max-md:order-1 max-md:w-0 max-md:flex-1 md:h-10 touch:h-11 md:w-[210px] lap:h-control lap:w-[122px] lap:full:w-[210px]`}
         />
       </div>
     </PageBar>

@@ -344,8 +344,12 @@ class LeaguePages {
                 player == null ? null : line(league, player), player == null ? null : number(spot.points()),
                 player != null && scored(league, player, scores) != null, spot.counted(), spot.unknown(), differs,
                 player == null ? null : number(known.lastThree().get(player.id())),
-                player == null || player.line() == null ? null : player.line().snapShare(),
+                player == null ? null : snapShare(player),
                 player == null ? null : known.odds().get(player.id()));
+    }
+
+    private static Double snapShare(Outlook player) {
+        return player.line() == null ? null : player.line().snapShare();
     }
 
     // ---------------------------------------------------------------- Waivers
@@ -394,6 +398,11 @@ class LeaguePages {
         List<Pick> best = pickups.best(left);
         Set<Long> suggested = best.stream().map(pick -> pick.add().id()).collect(Collectors.toSet());
         Map<String, Integer> listed = new HashMap<>();
+        List<Outlook> others = left.stream().filter(player -> !suggested.contains(player.id()))
+                .sorted(Comparator.comparing(player -> pickups.weekOf(player) == null))
+                .filter(player -> listed.merge(player.position(), 1, Integer::sum) <= FREE_AT_A_POSITION).toList();
+        Map<Long, Double> lastThree = facts.lastThree(league,
+                Stream.concat(best.stream().map(Pick::add), others.stream()).toList(), loaded.rules(), loaded.kdst());
         ToDoubleFunction<Outlook> worth = inWeek(league, week, scores);
         Lineup lineup = league.lineup(held, week, worth);
         boolean thisWeek = week == league.weeks().week();
@@ -407,16 +416,15 @@ class LeaguePages {
                 }).toList(),
                 best.stream().map(pick -> new Pickup(line(league, pick.add()),
                         pick.drop() == null ? null : line(league, pick.drop()), pick.week(),
-                        new LeaguePageDtos.Change(round(pick.before()), round(pick.after())))).toList(),
+                        new LeaguePageDtos.Change(round(pick.before()), round(pick.after())),
+                        number(lastThree.get(pick.add().id())), snapShare(pick.add()))).toList(),
                 positions(league),
-                left.stream().filter(player -> !suggested.contains(player.id()))
-                        .sorted(Comparator.comparing(player -> pickups.weekOf(player) == null))
-                        .filter(player -> listed.merge(player.position(), 1, Integer::sum) <= FREE_AT_A_POSITION)
-                        .map(player -> {
-                            Integer his = pickups.weekOf(player);
-                            return new FreePlayer(line(league, player), his,
-                                    his == null ? null : (Double) round(inWeek(league, his, scores).applyAsDouble(player)));
-                        }).toList(),
+                others.stream().map(player -> {
+                    Integer his = pickups.weekOf(player);
+                    return new FreePlayer(line(league, player), his,
+                            his == null ? null : (Double) round(inWeek(league, his, scores).applyAsDouble(player)),
+                            number(lastThree.get(player.id())), snapShare(player));
+                }).toList(),
                 pickups.openSpot(), unmatched(league, mine), free.hidden());
     }
 

@@ -5,7 +5,7 @@ import { FormError } from "@/components/ui/FormError";
 import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 
 /** 44px tall to a thumb, and still a word in its sentence: the space between the steps is what it reaches into. */
-const STEP_LINK = `text-text max-md:py-[11px] ${LINK_QUIET}`;
+const STEP_LINK = `text-text max-md:py-[11px] lap:py-[3.5px] ${LINK_QUIET}`;
 
 /**
  * How a member gets us a private league: they open its page on ESPN, where they are signed in and we never are, save
@@ -26,7 +26,7 @@ export function EspnFileSteps({
 }) {
   return (
     <>
-      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 text-soft max-md:gap-5 marker:text-mute">
+      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 lap:mt-2 lap:gap-1.5 lap:text-note text-soft max-md:gap-5 marker:text-mute">
         <li>
           Sign in to{" "}
           <a href="https://fantasy.espn.com/football/" target="_blank" rel="noopener noreferrer" className={STEP_LINK}>

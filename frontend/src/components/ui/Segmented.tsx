@@ -16,7 +16,7 @@ export interface Segment {
  * one Tab stop, arrow keys that move and choose, and a legend that names it.
  *
  * On a phone it fills the row and its segments share the width equally. The tray is 44px tall there, and
- * all of it can be pressed. `fill={false}` keeps it as wide as its options, for one that shares its row.
+ * all of it can be pressed, as it is on a laptop, where it is 34px. `fill={false}` keeps it as wide as its options, for one that shares its row.
  */
 export function Segmented({
   legend,
@@ -55,7 +55,7 @@ export function Segmented({
               onChange={() => onChange(option.value)}
               className="peer sr-only"
             />
-            <span className={`flex min-w-10 items-center justify-center rounded-segment px-1.5 text-[15px] whitespace-nowrap text-soft hover:transition-colors select-none peer-checked:bg-chosen peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-lift peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-1 peer-focus-visible:outline-lit hover:text-text md:px-[13px] ${size === "small" ? "h-[30px]" : "h-[38px] md:h-[34px]"}`}>
+            <span className={`flex min-w-10 items-center justify-center rounded-segment px-1.5 text-[15px] lap:text-note whitespace-nowrap text-soft hover:transition-colors select-none peer-checked:bg-chosen peer-checked:font-semibold peer-checked:text-text peer-checked:shadow-lift peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-1 peer-focus-visible:outline-lit hover:text-text md:px-[13px] touch:h-[38px] lap:h-press lap:px-2 lap:full:px-2.5 ${size === "small" ? "h-[30px]" : "h-[38px] md:h-[34px]"}`}>
               {option.label}
             </span>
           </label>

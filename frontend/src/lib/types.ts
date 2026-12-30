@@ -476,7 +476,13 @@ export interface LeagueLineupLine {
   added: boolean;
 }
 
-export interface LeagueFreePlayer {
+/** What Roster has beside a player's points, for one who is free. */
+export interface LeagueLately {
+  lastThree: number | null;
+  snapShare: number | null;
+}
+
+export interface LeagueFreePlayer extends LeagueLately {
   player: LeaguePlayer;
   week: number | null;
   points: number | null;
@@ -492,7 +498,7 @@ export interface LeagueWaivers {
   moves: { add: LeaguePlayer; drop: LeaguePlayer | null }[];
   lineup: LeagueLineupLine[];
   /** `week` is the first he can still play for the member, and `points` that week's lineup without him and with him. */
-  best: { player: LeaguePlayer; drop: LeaguePlayer | null; week: number; points: { before: number; after: number } }[];
+  best: ({ player: LeaguePlayer; drop: LeaguePlayer | null; week: number; points: { before: number; after: number } } & LeagueLately)[];
   positions: string[];
   /** The first week he can still play for the member and what he should score in it: both null with none left. */
   free: LeagueFreePlayer[];

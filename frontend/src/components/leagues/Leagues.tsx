@@ -5,10 +5,11 @@ import { ApiError } from "@/lib/api";
 import { leaguesHeadline } from "@/lib/headlines";
 import { leagueListUnavailable, syncedAgo } from "@/lib/leagues";
 import { useLeagues } from "@/lib/queries";
+import { AFTER_NAME, NAME_ALONE, ONE_LINE } from "../ui/ListTable";
 import { PageHead } from "../ui/PageHead";
 import { Section } from "../ui/Section";
 import { Skeleton } from "../ui/StatusMessage";
-import { LINK_QUIET } from "../ui/buttons";
+import { LINK_QUIET, TALL } from "../ui/buttons";
 import { ConnectLeague } from "./ConnectLeague";
 
 /** The member's imported leagues, and bringing one in from Sleeper or ESPN: what My Teams is until there is a league. */
@@ -25,27 +26,27 @@ export function Leagues() {
         next.
       </PageHead>
 
-      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px] lap:mt-4 lap:gap-x-gap lap:gap-y-6 lap:lg:grid-cols-[minmax(0,1fr)_var(--spacing-panel-team)]">
         <Section title="Your leagues">
           {leagues.isPending ? (
             Array.from({ length: 2 }, (_, i) => (
-              <div key={i} className="flex h-[73px] items-center border-b border-line">
-                <Skeleton className="h-10 w-64 max-w-full" />
+              <div key={i} className="flex h-[73px] lap:h-row items-center border-b border-line">
+                <Skeleton className="h-10 lap:h-5 w-64 max-w-full" />
               </div>
             ))
           ) : coming ? (
-            <p id="league-coming" role="status" className="py-5 text-soft">
+            <p id="league-coming" role="status" className="py-5 lap:py-3 text-soft">
               League import is coming to your account shortly
             </p>
           ) : leagues.isError ? (
-            <div role="alert" className="py-5 text-soft">
+            <div role="alert" className="py-5 lap:py-3 text-soft">
               Your leagues could not be loaded.{" "}
-              <button type="button" onClick={() => leagues.refetch()} className={`min-h-11 text-text ${LINK_QUIET}`}>
+              <button type="button" onClick={() => leagues.refetch()} className={`${TALL} text-text ${LINK_QUIET}`}>
                 Try again
               </button>
             </div>
           ) : leagues.data.length === 0 ? (
-            <p className="max-w-[44em] py-5 text-soft">
+            <p className="max-w-[44em] py-5 lap:py-3 text-soft">
               No leagues yet. Find yours on Sleeper by your username, or on ESPN by its link.
             </p>
           ) : (
@@ -54,11 +55,11 @@ export function Leagues() {
                 <li key={league.id} className="border-b border-line">
                   <Link
                     href={`/teams/${league.id}`}
-                    className="-mx-3 flex min-h-[72px] items-center justify-between gap-6 rounded-row px-3 py-2.5 hover:transition-colors hover:bg-board active:bg-raise"
+                    className="-mx-3 flex min-h-[72px] items-center justify-between gap-6 rounded-row px-3 py-2.5 lap:min-h-row lap:rounded-control lap:py-1 hover:transition-colors hover:bg-board active:bg-raise"
                   >
-                    <span className="min-w-0">
-                      <span className="type-name block truncate">{league.name}</span>
-                      <span className="block type-small text-soft">
+                    <span className={ONE_LINE}>
+                      <span title={league.name} className={`type-name block ${NAME_ALONE}`}>{league.name}</span>
+                      <span className={`block type-small text-soft ${AFTER_NAME}`}>
                         {league.myTeamName ? `${league.myTeamName}, ` : ""}
                         {league.numTeams} teams, {league.season}
                       </span>

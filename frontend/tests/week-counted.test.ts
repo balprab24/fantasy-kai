@@ -45,7 +45,7 @@ function whole(Page: ComponentType, board: ProjectionBoard, games: Game[] | null
 }
 
 /** The same without the data's credits, which name Sleeper too. */
-const open = (...page: Parameters<typeof whole>) => whole(...page).replace(/<div data-list-credits[^]*?<\/div>/, "");
+const open = (...page: Parameters<typeof whole>) => whole(...page).replace(/<div data-list-credits[^]*?<\/div>/g, "");
 
 describe("the players under an open game", () => {
   const side = (team: string, over: Partial<GameSide> = {}): GameSide => ({ team, expected: 24, score: null, quarterback: null, ...over });
@@ -78,7 +78,8 @@ describe("the players under an open game", () => {
   it("are followed by the data's credits, and the page holds still for them while it loads", () => {
     const marks = (html: string) => html.match(/data-list-credits="\w+"/g);
     const html = whole(GamesWorkspace, counted, [game()]);
-    assert.deepEqual(marks(html), ['data-list-credits="wide"']);
+    // In the panel, and on a big laptop under the map instead. laptop.test.ts looks that one of them shows at every width.
+    assert.deepEqual(marks(html), ['data-list-credits="wide"', 'data-list-credits="wide"']);
     assert.match(text(html.slice(html.indexOf("data-list-credits"))), /nflverse , used under CC BY 4\.0 .* ffopportunity by ffverse/);
     const loading = whole(GamesWorkspace, counted, null);
     assert.deepEqual(marks(loading), ['data-list-credits="wide"']);

@@ -125,8 +125,8 @@ export function PerformanceChart({
   ];
 
   return (
-    <figure className={`pt-5 transition-opacity ${stale ? "opacity-60" : ""}`}>
-      <figcaption className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+    <figure className={`pt-5 lap:pt-3 transition-opacity ${stale ? "opacity-60" : ""}`}>
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 lap:gap-y-2">
         {periods && seasons.length > 0 ? (
           <Segmented
             legend="Games shown"
@@ -141,7 +141,7 @@ export function PerformanceChart({
         ) : (
           <span />
         )}
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14px] leading-5 text-soft">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[14px] lap:text-note leading-5 text-soft">
           {([0, 1, 2, 3] as HeatStep[]).map((step) => (
             <span key={step} className="inline-flex items-center gap-1.5">
               <span aria-hidden className={`size-2.5 rounded-[3px] ${BAR[step]}`} />
@@ -175,20 +175,20 @@ export function PerformanceChart({
       </figcaption>
 
       {slots.length === 0 ? (
-        <p className="py-10 text-soft">No regular-season games to chart.</p>
+        <p className="py-10 lap:py-6 text-soft">No regular-season games to chart.</p>
       ) : (
-        <div className="mt-9 flex gap-2">
+        <div className="mt-9 flex gap-2 lap:mt-7">
           {/* Y axis: round values only, recessive. */}
-          <div aria-hidden className="relative h-[210px] w-6 shrink-0 md:h-[260px]">
+          <div aria-hidden className="relative h-[210px] w-6 shrink-0 md:h-[260px] lap:h-[190px]">
             {ticks.map((t) => (
-              <span key={t} className="absolute right-0 translate-y-1/2 text-[13px] text-mute" style={{ bottom: `${y(t)}%` }}>
+              <span key={t} className="absolute right-0 translate-y-1/2 text-[13px] lap:text-fine text-mute" style={{ bottom: `${y(t)}%` }}>
                 {t}
               </span>
             ))}
           </div>
 
           <div className="relative min-w-0 flex-1">
-            <div className="relative h-[210px] md:h-[260px]">
+            <div className="relative h-[210px] md:h-[260px] lap:h-[190px]">
               {ticks.map((t) => (
                 <span
                   key={t}
@@ -203,7 +203,7 @@ export function PerformanceChart({
                 className="pointer-events-none absolute right-11 left-0 z-[1] border-t border-dashed border-text/60"
                 style={{ bottom: `${y(average)}%` }}
               >
-                <span className="absolute top-0 left-full -translate-y-1/2 pl-1.5 text-[13px] leading-[1.15]">
+                <span className="absolute top-0 left-full -translate-y-1/2 pl-1.5 text-[13px] lap:text-fine leading-[1.15]">
                   avg
                   <br />
                   {formatPoints(average)}
@@ -222,12 +222,12 @@ export function PerformanceChart({
                   return (
                     <li key={`${s.season}-${s.week}`} className={`relative flex-1 ${breaks[i] ? "border-l border-dashed border-dash" : ""}`}>
                       {breaks[i] && (
-                        <span aria-hidden className="absolute -top-1 left-1.5 -translate-y-full text-[13px] leading-4 whitespace-nowrap text-mute">
+                        <span aria-hidden className="absolute -top-1 left-1.5 -translate-y-full text-[13px] lap:text-fine leading-4 whitespace-nowrap text-mute">
                           {s.season}
                         </span>
                       )}
                       {breaks[i] && (
-                        <span aria-hidden className="absolute -top-1 right-full mr-1.5 -translate-y-full text-[13px] leading-4 whitespace-nowrap text-mute">
+                        <span aria-hidden className="absolute -top-1 right-full mr-1.5 -translate-y-full text-[13px] lap:text-fine leading-4 whitespace-nowrap text-mute">
                           {slots[i - 1].season}
                         </span>
                       )}
@@ -277,7 +277,7 @@ export function PerformanceChart({
                             aria-hidden
                             // Every bar's figure from sm; on a phone only the best game's, where
                             // seventeen labels would run into each other.
-                            className={`absolute left-1/2 -translate-x-1/2 text-[13px] leading-4 font-semibold whitespace-nowrap ${
+                            className={`absolute left-1/2 -translate-x-1/2 text-[13px] lap:text-fine leading-4 font-semibold whitespace-nowrap ${
                               paint(w, LABEL, "text-mute")
                             } ${i === highAt ? "" : "max-sm:hidden"}`}
                             style={{ bottom: `calc(${y(Math.max(0, w.points))}% + 3px)` }}
@@ -296,7 +296,7 @@ export function PerformanceChart({
                 // this in its label.
                 <div
                   aria-hidden
-                  className="pointer-events-none absolute top-0 z-10 w-max max-w-60 -translate-x-1/2 rounded-control bg-raise px-3.5 py-2.5 text-[14px] leading-5 shadow-float"
+                  className="pointer-events-none absolute top-0 z-10 w-max max-w-60 -translate-x-1/2 rounded-control bg-raise px-3.5 py-2.5 text-[14px] lap:text-note leading-5 shadow-float"
                   style={{
                     left: `clamp(5rem, calc((100% - 2.75rem) * ${(active! + 0.5) / slots.length}), calc(100% - 5rem))`,
                   }}
@@ -331,7 +331,7 @@ export function PerformanceChart({
               {slots.map((s, i) => (
                 <li
                   key={`${s.season}-${s.week}`}
-                  className={`flex-1 text-center text-[13px] text-mute ${i % 2 === 1 && slots.length > 10 ? "max-sm:invisible" : ""}`}
+                  className={`flex-1 text-center text-[13px] lap:text-fine text-mute ${i % 2 === 1 && slots.length > 10 ? "max-sm:invisible" : ""}`}
                 >
                   {s.week}
                 </li>

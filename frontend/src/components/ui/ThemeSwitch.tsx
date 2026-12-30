@@ -15,7 +15,7 @@ export function ThemeSwitch({ className = "" }: { className?: string }) {
     <div role="group" aria-label="Theme" className={`inline-flex flex-none rounded-[10px] bg-tray px-[3px] ${className} ${theme === null ? "invisible" : ""}`}>
       {THEMES.map(({ value, label }) => (
         <button key={value} type="button" aria-pressed={value === theme} onClick={() => choose(value)} className="group cursor-pointer py-[3px] focus-visible:-outline-offset-1">
-          <span className="flex h-[38px] items-center rounded-segment px-[13px] text-[15px] text-soft group-hover:text-text group-aria-pressed:bg-chosen group-aria-pressed:font-semibold group-aria-pressed:text-text group-aria-pressed:shadow-lift hover:transition-colors lg:h-[30px]">
+          <span className="flex h-[38px] items-center rounded-segment px-[13px] text-[15px] text-soft group-hover:text-text group-aria-pressed:bg-chosen group-aria-pressed:font-semibold group-aria-pressed:text-text group-aria-pressed:shadow-lift hover:transition-colors lg:h-[30px] touch:h-[38px] lap:h-6 lap:px-2.5 lap:text-note">
             {label}
           </span>
         </button>

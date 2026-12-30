@@ -47,16 +47,16 @@ export function GamePanel({ game, players, hurt, mine }: {
   const say = weatherSay(game, counted ? players.rows : null);
   return (
     <>
-      <StadiumPhoto stadium={game.stadium?.id} height="h-[210px]">
-        <h2 className="text-[24px] leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{gameTitle(game)}</h2>
+      <StadiumPhoto stadium={game.stadium?.id} height="h-[210px] lap:h-[144px]">
+        <h2 className="text-[24px] lap:text-about leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{gameTitle(game)}</h2>
         <p className="mt-[3px]">
           {game.kickoff === null ? "Time to be decided" : easternTime(game.kickoff)}
           {isOver(game) && `. Final ${game.away.score}–${game.home.score}`}
         </p>
       </StadiumPhoto>
-      {game.stadium && !stadiumPhoto(game.stadium.id) && <p className="mt-[7px] px-5 text-[12px] leading-[17px] text-mute">{game.stadium.name}</p>}
-      <div className="px-5">
-        <dl className="mt-3 grid grid-cols-[1fr_1.2fr_1.3fr] gap-2.5">
+      {game.stadium && !stadiumPhoto(game.stadium.id) && <p className="mt-[7px] lap:mt-[5px] px-5 lap:px-inset text-[12px] leading-[17px] text-mute">{game.stadium.name}</p>}
+      <div className="px-5 lap:px-inset">
+        <dl className="mt-3 lap:mt-2 grid grid-cols-[1fr_1.2fr_1.3fr] gap-2.5 lap:grid-cols-[1.05fr_1.1fr_1.25fr]">
           <Fact label="Points expected">{game.totalLine === null ? "–" : formatPoints(game.totalLine)}</Fact>
           <Fact label="Line">{favoriteText(game)?.replace("by ", "by\u00a0") ?? "No line yet"}</Fact>
           {weather && (
@@ -65,7 +65,7 @@ export function GamePanel({ game, players, hurt, mine }: {
             </Fact>
           )}
         </dl>
-        {say && <p className="mt-3.5 text-[16px] leading-[1.45]">{say}</p>}
+        {say && <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-2 lap:text-body lap:leading-[1.4]">{say}</p>}
         <Yours game={game} mine={mine} />
         <Doubt game={game} hurt={hurt} />
         <div className="grid gap-x-10 md:max-wide:grid-cols-2">
@@ -73,7 +73,7 @@ export function GamePanel({ game, players, hurt, mine }: {
           <Team side={game.home} players={players} />
         </div>
         {players.kind === "ready" && (
-          <p className="mt-4 text-[14px] leading-[19px] text-mute">
+          <p className="mt-4 text-[14px] leading-[19px] text-mute lap:mt-2 lap:text-fine lap:leading-[1.4]">
             Projected points under {players.ruleset}. {pointsCount(game, players.weekCounted)}
             {players.bands && ` Boxes are green from ${players.bands[1]} points, amber from ${players.bands[2]} and red under that.`}
           </p>
@@ -95,16 +95,16 @@ export function GamePanel({ game, players, hurt, mine }: {
 function Fact({ label, note, children }: { label: string; note?: string | null; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[13px] leading-[18px] text-mute">{label}</dt>
-      <dd className="text-[17px] leading-[1.25] font-[620]">
+      <dt className="text-[13px] leading-[18px] text-mute lap:text-fine">{label}</dt>
+      <dd className="text-[17px] leading-[1.25] font-[620] lap:text-group">
         {children}
-        {note && <span className="block text-[14px] font-[420] text-soft">{note}</span>}
+        {note && <span className="block text-[14px] font-[420] text-soft lap:text-note">{note}</span>}
       </dd>
     </div>
   );
 }
 
-const NOTE = "mt-3.5 rounded-control bg-raise px-3.5 py-[11px] leading-[1.4]";
+const NOTE = "mt-3.5 rounded-control bg-raise px-3.5 py-[11px] leading-[1.4] lap:mt-1.5 lap:px-2.5 lap:py-1.5 lap:text-note";
 
 /** The member's own in this game: who starts, then who is on the bench. */
 function Yours({ game, mine }: { game: Game; mine: MyPlayers | null }) {
@@ -148,10 +148,10 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
   const rows = players.kind === "ready" ? teamPlayers(players.rows, side, SHOWN) : [];
   return (
     <section className="min-w-0">
-      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute">{teamSay(side)}</h3>
+      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute lap:mt-2 lap:mb-1 lap:text-note">{teamSay(side)}</h3>
       {players.kind === "loading" &&
         Array.from({ length: SHOWN }, (_, i) => (
-          <div key={i} className="flex h-11 items-center border-t border-seam">
+          <div key={i} className="flex h-11 lap:h-control items-center border-t border-seam">
             <Skeleton className="h-4 w-40 bg-raise" />
           </div>
         ))}
@@ -170,18 +170,18 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
 function Line({ player: { name, position, row, returning }, href, bands, over }: { player: TeamPlayer; href: string; bands: PointBands | null; over: boolean }) {
   const badge = row && availabilityBadge(row.availability.status, row.outOnSleeper);
   return (
-    <li className="relative flex min-h-11 items-center justify-between gap-2.5 border-t border-seam py-[5px] hover:text-lit">
+    <li className="relative flex min-h-11 items-center justify-between gap-2.5 border-t border-seam py-[5px] hover:text-lit lap:min-h-press lap:py-px">
       <span className="min-w-0">
         <Link href={href} scroll={false} className="covers-row">
           {name}
         </Link>{" "}
-        <PosTag position={position} />
-        {!row && <span className="block text-[14px] leading-[19px] text-soft">No projection yet</span>}
-        {badge && <span className="block text-[14px] leading-[19px] text-soft">{badge.note ? `${badge.label}, ${badge.note}` : badge.label}</span>}
-        {returning && !over && <span className="block text-[14px] leading-[19px] text-soft">Either quarterback could start</span>}
+        <PosTag position={position} />{" "}
+        {!row && <span className="block text-[14px] leading-[19px] text-soft lap:inline lap:text-fine">No projection yet</span>}
+        {badge && <span className="block text-[14px] leading-[19px] text-soft lap:inline lap:text-fine">{badge.note ? `${badge.label}, ${badge.note}` : badge.label}</span>}
+        {returning && !over && <span className="block text-[14px] leading-[19px] text-soft lap:inline lap:text-fine">Either quarterback could start</span>}
       </span>
       {/* A game that has begun is no longer a choice, so its figures aren't graded, as on Rankings. */}
-      <StatBox tone={row && !row.locked ? pointsTone(row.points, bands) : "none"} className="h-[34px] min-w-[58px] flex-none">
+      <StatBox tone={row && !row.locked ? pointsTone(row.points, bands) : "none"} className="h-[34px] min-w-[58px] flex-none lap:h-boxlet lap:min-w-[52px] lap:text-figure">
         {row ? (
           <>
             {formatPoints(row.points)}

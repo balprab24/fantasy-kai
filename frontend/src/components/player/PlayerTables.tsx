@@ -39,10 +39,10 @@ function leagueStep(table: typeof HEAT_WEEK, position: string, key: string, valu
 export function HeatLegend({ position, per }: { position: string; per: "game" | "season" }) {
   const relevant = HEAT_RELEVANT[position];
   const key = (step: HeatStep, label: string) => (
-    <span className={`inline-flex h-6 items-center rounded-[5px] px-2 ${TILE[step]}`}>{label}</span>
+    <span className={`inline-flex h-6 lap:h-5 items-center rounded-[5px] px-2 ${TILE[step]}`}>{label}</span>
   );
   return (
-    <div className="flex flex-col gap-2.5 py-4 text-[14px] leading-5 text-soft">
+    <div className="flex flex-col gap-2.5 py-4 text-[14px] leading-5 text-soft lap:gap-1.5 lap:py-2.5 lap:text-note lap:leading-[1.4]">
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5">
         <span className="mr-1.5">
           <span className="font-[560] text-text">Points and rank</span>: his place among {positionPlural(position)} that{" "}
@@ -102,9 +102,9 @@ export function CareerError({ error, onRetry }: { error: unknown; onRetry: () =>
 export function TableSkeleton({ rows }: { rows: number }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-0.5 pt-4">
-      <Skeleton className="h-[60px]" />
+      <Skeleton className="h-[60px] lap:h-12" />
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-11 md:h-9" />
+        <Skeleton key={i} className="h-11 md:h-9 lap:h-[30px]" />
       ))}
     </div>
   );
@@ -143,7 +143,7 @@ export function GameLog({
   }
   if (loading || !weeks) return <TableSkeleton rows={6} />;
   if (weeks.length === 0) {
-    return <p className="py-5 text-soft">No games recorded this season.</p>;
+    return <p className="py-5 lap:py-3 text-soft">No games recorded this season.</p>;
   }
 
   const weeklyRank = new Map(season?.weeks.map((w) => [w.week, w.posRank]) ?? []);
@@ -165,7 +165,7 @@ export function GameLog({
         const round = playoffRound(r.week.seasonType);
         return round ? (
           <span title={`${round} playoff game`}>
-            {r.week.week} <span className="text-[13px] text-mute">{r.week.seasonType}</span>
+            {r.week.week} <span className="text-[13px] lap:text-fine text-mute">{r.week.seasonType}</span>
           </span>
         ) : (
           r.week.week
@@ -301,7 +301,7 @@ export function CareerTable({
           onClick={() => onSelect(s.season)}
           aria-pressed={s.season === selected}
           title={`Show ${s.season} above`}
-          className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center rounded-[5px] px-2 hover:transition-colors hover:text-lit focus-visible:-outline-offset-2 md:h-9 ${
+          className={`-mx-2 flex h-11 w-[calc(100%+1rem)] items-center rounded-[5px] px-2 hover:transition-colors hover:text-lit focus-visible:-outline-offset-2 md:h-9 touch:h-11 lap:h-[30px] ${
             s.season === selected ? "font-semibold text-lit" : "underline decoration-edge"
           }`}
         >

@@ -24,7 +24,7 @@ export function PosLabel({
   return (
     <span
       title={rank === null ? positionName(position) : `${ordinal(rank)} ${positionName(position)} ${basis}`}
-      className={`text-[14px] font-[420] whitespace-nowrap text-mute ${className}`}
+      className={`text-[14px] lap:text-note font-[420] whitespace-nowrap text-mute ${className}`}
     >
       {position}
       {rank}

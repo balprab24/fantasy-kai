@@ -28,11 +28,11 @@ export function EspnExtension({ coming }: { coming: boolean }) {
   }, [answered]);
   return (
     <>
-      <p className="mt-4 text-soft">
+      <p className="mt-4 text-soft lap:mt-2.5 lap:text-note">
         We&rsquo;ll list the leagues you&rsquo;re in, private ones too, and you pick which to bring in. ESPN opens in another tab for a
         few seconds. We never see your password.
       </p>
-      <button type="button" onClick={() => find.mutate()} disabled={coming || find.isPending} className={`mt-4 w-full ${BUTTON_PRIMARY}`}>
+      <button type="button" onClick={() => find.mutate()} disabled={coming || find.isPending} className={`mt-4 lap:mt-3 w-full ${BUTTON_PRIMARY}`}>
         {find.isPending ? "Looking on ESPN…" : "Connect ESPN"}
       </button>
       <div ref={answer} aria-live="polite" className="scroll-mb-24 md:scroll-mb-4">
@@ -63,7 +63,7 @@ export function GetExtension({ press = "Connect ESPN" }: { press?: string }) {
   return (
     <>
       <h3 className="type-name">You need our extension for that</h3>
-      <p className="mt-1 text-soft">
+      <p className="mt-1 text-soft lap:text-note">
         ESPN only shows a private league to its members, in their own browser. Our extension for Chrome and Edge reads it there,
         only when you press a button here. It can&rsquo;t see your password or your cookies, and it takes out real names before
         anything leaves your browser.
@@ -140,11 +140,11 @@ export function PickLeagues({ found }: { found: readonly FoundLeague[] }) {
             const done = bring.data?.done.get(key);
             const failed = bring.data?.failed.get(key);
             return (
-              <li key={key} className="border-b border-seam py-2 last:border-b-0">
-                <label className="flex min-h-[52px] cursor-pointer items-center gap-3">
+              <li key={key} className="border-b border-seam py-2 lap:py-1 last:border-b-0">
+                <label className="flex min-h-[52px] lap:min-h-pair cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
-                    className="size-[18px] shrink-0"
+                    className="size-[18px] lap:size-[15px] shrink-0"
                     checked={ticked.has(key)}
                     onChange={(e) => {
                       const next = new Set(ticked);
@@ -164,7 +164,7 @@ export function PickLeagues({ found }: { found: readonly FoundLeague[] }) {
                 </label>
                 {ticked.has(key) && !own && (
                   <div className="mb-1.5 ml-[30px]">
-                    <p aria-hidden className="mb-1.5 text-[15px] text-soft">
+                    <p aria-hidden className="mb-1.5 text-[15px] lap:text-note text-soft">
                       Your team
                     </p>
                     <Select
@@ -188,7 +188,7 @@ export function PickLeagues({ found }: { found: readonly FoundLeague[] }) {
                 {done && (
                   <p className="ml-[30px] text-soft">
                     It&rsquo;s in.{" "}
-                    <Link href={`/teams/${done.id}`} className={`inline-flex min-h-11 items-center text-text ${LINK_QUIET}`}>
+                    <Link href={`/teams/${done.id}`} className={`inline-flex min-h-11 lap:min-h-press items-center text-text ${LINK_QUIET}`}>
                       Open it
                     </Link>
                   </p>

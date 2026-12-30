@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import type { BoardColumn, Cell } from "@/lib/boardColumns";
 import { sortOf, type Sort, type SortKey } from "@/lib/boardParams";
-import { GroupHead, LIST_HEAD, LIST_ROW, LIST_TABLE, ListFrame, plainPress, pressRow, rowLinkId } from "../ui/ListTable";
+import { GroupHead, LIST_HEAD, LIST_ROW, LIST_TABLE, NAME, NAME_TEXT, ONE_LINE, ONE_LINE_CELL, UNDER_NAME, ListFrame, plainPress, pressRow, rowLinkId } from "../ui/ListTable";
 import { StatBox } from "../ui/StatBox";
 import { TeamChip } from "../ui/TeamChip";
 
@@ -21,7 +21,7 @@ export interface TableRow {
   /** The row in a sentence: what the link says to somebody who can't see the columns. */
   words: string;
   mark: { short: string; words: string } | null;
-  /** Under the name: his position, his place at it and his team. */
+  /** Under the name, or after it on a laptop: his position, his place at it and his team. */
   under: ReactNode;
   /** Who he plays and when; left out of a season's board. */
   game?: { who: string; when: string } | null;
@@ -124,11 +124,11 @@ export function BoardTable({
             <th scope="col" className="w-[30px] md:w-[46px]">
               <span className="sr-only">Place</span>
             </th>
-            <th scope="col" className="text-left md:w-[230px] md:pl-2 full:w-[270px]">
+            <th scope="col" className="text-left md:w-[230px] md:pl-2 full:w-[270px] lap:w-who lap:full:w-who">
               {who}
             </th>
             {withGames && (
-              <th scope="col" className="w-[66px] text-left md:w-[92px]">
+              <th scope="col" className="w-[66px] text-left md:w-[92px] lap:w-[76px] lap:lg:w-[124px]">
                 Game
               </th>
             )}
@@ -140,13 +140,13 @@ export function BoardTable({
                   scope="col"
                   title={column.title}
                   aria-sort={on ? (now.ascending ? "ascending" : "descending") : undefined}
-                  className={`last:pr-3 ${shows(column)}`}
+                  className={`last:pr-3 lap:last:pr-2 ${shows(column)}`}
                 >
                   {onSort ? (
                     <button
                       type="button"
                       onClick={() => onSort(column.key)}
-                      className={`h-[42px] w-full cursor-pointer px-1 max-md:h-11 max-[379px]:px-0 focus-visible:-outline-offset-2 hover:text-text ${on ? "text-lit" : ""}`}
+                      className={`h-[42px] touch:h-11 lap:h-head w-full cursor-pointer px-1 max-md:h-11 max-[379px]:px-0 focus-visible:-outline-offset-2 hover:text-text ${on ? "text-lit" : ""}`}
                     >
                       {column.label}
                       {on && <span aria-hidden> {now.ascending ? "↑" : "↓"}</span>}
@@ -166,7 +166,7 @@ export function BoardTable({
                 name={group.name}
                 note={group.note}
                 span={span}
-                lamp={<span aria-hidden className={`size-[15px] flex-none self-center rounded-full ${LAMPS[group.lamp]}`} />}
+                lamp={<span aria-hidden className={`size-[15px] lap:size-3.5 flex-none self-center rounded-full ${LAMPS[group.lamp]}`} />}
               />
             )}
             {group.rows.map((row) => (
@@ -183,7 +183,7 @@ export function BoardTable({
             ))}
             {group.after && (
               <tr>
-                <td colSpan={span} className="border-t border-line px-3 py-[18px] md:px-[18px]">
+                <td colSpan={span} className="border-t border-line px-3 py-[18px] md:px-[18px] lap:py-2.5">
                   {group.after}
                 </td>
               </tr>
@@ -204,12 +204,14 @@ function Row({ row, columns, withGames, selected, beside, onPress, onOpen }: {
   onPress: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
-  const name = `block text-left text-[16.5px] ${row.dim ? "font-medium text-mute" : "font-semibold"}`;
+  const name = `block text-left text-[16.5px] lap:text-name ${NAME} ${row.dim ? "font-medium text-mute" : "font-semibold"}`;
   const inside = (
     <>
-      {row.name}
+      <span title={row.name} className={NAME_TEXT}>
+        {row.name}
+      </span>
       {row.mark && (
-        <span title={row.mark.words} className="ml-2 rounded-[6px] border border-edge px-[5px] text-[12px] font-semibold whitespace-nowrap text-text">
+        <span title={row.mark.words} className="ml-2 lap:ml-0 lap:self-center rounded-[6px] border border-edge px-[5px] text-[12px] font-semibold whitespace-nowrap text-text">
           {row.mark.short}
         </span>
       )}
@@ -225,11 +227,11 @@ function Row({ row, columns, withGames, selected, beside, onPress, onOpen }: {
       <td className="text-right text-soft md:pr-3!">
         <span className="text-mute">{row.place}</span>
       </td>
-      <td className="text-left">
-        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1">
+      <td className={`text-left ${ONE_LINE_CELL}`}>
+        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1 lap:gap-2">
           {/* The narrowest phones have room for his name or the drawing, and his team is under his name. */}
           <TeamChip team={row.team} dim={row.dim} className="max-[349px]:hidden" />
-          <span className="min-w-0 leading-[1.25]">
+          <span className={`leading-[1.25] ${ONE_LINE}`}>
             {row.href === null ? (
               <button
                 type="button"
@@ -266,22 +268,22 @@ function Row({ row, columns, withGames, selected, beside, onPress, onOpen }: {
                 {inside}
               </Link>
             )}
-            <span className="block text-[13.5px] text-mute">{row.under}</span>
+            <span className={`block text-[13.5px] lap:text-fine text-mute ${UNDER_NAME}`}>{row.under}</span>
           </span>
         </span>
       </td>
       {withGames && (
-        <td className="text-left text-soft">
+        <td className="text-left text-soft lap:whitespace-nowrap lap:max-lg:leading-[1.15]">
           {row.game && (
             <>
-              {row.game.who}
-              <small className="block text-[13px] leading-[1.25] whitespace-nowrap text-mute">{row.game.when}</small>
+              {row.game.who}{" "}
+              <small className="block text-[13px] leading-[1.25] whitespace-nowrap text-mute lap:text-fine lap:max-lg:leading-[1.15] lap:lg:ml-0.5 lap:lg:inline">{row.game.when}</small>
             </>
           )}
         </td>
       )}
       {columns.map((column, i) => (
-        <td key={column.key} className={`last:pr-3 ${shows(column)}`}>
+        <td key={column.key} className={`last:pr-3 lap:last:pr-2 ${shows(column)}`}>
           <CellBox cell={row.cells[i]} column={column} />
         </td>
       ))}
@@ -293,14 +295,14 @@ function CellBox({ cell, column }: { cell: Cell; column: BoardColumn }) {
   const { tone, figure, label, title, spoken, gained } = cell;
   if (column.wide) {
     return (
-      <StatBox tone={tone} title={title} className={`h-[46px] min-w-[140px] gap-3 px-3.5 ${label ? "justify-between! text-[15px]" : "text-[14px]"}`}>
+      <StatBox tone={tone} title={title} className={`h-[46px] min-w-[140px] gap-3 px-3.5 lap:h-box lap:px-2.5 lap:text-note ${label ? "justify-between! text-[15px]" : "text-[14px]"}`}>
         {label && <span className="whitespace-nowrap">{label}</span>}
         <span className={gained ? "text-lit" : ""}>{figure}</span>
       </StatBox>
     );
   }
   return (
-    <StatBox tone={tone} title={title} lead={column.lead} className={`h-[46px] min-w-[62px] md:min-w-16 ${column.lead ? "" : "text-[16.5px]"}`}>
+    <StatBox tone={tone} title={title} lead={column.lead} className={`h-[46px] min-w-[62px] md:min-w-16 lap:h-box lap:min-w-[52px] ${column.lead ? "" : "text-[16.5px] lap:text-figure"}`}>
       {spoken ? (
         <>
           <span aria-hidden>{figure}</span>

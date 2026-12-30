@@ -18,8 +18,8 @@ import { movedBy, nothingNew, usualOf } from "@/lib/weekChanges";
 /** His line for the week from the projections API; null when there is none to show. */
 export type HisWeek = ProjectionRow | "loading" | null;
 
-const NOTE = "mt-2.5 text-[14px] leading-[19px] text-mute";
-const HEADING = "mt-5 mb-[7px] text-[14px] font-medium text-mute";
+const NOTE = "mt-2.5 text-[14px] leading-[19px] text-mute lap:mt-1.5 lap:text-fine lap:leading-[1.4]";
+const HEADING = "mt-5 mb-[7px] text-[14px] font-medium text-mute lap:mt-3 lap:mb-[5px] lap:text-note";
 
 /**
  * One hurt player: where he is hurt, the chance he plays and what to do about it, how he practiced, what each kind of
@@ -43,18 +43,18 @@ export function InjuryPanel({ player: p, week, mine, standIn, nextIs }: {
   const where = bodyPart(p.injury);
   const next = <IfHeSits player={p} label={out ? "In his place" : "If he sits"} nextIs={nextIs} />;
   return (
-    <div className="px-5 pt-5">
+    <div className="px-5 pt-5 lap:px-inset lap:pt-3.5">
       <div className="flex justify-between gap-2.5">
         <div className="min-w-0">
-          <h2 className="text-[24px] leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{p.player.name}</h2>
-          <p className="mt-[5px] leading-[1.4] text-soft">
+          <h2 className="text-[24px] lap:text-about leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{p.player.name}</h2>
+          <p className="mt-[5px] leading-[1.4] text-soft lap:mt-1 lap:text-note">
             <PosTag position={p.player.position} team={p.player.team} />. {injuryTitle(p.injury)}
             <br />
             {game.teams}, <span className="whitespace-nowrap">{game.at}</span>
           </p>
           {odds.kind === "chance" || out ? (
-            <p className="mt-[22px] text-soft">
-              <strong className="block text-[56px] leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">
+            <p className="mt-[22px] text-soft lap:mt-3 lap:text-note">
+              <strong className="block text-[56px] lap:text-odds leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">
                 {odds.kind === "chance" ? (
                   <>
                     {odds.percent}
@@ -67,18 +67,18 @@ export function InjuryPanel({ player: p, week, mine, standIn, nextIs }: {
               <span className="mt-1 block">{odds.words}</span>
             </p>
           ) : (
-            <p className="mt-[22px] max-w-[17em] text-[16px] leading-[1.45] text-soft">{odds.words}</p>
+            <p className="mt-[22px] max-w-[17em] text-[16px] leading-[1.45] text-soft lap:mt-3 lap:text-body">{odds.words}</p>
           )}
         </div>
         <BodyFigure
           injury={p.injury}
           label={where ? `${injuryTitle(p.injury)}${where.side ? "" : ". The drawing doesn’t say which side"}` : injuryTitle(p.injury)}
-          className="w-[100px] flex-none self-start"
+          className="w-[100px] flex-none self-start lap:w-[76px]"
         />
       </div>
 
       {(plan || mine) && (
-        <p className="mt-3.5 text-[16px] leading-[1.45]">
+        <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-2.5 lap:text-body lap:leading-[1.4]">
           {plan}
           {mine && <strong className="font-semibold"> He’s on your team.</strong>}
           {standIn && ` ${standIn}`}
@@ -94,8 +94,8 @@ export function InjuryPanel({ player: p, week, mine, standIn, nextIs }: {
       {!out && odds.kind !== "none" && next}
 
       <h3 className={HEADING}>The report</h3>
-      <p className="text-[16px] leading-[1.45]">{reportNote(p)}</p>
-      <p className="text-[14.5px] leading-[21px] text-soft">
+      <p className="text-[16px] leading-[1.45] lap:text-body lap:leading-[1.4]">{reportNote(p)}</p>
+      <p className="text-[14.5px] leading-[21px] text-soft lap:text-note lap:leading-[1.4]">
         <a href={p.reportUrl} target="_blank" rel="noopener" className={`relative after:absolute after:-inset-x-2 after:-inset-y-3 ${LINK_QUIET}`}>
           NFL.com injury report
         </a>
@@ -106,7 +106,7 @@ export function InjuryPanel({ player: p, week, mine, standIn, nextIs }: {
 }
 
 /** How much of a practice each kind is, as the height of its bar. */
-const HEIGHT: Partial<Record<Practice, string>> = { full: "h-[62px]", limited: "h-[31px]", none: "h-1" };
+const HEIGHT: Partial<Record<Practice, string>> = { full: "h-[62px] lap:h-10", limited: "h-[31px] lap:h-5", none: "h-1" };
 
 /** Each day's practice: a tall bar for all of it, a half for some, a sliver for none, and the word under it. */
 function HisPractice({ player }: { player: InjuredPlayer }) {
@@ -115,14 +115,14 @@ function HisPractice({ player }: { player: InjuredPlayer }) {
   return (
     <>
       <h3 className={HEADING}>How he practiced</h3>
-      <div role="group" aria-label="Practice this week" className="grid auto-cols-fr grid-flow-col gap-2 rounded-row bg-raise p-3 text-center">
+      <div role="group" aria-label="Practice this week" className="grid auto-cols-fr grid-flow-col gap-2 rounded-row bg-raise p-3 text-center lap:p-2">
         {days.map(({ day, practice }) => (
           <div key={day}>
-            <span className="block text-[13px] text-mute">{day}</span>
-            <span aria-hidden className="flex h-[66px] items-end justify-center">
+            <span className="block text-[13px] lap:text-fine text-mute">{day}</span>
+            <span aria-hidden className="flex h-[66px] lap:h-11 items-end justify-center">
               <span data-practice={practice} className={`w-[34px] rounded-t-[7px] rounded-b-[3px] bg-[linear-gradient(var(--fill),var(--fill-foot))] ${HEIGHT[practice]}`} />
             </span>
-            <b className="mt-1 block text-[15px] font-semibold">{PRACTICE_WORDS[practice]}</b>
+            <b className="mt-1 block text-[15px] lap:mt-0.5 lap:text-note font-semibold">{PRACTICE_WORDS[practice]}</b>
           </div>
         ))}
       </div>
@@ -147,8 +147,8 @@ function AfterEach({ player: p }: { player: InjuredPlayer }) {
           const here = kind === last;
           return (
             <div key={kind} data-current={here || undefined} className="rounded-control data-current:outline-2 data-current:outline-offset-[3px] data-current:outline-lit">
-              <span className="mb-[3px] block text-[13px] text-mute">{label}</span>
-              <StatBox tone={chanceTone(percent)} className="h-[46px] text-[15px]">
+              <span className="mb-[3px] block text-[13px] text-mute lap:mb-0.5 lap:text-fine">{label}</span>
+              <StatBox tone={chanceTone(percent)} className="h-[46px] text-[15px] lap:h-box lap:text-figure">
                 {percent}%
               </StatBox>
               {here && <span className="sr-only">where he is now</span>}
@@ -166,8 +166,8 @@ function Second({ label, figure, children }: { label: string; figure?: string; c
   return (
     <section>
       <h3 className={HEADING}>{label}</h3>
-      <div className="flex items-center gap-3.5 leading-[1.35] text-soft">
-        {figure !== undefined && <strong className="text-[34px] leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{figure}</strong>}
+      <div className="flex items-center gap-3.5 leading-[1.35] text-soft lap:gap-2.5 lap:text-note">
+        {figure !== undefined && <strong className="text-[34px] lap:text-sum leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{figure}</strong>}
         <span>{children}</span>
       </div>
     </section>
@@ -181,7 +181,7 @@ function IfHePlays({ player: p, week }: { player: InjuredPlayer; week: HisWeek }
   if (week === "loading") {
     return (
       <Second label="If he plays">
-        <Skeleton className="h-[34px] w-28 bg-raise" />
+        <Skeleton className="h-[34px] lap:h-boxlet w-28 bg-raise" />
       </Second>
     );
   }

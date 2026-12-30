@@ -13,7 +13,7 @@ import { rememberProfile } from "@/lib/weekProfile";
 import { FormError } from "../ui/FormError";
 import { Icon } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
-import { BUTTON_SECONDARY, LINK_QUIET } from "../ui/buttons";
+import { BUTTON_SECONDARY, LINK_QUIET, TALL } from "../ui/buttons";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import { TeamPicker } from "./parts";
@@ -27,7 +27,7 @@ const TYPE: Record<League["leagueType"], string> = {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-5 border-t border-seam pt-4">
+    <section className="mt-5 border-t border-seam pt-4 lap:mt-3.5 lap:pt-3">
       <h3 className="type-name">{title}</h3>
       {children}
     </section>
@@ -84,7 +84,7 @@ export function LeagueSettings({ onClose }: { onClose: () => void }) {
               <Link
                 href={`/rankings?profileId=${league.scoringProfileId}`}
                 onClick={() => rememberProfile(league.scoringProfileId!)}
-                className={`text-text max-md:py-[11px] ${LINK_QUIET}`}
+                className={`text-text max-md:py-[11px] lap:py-[3.5px] ${LINK_QUIET}`}
               >
                 Rank with it
               </Link>
@@ -100,7 +100,7 @@ export function LeagueSettings({ onClose }: { onClose: () => void }) {
         {notices.length > 0 && (
           <ul className="mt-3 border-t border-seam">
             {notices.map((notice) => (
-              <li key={notice} className="flex gap-3 border-b border-seam py-3 type-small text-soft last:border-b-0">
+              <li key={notice} className="flex gap-3 border-b border-seam py-3 lap:py-2 type-small text-soft last:border-b-0">
                 <Icon name="info" size={18} className="mt-0.5 text-mute" />
                 {notice}
               </li>
@@ -117,13 +117,13 @@ export function LeagueSettings({ onClose }: { onClose: () => void }) {
               <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className={BUTTON_SECONDARY}>
                 {remove.isPending ? "Removing…" : "Remove it"}
               </button>
-              <button type="button" onClick={() => setConfirming(false)} className={`min-h-11 px-2 ${LINK_QUIET}`}>
+              <button type="button" onClick={() => setConfirming(false)} className={`${TALL} px-2 ${LINK_QUIET}`}>
                 Keep it
               </button>
             </>
           ) : (
             // Destructive, so quiet, and at the end.
-            <button type="button" onClick={() => setConfirming(true)} className={`min-h-11 text-mute ${LINK_QUIET}`}>
+            <button type="button" onClick={() => setConfirming(true)} className={`${TALL} text-mute ${LINK_QUIET}`}>
               Remove this league
             </button>
           )}

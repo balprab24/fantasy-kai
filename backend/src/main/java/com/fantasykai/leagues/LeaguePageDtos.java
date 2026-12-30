@@ -169,14 +169,16 @@ final class LeaguePageDtos {
     /**
      * @param week   the first he can still play for the member
      * @param points that week's lineup before and after it, with the moves already tried in both
+     * @param lastThree as on {@link RosterLine}, with {@code snapShare}
      */
-    record Pickup(PlayerLine player, PlayerLine drop, int week, Change points) {}
+    record Pickup(PlayerLine player, PlayerLine drop, int week, Change points, Double lastThree, Double snapShare) {}
 
     /**
      * @param week   the first he can still play for the member; null for none
      * @param points what he should score that week; null with no week
+     * @param lastThree as on {@link RosterLine}, with {@code snapShare}
      */
-    record FreePlayer(PlayerLine player, Integer week, Double points) {}
+    record FreePlayer(PlayerLine player, Integer week, Double points, Double lastThree, Double snapShare) {}
 
     /**
      * @param player  null for a spot nobody can fill, or see {@code unknown}

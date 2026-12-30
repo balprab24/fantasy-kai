@@ -11,18 +11,18 @@ export const useWide = () => useMediaQuery("(min-width: 73.75rem)", true);
  * A list page: one screen from md, where the list scrolls inside it, and never so short that the list is a slot; there
  * the page scrolls instead. A phone always scrolls the page.
  */
-export const LIST_PAGE = "app-width flex flex-col md:h-[calc(100dvh-57px)] md:min-h-[540px] md:pb-4";
+export const LIST_PAGE = "app-width flex flex-col md:h-[calc(100dvh-57px)] md:min-h-[540px] md:pb-4 lap:h-[calc(100dvh-var(--spacing-top)-1px)] lap:pb-3";
 /** Under its controls: the list, with nobody to say more about, */
 export const LIST_ALONE = "min-h-0 flex-1 max-wide:flex max-wide:flex-col";
 /** or with the panel beside it where there is room. */
-export const LIST_AND_PANEL = `${LIST_ALONE} wide:grid wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_372px]`;
+export const LIST_AND_PANEL = `${LIST_ALONE} wide:grid wide:grid-cols-[minmax(0,1fr)_340px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_372px] lap:wide:gap-gap lap:wide:grid-cols-[minmax(0,1fr)_var(--spacing-panel-small)] lap:full:grid-cols-[minmax(0,1fr)_var(--spacing-panel)]`;
 
 /**
  * A panel beside a list: its own ground, and it scrolls by itself. `relative` keeps what only a screen reader is told
  * inside it, or the page would scroll to that.
  */
 export const PANEL =
-  "relative min-h-0 [scrollbar-width:thin] overflow-y-auto rounded-list border border-transparent bg-board pb-5 in-data-[theme=light]:border-line";
+  "relative min-h-0 [scrollbar-width:thin] overflow-y-auto rounded-list border border-transparent bg-board pb-5 lap:pb-inset in-data-[theme=light]:border-line";
 
 /**
  * What a list's chosen row is about, beside the list. Where there is no room beside it, it is a sheet over the
@@ -73,7 +73,7 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto overscroll-contain bg-board text-text"
     >
       <div className="flex px-3">
-        <button type="button" onClick={onClose} className="h-11 px-2 text-soft hover:text-lit hover:transition-colors focus-visible:-outline-offset-2">
+        <button type="button" onClick={onClose} className="h-11 lap:h-control px-2 text-soft hover:text-lit hover:transition-colors focus-visible:-outline-offset-2">
           Close
         </button>
       </div>

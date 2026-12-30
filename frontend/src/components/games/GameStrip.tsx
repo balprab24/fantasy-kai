@@ -24,7 +24,7 @@ export function GameStrip({ games, openId, markOf, onOpen }: {
     if (left < list.scrollLeft || right > list.scrollLeft + list.clientWidth) list.scrollLeft = (left + right - list.clientWidth) / 2;
   }, [openId, games]);
   return (
-    <ul ref={strip} aria-label="Games" className="relative flex flex-none [scrollbar-width:thin] gap-2 overflow-x-auto pb-1">
+    <ul ref={strip} aria-label="Games" className="relative flex flex-none [scrollbar-width:thin] gap-2 lap:gap-1.5 overflow-x-auto pb-1">
       {games.map((game) => {
         const { note } = markOf(game);
         const words = gameWords(game);
@@ -37,13 +37,13 @@ export function GameStrip({ games, openId, markOf, onOpen }: {
               aria-pressed={game.id === openId}
               aria-label={said ? words : `${words}, ${note}`}
               onClick={() => onOpen(game.id)}
-              className="group h-full min-w-[92px] cursor-pointer rounded-[10px] bg-board px-3.5 py-2 text-left leading-[1.35] hover:bg-raise focus-visible:-outline-offset-2 aria-pressed:bg-chosen in-data-[theme=light]:bg-tray"
+              className="group h-full min-w-[92px] cursor-pointer rounded-[10px] bg-board px-3.5 py-2 text-left leading-[1.35] lap:min-w-[84px] lap:rounded-control lap:px-2.5 lap:py-1.5 lap:text-note hover:bg-raise focus-visible:-outline-offset-2 aria-pressed:bg-chosen in-data-[theme=light]:bg-tray"
             >
               <span aria-hidden className="block font-semibold">
                 <Side side={game.away} over={isOver(game)} />
                 <Side side={game.home} over={isOver(game)} />
               </span>
-              <span aria-hidden className="block text-[13.5px] whitespace-nowrap text-mute group-aria-pressed:text-soft">
+              <span aria-hidden className="block text-[13.5px] lap:text-fine whitespace-nowrap text-mute group-aria-pressed:text-soft">
                 {note}
               </span>
             </button>

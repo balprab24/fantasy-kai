@@ -46,7 +46,7 @@ const NO_NUMBER: Partial<Record<PlayerProjection["state"], string>> = {
 
 /** This week, in two columns from lg: his number, and whether he plays. */
 const COLUMNS =
-  "mt-[18px] grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(40px,6vw,88px)] md:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]";
+  "mt-[18px] grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(40px,6vw,88px)] md:mt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lap:mt-4 lap:gap-x-10";
 
 /** The sequence only changes when the board writes it, before this view mounts. */
 const noSubscription = () => () => {};
@@ -246,7 +246,7 @@ export function PlayerWorkspace({
     return (
       <Frame variant={variant}>
         {chrome}
-        <div className="mt-6">
+        <div className="mt-6 lap:mt-4">
           <StatusMessage
             tone={missing ? "info" : "error"}
             title={missing ? "No player with that id." : "The player could not be loaded."}
@@ -269,7 +269,7 @@ export function PlayerWorkspace({
     return (
       <Frame variant={variant}>
         {chrome}
-        <div className="mt-6">
+        <div className="mt-6 lap:mt-4">
           <StatusMessage
             tone="error"
             title="The scoring rulesets could not be loaded."
@@ -322,24 +322,24 @@ export function PlayerWorkspace({
       {player.data ? (
         <PlayerHead player={player.data} game={current ?? hurt} rosteredPct={hurt?.rosteredPct ?? null} odds={odds} />
       ) : (
-        <Skeleton className="mt-3 h-[88px] md:mt-0 md:h-[112px]" />
+        <Skeleton className="mt-3 h-[88px] md:mt-0 md:h-[112px] lap:h-12" />
       )}
 
       {!ranked && player.data && (
-        <p className="mt-6 max-w-[44em] text-soft">
+        <p className="mt-6 max-w-[44em] text-soft lap:mt-3">
           We score quarterbacks, running backs, wide receivers and tight ends. His numbers are here as recorded,
           without points or places.
         </p>
       )}
 
       {weekLoading ? (
-        <Skeleton className="mt-8 h-[340px] md:mt-16" />
+        <Skeleton className="mt-8 h-[340px] md:mt-16 lap:mt-4 lap:h-[230px]" />
       ) : ranked && out && (row || hurt) ? (
         <div className={COLUMNS}>
           <InHisPlace hurt={hurt} next={inHisPlace.data} listed={injuries.data} loading={inHisPlace.isLoading} stale={inHisPlace.isPlaceholderData}>
             {scoring}
           </InHisPlace>
-          <div className="mt-11 lg:mt-0">
+          <div className="mt-11 lg:mt-0 lap:max-lg:mt-6">
             <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={out.words} />
           </div>
         </div>
@@ -348,7 +348,7 @@ export function PlayerWorkspace({
           <div className="lg:col-start-2 lg:row-start-1">
             <WillHePlay hurt={hurt} row={current} listed={injuries.data} out={null} />
           </div>
-          <div className="mt-11 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0">
+          <div className="mt-11 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lap:max-lg:mt-6">
             {row ? (
               <WhyPoints
                 row={row}
@@ -364,20 +364,20 @@ export function PlayerWorkspace({
             )}
           </div>
           {hurt && unsettled && (
-            <div className="mt-8 lg:col-start-2 lg:row-start-2 lg:mt-[26px] lg:border-t lg:border-line lg:pt-[22px]">
+            <div className="mt-8 lg:col-start-2 lg:row-start-2 lg:mt-[26px] lg:border-t lg:border-line lg:pt-[22px] lap:mt-3.5 lap:pt-3">
               <IfHeSits player={hurt} />
             </div>
           )}
         </div>
       ) : (
         ranked && (
-          <p className="mt-6 max-w-[44em] text-soft">
+          <p className="mt-6 max-w-[44em] text-soft lap:mt-3">
             {noNumber ?? "This week’s number didn’t load."} {scoring}
           </p>
         )
       )}
 
-      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-11 md:mt-[76px] md:gap-[72px]">
+      <div className="mt-12 grid grid-cols-[minmax(0,1fr)] gap-11 md:mt-[76px] md:gap-[72px] lap:mt-6 lap:gap-6">
         {ranked && (
           <Section
             title={season === null || season === now ? "His season" : `His ${season} season`}
@@ -387,7 +387,7 @@ export function PlayerWorkspace({
             {career.error && !career.data ? (
               <CareerError error={career.error} onRetry={() => void career.refetch()} />
             ) : !career.data ? (
-              <Skeleton className="mt-[18px] h-[230px]" />
+              <Skeleton className="mt-[18px] h-[230px] lap:mt-2.5 lap:h-[150px]" />
             ) : selected ? (
               <Season
                 line={selected}
@@ -398,7 +398,7 @@ export function PlayerWorkspace({
                 stale={careerStale}
               />
             ) : (
-              <p className="py-5 text-soft">
+              <p className="py-5 lap:py-3 text-soft">
                 {season === null ? "No regular-season games on record." : `No regular-season games in ${season}.`}
               </p>
             )}
@@ -419,7 +419,7 @@ export function PlayerWorkspace({
           <TabPanel tabsId={tabsId} tab={shownTab} className="focus-visible:-outline-offset-2">
             {shownTab === "log" ? (
               <>
-                <p className="pt-4 type-small text-soft">{season === null ? "" : `${season}, every game, playoffs included.`}</p>
+                <p className="pt-4 lap:pt-2 type-small text-soft">{season === null ? "" : `${season}, every game, playoffs included.`}</p>
                 {ranked && <HeatLegend position={position} per="game" />}
                 <GameLog
                   position={position}
@@ -446,16 +446,16 @@ export function PlayerWorkspace({
                   stale={careerStale}
                 />
               ) : (
-                <Skeleton className="mt-5 h-[380px]" />
+                <Skeleton className="mt-5 h-[380px] lap:mt-3 lap:h-[270px]" />
               )
             ) : shownTab === "career" ? (
               !career.data ? (
                 <TableSkeleton rows={4} />
               ) : seasons.length === 0 ? (
-                <p className="py-5 text-soft">No regular-season games on record.</p>
+                <p className="py-5 lap:py-3 text-soft">No regular-season games on record.</p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3 pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-3 pt-4 lap:pt-2">
                     <p className="type-small text-soft">
                       {age !== null && `He is ${age}. `}Regular season, newest first.
                     </p>
@@ -482,7 +482,7 @@ export function PlayerWorkspace({
                 </>
               )
             ) : season !== null ? (
-              <div className="pt-6">
+              <div className="pt-6 lap:pt-3">
                 <ScoringCompare
                   season={season}
                   position={position}
@@ -497,7 +497,7 @@ export function PlayerWorkspace({
                 />
               </div>
             ) : (
-              <p className="py-5 text-soft">No regular-season games on record.</p>
+              <p className="py-5 lap:py-3 text-soft">No regular-season games on record.</p>
             )}
           </TabPanel>
         </section>
@@ -522,11 +522,11 @@ function Season({
 }
 
 /** A quiet way back, tall enough for a thumb, its mark in line with the page's edge. */
-const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] text-soft hover:transition-colors hover:text-lit";
+const BACK = "-ml-1 inline-flex h-11 items-center gap-1.5 pr-3 text-[16px] lap:h-press lap:text-note text-soft hover:transition-colors hover:text-lit";
 
 /** The page's own width, in both shapes: the overlay is a page over the page. Clipped for the bulb, whose glow is wider than a phone. */
 function Frame({ variant, children }: { variant: "page" | "overlay"; children: React.ReactNode }) {
-  return <div className={variant === "page" ? "page-width overflow-x-clip md:pt-4" : "page-width overflow-x-clip pt-1.5 pb-14 md:pt-3"}>{children}</div>;
+  return <div className={variant === "page" ? "page-width overflow-x-clip md:pt-4 lap:pt-1.5" : "page-width overflow-x-clip pt-1.5 pb-14 md:pt-3 lap:pt-1.5 lap:pb-8"}>{children}</div>;
 }
 
 /**
@@ -554,7 +554,7 @@ function ViewBar({
   onStep: (to: SequenceEntry) => void;
 }) {
   return (
-    <div className="flex min-h-12 items-center justify-between gap-3">
+    <div className="flex min-h-12 items-center justify-between gap-3 lap:min-h-control">
       {variant === "overlay" ? (
         // The overlay opens over the board, the week and a team alike, so it names none of them.
         <button type="button" onClick={onClose} className={BACK}>
@@ -599,7 +599,7 @@ function StepButton({
       onClick={() => to && onStep(to)}
       aria-label={label}
       title={label}
-      className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-[15px] text-soft hover:transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40"
+      className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-[15px] lap:h-press lap:min-w-press lap:text-note text-soft hover:transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40"
     >
       {dir === "previous" && <Icon name="chevronLeft" size={18} />}
       {to && (

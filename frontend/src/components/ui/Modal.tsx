@@ -25,9 +25,9 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-auto w-[min(36rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board text-text shadow-float backdrop:bg-night/75 max-md:fixed max-md:inset-0 max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none md:max-h-[calc(100dvh-2.5rem)]"
+      className="m-auto w-[min(36rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board text-text shadow-float backdrop:bg-night/75 max-md:fixed max-md:inset-0 max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none md:max-h-[calc(100dvh-2.5rem)] lap:w-[min(480px,calc(100vw-2.5rem))] lap:rounded-list"
     >
-      <div className="min-h-full px-5 pt-4 pb-7 md:px-8 md:pt-6 md:pb-8">
+      <div className="min-h-full px-5 pt-4 pb-7 md:px-8 md:pt-6 md:pb-8 lap:px-5 lap:pt-3.5 lap:pb-5">
         <header className="flex items-center justify-between gap-4">
           <h2 id={id} className={`min-w-0 break-words ${SECTION_HEADING}`}>
             {title}

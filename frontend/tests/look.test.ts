@@ -21,6 +21,9 @@ const light = palette("light");
 /** What a class can name: `bg-night` is `--color-night`, which is whichever palette's `--night`. */
 const tokens = new Map([...css.matchAll(/--color-([\w-]+):\s*var\(--([\w-]+)\);/g)].map((m) => [m[1], m[2]]));
 
+/** The names of the laptop's text sizes, which a class writes the way it writes a colour: `text-name`. */
+const sizes = new Set([...css.matchAll(/^ {2}--text-([\w-]+): [\d.]+px;/gm)].map((m) => m[1]));
+
 /** Every source file without its comments: what a browser runs, not what we say about it. */
 const code = readdirSync(src, { recursive: true, encoding: "utf8" })
   .filter((f) => /\.(tsx?|css)$/.test(f) && !f.endsWith("heroData.ts"))
@@ -69,7 +72,8 @@ describe("the rulebook's colours", () => {
       [...text.matchAll(classes)].map((m) => ({ file, all: m[0], name: m[1].replace(/^[trblxy]-(?=[a-z])/, "") })),
     );
     assert.ok(seen.filter(({ name }) => tokens.has(name)).length > 100, "found too few colour classes to be reading them");
-    const unknown = seen.filter(({ name }) => !tokens.has(name) && !NOT_COLOURS.test(name));
+    assert.deepEqual([...sizes].filter((name) => tokens.has(name)), [], "a size and a colour of one name");
+    const unknown = seen.filter(({ all, name }) => !tokens.has(name) && !NOT_COLOURS.test(name) && !(/(?:^|:)text-/.test(all) && sizes.has(name)));
     assert.deepEqual(unknown.map(({ file, all }) => `${file}: ${all}`), []);
   });
 
@@ -114,7 +118,7 @@ describe("the rulebook's don'ts", () => {
     assert.match(bar, /<header className="[^"]*\bborder-b\b[^"]*\bmax-md:sticky max-md:top-0\b/);
     assert.match(bar, /\bflex h-14\b/);
     assert.match(read("components/ui/ListTable.tsx"), /\[&>th\]:sticky \[&>th\]:top-0 max-md:\[&>th\]:top-\[57px\]/);
-    assert.match(read("app/globals.css"), /@media \(width < 48rem\) \{\s*scroll-padding-top: 57px;/);
+    assert.match(read("app/globals.css"), /@media \(width < 47\.5625rem\) \{\s*scroll-padding-top: 57px;/);
   });
 
   it("keeps what only a screen reader is told inside a panel that scrolls, or the page would scroll to it", () => {

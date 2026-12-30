@@ -33,7 +33,7 @@ export function StatBox({
   return (
     <span
       title={title}
-      className={`flex items-center justify-center rounded-control ${lead ? "text-[19px] font-[680]" : "font-[560]"} ${BOX_TONE[tone]} ${className}`}
+      className={`flex items-center justify-center rounded-control ${lead ? "text-[19px] lap:text-lead font-[680]" : "font-[560]"} ${BOX_TONE[tone]} ${className}`}
     >
       {children}
     </span>

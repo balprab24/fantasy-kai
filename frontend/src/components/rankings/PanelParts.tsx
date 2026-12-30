@@ -5,7 +5,7 @@ import { StadiumPhoto } from "../ui/StadiumPhoto";
 export function Plate({ stadium, team, name, children }: { stadium: string | null; team: string | null; name: string; children: ReactNode }) {
   return (
     <StadiumPhoto stadium={stadium} team={team} mark={team ?? undefined} height="h-[170px]">
-      <h2 className="text-[24px] leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{name}</h2>
+      <h2 className="text-[24px] lap:text-about leading-[1.1] font-[620] tracking-[-0.02em] text-balance [font-stretch:118%]">{name}</h2>
       <p className="mt-[3px]">{children}</p>
     </StadiumPhoto>
   );
@@ -14,8 +14,8 @@ export function Plate({ stadium, team, name, children }: { stadium: string | nul
 /** The number the panel is about, and what it is. */
 export function Lead({ figure, children }: { figure: string; children: ReactNode }) {
   return (
-    <div className="mt-3 mb-2 flex items-center gap-3.5 px-5 leading-[1.35] text-soft">
-      <strong className="text-[46px] leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{figure}</strong>
+    <div className="mt-3 mb-2 flex items-center gap-3.5 px-5 leading-[1.35] text-soft lap:mt-2 lap:gap-2.5 lap:px-inset lap:text-note">
+      <strong className="text-[46px] lap:text-big leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{figure}</strong>
       <span>{children}</span>
     </div>
   );
@@ -28,18 +28,20 @@ export interface PanelLine {
   figure?: string;
   /** Under the label, smaller: why. */
   note?: string | null;
+  /** A laptop has room for the note on the label's own line. */
+  beside?: boolean;
   gained?: boolean;
   quiet?: boolean;
 }
 
 export function Lines({ lines }: { lines: readonly PanelLine[] }) {
   return (
-    <ul className="px-5">
-      {lines.map(({ key, label, figure, note, gained, quiet }) => (
-        <li key={key} className={`flex justify-between gap-4 border-t border-seam py-[9px] ${quiet ? "text-soft" : ""}`}>
+    <ul className="px-5 lap:px-inset lap:text-note">
+      {lines.map(({ key, label, figure, note, beside, gained, quiet }) => (
+        <li key={key} className={`flex justify-between gap-4 border-t border-seam py-[9px] lap:py-1.5 ${quiet ? "text-soft" : ""}`}>
           <span className="min-w-0">
             {label}
-            {note && <span className="block text-[13.5px] leading-[18px] text-pretty text-mute">{note}</span>}
+            {note && <span className={`block text-[13.5px] leading-[18px] lap:text-fine lap:leading-4 text-pretty text-mute ${beside ? "lap:ml-2 lap:inline" : ""}`}>{note}</span>}
           </span>
           {figure !== undefined && <span className={`flex-none font-semibold ${gained ? "text-lit" : quiet ? "font-[420]" : ""}`}>{figure}</span>}
         </li>
@@ -51,9 +53,9 @@ export function Lines({ lines }: { lines: readonly PanelLine[] }) {
 /** A row of small boxes under a heading, each with its own name over it. */
 export function Boxes({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="px-5">
-      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute">{title}</h3>
-      <div className="grid auto-cols-fr grid-flow-col gap-[7px] text-center">{children}</div>
+    <section className="px-5 lap:px-inset">
+      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute lap:mt-2.5 lap:mb-1 lap:text-note">{title}</h3>
+      <div className="grid auto-cols-fr grid-flow-col gap-[7px] text-center lap:gap-[5px]">{children}</div>
     </section>
   );
 }
@@ -61,7 +63,7 @@ export function Boxes({ title, children }: { title: string; children: ReactNode 
 export function Box({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="mb-[3px] block text-[13px] text-mute">{label}</span>
+      <span className="mb-[3px] block text-[13px] text-mute lap:mb-0.5 lap:text-fine">{label}</span>
       {children}
     </div>
   );

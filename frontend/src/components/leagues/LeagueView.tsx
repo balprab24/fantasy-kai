@@ -6,6 +6,7 @@ import { platformName, record } from "@/lib/leagues";
 import { ordinal, positionHue } from "@/lib/positions";
 import { useLeaguePage } from "@/lib/queries";
 import type { LeaguePlayer, LeagueStage, LeagueTeamLine } from "@/lib/types";
+import { NAME } from "../ui/ListTable";
 import { Skeleton } from "../ui/StatusMessage";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
@@ -30,11 +31,11 @@ export function LeagueView() {
   return (
     <div className={VIEW}>
       {league.myTeamExternalId === null && (
-        <div className="mb-6">
+        <div className="mb-6 lap:mb-4">
           <AskForTeam />
         </div>
       )}
-      <ol className="grid gap-2">
+      <ol className="grid gap-2 lap:gap-[5px]">
         {teams.map((team) => (
           <Team
             key={team.externalTeamId}
@@ -83,36 +84,43 @@ function Team({ team, of, best, stage, place, bestFree, open, onPress }: {
   const unit = pointsUnit(stage);
   const started = stage.phase !== "NOT_STARTED";
   return (
-    <li className={`relative rounded-row border bg-board ${team.mine ? "border-lit" : "border-line"}`}>
+    <li className={`relative rounded-row lap:rounded-[10px] border bg-board ${team.mine ? "border-lit" : "border-line"}`}>
       <h2>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           onClick={onPress}
-          className="grid w-full cursor-pointer grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-row px-[13px] py-[11px] text-left hover:bg-hover hover:transition-colors focus-visible:-outline-offset-2 md:grid-cols-[34px_minmax(0,210px)_104px_minmax(0,1fr)] md:gap-4 md:px-[18px]"
+          className="grid w-full cursor-pointer grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-row px-[13px] py-[11px] text-left hover:bg-hover hover:transition-colors focus-visible:-outline-offset-2 md:grid-cols-[34px_minmax(0,210px)_104px_minmax(0,1fr)] md:gap-4 md:px-[18px] lap:grid-cols-[22px_minmax(0,270px)_52px_minmax(0,1fr)] lap:gap-3 lap:rounded-[9px] lap:px-3.5 lap:py-1.5"
         >
-          <span className="text-[20px] font-[650] text-soft">{started ? team.rank : "–"}</span>
-          <span className="min-w-0">
-            <span className="text-[17px] leading-[1.25] font-[620] break-words">{team.name}</span>
+          <span className="text-[20px] lap:text-lead font-[650] text-soft">{started ? team.rank : "–"}</span>
+          <span className={NAME}>
+            <span title={team.name} className="text-[17px] leading-[1.25] font-[620] break-words lap:truncate lap:text-name">
+              {team.name}
+            </span>
             {team.mine && <Tag lit>You</Tag>}
-            <span className="block text-[13.5px] leading-[1.3] text-mute">
+            <span title={team.out ? "Out of the playoffs" : undefined} className="block text-[13.5px] leading-[1.3] text-mute lap:flex-none lap:text-fine">
               {record(team.wins, team.losses, team.ties)}
-              {team.out && ", out of the playoffs"}
+              {team.out && (
+                <>
+                  , out<span className="lap:sr-only"> of the playoffs</span>
+                </>
+              )}
             </span>
           </span>
           {started && (
             <>
               <span className="leading-[1.3]">
-                <b className="text-[21px] font-[660]">{points(team.points)}</b>
-                <span className="block text-[13.5px] whitespace-nowrap text-mute">{stage.phase === "FINISHED" ? "this season" : unit}</span>
+                <b className="text-[21px] lap:text-lead font-[660]">{points(team.points)}</b>
+                {/* A laptop has it once, in the line beside the page's name. */}
+                <span className="block text-[13.5px] whitespace-nowrap text-mute lap:sr-only">{stage.phase === "FINISHED" ? "this season" : unit}</span>
               </span>
               <Bar team={team} best={best} words={barWords(team, unit)} />
             </>
           )}
         </button>
       </h2>
-      <div id={id} hidden={!open} className="border-t border-seam px-[13px] pb-[13px] md:px-[18px] md:pb-[18px]">
+      <div id={id} hidden={!open} className="border-t border-seam px-[13px] pb-[13px] md:px-[18px] md:pb-[18px] lap:px-3.5 lap:pb-2.5">
         {open && <Opened team={team} of={of} stage={stage} place={place} bestFree={bestFree} />}
       </div>
     </li>
@@ -123,10 +131,10 @@ function Bar({ team, best, words }: { team: LeagueTeamLine; best: number; words:
   const parts = team.parts.filter((part) => part.points > 0);
   if (best <= 0 || parts.length === 0) return null;
   // A short bar on a phone in a league of 32: a part too narrow for its place says its position only.
-  const look = "@container grid min-w-[min(51px,19%)] place-items-center overflow-hidden text-[12px] font-[650] whitespace-nowrap lg:min-w-[min(60px,19%)] lg:text-[13.5px]";
+  const look = "@container grid min-w-[min(51px,19%)] place-items-center overflow-hidden text-[12px] font-[650] whitespace-nowrap lg:min-w-[min(60px,19%)] lg:text-[13.5px] lap:text-fine";
   const place = "@max-[50px]:hidden lg:@max-[58px]:hidden";
   return (
-    <span role="img" aria-label={words} className="flex h-[30px] gap-0.5 overflow-hidden rounded-segment max-md:col-span-3" style={{ width: `${(100 * team.points) / best}%` }}>
+    <span role="img" aria-label={words} className="flex h-[30px] lap:h-6 gap-0.5 overflow-hidden rounded-segment max-md:col-span-3" style={{ width: `${(100 * team.points) / best}%` }}>
       {parts.map((part) => (
         <span key={part.position} className={`text-on-part ${look}`} style={{ flex: part.points, background: PART[part.position] }}>
           <span>
@@ -166,7 +174,7 @@ function Opened({ team, of, stage, place, bestFree }: {
   ];
   return (
     <>
-      <div className={`grid gap-x-[18px] gap-y-1 md:grid-cols-3 ${bestFree.length > 0 ? "wide:grid-cols-5" : "wide:grid-cols-4"}`}>
+      <div className={`grid gap-x-[18px] gap-y-1 lap:gap-x-gap md:grid-cols-3 ${bestFree.length > 0 ? "wide:grid-cols-5" : "wide:grid-cols-4"}`}>
         {team.parts.map((part) => (
           <div key={part.position} className="min-w-0">
             <Column title={`${part.position}, ${ordinal(part.rank)} of ${of}`} hue={positionHue(part.position)} players={at(part.position)} over={over} />
@@ -176,8 +184,8 @@ function Opened({ team, of, stage, place, bestFree }: {
         ))}
         {bestFree.length > 0 && <Column title="Best free players" players={bestFree} over={over} />}
       </div>
-      {team.players.length === 0 && <p className="pt-3.5 text-soft">This roster is empty.</p>}
-      <dl className="mt-3.5 flex flex-wrap gap-x-7 gap-y-1 border-t border-seam pt-3 text-[14px]">
+      {team.players.length === 0 && <p className="pt-3.5 text-soft lap:pt-2">This roster is empty.</p>}
+      <dl className="mt-3.5 flex flex-wrap gap-x-7 gap-y-1 border-t border-seam pt-3 text-[14px] lap:mt-2 lap:gap-x-5 lap:pt-1.5 lap:text-note">
         <div className="flex gap-1 text-mute">
           <dt>From</dt>
           <dd>{from}</dd>
@@ -201,17 +209,17 @@ const FACT = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
 function Column({ title, hue, players, over }: { title: string; hue?: string; players: readonly LeaguePlayer[]; over: boolean }) {
   return (
     <section className="min-w-0">
-      <h3 className="mt-3.5 mb-1.5 text-[14.5px] font-[620]" style={{ color: hue }}>
+      <h3 className="mt-3.5 mb-1.5 text-[14.5px] font-[620] lap:mt-2 lap:mb-1 lap:text-note" style={{ color: hue }}>
         {title}
       </h3>
       {players.length === 0 ? (
-        <p className="border-t border-seam pt-2 text-[14px] text-mute">Nobody</p>
+        <p className="border-t border-seam pt-2 text-[14px] text-mute lap:pt-1.5 lap:text-note">Nobody</p>
       ) : (
         <ul>
           {players.map((player) => (
-            <li key={player.id} className="relative flex min-h-11 items-center justify-between gap-2 border-t border-seam md:min-h-[42px]">
-              <PlayerName player={player} className="min-w-0 text-[15.5px]! leading-[1.25] font-[420]! break-words" />
-              <RankBox player={player} over={over} size="h-8" className="min-w-[58px] flex-none px-1.5" />
+            <li key={player.id} className="relative flex min-h-11 items-center justify-between gap-2 border-t border-seam md:min-h-[42px] touch:min-h-11 lap:min-h-control">
+              <PlayerName player={player} className="min-w-0 text-[15.5px]! leading-[1.25] font-[420]! break-words lap:text-note!" />
+              <RankBox player={player} over={over} size="h-8 lap:h-boxlet" className="min-w-[58px] flex-none px-1.5 lap:min-w-[52px]" />
             </li>
           ))}
         </ul>
@@ -222,9 +230,9 @@ function Column({ title, hue, players, over }: { title: string; hue?: string; pl
 
 function Loading({ teams }: { teams: number }) {
   return (
-    <div role="status" aria-label="Loading the league" data-list-credits="md" className={`${VIEW} grid content-start gap-2 overflow-hidden!`}>
+    <div role="status" aria-label="Loading the league" data-list-credits="md" className={`${VIEW} grid content-start gap-2 lap:gap-[5px] overflow-hidden!`}>
       {Array.from({ length: Math.min(teams, 12) }, (_, i) => (
-        <Skeleton key={i} className="h-[104px] rounded-row! md:h-[69px]" />
+        <Skeleton key={i} className="h-[104px] rounded-row! md:h-[69px] lap:h-[38px]" />
       ))}
     </div>
   );

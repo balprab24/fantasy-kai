@@ -8,11 +8,29 @@ import { ListCredits } from "../Attribution";
 
 /** The names at the top of the frame, or under a phone's top bar, which stay while the rows go under them. */
 export const LIST_HEAD =
-  "[&>th]:sticky [&>th]:top-0 max-md:[&>th]:top-[57px] [&>th]:z-[2] [&>th]:h-[42px] max-md:[&>th]:h-11 [&>th]:bg-board [&>th]:px-1 [&>th]:text-[14px] [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-mute";
+  "[&>th]:sticky [&>th]:top-0 max-md:[&>th]:top-[57px] [&>th]:z-[2] [&>th]:h-[42px] max-md:[&>th]:h-11 touch:[&>th]:h-11 lap:[&>th]:h-head [&>th]:bg-board [&>th]:px-1 [&>th]:text-[14px] lap:[&>th]:text-note [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-mute";
 
 /** A row somebody can choose. It has `data-selected` when he is. */
 export const LIST_ROW =
-  "cursor-pointer scroll-mt-[46px] [&>td]:h-[60px] [&>td]:border-t [&>td]:border-line [&>td]:p-1 md:[&>td]:h-14 hover:[&>td]:bg-hover data-selected:[&>td]:bg-raise";
+  "cursor-pointer scroll-mt-[46px] lap:scroll-mt-[34px] [&>td]:h-[60px] [&>td]:border-t [&>td]:border-line [&>td]:p-1 md:[&>td]:h-14 lap:[&>td]:h-row lap:[&>td]:py-[3px] hover:[&>td]:bg-hover data-selected:[&>td]:bg-raise";
+
+/**
+ * A name and what goes with it. Two lines to a thumb. On a laptop they are one, `ONE_LINE`, and his `NAME` comes first:
+ * it is cut only where it is longer than the whole line, and its marks ("Yours", "97%") never are. `AFTER_NAME`, his
+ * position and team, has what is left. Where that is under 40px it goes under his name, in a row no taller for it.
+ * Whatever can be cut has a `title` with all of it.
+ */
+export const ONE_LINE = "min-w-0 lap:flex lap:flex-1 lap:flex-wrap lap:items-baseline lap:gap-x-2 lap:leading-[1.15] lap:whitespace-nowrap";
+export const NAME = "min-w-0 lap:flex lap:max-w-full lap:flex-none lap:items-baseline lap:gap-2 lap:whitespace-nowrap";
+/** The name in `NAME`. Off a laptop its box is not there, so the line breaks where the words alone would. */
+export const NAME_TEXT = "contents lap:block lap:truncate";
+/** `NAME` for one with no marks. */
+export const NAME_ALONE = "truncate lap:max-w-full lap:flex-none";
+export const AFTER_NAME = "lap:min-w-0 lap:flex-[1_1_40px] lap:truncate lap:leading-[1.15]";
+/** `AFTER_NAME` in a list whose column of names is narrow in a window under 1280px: there it is always under, in every row. */
+export const UNDER_NAME = `${AFTER_NAME} lap:max-xl:basis-full`;
+/** The cell round a line, which would grow to fit it if it could. */
+export const ONE_LINE_CELL = "lap:max-w-0 lap:py-0!";
 
 export const LIST_TABLE = "w-full border-separate border-spacing-0";
 
@@ -73,7 +91,7 @@ export function ListFrame({ label, ids, selected, onSelect, busy, frame, foot, c
       className="relative min-h-0 bg-list focus-visible:-outline-offset-2 max-md:-mx-3 max-md:border-t max-md:border-line md:overflow-auto md:rounded-list md:border md:border-line"
     >
       {children}
-      <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px]">
+      <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px] lap:pt-3.5 lap:pb-4">
         {foot}
         <ListCredits />
       </div>
@@ -92,11 +110,11 @@ export function GroupHead({ name, note, span, lamp }: {
 }) {
   return (
     <tr>
-      <th scope="rowgroup" colSpan={span} className="h-11 border-t border-line bg-tier px-[18px] text-left font-[420]">
+      <th scope="rowgroup" colSpan={span} className="h-11 lap:h-tier border-t border-line bg-tier px-[18px] text-left font-[420]">
         <span className="flex flex-wrap items-baseline gap-x-3">
           {lamp}
-          <h2 className="-ml-0.5 text-[17px] font-semibold [font-stretch:116%]">{name}</h2>
-          <span className="text-[14px] text-mute">{note}</span>
+          <h2 className="-ml-0.5 text-[17px] font-semibold [font-stretch:116%] lap:text-group">{name}</h2>
+          <span className="text-[14px] lap:text-note text-mute">{note}</span>
         </span>
       </th>
     </tr>
@@ -110,13 +128,13 @@ export function GroupHead({ name, note, span, lamp }: {
 export function ListSkeleton() {
   return (
     <div data-list-credits="md" role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
-      <div className="h-[42px] bg-board" />
-      {Array.from({ length: 14 }, (_, i) => (
-        <div key={i} className="flex h-[60px] items-center gap-3 border-t border-line px-3 md:h-14 md:pl-[50px]">
-          <span className="size-[34px] flex-none rounded-control bg-board" />
+      <div className="h-[42px] touch:h-11 lap:h-head bg-board" />
+      {Array.from({ length: 24 }, (_, i) => (
+        <div key={i} className="flex h-[60px] items-center gap-3 border-t border-line px-3 md:h-14 md:pl-[50px] lap:h-row">
+          <span className="size-[34px] lap:size-chip flex-none rounded-control bg-board" />
           <span className="h-4 w-36 rounded-segment bg-board md:w-44" />
-          <span className="ml-auto h-[46px] w-[62px] flex-none rounded-control bg-board md:w-24" />
-          <span className="h-[46px] w-[45%] flex-none rounded-control bg-board max-lg:hidden" />
+          <span className="ml-auto h-[46px] lap:h-box w-[62px] flex-none rounded-control bg-board md:w-24" />
+          <span className="h-[46px] lap:h-box w-[45%] flex-none rounded-control bg-board max-lg:hidden" />
         </div>
       ))}
     </div>

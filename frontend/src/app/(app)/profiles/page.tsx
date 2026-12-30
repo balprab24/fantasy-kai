@@ -12,7 +12,7 @@ import { RulesetBuilder } from "@/components/RulesetBuilder";
 import { PageHead } from "@/components/ui/PageHead";
 import { Section } from "@/components/ui/Section";
 import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
-import { BUTTON_PRIMARY, LINK_QUIET } from "@/components/ui/buttons";
+import { BUTTON_PRIMARY, LINK_QUIET, TALL } from "@/components/ui/buttons";
 import type { RulesetDoc } from "@/lib/ruleset";
 import type { ScoringProfile } from "@/lib/types";
 import { rememberProfile } from "@/lib/weekProfile";
@@ -60,7 +60,7 @@ export default function ProfilesPage() {
       </PageHead>
 
       {view.kind === "failed" ? (
-        <div className="mt-9 max-w-[44em]">
+        <div className="mt-9 max-w-[44em] lap:mt-4">
           <StatusMessage
             tone="error"
             title="The rulesets could not be loaded."
@@ -70,14 +70,14 @@ export default function ProfilesPage() {
           </StatusMessage>
         </div>
       ) : (
-        <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lap:mt-4 lap:gap-x-8 lap:gap-y-6">
           <Section title="Yours">
             {/* No signed-out branch: this page sits behind the account gate
                 (app/(app)/layout.tsx), so it only ever renders for a member. */}
             {view.kind === "loading" ? (
               <RowsLoading rows={1} />
             ) : view.mine.length === 0 && !building ? (
-              <p className="max-w-[44em] py-5 text-soft">
+              <p className="max-w-[44em] py-5 lap:py-3 text-soft">
                 Nothing saved yet. Build one and it becomes selectable everywhere a ruleset is: the board&rsquo;s
                 scoring switch and every player page.
               </p>
@@ -121,7 +121,7 @@ export default function ProfilesPage() {
                   onSave={(name, rules) => create.mutate({ name, rules })}
                 />
               ) : (
-                <button type="button" onClick={() => setBuilding(true)} className={`mt-6 ${BUTTON_PRIMARY}`}>
+                <button type="button" onClick={() => setBuilding(true)} className={`mt-6 lap:mt-3 ${BUTTON_PRIMARY}`}>
                   Build a ruleset
                 </button>
               ))}
@@ -134,7 +134,7 @@ export default function ProfilesPage() {
               <ul>
                 {view.presets.map((profile) => (
                   <li key={profile.id} className={ROW}>
-                    <span className="min-w-0">
+                    <span className="min-w-0 lap:flex lap:flex-wrap lap:items-baseline lap:gap-x-2">
                       <span className="type-name block break-words">{profileLabel(profile)}</span>
                       <span className="block type-small text-soft">{profileCaption(profile)}</span>
                     </span>
@@ -157,8 +157,8 @@ export default function ProfilesPage() {
   );
 }
 
-const ROW = "flex min-h-[68px] items-center justify-between gap-6 border-b border-line py-2";
-const LINK = `inline-flex min-h-11 items-center ${LINK_QUIET}`;
+const ROW = "flex min-h-[68px] items-center justify-between gap-6 border-b border-line py-2 lap:min-h-row lap:py-1";
+const LINK = `inline-flex ${TALL} items-center lap:text-note ${LINK_QUIET}`;
 
 /** Placeholder rows at a real row's height, so nothing moves when the list lands. */
 function RowsLoading({ rows, announce }: { rows: number; announce?: string }) {
@@ -166,7 +166,7 @@ function RowsLoading({ rows, announce }: { rows: number; announce?: string }) {
     <ul aria-hidden>
       {Array.from({ length: rows }, (_, i) => (
         <li key={i} className={ROW}>
-          <Skeleton className="h-9 w-2/5" />
+          <Skeleton className="h-9 lap:h-5 w-2/5" />
         </li>
       ))}
     </ul>

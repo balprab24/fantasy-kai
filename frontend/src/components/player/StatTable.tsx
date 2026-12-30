@@ -92,7 +92,7 @@ export function StatTable<R>({
     else leadGroups.push({ label: col.group, span: 1 });
   }
 
-  const cell = "h-11 px-2 whitespace-nowrap md:h-9";
+  const cell = "h-11 px-2 whitespace-nowrap md:h-9 touch:h-11 lap:h-[30px]";
   // The gap before a group is its first cell's transparent left border, and the wider corner is
   // that border's width more than the others', so the tile inside it is rounded the same.
   const gap = "border-l-[10px] border-l-transparent bg-clip-padding";
@@ -141,10 +141,10 @@ export function StatTable<R>({
     >
       {/* Separate borders and a 2px gap: each figure is a tile. Groups are
           told apart by a wider gap before their first column. */}
-      <table className="w-full border-separate border-spacing-[2px] text-[14.5px]">
+      <table className="w-full border-separate border-spacing-[2px] text-[14.5px] lap:text-note">
         <caption className="sr-only">{caption}</caption>
-        <thead className="text-[13.5px] whitespace-nowrap">
-          <tr className="text-soft [&>th]:h-8 [&>th]:px-2 [&>th]:text-left [&>th]:font-[540]">
+        <thead className="text-[13.5px] lap:text-fine whitespace-nowrap">
+          <tr className="text-soft [&>th]:h-8 lap:[&>th]:h-6 [&>th]:px-2 [&>th]:text-left [&>th]:font-[540]">
             {leadGroups.map((g, i) => (
               <th key={`${g.label}-${i}`} scope="colgroup" colSpan={g.span} className={i === 0 ? pin : ""}>
                 {g.label}
@@ -156,7 +156,7 @@ export function StatTable<R>({
               </th>
             ))}
           </tr>
-          <tr className="text-mute [&>th]:h-7 [&>th]:px-2 [&>th]:font-[420]">
+          <tr className="text-mute [&>th]:h-7 lap:[&>th]:h-6 [&>th]:px-2 [&>th]:font-[420]">
             {lead.map((col, i) => (
               <th
                 key={col.key}

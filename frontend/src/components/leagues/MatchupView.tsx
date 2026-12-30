@@ -46,9 +46,9 @@ export function MatchupView() {
           </caption>
           <colgroup>
             <col />
-            <col className="w-[62px] md:w-[120px]" />
-            <col className="w-10 md:w-[76px]" />
-            {theirs && <col className="w-[62px] md:w-[120px]" />}
+            <col className="w-[62px] md:w-[120px] lap:w-[86px] lap:lg:w-[150px]" />
+            <col className="w-10 md:w-[76px] lap:w-16" />
+            {theirs && <col className="w-[62px] md:w-[120px] lap:w-[86px] lap:lg:w-[150px]" />}
             {theirs && <col />}
           </colgroup>
           <thead className="sr-only">
@@ -66,10 +66,10 @@ export function MatchupView() {
           </thead>
           <tbody>
             {rows.map((row, i) => (
-              <tr key={i} className="[&>*]:h-[60px] [&>*]:border-t [&>*]:border-line [&>*]:py-1 [&:first-child>*]:border-t-0">
+              <tr key={i} className="[&>*]:h-[60px] lap:[&>*]:h-pair [&>*]:border-t [&>*]:border-line [&>*]:py-1 [&:first-child>*]:border-t-0">
                 <Who starter={row.mine} />
                 <Points starter={row.mine} counted={row.counted} />
-                <th scope="row" className="text-center text-[12px] font-[650] md:text-[14px]" style={{ color: positionHue(row.slot) }}>
+                <th scope="row" className="text-center text-[12px] font-[650] md:text-[14px] lap:text-note" style={{ color: positionHue(row.slot) }}>
                   {/* The longest one breaks in two on a phone. */}
                   {row.label.replace("Superflex", "Super\u00ADflex")}
                 </th>
@@ -102,13 +102,13 @@ export function MatchupView() {
       <aside aria-label="Around the league" className={SIDE}>
         {others.length > 0 && (
           <>
-            <h2 className={`mt-5 mb-3 ${SIDE_HEADING}`}>Around the league</h2>
-            <ul className="grid gap-2">
+            <h2 className={`mt-5 mb-3 lap:mt-3.5 lap:mb-2 ${SIDE_HEADING}`}>Around the league</h2>
+            <ul className="grid gap-2 lap:gap-1.5">
               {others.map(({ one, two, title }) => (
-                <li key={one.externalTeamId} className="rounded-[10px] bg-raise px-3.5 py-[9px]">
+                <li key={one.externalTeamId} className="rounded-[10px] bg-raise px-3.5 py-[9px] lap:px-3 lap:py-1.5 lap:text-note">
                   <Pair side={one} ahead={one.total >= two.total} />
                   <Pair side={two} ahead={two.total > one.total} />
-                  {stage.playoffs && <p className="mt-0.5 text-[13px] text-mute">{title ? "Playoffs" : "Consolation"}</p>}
+                  {stage.playoffs && <p className="mt-0.5 text-[13px] lap:mt-0 lap:text-fine text-mute">{title ? "Playoffs" : "Consolation"}</p>}
                 </li>
               ))}
             </ul>
@@ -126,9 +126,9 @@ export function MatchupView() {
 /** Both totals, and what is between them. */
 function Totals({ mine, theirs, children }: { mine: MatchupSide; theirs: MatchupSide | null; children: ReactNode }) {
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-line px-[13px] py-[13px] md:gap-[18px] md:px-6 md:py-[18px]">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-line px-[13px] py-[13px] md:gap-[18px] md:px-6 md:py-[18px] lap:px-[18px] lap:py-2.5">
       <Total side={mine} />
-      <div className={`text-center text-[14px] leading-[1.35] text-soft md:text-[15px] ${theirs ? "max-md:max-w-[92px]" : "col-span-2 text-right!"}`}>{children}</div>
+      <div className={`text-center text-[14px] leading-[1.35] text-soft md:text-[15px] lap:text-note ${theirs ? "max-md:max-w-[92px]" : "col-span-2 text-right!"}`}>{children}</div>
       {theirs && <Total side={theirs} right />}
     </header>
   );
@@ -137,11 +137,11 @@ function Totals({ mine, theirs, children }: { mine: MatchupSide; theirs: Matchup
 function Total({ side, right = false }: { side: MatchupSide; right?: boolean }) {
   return (
     <div className={`min-w-0 ${right ? "text-right" : ""}`}>
-      <h2 className="text-[14px] leading-5 break-words text-soft">
+      <h2 className="text-[14px] leading-5 break-words text-soft lap:text-note lap:leading-[1.3]">
         {side.name}, <span className="whitespace-nowrap">{record(side.wins, side.losses, side.ties)}</span>
       </h2>
-      <strong className="block text-[27px] leading-[1.1] font-semibold tracking-[-0.03em] [font-stretch:118%] md:text-[44px]">{points(side.total)}</strong>
-      <span className="block text-[12px] leading-4 text-soft md:text-[14px] md:leading-5">{sideWords(side)}</span>
+      <strong className="block text-[27px] leading-[1.1] font-semibold tracking-[-0.03em] [font-stretch:118%] md:text-[44px] lap:text-big">{points(side.total)}</strong>
+      <span className="block text-[12px] leading-4 text-soft md:text-[14px] md:leading-5 lap:text-note lap:leading-[1.3]">{sideWords(side)}</span>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function Gap({ mine, theirs }: { mine: MatchupSide; theirs: MatchupSide }) {
   return (
     <>
       {words}
-      {by && <b className="block text-[19px] font-[620] whitespace-nowrap text-lit">{by}</b>}
+      {by && <b className="block text-[19px] lap:text-part font-[620] whitespace-nowrap text-lit">{by}</b>}
     </>
   );
 }
@@ -163,11 +163,11 @@ function Who({ starter, right = false }: { starter: MatchupStarter | null; right
   return (
     <td className={`relative ${right ? "pr-2.5 text-right md:pr-3" : "pl-2.5 text-left md:pl-3"}`}>
       {player ? (
-        <span className={`flex min-w-0 items-center gap-[11px] ${right ? "flex-row-reverse" : ""}`}>
+        <span className={`flex min-w-0 items-center gap-[11px] lap:gap-2 ${right ? "flex-row-reverse" : ""}`}>
           <TeamChip team={player.team} className="max-md:hidden" />
-          <span className="min-w-0 leading-[1.25]">
+          <span className="min-w-0 leading-[1.25] lap:[&>*]:max-w-full">
             <PlayerName player={player} className={`block break-words max-md:text-[14.5px]! ${starter.scored ? "text-soft" : ""}`} />
-            <PositionAndTeam player={player}>
+            <PositionAndTeam player={player} cut={[player.team ?? "No team", game?.who, game?.when].filter(Boolean).join(" ")}>
               {game && (
                 <span className="max-md:hidden">
                   {" "}
@@ -178,7 +178,7 @@ function Who({ starter, right = false }: { starter: MatchupStarter | null; right
           </span>
         </span>
       ) : (
-        <span className="text-[14.5px] text-mute">{starter ? UNKNOWN_STARTER : "Empty"}</span>
+        <span className="text-[14.5px] lap:text-note text-mute">{starter ? UNKNOWN_STARTER : "Empty"}</span>
       )}
     </td>
   );
@@ -189,18 +189,18 @@ function Points({ starter, counted }: { starter: MatchupStarter | null; counted:
   return (
     <td className="px-0.5 md:px-1">
       {starter && (
-        <>
+        <div className="lap:lg:flex lap:lg:items-center lap:lg:gap-2">
           <Box
             lead
             tone={!counted || starter.player === null ? "none" : starter.scored ? "plain" : toneOf(starter.player.position, starter.points, bands)}
             value={starter.points === null ? null : points(starter.points)}
-            size="h-9"
-            className="text-[15px]! md:text-[19px]!"
+            size="h-9 lap:h-boxlet"
+            className="text-[15px]! md:text-[19px]! lap:min-w-[58px] lap:text-lead!"
           />
-          <small className="block text-center text-[12px] leading-[1.3] text-mute">
+          <small className="block text-center text-[12px] leading-[1.3] text-mute lap:text-fine lap:max-lg:leading-none">
             {counted && starter.player ? pointsCaption(starter.scored, starter.player) : NOT_COUNTED}
           </small>
-        </>
+        </div>
       )}
     </td>
   );
@@ -219,14 +219,14 @@ function Later({ matchup: { stage }, later }: { matchup: LeagueMatchup; later: L
   if (stage.phase !== "PLAYING") return null;
   return (
     <>
-      <h2 className={`mt-6 mb-2 ${SIDE_HEADING}`}>Still to play</h2>
+      <h2 className={`mt-6 mb-2 lap:mt-4 lap:mb-1.5 ${SIDE_HEADING}`}>Still to play</h2>
       {later.length === 0 ? (
-        <p className="text-[15px] text-soft">{nothingLater(stage.mine === "OUT", stage.playoffs, stage.week === stage.lastWeek, league.platform)}</p>
+        <p className="text-[15px] lap:text-note text-soft">{nothingLater(stage.mine === "OUT", stage.playoffs, stage.week === stage.lastWeek, league.platform)}</p>
       ) : (
         <ul>
           {later.map((week) => (
-            <li key={week.week} className="flex min-h-11 items-center gap-4 border-t border-seam py-1.5">
-              <span className="w-[72px] flex-none whitespace-nowrap text-mute">Week {week.week}</span>
+            <li key={week.week} className="flex min-h-11 items-center gap-4 border-t border-seam py-1.5 lap:min-h-press lap:gap-3 lap:py-1 lap:text-note">
+              <span className="w-[72px] lap:w-[60px] flex-none whitespace-nowrap text-mute">Week {week.week}</span>
               <span className="min-w-0 break-words">
                 {week.opponent === null ? "The week off" : <b className="font-[580]">{week.opponent}</b>}
                 {week.playoffs && week.opponent !== null && <span className="text-mute">, {week.consolation ? "consolation" : "playoffs"}</span>}
@@ -254,7 +254,7 @@ function Nothing({ matchup: { stage } }: { matchup: LeagueMatchup }) {
   return (
     <Instead>
       <h2 className="type-row">{over ? "The season is over" : "Nothing to play yet"}</h2>
-      <p className="mt-2 text-soft">
+      <p className="mt-2 text-soft lap:mt-1">
         {over
           ? `This league’s last week was week ${stage.lastWeek}. We didn’t read it that week, so we don’t know the lineups its last games were played with. What every team scored this season is under League.`
           : "Your matchups show up here once the season starts."}

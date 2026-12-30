@@ -37,8 +37,8 @@ const ALL = "";
 const DAY_MS = 1500;
 
 /** Beside the panel the page is one screen; under that width it is a column that scrolls. */
-const FRAME = "app-width flex flex-col pb-4 wide:h-[calc(100dvh-57px)] wide:min-h-[600px]";
-const COLUMNS = "min-h-0 flex-1 wide:grid wide:grid-cols-[minmax(0,1fr)_380px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_420px]";
+const FRAME = "app-width flex flex-col pb-4 wide:h-[calc(100dvh-57px)] wide:min-h-[600px] lap:pb-3 lap:wide:h-[calc(100dvh-var(--spacing-top)-1px)] lap:wide:min-h-[500px]";
+const COLUMNS = "min-h-0 flex-1 wide:grid wide:grid-cols-[minmax(0,1fr)_380px] wide:gap-[18px] full:grid-cols-[minmax(0,1fr)_420px] lap:wide:gap-gap lap:wide:grid-cols-[minmax(0,1fr)_var(--spacing-panel-small)] lap:full:grid-cols-[minmax(0,1fr)_var(--spacing-panel-game)]";
 
 /**
  * Games: the week on a map of the country, lit by whatever is asked of it, every game in a strip under it, and a panel
@@ -165,7 +165,7 @@ export function GamesWorkspace() {
                 setPlaying(0);
                 show(days[0]);
               }}
-              className={`${BUTTON_SECONDARY} md:h-10`}
+              className={`${BUTTON_SECONDARY} md:h-10 touch:h-11 lap:h-control`}
             >
               {playing === null ? "Play the week" : "Stop"}
             </button>
@@ -192,7 +192,7 @@ export function GamesWorkspace() {
         // Marked while it loads too, or the page would scroll until the panel and its credits are in.
         <div data-list-credits={open ? undefined : "wide"} className={COLUMNS}>
           {/* The country at night, on a light page too: there it has corners of its own. */}
-          <div data-theme="dark" className="flex min-h-0 min-w-0 flex-col gap-3 bg-night text-text in-data-[theme=light]:rounded-list in-data-[theme=light]:p-3">
+          <div data-theme="dark" className="flex min-h-0 min-w-0 flex-col gap-3 lap:gap-2 bg-night text-text in-data-[theme=light]:rounded-list in-data-[theme=light]:p-3">
             {/* As big as fits. Centered by the grid: moved by a transform, its edge could land between two pixels and show. */}
             <div className="grid place-items-center [container-type:size] max-wide:aspect-[1.6] max-wide:max-h-[560px] wide:min-h-0 wide:flex-1">
               <div className="relative aspect-[2160/1350] w-[min(100cqw,160cqh)] cursor-pointer">
@@ -206,8 +206,8 @@ export function GamesWorkspace() {
             </div>
             {open ? (
               <>
-                <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
-                  <p className="min-w-0 flex-1 basis-[22em] text-[15px] leading-5 text-soft">{say()}</p>
+                <div className="flex flex-none flex-wrap items-center justify-between gap-x-6 gap-y-2.5 lap:gap-x-4 lap:gap-y-1.5">
+                  <p className="min-w-0 flex-1 basis-[22em] text-[15px] leading-5 text-soft lap:text-note lap:leading-[1.4]">{say()}</p>
                   {layer === "mine" && my.choices.length > 1 && (
                     <Select label="League" value={my.current?.id} onChange={(e) => setLeagueId(Number(e.target.value))} className="max-w-60">
                       {my.choices.map((l) => (
@@ -220,11 +220,15 @@ export function GamesWorkspace() {
                   <Segmented legend="Order the games" fill={false} options={SORTS} value={sort} onChange={(v) => setSort(v as GameSort)} />
                 </div>
                 <GameStrip games={shown} openId={open.id} markOf={(g) => gameMark(g, layer, people)} onOpen={(id) => choose(games.find((g) => g.id === id) ?? null)} />
+                {/* On a laptop this wide they are under the map, so the panel is only as long as the game. */}
+                <div className="hidden lap:full:block [&_p]:max-w-none">
+                  <ListCredits from="wide" />
+                </div>
               </>
             ) : (
-              <div role="status" aria-label="Loading this week's games" className="flex h-[134px] flex-none items-end gap-2 overflow-hidden">
+              <div role="status" aria-label="Loading this week's games" className="flex h-[134px] lap:h-[108px] flex-none items-end gap-2 overflow-hidden">
                 {Array.from({ length: 14 }, (_, i) => (
-                  <Skeleton key={i} className="h-[77px] w-[92px] flex-none rounded-[10px]" />
+                  <Skeleton key={i} className="h-[77px] lap:h-[66px] w-[92px] flex-none rounded-[10px]" />
                 ))}
               </div>
             )}
@@ -233,7 +237,7 @@ export function GamesWorkspace() {
             <>
               <aside key={open.id} aria-label={`About ${title}`} className={`${PANEL} max-wide:mt-3.5`}>
                 <GamePanel game={open} players={players} hurt={hurt} mine={mine} />
-                <div className="px-5">
+                <div className="px-5 lap:px-inset lap:full:hidden">
                   <ListCredits from="wide" />
                 </div>
               </aside>

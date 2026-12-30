@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 
-const LOOK = "inline-flex h-11 items-center text-[15px] whitespace-nowrap text-soft hover:transition-colors hover:text-lit";
+const LOOK = "inline-flex h-11 lap:h-press items-center text-[15px] lap:text-note whitespace-nowrap text-soft hover:transition-colors hover:text-lit";
 
 /** Sign out, or sign in: the quiet word at the end of the header, on a phone and a desktop alike. */
 export function AccountButton() {
@@ -13,7 +13,7 @@ export function AccountButton() {
     // Deliberately blank rather than "Sign in": the refresh cookie is still
     // being traded for a token, and flashing the signed-out state at a
     // signed-in user on every reload is a worse lie than a gap.
-    return <span className="h-11 w-14" aria-hidden />;
+    return <span className="h-11 lap:h-press w-14" aria-hidden />;
   }
 
   if (status === "signed-in") {

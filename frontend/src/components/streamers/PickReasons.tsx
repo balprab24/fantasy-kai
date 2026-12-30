@@ -32,25 +32,25 @@ export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
         {rows.map((r) => (
           <div
             key={r.key}
-            className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-[26px] gap-y-2 border-t border-line pt-[11px] pb-3.5 @xl:min-h-[54px] @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_52px] @xl:py-2"
+            className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-[26px] gap-y-2 border-t border-line pt-[11px] pb-3.5 @xl:min-h-[54px] @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_52px] @xl:py-2 lap:gap-y-1 lap:pt-1.5 lap:pb-2 lap:@xl:min-h-[30px] lap:@xl:py-0.5"
           >
-            <dt className="col-start-1 row-start-1 text-[16px] leading-[22px] text-balance @xl:text-[17px]">{r.label}</dt>
+            <dt className="col-start-1 row-start-1 text-[16px] leading-[22px] text-balance @xl:text-[17px] lap:text-note lap:leading-[1.4]">{r.label}</dt>
             <dd aria-hidden className="col-span-2 row-start-2 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1">
               <Piece row={r} max={max} />
             </dd>
-            <dd className={`col-start-2 row-start-1 text-right text-[16px] font-semibold @xl:col-start-3 @xl:text-[17px] ${FIGURE[r.kind]}`}>{r.figure}</dd>
+            <dd className={`col-start-2 row-start-1 text-right text-[16px] font-semibold @xl:col-start-3 @xl:text-[17px] lap:text-figure ${FIGURE[r.kind]}`}>{r.figure}</dd>
           </div>
         ))}
-        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3">
-          <dt className="text-[17px] font-semibold">{total}</dt>
-          <dd className={`type-big text-lit ${lead ? "text-[28px] leading-9" : "text-[22px] leading-7"}`}>{formatPoints(pick.points)}</dd>
+        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 lap:pt-1.5">
+          <dt className="text-[17px] lap:text-name font-semibold">{total}</dt>
+          <dd className={`type-big text-lit ${lead ? "text-[28px] leading-9 lap:text-sum lap:leading-8" : "text-[22px] leading-7 lap:text-title"}`}>{formatPoints(pick.points)}</dd>
         </div>
       </dl>
       {(facts.length > 0 || kicks.length > 0) && (
-        <div className={lead ? "mt-7" : "mt-5"}>
-          <h3 className="text-[16px] leading-6 font-semibold">Good to know, not counted</h3>
+        <div className={lead ? "mt-7 lap:mt-3" : "mt-5 lap:mt-3"}>
+          <h3 className="text-[16px] leading-6 font-semibold lap:text-note lap:leading-[1.4]">Good to know, not counted</h3>
           {facts.length > 0 && (
-            <ul className="mt-1 text-[16px] leading-6 text-pretty text-soft">
+            <ul className="mt-1 text-[16px] leading-6 text-pretty text-soft lap:mt-0.5 lap:text-note lap:leading-[1.45]">
               {facts.map((fact) => (
                 <li key={fact}>{fact}</li>
               ))}
@@ -58,10 +58,10 @@ export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
           )}
           {kicks.length > 0 && (
             <>
-              <h4 className="mt-3 text-[16px] leading-6 text-soft">Field goals he has made</h4>
-              <dl className="mt-1.5 max-w-[34em] text-[15.5px] leading-[22px] text-soft">
+              <h4 className="mt-3 text-[16px] leading-6 text-soft lap:mt-2 lap:text-note lap:leading-[1.4]">Field goals he has made</h4>
+              <dl className="mt-1.5 max-w-[34em] text-[15.5px] leading-[22px] text-soft lap:mt-1 lap:text-note lap:leading-[1.4]">
                 {kicks.map(({ from, made }) => (
-                  <div key={from} className="flex justify-between gap-4 border-t border-line py-1.5">
+                  <div key={from} className="flex justify-between gap-4 border-t border-line py-1.5 lap:py-1">
                     <dt className="whitespace-nowrap">{from}</dt>
                     <dd className="text-right">{made}</dd>
                   </div>
@@ -86,7 +86,7 @@ function Piece({ row, max }: { row: PickReason; max: number }) {
     rounding: "min-w-0.5 bg-dash",
   }[row.kind];
   return (
-    <span className="relative block h-3 overflow-hidden rounded-full bg-track">
+    <span className="relative block h-3 lap:h-2.5 overflow-hidden rounded-full bg-track">
       <span className={`absolute inset-y-0 ${look}`} style={{ left: `${left}%`, width: `${right - left}%` }} />
     </span>
   );

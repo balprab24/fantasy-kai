@@ -223,8 +223,75 @@
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  --breakpoint-md: 47.5625rem; /* 761px: anything narrower is a phone */
   --breakpoint-wide: 73.75rem; /* 1180px: a list and its panel stand side by side */
   --breakpoint-full: 93.75rem; /* 1500px: every column */
+}
+
+/* ---- Sizes on a laptop -------------------------------------------------------
+   The sizes the signed-in site has on a laptop: every text size, and the heights, widths and gaps pages
+   share. Change one here and it changes on every page. A class says `lap:` and the name: `lap:text-name`,
+   `lap:h-row`, `lap:px-inset`. A gap or a height only one place has is written there.
+
+   A laptop is 761px or wider with a mouse or a trackpad. A phone, and a touch screen of any width, keep
+   the sizes written beside these. So do the public pages, which are not in `data-app` (shell/AppShell.tsx).
+   tests/sizes.test.ts holds the list to its limits, and tests/laptop.test.ts measures the pages in a browser. */
+@custom-variant lap {
+  @media (width >= 47.5625rem) and (not (pointer: coarse)) {
+    &:where([data-app], [data-app] *) {
+      @slot;
+    }
+  }
+}
+
+/* A tablet: its sizes are the ones beside these, and nothing to press is under 44px tall. A laptop whose screen can also
+   be touched is a laptop, as what it is mostly pointed at with is a trackpad. */
+@custom-variant touch {
+  @media (width >= 47.5625rem) and (pointer: coarse) {
+    &:where([data-app], [data-app] *) {
+      @slot;
+    }
+  }
+}
+
+@theme static {
+  /* Type. */
+  --text-body: 14px; /* sentences */
+  --text-name: 14px; /* a player, a team */
+  --text-note: 13px; /* labels, notes, buttons, a column's name, whatever comes second on a line */
+  --text-fine: 12.5px; /* the smallest there is: a word by a name or a number, a tag, a photo's credit */
+  --text-figure: 14px; /* a number in a box */
+  --text-lead: 15.5px; /* the number a row is about */
+  --text-group: 14.5px; /* the name of a tier, a day or a bench */
+  --text-part: 16px; /* the heading of a part of a page */
+  --text-about: 19px; /* whose panel it is */
+  --text-title: 20px; /* the page's name */
+  --text-sum: 26px; /* the total a panel adds up to */
+  --text-score: 28px; /* a team's total */
+  --text-big: 32px; /* the number a panel is about */
+  --text-odds: 36px; /* the chance he plays, in his panel */
+
+  /* Heights. */
+  --spacing-top: 36px; /* the bar across the top */
+  --spacing-control: 32px; /* a button, a field */
+  --spacing-press: 28px; /* a segment, and any smaller thing to press */
+  --spacing-head: 32px; /* the row of column names */
+  --spacing-tier: 32px; /* the row a tier's name is in */
+  --spacing-row: 36px; /* a player */
+  --spacing-pair: 44px; /* a row two players share */
+  --spacing-box: 28px; /* a number's box, */
+  --spacing-boxlet: 26px; /* and where rows are closer */
+  --spacing-chip: 26px; /* a team's square */
+
+  /* Widths, and the space round things. */
+  --spacing-who: clamp(200px, 23.4vw, 300px); /* the column of names: 300px from 1280px */
+  --spacing-panel: 330px; /* the panel beside a list */
+  --spacing-panel-game: 360px; /* a game's, */
+  --spacing-panel-team: 370px; /* and a league's */
+  --spacing-panel-small: 340px; /* any of them under 1500px */
+  --spacing-edge: 18px; /* the sides of the page */
+  --spacing-inset: 15px; /* the sides of a panel */
+  --spacing-gap: 14px; /* a list from its panel */
 }
 
 /* ---- Type -------------------------------------------------------------------
@@ -251,6 +318,13 @@
   @media (width >= 48rem) {
     font-size: clamp(2.875rem, 3.9vw, 4.25rem);
   }
+  @variant lap {
+    font-size: var(--text-title);
+    font-stretch: 118%;
+    font-weight: 620;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
 }
 
 @utility type-section {
@@ -263,6 +337,13 @@
   @media (width >= 48rem) {
     font-size: clamp(2.5rem, 3.5vw, 3.75rem);
   }
+  @variant lap {
+    font-size: var(--text-title);
+    font-stretch: 118%;
+    font-weight: 620;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* A row's title, and the heading of a part of a page. */
@@ -272,6 +353,9 @@
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.015em;
+  @variant lap {
+    font-size: var(--text-part);
+  }
 }
 
 /* A name in a list. */
@@ -279,12 +363,20 @@
   font-size: 1.0625rem;
   font-weight: 580;
   line-height: 1.375rem;
+  @variant lap {
+    font-size: var(--text-name);
+    line-height: 1.35;
+  }
 }
 
 /* The second line, labels, notes. */
 @utility type-small {
   font-size: 0.90625rem;
   line-height: 1.375rem;
+  @variant lap {
+    font-size: var(--text-note);
+    line-height: 1.4;
+  }
 }
 
 /* A number that leads. The size is set where it is used. */
@@ -303,6 +395,9 @@
   max-width: clamp(1312px, 72vw, 1800px);
   margin-inline: auto;
   padding-inline: clamp(20px, 4.45vw, 64px);
+  @variant lap {
+    padding-inline: var(--spacing-edge);
+  }
 }
 
 /* A page that is one app, not a column of reading: the header, Rankings. It uses the whole screen, up to 1880px. */
@@ -312,8 +407,11 @@
   width: 100%;
   margin-inline: auto;
   padding-inline: 12px;
-  @media (min-width: 48rem) {
+  @media (min-width: 47.5625rem) {
     padding-inline: 24px;
+  }
+  @variant lap {
+    padding-inline: var(--spacing-edge);
   }
 }
 
@@ -375,7 +473,7 @@ html {
   background: var(--night);
   -webkit-text-size-adjust: 100%;
   /* A phone's top bar stays, so what is brought into view stops under it (`shell/TopNav.tsx`). */
-  @media (width < 48rem) {
+  @media (width < 47.5625rem) {
     scroll-padding-top: 57px;
   }
 }

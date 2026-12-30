@@ -549,6 +549,50 @@ class LeaguePagesTests {
         assertThat(made.get()).as("there were some to check").isGreaterThan(10);
     }
 
+    /** Usually, his last three and his snaps: one man at each position, free and then on the team. */
+    @Test
+    void aFreePlayerHasTheNumbersHeWouldHaveOnTheTeam() {
+        Man back = FREE_BACK.get();
+        long lastWeek = GAMES.get(back.team())[WEEK - 1];
+        String more = "UPDATE player_game_stats SET rush_yd = rush_yd + ? WHERE player_id = ? AND game_id = ?";
+        jdbc.update(more, 90, back.id(), lastWeek);
+        jdbc.update("""
+                INSERT INTO player_week_signal (season, week, provider, player_id, signal, game_id, rates, multiplier,
+                                                snap_share, typical_snap_share, generated_at)
+                VALUES (?, ?, 'weighted-average-v1', ?, 'ROLE', ?, 'week-signals-v2', 1, 0.61, 0.7, now())
+                """, SEASON, WEEK, back.id(), GAMES.get(back.team())[WEEK]);
+        try {
+            JsonNode waivers = page(save(league()), "waivers");
+            List<JsonNode> free = new ArrayList<>(list(waivers.path("best")));
+            free.addAll(list(waivers.path("free")));
+            Map<String, JsonNode> one = new HashMap<>();
+            free.forEach(line -> one.putIfAbsent(line.path("player").path("position").asString(), line));
+            assertThat(one.keySet()).containsExactlyInAnyOrder("QB", "RB", "WR", "TE", "K", "DST");
+            one.forEach((position, line) -> {
+                MadeUpLeague after = league();
+                after.team(1).put(espn(line.path("player")), BENCH);
+                JsonNode his = lineOf(page(save(after), "roster"), line.path("player").path("id").asLong());
+                for (String same : List.of("lastThree", "snapShare")) {
+                    assertThat(line.path(same)).as("%s of a %s", same, position).isEqualTo(his.path(same));
+                }
+                assertThat(line.path("player").path("usual")).isEqualTo(his.path("player").path("usual"));
+            });
+            JsonNode his = one.get("RB");
+            assertThat(his.path("player").path("id").asLong()).isEqualTo(back.id());
+            assertThat(his.path("lastThree").asDouble()).as("90 yards more in one of them")
+                    .isEqualTo(his.path("player").path("usual").asDouble() + 3, within(0.01));
+            assertThat(his.path("snapShare").asDouble()).isEqualTo(0.61);
+        } finally {
+            jdbc.update(more, -90, back.id(), lastWeek);
+            jdbc.update("DELETE FROM player_week_signal WHERE player_id = ? AND signal = 'ROLE'", back.id());
+        }
+    }
+
+    private static JsonNode lineOf(JsonNode roster, long id) {
+        return java.util.stream.Stream.of("lineup", "bench", "reserve").flatMap(rows -> list(roster.path(rows)).stream())
+                .filter(line -> line.path("player").path("id").asLong() == id).findFirst().orElseThrow();
+    }
+
     /** Against every free player and every man who can go: nothing better was left out, at any position. */
     @Test
     void theBestPickupIsTheBestThereIs() {

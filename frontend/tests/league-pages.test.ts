@@ -238,7 +238,7 @@ describe("the moves in an address", () => {
 });
 
 describe("who is free", () => {
-  const free = [...Array(12).keys()].flatMap((i) => ["QB", "RB", "WR", "TE", "K", "DST"].map((position) => ({ player: player({ id: i, position }), week: 16, points: 9 })));
+  const free = [...Array(12).keys()].flatMap((i) => ["QB", "RB", "WR", "TE", "K", "DST"].map((position) => ({ player: player({ id: i, position }), week: 16, points: 9, lastThree: null, snapShare: null })));
 
   it("under All is nine at each of the three deep positions and three at the others, in the order they came", () => {
     const listed = freeUnder(free, null);

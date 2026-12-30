@@ -3,18 +3,18 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ApiError } from "@/lib/api";
-import { gainTone } from "@/lib/bands";
+import { gainTone, snapTone } from "@/lib/bands";
 import {
   MOST_MOVES, UNKNOWN_STARTER, added, freeUnder, gained, hiddenWords, lineupNote, movesSearch, parseMoves, points, signed, weekWords,
 } from "@/lib/leaguePages";
 import { platformName } from "@/lib/leagues";
 import { positionHue } from "@/lib/positions";
 import { useLeaguePage } from "@/lib/queries";
-import type { LeaguePlayer, LeagueWaivers } from "@/lib/types";
-import { LIST_TABLE, ListSkeleton } from "../ui/ListTable";
+import type { LeagueLately, LeaguePlayer, LeagueWaivers } from "@/lib/types";
+import { AFTER_NAME, LIST_TABLE, ListSkeleton, NAME, ONE_LINE } from "../ui/ListTable";
 import { Segmented } from "../ui/Segmented";
 import { TeamChip } from "../ui/TeamChip";
-import { LINK_QUIET } from "../ui/buttons";
+import { LINK_QUIET, TALL } from "../ui/buttons";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
@@ -23,10 +23,10 @@ import {
 } from "./parts";
 
 const TRY =
-  "inline-flex min-h-11 min-w-[56px] cursor-pointer items-center justify-center rounded-control border border-edge px-3 font-semibold hover:border-fill hover:bg-fill hover:text-on-fill hover:transition-colors disabled:pointer-events-none disabled:border-line disabled:text-mute md:min-h-[42px] md:px-4";
+  "inline-flex min-h-11 min-w-[56px] cursor-pointer items-center justify-center rounded-control border border-edge px-3 font-semibold hover:border-fill hover:bg-fill hover:text-on-fill hover:transition-colors disabled:pointer-events-none disabled:border-line disabled:text-mute md:min-h-[42px] touch:min-h-11 md:px-4 lap:min-h-press lap:min-w-0 lap:px-2.5 lap:text-note";
 
 /** Over each of the two lists. */
-const HEADING = "px-2.5 pt-5 pb-1.5 text-[19px] leading-[1.2] font-[620] tracking-[-0.01em] [font-stretch:118%] md:px-[18px]";
+const HEADING = "px-2.5 pt-5 pb-1.5 text-[19px] leading-[1.2] font-[620] tracking-[-0.01em] [font-stretch:118%] md:px-[18px] lap:px-3.5 lap:pt-2.5 lap:pb-0.5 lap:text-lead";
 
 /**
  * Who is free, by what they add to the best lineup, and the lineup with them in it. The moves being tried are in the
@@ -83,11 +83,11 @@ export function WaiversView() {
         {moves.length > 0 && (
           <p className="mt-2 flex flex-wrap gap-x-5">
             {/* It is the last one that can't be done, unless the address is an old one. */}
-            <button type="button" onClick={() => takeBack(moves.slice(0, -1))} className={`min-h-11 ${LINK_QUIET}`}>
+            <button type="button" onClick={() => takeBack(moves.slice(0, -1))} className={`${TALL} ${LINK_QUIET}`}>
               Take back the last move
             </button>
             {moves.length > 1 && (
-              <button type="button" onClick={() => takeBack([])} className={`min-h-11 ${LINK_QUIET}`}>
+              <button type="button" onClick={() => takeBack([])} className={`${TALL} ${LINK_QUIET}`}>
                 Take back all of them
               </button>
             )}
@@ -111,6 +111,8 @@ export function WaiversView() {
   // Only one is put in at a time, so each answer is about the lineup the next one changes.
   const busy = working || full;
   const listed = freeUnder(free, position);
+  // What the column of points is called. A row about another week says so itself.
+  const first = listed[0]?.week ?? null;
   const leftOut = hiddenWords(hidden, unmatched, league.platform);
   return (
     <div className={VIEW_AND_PANEL}>
@@ -118,46 +120,52 @@ export function WaiversView() {
         <div className={LIST}>
           <h2 className={HEADING}>Best pickups for you</h2>
           {best.length === 0 ? (
-            <p className="px-2.5 pb-1 text-soft md:px-[18px]">
+            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-3.5">
               {moves.length > 0 ? "Nobody else who’s free would make this lineup better." : "Nobody who’s free would make your best lineup better."}
             </p>
           ) : (
-            <FreeTable caption="Best pickups for you" figure="Adds, in points">
-              {best.map(({ player, drop, week, points: change }) => (
+            <FreeTable caption="Best pickups for you" figure={`Adds, week ${best[0].week}`} said={`Points he adds in week ${best[0].week}`}>
+              {best.map(({ player, drop, week, points: change, ...lately }) => (
                 <tr key={player.id} className={ROW}>
-                  <Who player={player}>{drop ? `Drop ${drop.name}` : "You have an open spot"}</Who>
+                  <Who player={player} when={week === best[0].week ? null : `in week ${week}`}>
+                    {drop ? `Drop ${drop.name}` : "You have an open spot"}
+                  </Who>
                   <Figure name={<><span className="max-md:hidden">adds </span>in week {week}</>}>
-                    <Box lead size="h-[34px]" tone={gainTone(gained(change))} value={signed(gained(change))} />
+                    <Box lead size={BOX} tone={gainTone(gained(change))} value={signed(gained(change))} />
                   </Figure>
+                  <Lately player={player} lately={lately} />
                   <Figure name="rank" className="max-md:hidden">
-                    <RankBox size="h-[34px]" player={player} over={false} />
+                    <RankBox size={BOX} player={player} over={false} />
                   </Figure>
                   <TryIt player={player} disabled={busy} onTry={() => attempt(player, drop)} />
                 </tr>
               ))}
             </FreeTable>
           )}
-          <h2 className={HEADING}>Everyone else who&rsquo;s free</h2>
-          <div className="px-2.5 pt-1 pb-3 md:px-[18px]">
-            <Segmented
-              legend="Position"
-              value={position ?? "ALL"}
-              onChange={(value) => setPosition(value === "ALL" ? null : value)}
-              options={[{ value: "ALL", label: "All" }, ...positions.map((at) => ({ value: at, label: positionLetters(at) }))]}
-            />
+          <div className="lap:mt-1 lap:flex lap:flex-wrap lap:items-center">
+            <h2 className={HEADING}>Everyone else who&rsquo;s free</h2>
+            <div className="px-2.5 pt-1 pb-3 md:px-[18px] lap:px-3.5 lap:pt-1.5 lap:pb-0.5">
+              <Segmented
+                legend="Position"
+                value={position ?? "ALL"}
+                onChange={(value) => setPosition(value === "ALL" ? null : value)}
+                options={[{ value: "ALL", label: "All" }, ...positions.map((at) => ({ value: at, label: positionLetters(at) }))]}
+              />
+            </div>
           </div>
           {listed.length === 0 ? (
-            <p className="px-2.5 pb-1 text-soft md:px-[18px]">Nobody we project is free{position ? " at this position" : ""}.</p>
+            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-3.5">Nobody we project is free{position ? " at this position" : ""}.</p>
           ) : (
-            <FreeTable caption="Everyone else who’s free, most points a week first" figure="Points">
-              {listed.map(({ player, week, points: his }) => (
+            <FreeTable caption="Everyone else who’s free, most points a week first" figure={first === null ? "Points" : `Week ${first}`} said={first === null ? undefined : `Points in week ${first}`}>
+              {listed.map(({ player, week, points: his, ...lately }) => (
                 <tr key={player.id} className={ROW}>
-                  <Who player={player} />
+                  <Who player={player} when={week === first ? null : week === null ? "no points left" : `in week ${week}`} />
                   <Figure name={week === null ? "no points left" : `week ${week}`} className="max-md:hidden">
-                    <Box lead size="h-[34px]" tone={toneOf(player.position, his, bands)} value={his === null ? null : points(his)} missing="none" />
+                    <Box lead size={BOX} tone={toneOf(player.position, his, bands)} value={his === null ? null : points(his)} missing="none" />
                   </Figure>
+                  <Lately player={player} lately={lately} />
                   <Figure name="rank">
-                    <RankBox size="h-[34px]" player={player} over={false} />
+                    <RankBox size={BOX} player={player} over={false} />
                   </Figure>
                   <TryIt player={player} disabled={busy || trying.has(player.id)} onTry={() => attempt(player, null)} title={openSpot ? undefined : "Drops whoever costs you least"} />
                 </tr>
@@ -197,39 +205,87 @@ export function WaiversView() {
 
 const moveOf = (add: LeaguePlayer, drop: LeaguePlayer | null) => (drop === null ? `${add.id}` : `${add.id}:${drop.id}`);
 
-function Who({ player, children }: { player: LeaguePlayer; children?: string }) {
+/** A box in either list: two of them stand under their names, but for a laptop, where the names are over the columns. */
+const BOX = "h-[34px] lap:h-boxlet";
+
+/** @param when the week his points are for, where it isn't the column's */
+function Who({ player, when, children }: { player: LeaguePlayer; when: string | null; children?: string }) {
   return (
-    <td className="relative py-1.5 pr-1 pl-2.5 md:pl-[18px]">
-      <span className="flex min-w-0 items-center gap-[11px]">
+    <td className="relative py-1.5 pr-1 pl-2.5 md:pl-[18px] lap:max-w-0 lap:py-0 lap:pl-3.5">
+      <span className="flex min-w-0 items-center gap-[11px] lap:gap-2">
         <TeamChip team={player.team} className="max-md:hidden" />
-        <span className="min-w-0 leading-[1.25]">
-          <PlayerName player={player} className="block break-words" />
-          <PositionAndTeam player={player} />
-          {children && <span className="block text-[13.5px] text-soft">{children}</span>}
+        <span className={`leading-[1.25] ${ONE_LINE}`}>
+          <span className={NAME}>
+            <PlayerName player={player} className="block break-words" />
+          </span>
+          <span title={[when, children].filter(Boolean).join(". ") || undefined} className={`${AFTER_NAME} lap:basis-auto`}>
+            <PositionAndTeam player={player} />
+            {when && <span className="hidden text-soft lap:ml-2 lap:inline lap:text-fine">{when}</span>}
+            {children && <span className="block text-[13.5px] text-soft lap:ml-2 lap:inline lap:text-fine">{children}</span>}
+          </span>
         </span>
       </span>
     </td>
   );
 }
 
-/** The columns are the same in both lists, so their boxes line up. */
-function FreeTable({ caption, figure, children }: { caption: string; figure: string; children: ReactNode }) {
+const LAPTOP_ONLY = "hidden lap:table-cell";
+
+/** What he usually scores, his last three and his snaps, as Roster has them. A laptop has room for them. */
+function Lately({ player, lately: { lastThree, snapShare } }: { player: LeaguePlayer; lately: LeagueLately }) {
+  const { bands } = useLeagueHere();
+  // An answer from before these were sent has neither.
+  const [three, percent] = [lastThree ?? null, snapShare == null ? null : Math.round(snapShare * 100)];
+  return (
+    <>
+      <td className={`px-1 ${LAPTOP_ONLY}`}>
+        <Box tone={toneOf(player.position, player.usual, bands)} value={player.usual === null ? null : points(player.usual)} />
+      </td>
+      <td className={`px-1 ${LAPTOP_ONLY}`}>
+        <Box tone={toneOf(player.position, three, bands)} value={three === null ? null : points(three)} />
+      </td>
+      <td className={`px-1 ${LAPTOP_ONLY}`}>
+        <Box tone={snapTone(player.position, percent)} value={percent === null ? null : `${percent}%`} missing="none on record" />
+      </td>
+    </>
+  );
+}
+
+const LATELY = [
+  { name: "Usually", title: "What he scores a week as things stand" },
+  { name: "Last three", title: "What he averaged in his last three games" },
+  { name: "Snaps", title: "His share of the offense’s snaps, his newest games counting most" },
+];
+
+/**
+ * The columns are the same in both lists, so their boxes line up. A laptop names them over the list; anywhere else each
+ * box has its name over it, and only a screen reader is read the head.
+ */
+function FreeTable({ caption, figure, said, children }: { caption: string; figure: string; said?: string; children: ReactNode }) {
   return (
     <table className={LIST_TABLE}>
       <caption className="sr-only">{caption}</caption>
       <colgroup>
         <col />
-        <col className="w-[74px] md:w-[108px]" />
+        <col className="w-[74px] md:w-[108px] lap:w-[92px]" />
+        {LATELY.map(({ name }) => (
+          <col key={name} className="hidden lap:table-column lap:w-[66px] lap:wide:w-[78px]" />
+        ))}
         {/* A phone has room for one of the two. */}
-        <col className="w-[108px] max-md:hidden" />
-        <col className="w-[70px] md:w-[92px]" />
+        <col className="w-[108px] max-md:hidden lap:w-[66px] lap:wide:w-[78px]" />
+        <col className="w-[70px] md:w-[92px] lap:w-[66px]" />
       </colgroup>
-      <thead className="sr-only">
-        <tr>
-          <th scope="col">Player</th>
-          <th scope="col">{figure}</th>
-          <th scope="col" className="max-md:hidden">Rank at his position</th>
-          <th scope="col">Try</th>
+      <thead className="sr-only lap:not-sr-only">
+        <tr className="lap:text-fine lap:text-mute lap:[&>th]:h-6 lap:[&>th]:px-1 lap:[&>th]:font-[420] lap:[&>th]:whitespace-nowrap">
+          <th scope="col" className="lap:pl-3.5! lap:text-left">Player</th>
+          <th scope="col" title={said}>{figure}</th>
+          {LATELY.map(({ name, title }) => (
+            <th key={name} scope="col" title={title} className={LAPTOP_ONLY}>
+              {name}
+            </th>
+          ))}
+          <th scope="col" className="max-md:hidden" title="At his position in the NFL, for the rest of the season">Rank</th>
+          <th scope="col"><span className="sr-only">Try</span></th>
         </tr>
       </thead>
       <tbody>{children}</tbody>
@@ -239,15 +295,15 @@ function FreeTable({ caption, figure, children }: { caption: string; figure: str
 
 function Figure({ name, className = "", children }: { name: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <td className={`w-[74px] px-[5px] py-1 md:w-[108px] ${className}`}>
-      <small className="block text-center text-[12px] leading-[1.35] whitespace-nowrap text-mute">{name}</small>
+    <td className={`w-[74px] px-[5px] py-1 md:w-[108px] lap:w-[92px] lap:px-1 lap:py-0 ${className}`}>
+      <small className="block text-center text-[12px] leading-[1.35] whitespace-nowrap text-mute lap:hidden">{name}</small>
       {children}
     </td>
   );
 }
 
 const TryIt = ({ player, disabled, onTry, title }: { player: LeaguePlayer; disabled: boolean; onTry: () => void; title?: string }) => (
-  <td className="w-[70px] pr-2.5 text-right md:w-[92px] md:pr-[18px]">
+  <td className="w-[70px] pr-2.5 text-right md:w-[92px] md:pr-[18px] lap:w-[66px] lap:pr-3">
     <button type="button" disabled={disabled} onClick={onTry} title={title} className={TRY}>
       Try<span className="sr-only"> {player.name}</span>
     </button>
@@ -269,12 +325,12 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
   const why = weekWords(waivers);
   return (
     <>
-      <h2 ref={heading} tabIndex={-1} className={`mt-5 ${SIDE_HEADING}`}>
+      <h2 ref={heading} tabIndex={-1} className={`mt-5 lap:mt-3.5 ${SIDE_HEADING}`}>
         {moves.length > 0 ? "Your lineup with these moves" : "Try a move"}
       </h2>
-      <p role="status" aria-busy={working} className="mt-3 mb-2 flex items-center gap-3.5">
-        <strong className="text-[46px] leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{points(total)}</strong>
-        <span className="leading-[1.35] text-soft">
+      <p role="status" aria-busy={working} className="mt-3 mb-2 flex items-center gap-3.5 lap:mt-1.5 lap:mb-1.5 lap:gap-2.5">
+        <strong className="text-[46px] lap:text-big leading-none font-[580] tracking-[-0.03em] text-lit [font-stretch:120%]">{points(total)}</strong>
+        <span className="leading-[1.35] text-soft lap:text-note">
           points in week {week}
           <br />
           {moves.length === 0 ? "as you are now" : `${by === 0 ? "no change" : signed(by)} from ${points(before)}`}
@@ -284,7 +340,7 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
         <>
           <ul>
             {moves.map((move, i) => (
-              <li key={move.add.id} className="flex items-center justify-between gap-2 border-t border-seam">
+              <li key={move.add.id} className="flex items-center justify-between gap-2 border-t border-seam lap:text-note">
                 <span className="min-w-0 py-1 leading-5 break-words">
                   {move.add.name} {move.drop ? `for ${move.drop.name}` : "in an open spot"}
                 </span>
@@ -293,7 +349,7 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
                   ref={i === moves.length - 1 ? undo : undefined}
                   disabled={working}
                   onClick={() => onUndo(i)}
-                  className="min-h-11 flex-none cursor-pointer px-1.5 text-lit underline underline-offset-4 disabled:opacity-60"
+                  className="min-h-11 lap:min-h-press flex-none cursor-pointer px-1.5 text-lit underline underline-offset-4 disabled:opacity-60"
                 >
                   Undo<span className="sr-only"> {move.add.name}</span>
                 </button>
@@ -305,7 +361,7 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
       ) : (
         <p className={NOTE}>Press Try on a player to see your best lineup with him in it. Nothing changes in your real league.</p>
       )}
-      <h3 className="mt-6 mb-2 text-[15px] text-soft">Best lineup, week {week}</h3>
+      <h3 className="mt-6 mb-2 text-[15px] text-soft lap:mt-3 lap:mb-1 lap:text-note">Best lineup, week {week}</h3>
       {lineup.length > 0 && (
         <table className="w-full">
           <caption className="sr-only">Your best lineup in week {week}, spot by spot</caption>
@@ -313,23 +369,25 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
             {lineup.map((line, i) => {
               const note = lineupNote(line, week === stage.week);
               return (
-                <tr key={`${line.slot}-${i}`} className="[&>*]:h-11 [&>*]:border-t [&>*]:border-seam">
-                  <th scope="row" className="w-[52px] text-left font-[650]" style={{ color: positionHue(line.slot) }}>
+                <tr key={`${line.slot}-${i}`} className="[&>*]:h-11 lap:[&>*]:h-control lap:text-note [&>*]:border-t [&>*]:border-seam">
+                  <th scope="row" className="w-[52px] lap:w-11 text-left font-[650]" style={{ color: positionHue(line.slot) }}>
                     {line.label}
                   </th>
-                  <td className="relative py-1 leading-5">
-                    {line.player ? (
-                      <PlayerName player={line.player} className="text-[16px]! font-[420]!" />
-                    ) : (
-                      <span className="text-mute">{line.unknown ? UNKNOWN_STARTER : "Empty"}</span>
-                    )}
-                    {line.added && <Tag lit>New</Tag>}
-                    {note && <span className="ml-2 text-[13.5px] whitespace-nowrap text-mute">{note}</span>}
+                  <td className="relative py-1 leading-5 lap:max-w-0 lap:py-0 lap:pr-2">
+                    <span className={NAME}>
+                      {line.player ? (
+                        <PlayerName player={line.player} className="text-[16px]! font-[420]! lap:text-note!" />
+                      ) : (
+                        <span className="text-mute">{line.unknown ? UNKNOWN_STARTER : "Empty"}</span>
+                      )}
+                      {line.added && <Tag lit>New</Tag>}
+                      {note && <span className="ml-2 text-[13.5px] lap:text-fine whitespace-nowrap text-mute lap:ml-0">{note}</span>}
+                    </span>
                   </td>
-                  <td className="w-[62px]">
+                  <td className="w-[62px] lap:w-[54px]">
                     {line.player && (
                       <Box
-                        size="h-[34px]"
+                        size={BOX}
                         tone={!line.counted ? "none" : line.scored ? "plain" : toneOf(line.player.position, line.points, bands)}
                         value={line.points === null ? null : points(line.points)}
                       />
@@ -341,7 +399,7 @@ function Lineup({ waivers, working, undo, heading, onUndo, full }: {
           </tbody>
         </table>
       )}
-      <p className={`mt-3 ${NOTE}`}>
+      <p className={`mt-3 lap:mt-2 ${NOTE}`}>
         {why && `${why} `}Nothing changes in your real league: make the move on {platformName(league.platform)}.
       </p>
     </>
@@ -353,7 +411,7 @@ function Nothing({ waivers: { stage } }: { waivers: LeagueWaivers }) {
   return (
     <Instead>
       <h2 className="type-row">{over ? "The season is over" : "The season hasn’t started"}</h2>
-      <p className="mt-2 text-soft">
+      <p className="mt-2 text-soft lap:mt-1">
         {over
           ? `This league’s last week was week ${stage.lastWeek}, so a pickup can’t add to anything. What your players scored is under Roster.`
           : "Free players show up here once there are projections to rank them by."}

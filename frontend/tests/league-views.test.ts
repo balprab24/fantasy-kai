@@ -371,9 +371,24 @@ describe("Waivers", () => {
     const [one] = waivers.free;
     for (const free of [...freeUnder(waivers.free, null), { ...one, week: 16 }, { ...one, week: null, points: null }]) {
       const line = text(row(list(draw("waivers", { answer: { free: [free] } })), free.player.name));
-      assert.ok(line.includes(free.week === null ? " no points left – none rank" : ` week ${free.week} ${points(free.points!)} rank`), line);
+      assert.ok(line.includes(free.week === null ? " no points left – none " : ` week ${free.week} ${points(free.points!)} `), line);
       assert.doesNotMatch(line, /this week|started|bye/);
     }
+  });
+
+  it("has what he usually scores, his last three and his snaps, as Roster has them, and none of it made up", () => {
+    const [one] = waivers.free;
+    const line = (over: object) => {
+      const html = draw("waivers", { answer: { free: [{ ...one, week: 16, points: 9.96, lastThree: 11.25, snapShare: 0.615, ...over }] } });
+      return text(row(html.slice(html.indexOf("Everyone else"), html.indexOf("<aside")), one.player.name));
+    };
+    assert.ok(line({}).includes(` ${points(9.96)} ${points(one.player.usual!)} 11.3 62% rank`), line({}));
+    // Neither is a zero: he hasn't played three games, or his snaps were never counted.
+    const without = line({ lastThree: null, snapShare: null });
+    assert.match(without, / – no numbers yet – none on record rank/);
+    assert.doesNotMatch(without, /\b0(\.0|%)/);
+    // An answer from before the API sent them.
+    assert.equal(line({ lastThree: undefined, snapShare: undefined }), without);
   });
 
   it("shows no rostered player anywhere but in the lineup and as a drop", () => {

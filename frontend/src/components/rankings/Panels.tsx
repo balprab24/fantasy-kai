@@ -38,7 +38,7 @@ interface About {
  */
 function OpenHisPage({ name, href, onOpen }: { name: string; href: string; onOpen: () => void }) {
   return (
-    <p className="sticky -bottom-5 -mb-5 mt-[18px] bg-board px-5 pb-5 before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(transparent,var(--board))]">
+    <p className="sticky -bottom-5 -mb-5 mt-[18px] bg-board px-5 pb-5 lap:-bottom-inset lap:-mb-inset lap:mt-3 lap:px-inset lap:pb-inset before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(transparent,var(--board))]">
       <Link href={href} scroll={false} prefetch={false} onClick={onOpen} aria-label={`Open ${name}’s page`} className={`${BUTTON_SECONDARY} w-full`}>
         Open his page
       </Link>
@@ -59,7 +59,7 @@ function Role({ playerId, position, profileId, season }: { playerId: number; pos
   const snaps = of((g) => g.snapPct);
   const [targets, carries, passes] = [of((g) => g.usage.targets), of((g) => g.usage.rushAtt), of((g) => g.usage.passAtt)];
   const box = (value: number | null, tone: BoxTone, figure: string) => (
-    <StatBox tone={tone} className="h-[46px]">
+    <StatBox tone={tone} className="h-[46px] lap:h-box lap:text-figure">
       {value === null ? "–" : figure}
     </StatBox>
   );
@@ -83,7 +83,7 @@ function LastWeeks({ season, bands }: { season: MemberBoardRow | undefined } & P
     <Boxes title={season.recentWeeks.length === 4 ? "Last four weeks" : "His weeks so far"}>
       {season.recentWeeks.map(({ week, points }) => (
         <Box key={week} label={`Wk ${week}`}>
-          <StatBox tone={pointsTone(points, bands)} className="h-[46px]" title={points === null ? "No game that week" : undefined}>
+          <StatBox tone={pointsTone(points, bands)} className="h-[46px] lap:h-box lap:text-figure" title={points === null ? "No game that week" : undefined}>
             {points === null ? "–" : formatPoints(points)}
           </StatBox>
         </Box>
@@ -206,7 +206,7 @@ export function OutPanel({ hurt, played, week, bands, stadium, href, onOpen }: {
       />
       <LastWeeks season={played} bands={bands} />
       <OpenHisPage name={player.name} href={href} onOpen={onOpen} />
-      <p className="mt-3 px-5 text-center text-soft">
+      <p className="mt-3 px-5 text-center text-soft lap:mt-2 lap:px-inset lap:text-note">
         <Link href="/injuries" className={LINK_QUIET}>
           Everybody who is hurt{week === null ? "" : ` in Week ${week}`}
         </Link>
@@ -245,12 +245,12 @@ export function PickPanel({ pick, of, week, game, hurt, now }: {
         ]}
       />
       {(facts.length > 0 || kicks.length > 0) && (
-        <section className="mt-4">
-          <h3 className="mb-[7px] px-5 text-[14px] font-medium text-mute">Good to know, not counted</h3>
-          <Lines lines={[...facts.map((fact) => ({ key: fact, label: fact, quiet: true })), ...kicks.map(({ from, made }) => ({ key: from, label: from, note: made, quiet: true }))]} />
+        <section className="mt-4 lap:mt-2.5">
+          <h3 className="mb-[7px] px-5 text-[14px] font-medium text-mute lap:mb-1 lap:px-inset lap:text-note">Good to know, not counted</h3>
+          <Lines lines={[...facts.map((fact) => ({ key: fact, label: fact, quiet: true })), ...kicks.map(({ from, made }) => ({ key: from, label: from, note: made, beside: true, quiet: true }))]} />
         </section>
       )}
-      <p className="mt-[18px] px-5">
+      <p className="mt-[18px] px-5 lap:mt-3 lap:px-inset">
         <Link href="/streamers" className={`${BUTTON_SECONDARY} w-full`}>
           Who to pick up
         </Link>

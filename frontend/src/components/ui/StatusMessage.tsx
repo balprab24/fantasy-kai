@@ -31,14 +31,14 @@ export function StatusMessage({
   const error = tone === "error";
   const Title = heading ?? "p";
   return (
-    <div role={error ? "alert" : "status"} className={heading ? "pt-3.5 md:pt-13" : "border-t border-line pt-5 pb-2"}>
+    <div role={error ? "alert" : "status"} className={heading ? "pt-3.5 md:pt-13 lap:pt-4" : "border-t border-line pt-5 pb-2 lap:pt-3.5"}>
       <div className={heading ? "" : "flex gap-3"}>
         {error && !heading && <Icon name="alert" size={22} className="mt-0.5 text-lit" />}
         <div className="min-w-0">
           <Title className={heading ? "type-title" : "type-row"}>{title}</Title>
-          {children && <div className="mt-2 max-w-[44em] text-soft">{children}</div>}
+          {children && <div className="mt-2 lap:mt-1 max-w-[44em] text-soft">{children}</div>}
           {action && (
-            <button type="button" onClick={action.onClick} className={`mt-4 ${BUTTON_SECONDARY}`}>
+            <button type="button" onClick={action.onClick} className={`mt-4 lap:mt-3 ${BUTTON_SECONDARY}`}>
               {action.label}
             </button>
           )}

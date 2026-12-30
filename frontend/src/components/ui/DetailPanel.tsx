@@ -20,7 +20,7 @@ export function DetailPanel({
   return (
     <aside
       aria-label={label}
-      className={`-mx-5 min-w-0 overflow-clip bg-board px-5 pt-[22px] pb-[26px] md:mx-0 md:rounded-panel md:px-8 md:pt-[30px] ${
+      className={`-mx-5 min-w-0 overflow-clip bg-board px-5 pt-[22px] pb-[26px] md:mx-0 md:rounded-panel md:px-8 md:pt-[30px] lap:rounded-list lap:px-5 lap:pt-4 lap:pb-5 ${
         sticky ? "lg:sticky lg:top-6" : ""
       } ${className}`}
     >
@@ -31,5 +31,5 @@ export function DetailPanel({
 
 /** A part of the panel, under a line of its own. */
 export function PanelPart({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return <div className={`mt-[22px] border-t border-seam pt-[18px] ${className}`}>{children}</div>;
+  return <div className={`mt-[22px] lap:mt-4 border-t border-seam pt-[18px] lap:pt-3 ${className}`}>{children}</div>;
 }

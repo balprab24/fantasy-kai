@@ -41,7 +41,7 @@ export function Method({ profile, bands, week, picks }: {
       onBeforeToggle={(e) => {
         if (e.newState === "closed") e.currentTarget.scrollTop = 0;
       }}
-      className="m-auto max-h-[calc(100dvh-2.5rem)] max-w-[min(30rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8"
+      className="m-auto max-h-[calc(100dvh-2.5rem)] max-w-[min(30rem,calc(100vw-2.5rem))] overflow-y-auto overscroll-contain rounded-panel bg-board p-6 text-soft shadow-float backdrop:bg-night/75 md:p-8 lap:rounded-list lap:p-5 lap:text-note"
     >
       {picks !== null ? (
         <>
@@ -94,7 +94,7 @@ export function Method({ profile, bands, week, picks }: {
             <ul className="mt-2 grid grid-cols-4 gap-1.5 text-center">
               {([["great", `${bands[0]}+`], ["good", `${bands[1]}+`], ["fair", `${bands[2]}+`], ["poor", `Under ${bands[2]}`]] as const).map(([tone, words]) => (
                 <li key={tone}>
-                  <StatBox tone={tone} className="h-11 text-[15px]">
+                  <StatBox tone={tone} className="h-11 text-[15px] lap:h-boxlet lap:text-note">
                     {words}
                   </StatBox>
                 </li>

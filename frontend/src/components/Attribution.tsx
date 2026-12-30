@@ -19,35 +19,35 @@ function Credits() {
   return (
     <p className="max-w-[66em]">
       Stats, injuries and lines from{" "}
-      <a href="https://github.com/nflverse/nflverse-data" className={LINK_QUIET}>
+      <a href="https://github.com/nflverse/nflverse-data" className={LINK}>
         nflverse
       </a>
       , used under{" "}
-      <a href="https://creativecommons.org/licenses/by/4.0/" className={LINK_QUIET}>
+      <a href="https://creativecommons.org/licenses/by/4.0/" className={LINK}>
         CC BY 4.0
       </a>
       . Expected points from{" "}
-      <a href="https://github.com/ffverse/ffopportunity" className={LINK_QUIET}>
+      <a href="https://github.com/ffverse/ffopportunity" className={LINK}>
         ffopportunity
       </a>{" "}
       by ffverse, used under{" "}
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/" className={LINK_QUIET}>
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/" className={LINK}>
         CC BY-SA 4.0
       </a>
       . Our projections are partly made from them, and that part carries the same license. Forecasts from the{" "}
-      <a href="https://www.weather.gov/" className={LINK_QUIET}>
+      <a href="https://www.weather.gov/" className={LINK}>
         National Weather Service
       </a>
       . Map from{" "}
-      <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" className={LINK_QUIET}>
+      <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" className={LINK}>
         Mapzen terrain tiles
       </a>{" "}
       and the Census Bureau. Player identifiers from{" "}
-      <a href="https://docs.sleeper.com/" className={LINK_QUIET}>
+      <a href="https://docs.sleeper.com/" className={LINK}>
         Sleeper
       </a>
       . Draft position from{" "}
-      <a href="https://fantasyfootballcalculator.com/" className={LINK_QUIET}>
+      <a href="https://fantasyfootballcalculator.com/" className={LINK}>
         Fantasy Football Calculator
       </a>
       . Not affiliated with or endorsed by the NFL. No expert rankings are used anywhere: consensus here means
@@ -56,11 +56,14 @@ function Credits() {
   );
 }
 
-const LOOK = "text-[13.5px] leading-5 text-mute md:text-[14.5px] md:leading-[22px]";
+/** A sentence's own links, 24px tall to a mouse: the padding is over and under the words, and moves nothing. */
+const LINK = `lap:py-[3.5px] ${LINK_QUIET}`;
+
+const LOOK = "text-[13.5px] leading-5 text-mute min-[48rem]:text-[14.5px] min-[48rem]:leading-[22px] lap:text-fine lap:leading-[1.45]";
 
 export function Attribution({ width = "page-width" }: { width?: "page-width" | "auth-width" }) {
   return (
-    <footer className={`pt-9 pb-7 md:in-[body:has([data-list-credits=md])]:hidden md:pt-14 md:pb-10 wide:in-[body:has([data-list-credits=wide])]:hidden ${LOOK}`}>
+    <footer className={`pt-9 pb-7 md:in-[body:has([data-list-credits=md])]:hidden min-[48rem]:pt-14 min-[48rem]:pb-10 lap:pt-8 lap:pb-5 wide:in-[body:has([data-list-credits=wide])]:hidden ${LOOK}`}>
       <div className={width}>
         <Credits />
       </div>
@@ -71,7 +74,7 @@ export function Attribution({ width = "page-width" }: { width?: "page-width" | "
 /** The same credits at the end of a list or a panel, from the width where that is what scrolls. */
 export function ListCredits({ from = "md" }: { from?: "md" | "wide" }) {
   return (
-    <div data-list-credits={from} className={`mt-5 ${from === "md" ? "max-md:hidden" : "max-wide:hidden"} ${LOOK}`}>
+    <div data-list-credits={from} className={`mt-5 lap:mt-3 ${from === "md" ? "max-md:hidden" : "max-wide:hidden"} ${LOOK}`}>
       <Credits />
     </div>
   );
