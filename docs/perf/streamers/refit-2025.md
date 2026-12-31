@@ -1,0 +1,119 @@
+# `streamers-v2`: the data mistakes fixed, fitted on 2015 to 2025
+
+**It has not been graded on a season it had not seen, and none is left before 2027.** Same method and the same two settings as `streamers-v1`. 2026 is not read here.
+
+What the fixes changed, 2014 to 2025:
+
+- 178 games outdoors have no wind recorded. They now take the outdoor average, 8.2 miles an hour, and not calm.
+- 26 touchdowns an offense scored on its own fumble no longer count for its defense.
+- 19 games where a punter or somebody else kicked are no longer a kicker's.
+- Drafted kickers with no kick that season, before and after: 2018 [] [], 2019 [michaelbadgley] [], 2020 [] [], 2021 [] [], 2022 [] [], 2023 [] [], 2024 [michaelbadgley] [michaelbadgley], 2025 [tylerbass] [tylerbass].
+
+How far the two models' projections are apart for 2025, in default points. No result is read:
+
+| | Games | Correlation | Average difference | Largest |
+|---|---:|---:|---:|---:|
+| Defenses | 544 | 1.000 | 0.03 | 0.09 |
+| Kickers | 544 | 0.999 | 0.02 | 0.19 |
+
+## Files
+
+HEAD `029f94c`
+
+- games.csv: sha256 7c7671c54b72e25b64ddb29c1cb972856a998b8aad90a6e021f027fa5cb068fd
+- stats_player_week_2014.csv: sha256 2ad4002ed878688469ece6bcb6ee7465d13ff4324ac359d478181e686a493182
+- stats_team_week_2014.csv: sha256 93715bc28aeff86c8c8b6342356566e5ab50896fe27942c97312db3379472109
+- stats_player_week_2015.csv: sha256 82b2179b8169621f84102a3f6a40783128ea3f69bfcb1bb1cf9f1408e96fd6ef
+- stats_team_week_2015.csv: sha256 0e5668d5b9002ddb444a33a5ee25607eff150cfec577e5f08c4cf9ed468d035f
+- stats_player_week_2016.csv: sha256 d07656820dbee6f2fe8479761706dc2d84036c74d86cc5f0f9b3ae01e8ac76ee
+- stats_team_week_2016.csv: sha256 b4e298d7df011471b82d202dd87cd8717ee88d0e1fa0ec01398a153a684ee59f
+- stats_player_week_2017.csv: sha256 d88f1a1751243cf7f226170e52bdc1b4081c4fd458ecf4fb050bcd8a47699172
+- stats_team_week_2017.csv: sha256 eced9fc2c1667322b1b486b73012fa71f6d0be8b472c36068cd203d08580175c
+- stats_player_week_2018.csv: sha256 db9d544c5d6b7f504a5419f6b261f0ed046df87073f2a1f7f7ada181e42e989a
+- stats_team_week_2018.csv: sha256 9fb91360aedd66794f31cbe1828c9f4bd9b9b69b1c575c88fa563c42be98ca8c
+- stats_player_week_2019.csv: sha256 9b4952cc4148bd700198e513f30eb912939ad8ab697fa5b3489dbb1da6466b13
+- stats_team_week_2019.csv: sha256 3644f4b8d2e0ddc16f01f2bc0ac0d64bdca2b0095d8c2f55d9df2f50d06b1426
+- stats_player_week_2020.csv: sha256 fe9b5df7d007f4c34cdcf74f70430f007df98d8240c213ae47d36a2b4d481356
+- stats_team_week_2020.csv: sha256 573ac2cd37bf316c35f55a2ae602cf03d8190252079b92613575ed7b5d946d9d
+- stats_player_week_2021.csv: sha256 9eb5bbeb70aba94878e19c9aba24700ec269b2b50bb87b9f8fad4ee3bea0ff46
+- stats_team_week_2021.csv: sha256 a1ff086d9b220e547b7016ffe4d9090f28cd8c430e48509644e6dcd059c388bf
+- stats_player_week_2022.csv: sha256 b6ccf847fe1aba3b4dae9af502a734c66a0b410a30dfd6acb62bdc6a84199f4e
+- stats_team_week_2022.csv: sha256 315e98e688cb25ba60edb9f139a942212465e8b597ead64883acb5aac53187e4
+- stats_player_week_2023.csv: sha256 fb8918dfbfe11e39250f3a053abafb5f91377cb945da9ca73a1b755e53433587
+- stats_team_week_2023.csv: sha256 484ea1fd31d194177b51f734266c81bd1b32fbcd9e3d6f0bde0dca420fe5b038
+- stats_player_week_2024.csv: sha256 c5157f045df4dfefe25ebe915f54980d712299551fa27e4c8cd48a2be5d0518e
+- stats_team_week_2024.csv: sha256 8915efc58a0dfb03d49c1bf337bb71bd88895481fdff5e28986bfa4a900a3ecb
+- stats_player_week_2025.csv: sha256 a188e8e99a825beb9c7a4f54b56c02cb224ecb9e9cb371f62bb85d2feb97d861
+- stats_team_week_2025.csv: sha256 248fde03fe1520ca34a97f3e3dfb76433457616f7162d15b03ad488294dc075d
+- adp_standard_DEF_2018.json: sha256 ba7fff9d7c354463f63fbaf0f741cfd2f8dd811ebb0646054e19e917703e13f0
+- adp_half-ppr_DEF_2018.json: sha256 f6e37ef6f99d488b45b8378d0eb72c21827acd4c24e3e00941c6e0943385b837
+- adp_ppr_DEF_2018.json: sha256 25d047be3b2ef3bc3cef43eb80556d912563237367e849e8711a4e7f389b8332
+- adp_standard_DEF_2018.json: sha256 ba7fff9d7c354463f63fbaf0f741cfd2f8dd811ebb0646054e19e917703e13f0
+- adp_half-ppr_DEF_2018.json: sha256 f6e37ef6f99d488b45b8378d0eb72c21827acd4c24e3e00941c6e0943385b837
+- adp_ppr_DEF_2018.json: sha256 25d047be3b2ef3bc3cef43eb80556d912563237367e849e8711a4e7f389b8332
+- adp_standard_PK_2018.json: sha256 c2440061eb6e91454598fc0b24736d498219093e2f6c980c53713eb6f72fc7ee
+- adp_half-ppr_PK_2018.json: sha256 2fda4ebef3583842c6e32516eaeeed31f5c9db3d2e558a6442b27902956a12ad
+- adp_ppr_PK_2018.json: sha256 97a62d11949bfa9c0c11cfc0d01e3e906ba9958d4c99c6911fa230cb931c214f
+- adp_standard_DEF_2019.json: sha256 73e0a51b959e54cd0b12fcb2724a66be47625c279bcdd2bd208ec94b710c2c2f
+- adp_half-ppr_DEF_2019.json: sha256 25fa0931eae528ca2e368a142e0a161b5e760ff4ba9913ddb5f4f0202d0a6838
+- adp_ppr_DEF_2019.json: sha256 08edde36144a3a0b7a82fec8c188b2381b1da3a585dc9c79bc48bfe61096619b
+- adp_standard_DEF_2019.json: sha256 73e0a51b959e54cd0b12fcb2724a66be47625c279bcdd2bd208ec94b710c2c2f
+- adp_half-ppr_DEF_2019.json: sha256 25fa0931eae528ca2e368a142e0a161b5e760ff4ba9913ddb5f4f0202d0a6838
+- adp_ppr_DEF_2019.json: sha256 08edde36144a3a0b7a82fec8c188b2381b1da3a585dc9c79bc48bfe61096619b
+- adp_standard_PK_2019.json: sha256 80e61d2c4d15162daadd3cc26a4c4e8a7b65cc090db1439186bb3eb986b65ce4
+- adp_half-ppr_PK_2019.json: sha256 6f9918f4bfb2352a8a0a26676b4c85c26012feb34cd8377c2591a3b20ac7c33d
+- adp_ppr_PK_2019.json: sha256 939506d32a00f4501d71671ba4b0bdf6d38c19bb219571bbefded58b81018851
+- adp_standard_DEF_2020.json: sha256 c1606118fb38d324d9cb498f42461e864cf6debc670f7a971cc7a3301fa36f25
+- adp_half-ppr_DEF_2020.json: sha256 0615425f272fbf62f66897871274ed57ca396a037420348caf064195b87731ea
+- adp_ppr_DEF_2020.json: sha256 3f68b606e59b057b9b2b1f23f4dc38aaf677190d8d7de414f80b214714700322
+- adp_standard_DEF_2020.json: sha256 c1606118fb38d324d9cb498f42461e864cf6debc670f7a971cc7a3301fa36f25
+- adp_half-ppr_DEF_2020.json: sha256 0615425f272fbf62f66897871274ed57ca396a037420348caf064195b87731ea
+- adp_ppr_DEF_2020.json: sha256 3f68b606e59b057b9b2b1f23f4dc38aaf677190d8d7de414f80b214714700322
+- adp_standard_PK_2020.json: sha256 ea217d1ba3f105c2c64e26fd8e9b66f2a21409223ca7d3d2d691f623afaecd15
+- adp_half-ppr_PK_2020.json: sha256 553a958ab49503171de25f99fa767a32683cadb3707acc42f8fa854225d26b44
+- adp_ppr_PK_2020.json: sha256 79f155ce8eba42e96335468e8772dcdc2f03e3508e359bb937cc3571405bca21
+- adp_standard_DEF_2021.json: sha256 18496bbf1ddd150a337ba693d498d502615eb023a7c29c65fe576fd7dea86bb8
+- adp_half-ppr_DEF_2021.json: sha256 8ff0e670d1c9407ba1376901eb8585fcf6cf73556e20302765d9343f687dae02
+- adp_ppr_DEF_2021.json: sha256 ef296ff877c72e2dfccae42d0607de298819426c1d27b59c9d8871cfcec81169
+- adp_standard_DEF_2021.json: sha256 18496bbf1ddd150a337ba693d498d502615eb023a7c29c65fe576fd7dea86bb8
+- adp_half-ppr_DEF_2021.json: sha256 8ff0e670d1c9407ba1376901eb8585fcf6cf73556e20302765d9343f687dae02
+- adp_ppr_DEF_2021.json: sha256 ef296ff877c72e2dfccae42d0607de298819426c1d27b59c9d8871cfcec81169
+- adp_standard_PK_2021.json: sha256 a9c1ea4e3ff2a6cc4e14338c2764f6939aa5c79adc4dc311c9e5f7cba4966c64
+- adp_half-ppr_PK_2021.json: sha256 71b74fbefffd93371f41380b25ae3e4534a2a7d3ab3dfe5132d166a9f96c0ad4
+- adp_ppr_PK_2021.json: sha256 13d11912218b1461adde1137ece4b24db98e8f3db70a0df46f6890bd05cae663
+- adp_standard_DEF_2022.json: sha256 645614f88c402d988344d7c680decde3e895b8b43f3793cc846557d94e5178e2
+- adp_half-ppr_DEF_2022.json: sha256 ec7c562e2ec3cf1ba1f42458cf11d61d06bb8b0c80ce445239ea2c512a18d5cc
+- adp_ppr_DEF_2022.json: sha256 aecc301f8e7df595394faa7f7ebaba13572d3c25fe4687483447caaf40f45558
+- adp_standard_DEF_2022.json: sha256 645614f88c402d988344d7c680decde3e895b8b43f3793cc846557d94e5178e2
+- adp_half-ppr_DEF_2022.json: sha256 ec7c562e2ec3cf1ba1f42458cf11d61d06bb8b0c80ce445239ea2c512a18d5cc
+- adp_ppr_DEF_2022.json: sha256 aecc301f8e7df595394faa7f7ebaba13572d3c25fe4687483447caaf40f45558
+- adp_standard_PK_2022.json: sha256 b6a333a54cf6cb86e3aeedb76d26e3704fe5d781520d1b252f3ebe17e88690bf
+- adp_half-ppr_PK_2022.json: sha256 498764e5cbc29847cdc3a6a7b155c541bb260296ff928ad61ae755f3fcc944d9
+- adp_ppr_PK_2022.json: sha256 5038f32c4b281cac23e418f98fde81b6454d0151a66dc60b7ce5f8f263849675
+- adp_standard_DEF_2023.json: sha256 cd6b0c81451eb867688f882ee623811b7d9ff0e220d88705a04457a1da2c9bb6
+- adp_half-ppr_DEF_2023.json: sha256 f3957d65aea15588826d01001d93ef03674ccc6673735c038d8dfaa65db2c978
+- adp_ppr_DEF_2023.json: sha256 5316593dced075d65a2b1e74de60b5a63e1b22671c5346b66c2c55511cfa5d6a
+- adp_standard_DEF_2023.json: sha256 cd6b0c81451eb867688f882ee623811b7d9ff0e220d88705a04457a1da2c9bb6
+- adp_half-ppr_DEF_2023.json: sha256 f3957d65aea15588826d01001d93ef03674ccc6673735c038d8dfaa65db2c978
+- adp_ppr_DEF_2023.json: sha256 5316593dced075d65a2b1e74de60b5a63e1b22671c5346b66c2c55511cfa5d6a
+- adp_standard_PK_2023.json: sha256 46778521a6dda3313865cb0862faeb77ba167cf5d7662398c2fa0a13c9171940
+- adp_half-ppr_PK_2023.json: sha256 0366e60038ecee49fe6e694757b18c5bf85cf473a672e33b5f88a6a1d4b444ee
+- adp_ppr_PK_2023.json: sha256 6fb127db6f0d2158863d4c73f3fe04bf29ff137773ce909d8541fb43c792ee20
+- adp_standard_DEF_2024.json: sha256 ec70a87256744d7ad67adab7c4e2bfbf9d11af0b1d051b7b16418803f69e392e
+- adp_half-ppr_DEF_2024.json: sha256 77978e9f100d0528b7110ea36adac97bf8daffd72931d02875c5aeb189760946
+- adp_ppr_DEF_2024.json: sha256 7a6dea71a898cc2c21cce2806679d6d1f1ec5d544914007ce1a639513763f65c
+- adp_standard_DEF_2024.json: sha256 ec70a87256744d7ad67adab7c4e2bfbf9d11af0b1d051b7b16418803f69e392e
+- adp_half-ppr_DEF_2024.json: sha256 77978e9f100d0528b7110ea36adac97bf8daffd72931d02875c5aeb189760946
+- adp_ppr_DEF_2024.json: sha256 7a6dea71a898cc2c21cce2806679d6d1f1ec5d544914007ce1a639513763f65c
+- adp_standard_PK_2024.json: sha256 de4a6227ffe50ac27b74077fce9654c083099dec29eddf99d62fe72875e092fe
+- adp_half-ppr_PK_2024.json: sha256 01fd527c67470ebc8ee69673df5f08511d097232321ea108c442b0f29ba90781
+- adp_ppr_PK_2024.json: sha256 f4fe99e0872b0f42f7682fd6788825545e68e7dd564ecfbcb44815704179b0f5
+- adp_standard_DEF_2025.json: sha256 72f0bc0794d6d608f255594936d576a12c6f30a0299f3837ce232d919fd5cd6c
+- adp_half-ppr_DEF_2025.json: sha256 7fe165b48365292e678606f2c09d000299cb5855f9cec12430f63c9a57fae7c9
+- adp_ppr_DEF_2025.json: sha256 655e0b2529f863087b51cede3565696466dfb0fca8328719ff28a816b3c372f8
+- adp_standard_DEF_2025.json: sha256 72f0bc0794d6d608f255594936d576a12c6f30a0299f3837ce232d919fd5cd6c
+- adp_half-ppr_DEF_2025.json: sha256 7fe165b48365292e678606f2c09d000299cb5855f9cec12430f63c9a57fae7c9
+- adp_ppr_DEF_2025.json: sha256 655e0b2529f863087b51cede3565696466dfb0fca8328719ff28a816b3c372f8
+- adp_standard_PK_2025.json: sha256 627fff369b94e6809943588cc1e6cd1d48e4afcdd5bb9bdd4cf3d31904e2a152
+- adp_half-ppr_PK_2025.json: sha256 2a9621ce14a4ca8c6a7ca5948315f6afa8e5c971a77146c1e20d3203ede5ab84
+- adp_ppr_PK_2025.json: sha256 b2384b1f6aed7bdbfb3a0269880a5db50c5542e09f1dcb1b9444def331514519

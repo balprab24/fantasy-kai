@@ -1,5 +1,6 @@
 package com.fantasykai.scoring;
 
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -34,6 +35,11 @@ public record StatLine(String position, double[] values) {
 
     public double get(StatKey stat) {
         return values[stat.index()];
+    }
+
+    /** Every stat multiplied, before scoring, so a yardage bonus is earned or missed on the new line. */
+    public StatLine times(double multiplier) {
+        return new StatLine(position, Arrays.stream(values).map(value -> value * multiplier).toArray());
     }
 
     public Map<StatKey, Double> asMap() {

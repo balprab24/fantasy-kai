@@ -20,6 +20,9 @@ export function currentSeason(now: Date = new Date()): number {
   return now.getMonth() >= 2 ? now.getFullYear() : now.getFullYear() - 1;
 }
 
+/** The last week of the regular season, since 2021. The weeks after it are the playoffs. */
+export const LAST_REGULAR_WEEK = 18;
+
 /** `fantasykai.ingest.first-season` in `application.yml`. */
 export const FIRST_SEASON = 2020;
 

@@ -32,13 +32,18 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 |---|---|
 | `Ingestor` | One source, pulled for one season. Every one is under the freshness check |
 | `IngestService` | Orchestrator. Says which sources each pull reads and in what order, and wraps each in an `ingest_runs` row. One failing stops no other |
-| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls. Weather makes no calls |
-| `NflverseClient` | One HTTP GET of a GitHub release asset + commons-csv parse. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
+| `DailyPull` | What each schedule and the one-shot run do: the ingest, then (mornings) the projections, then the injury calls, then the week's signals, then kickers and defenses. Weather makes no calls, and every pull ends with the signals and the kickers and defenses |
+| `NflverseClient` | One HTTP GET of a GitHub release asset, nflverse's or ffopportunity's, + commons-csv parse, unzipped first when the name ends in `.gz`. The whole download, body included, is bounded by `fetch-timeout` on the monotonic clock, and every fetch logs `monotonic_ms` beside `wall_ms`, and the file's own `last_modified` |
 | `TeamIngestor` | `teams_colors_logos.csv` → `teams`, including historical abbreviations, and since `V6` the ESPN logo URL (https only) |
 | `PlayerIngestor` | `players.csv` → `players`; espn/pfr/nfl/esb ids as `jsonb`, and since `V6` `birth_date` — read but never required, and a malformed one is null: display-only data must not stop the pull |
 | `GameIngestor` | `schedules/games.csv` → `games`. 20 of the source's 46 columns; upsert generated from one ordered `List<Field>` |
 | `StatIngestor` | `stats_player_week_{season}.csv` → `player_game_stats`. 47 stat columns from one `FIELDS` list |
+| `KickingDefenseIngestor` | `stats_player_week` and `stats_team_week` → `kicker_game_stats` and `defense_game_stats` (`V17`): only what `player_game_stats` lacks. Also reads any past season with games and nothing stored, which is the backfill |
+| `DefenseFactorIngestor` · `PlayCounter` | `play_by_play_{season}.csv.gz` → `team_game_plays` and `team_game_fourth_downs`, and `snap_counts_{season}.csv` → `defense_game_snaps` (`V18`), this season's, and either of the two before it when nothing is stored for it. `PlayCounter` is shared with the backtest |
 | `SnapCountIngestor` | `snap_counts_{season}.csv` → `player_game_stats.snap_pct`, joined on pfr id |
+| `PlayerRoleIngestor` | The stat and snap files again → `player_game_role` (`V19`): snaps, plays and expected points added of everybody in either, at every position |
+| `ExpectedStatsIngestor` | ffopportunity's `ep_weekly_{season}.csv` → `player_game_expected_stats` (`V19`): what an average player makes of the chances he had. CC BY-SA 4.0, so it is credited and kept apart. Read at 6:00 AM and again at 8:00 PM, because its files are made again in between |
+| `PastSeasons` | Makes the first pull of a source added late its own backfill: the current season, then every earlier one with a played game that isn't stored. One season failing costs the others nothing, and the run is still `FAILED` |
 | `InjuryReportIngestor` · `RosterWeekIngestor` | `injuries_{season}.csv` → `injury_report`, playoffs included; `roster_weekly_{season}.csv` → `roster_week`. Each rewrites its weeks |
 | `InjuryDayIngestor` · `LineDayIngestor` | Copy what was just pulled into `injury_day` and `line_day` (`V12`): one row a day, never deleted |
 | `SleeperIngestor` | Sleeper, once a day → `player_day` (`V12`), and hands the player file to the crosswalk. Enforces one player call a day |
@@ -57,7 +62,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `IngestOnceRunner` | One-shot current-season pull with Sleeper and the forecasts, `once=true`; exits 0 or 1 |
 | `IngestResult` · `IngestException` · `AssetNotPublishedException` | Result record and the two exception types. The 404 → `SKIPPED` path lives here |
 
-#### `scoring/` — Phase 2 · 12 files
+#### `scoring/` — Phase 2 · 15 files
 
 | Class | Does |
 |---|---|
@@ -70,15 +75,17 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ScoringProfiles` | Loads a profile, validates, compiles, caches by id |
 | `StatLine` · `Bonus` | Records: one player-week, one threshold bonus. `Bonus.reachedBy` is the one definition of "the line reaches the threshold" (at it, not past it): the engine pays by it and `ExplainedScore` reports by it |
 | `ExplainedScore` | A scored line with its parts: each stat as value × rate = points, and a `BonusLine` for each bonus that bears on the line (it has some of the stat, or the bonus was paid) with whether it was reached. Parts, then reached bonuses, summed in order, are the engine's total to the bit |
+| `StreamerStat` · `StreamerRules` · `StreamerScore` | Kickers and defenses: the only place their stats are named; a rate for each and a table for points and yards allowed, with Sleeper's defaults; a scored line with its parts. A table is averaged over a spread, so it works for any tiers |
 | `InvalidRulesetException` · `NoSuchProfileException` | Drive the 422-vs-404 split |
 
-#### `query/` — Phase 3 · 19 files
+#### `query/` — Phase 3 · 20 files
 
 | Class | Does |
 |---|---|
 | `PlayerQueryRepository` | Every read the API makes, as parameterized JDBC |
 | `InjuryQueryRepository` · `InjuryCallRow` | A week's stored calls, each with both men's projected stat lines, and practice by the day we read it, up to the day of the game |
-| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at` |
+| `GameQueryRepository` · `GameRow` | A week's games with their stadium and newest forecast. A forecast counts only while its `kickoff_at` is still the game's, and newest is by `issued_at`. `GameRow` also says what the line expects of each side, what is overhead, and whether the forecast can reach the field: the Games page and the week's signals both ask it |
+| `StreamerQueryRepository` | A week's stored kicker and defense lines with their reasons, and the lines a lineup needs. How often a kicker is rostered comes from `player_day` |
 | `VenueSql` | The rule for a game played abroad but filed under the home team's stadium. Shared with `ForecastIngestor` |
 | `StatColumns` | Generates the `SELECT` list from `StatKey`; reads a `ResultSet` into `double[]` by name |
 | `PlayerSort` · `RankingScope` · `ScoringPosition` | **The three whitelists.** Each resolves a request string to an enum constant or throws |
@@ -89,19 +96,20 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `Usage` | Attempts, completions, carries, targets — volume, **deliberately not `StatKey`s**. The only place those four columns are named on the read path |
 | `InvalidQueryParameterException` | A name that isn't on a whitelist |
 
-#### `api/` — Phase 3 onward · 31 files
+#### `api/` — Phase 3 onward · 33 files
 
 | Class | Does |
 |---|---|
 | `RankingsController` · `PlayerController` · `ScoringProfileController` | **Nine endpoints** — 6 public `GET` plus, since Phase 5, three profile mutations behind `@PreAuthorize` |
 | `BoardController` | The member board: `/rankings`' rows plus what the board shows beside them — position ranks, recent form, the last four weeks, volume |
 | `ProjectionController` | `GET /projections` and `GET /players/{id}/projection` (Phase 6, members only): routing and parameter validation, nothing else |
-| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most arrive with P7 |
+| `GameController` · `GameWeek` | `GET /api/v1/games?season=&week=`, the week being played by default: what the line expects of each team (`total / 2 ± spread / 2`, unrounded), its quarterback (`StartingQuarterbacks`, null when the depth chart does not say) and `returningQuarterback` (its regular one, healthy again with no game status but not back on top of the chart; nearly always null), the line, the stadium and the latest forecast. The forecast is sent only for a game known to be outdoors. The players who change most are still to come (P8) |
 | `InjuryController` · `InjuryWeek` | `GET /api/v1/injuries?season=&week=&profileId=`, the week being played and Half PPR by default: each hurt player's odds, what they rest on and how many cases, the odds after each kind of practice, practice by day, his status, what he scores if he plays, the next man, his usual and (quarterbacks and backs only, and not behind a starter who is on reserve with no practice on the report) what it becomes if he sits, the percent of Sleeper's leagues that roster each of them, and the league's own report. The multipliers go on the stat line before it is scored, so bonuses move with it. No points in the playoffs, which have no projections. A `LOW_USUAL` player has his practice, status, usual points and report, no odds and no next man, and a `note` that says why |
-| `CurrentWeek` | The week being played, for `/games` and `/injuries` asked without one |
+| `StreamerController` · `StreamerWeek` | `GET /api/v1/streamers?season=&week=&leagueId=`, the week being played and Sleeper's default scoring by default: every kicker and defense, best first, with the parts of its points, and the average one's points and what the line, the opponent or the weather, and recent form added. With a league it is scored under that league's settings and says who has him; `league.unmatched` counts rostered players we could not match, any of whom can look free. 404 for a league that is not yours, 400 for a league of another season. **No field compares a pick with a drafted one, and none may** ([`perf/streamers.md`](perf/streamers.md)) |
+| `CurrentWeek` | The week being played, for `/games`, `/injuries` and `/streamers` asked without one |
 | `VersionController` | `GET /api/v1/version`, the one read open without an account: `commit` and `builtAt` from `build-info.properties`, which the build writes (`pom.xml`: git in the project directory, or the Docker build's `GIT_COMMIT`). A value the build did not record is `null`, never a placeholder |
-| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), and scores each raw line on request under the caller's ruleset; availability decides who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (unavailable from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
-| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`) and its `usage` (stored volume, never scored); its `rawPoints` (the unrounded sort key), `dataThrough` and `stats` (the stored line the preset strip scores) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
+| `ProjectionsService` | Takes the week from `CurrentTargetWeek` (the job's resolver, cached 60 s), reads that week's stored lines or else the newest earlier week of the season (`STALE`), puts the week's signals on each raw line (`ThisWeek`) and scores it on request under the caller's ruleset; availability, `StartingQuarterbacks` for a quarterback, and on the day of his game Sleeper alone, once the official report covers his team, decide who the board ranks, never the line; sorts on the unrounded total then player id (`BOARD_ORDER`), then pages. Builds the board's envelope (week, `dataThrough`, `generatedAt`, `availabilityAsOf` from `ingest_runs`) and `rowsWeek` (the week the served rows are for) and `excluded` (`unavailable` and `backups` from the served lines; `noHistory`, `bye` and `notProjected` from the roster, the target week's games and `JdbcProjectionInputs`' own history reader, known only for `READY`, `null` otherwise). `withRanks` places every ranked line once over the whole week, before any filter, search or page (`rank`, `positionRank`; `null` for an unranked line). A player's page also carries his line under Standard, Half PPR and Full PPR (`presets`). A corrupt history makes `noHistory` unknown and is logged, never a 500 |
+| `ProjectionRow` · `ProjectionBoard` · `PlayerProjectionResponse` | The projection response records. `ProjectionRow` carries `parts` and `bonuses`, its place (`rank`, `positionRank`), its `usage` (volume, never scored), and what moved it: `usual`, `reasons` and `other` add up to `points`. `starter` is who starts instead of him, on a quarterback the depth chart keeps off the board. `outOnSleeper` marks one only Sleeper has out, on the day of his game, or on any day for a quarterback it lists first: he keeps his place until this week's official report covers his team. Its `rawPoints` (the unrounded sort key), `dataThrough`, `stats` (this week's line, which the preset strip scores) and `benched` (whether the chart, or Sleeper alone, keeps him off) are never serialized. `ProjectionBoard.Excluded`, `PlayerProjectionResponse.PresetPoints` |
 | `ProjectionSource` | Which method made a projection: id (≤ 40 chars, versioned), label, `summary`, and a `TypicalError`: the metric (PPR MAE) and a list of `ErrorFigure`s, one per `FigureKind`: `IF_HE_PLAYS` (5.5, the research's population P) and `BEFORE_KICKOFF` (5.9, the same players with those who then sat counted as zeros, P0), each with its population and three measurements pinned to the committed reports. A headline is constructible only within 0.2 of every measurement of its own figure |
 | `RankingsService` | Scores every player-week in Java, aggregates per player, sorts, pages; then looks up the page's ESPN ids by primary key |
 | `PlayerService` | Player list, detail, the scored game log, and the **career** — regular-season totals plus season and weekly positional ranks from one position-wide scan |
@@ -124,6 +132,35 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `InjuryCallJob` | After each pull that can change one: a call for every hurt player with 7 usual points whose game has not started, in one transaction. One with fewer who is on half of Sleeper's teams or more is listed as `LOW_USUAL`, without odds. Picks the next man off Sleeper's chart. Recorded in `ingest_runs` as `fantasykai.injury-calls` |
 | `InjuryCallRepository` | Writes `player_week_call` (`V14`, `V15`), and locks each row at its kickoff |
 
+#### `signals/` — roadmap P7 · 10 files
+
+What moves a player off his usual numbers this week. How much each is worth, and the bars they had to pass, are
+[`perf/week-signals.md`](perf/week-signals.md) and, for what the site uses now,
+[`perf/week-signals-v2.md`](perf/week-signals-v2.md). The bar for 2027, and a limit on his role that didn't help, are
+[`perf/week-signals-limits.md`](perf/week-signals-limits.md).
+
+| Class | Does |
+|---|---|
+| `WeekSignal` | **The six signals, in the order they are applied**, and why one can be skipped. The names are the table's and the API's |
+| `WeekSignals` | What each one multiplies a stat line by. Pure, and what the backtest tested |
+| `RecentRole` | His snaps, plays and chances in the games before this one, weighted as his usual points are. What ROLE and EPA are made from |
+| `SignalRates` · `SignalConfig` | The frozen file, `resources/signals/week-signals-v2.json`, read at startup. Written by `backtest.sh signals-v2-choose`, never by hand; new effects are a new file and id. `week-signals-v1.json` stays, because the first version's backtest writes it |
+| `ThisWeek` | A usual line with its signals on it, and what each is worth under one league's rules: the score after it less the score before it |
+| `WeekSignalJob` | In every pull, before the kickers and defenses: the signals of everyone projected whose game has not started, in one transaction, from what is stored. What it can't work out it skips and says why. Recorded in `ingest_runs` as `fantasykai.week-signals` |
+| `WeekSignalRepository` · `PlayerSignal` · `SignalInputs` | Reads and writes `player_week_signal` (`V16`, `V19`), and locks each row at its kickoff. `SignalInputs` is what each multiplier was made from |
+
+#### `streamers/` — roadmap P9 · 6 files
+
+What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/streamers.md).
+
+| Class | Does |
+|---|---|
+| `StreamerModel` · `StreamerConfig` | The frozen file, `resources/streamers/streamers-v3.json`, read at startup; `streamers-v2.json` stays for games that kicked off under it: a stat line from the inputs, the line after each reason, and the spread of points allowed. Pure, and shared with the backtest. Written by `backtest.sh streamers-refit-v3`, never by hand; a new fit is a new file and id |
+| `StreamerForm` | Recent form: the weighted average of a team's or kicker's last 34 games, and who a defense's starters are. Shared with the backtest |
+| `StreamerInputs` | The same inputs from the database: form, the line, the forecast, the roof, how many of a defense's starters are out (null when it can't be known), the facts shown under `notCounted`, and who kicks (the healthy one highest on the chart, else the last to kick, else nobody) |
+| `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
+| `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
+
 #### `auth/` — Phase 5a/5b · 17 files
 
 | Class | Does |
@@ -143,7 +180,7 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
 | `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
 
-#### `leagues/` — League plan S1 · 20 files
+#### `leagues/` — League plan S1 · 29 files
 
 | Class | Does |
 |---|---|
@@ -157,9 +194,10 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 | `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored Sleeper id held by exactly one player |
 | `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to this controller |
 | `LeagueProperties` · five exceptions | Configuration; 404 / 409 / 429 / 502 / 503 |
-| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. Reads by player id (the stats PK), never the job's scan; stores nothing |
-| `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST listed, unfilled, equal for every team |
-| `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset |
+| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. His usual line every week: the week's signals (P7) are not in it. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
+| `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST are slots like any other since P9; individual defenders are listed, unfilled, equal for every team |
+| `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset. K and D/ST are `modeled` once anyone at that position has a projection |
+| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
 | `ProjectionUncertainty` | **S2.** σ = a + b·μ by position, fitted on production's own error 2021-2025 (`backtest.sh uncertainty`); the QB–pass-catcher correlation. Read by S3 |
 | `WinProbability` | **S3 held.** Normal matchup model and stack covariance. No trade endpoint or evaluator: three calibration attempts failed; see `perf/trade-calibration.md` |
 
@@ -169,7 +207,10 @@ How right the odds are, and the bar they had to pass, is [`perf/injury-odds.md`]
 backend/src/main/resources/
   application.yml                  datasource, flyway, ingest config
   db/migration/                    V1 schema · V2 ingestion support · V3 presets · V4 Vegas
-                                   columns · V5 auth · V6 birth date + team logo
+                                   columns · V5 auth · V6 birth date + team logo …
+                                   V16 week signals · V17 kickers and defenses
+                                   V18 what streamers-v3 knows about a defense
+                                   V19 role and EPA signals
 backend/
   Dockerfile                       multi-stage, Temurin 25, Alpine runtime. arm64 + amd64;
                                    3.82s from docker restart to a 200 on liveness
@@ -205,100 +246,148 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    two figures' names (figureLabels), one definition for the
                                    table's label band and the phone's
   src/lib/compactRow.ts            what a phone row says: its accessible name, one line
-                                   ("1, Bijan Robinson, RB1, ATL, 312.4 points, 26.0 per game")
+                                   ("1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game")
+  src/lib/headlines.ts             every page's headline, read off what the API returned: the
+                                   answer, never the page's name (DESIGN.md)
+  src/lib/light.ts                 "points are light" as arithmetic: how far a beam reaches, how
+                                   bright a week's lamp burns -- held to the design's own drawings
+  src/lib/positions.ts             a position's name, plural and colour; ordinals
+  src/lib/teams.ts                 "Lions" for DET, "at Bills" for a matchup
+  src/lib/useSettled.ts            keeps a headline on the rows still on screen while the next load
   src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
                                    picks table or compact list with it, at Tailwind's md (48rem)
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
                                    (display only; stored names unchanged)
-  src/lib/headshot.ts              ESPN headshot URLs from the stored espn id -- never stored;
-                                   HEADSHOTS_ENABLED is the kill switch (on since 2026-10-20)
   src/lib/playerStats.ts           the position-aware box-score columns, one definition for
                                    the game log, the career table and the season line
-  src/lib/player.ts                age, season to open on, playoff round names, matchup text
+  src/lib/player.ts                age, season to open on, playoff round names, his last name
   src/lib/boardParams.ts           the board's URL state: parse against whitelists, serialize
   src/lib/boardReturn.ts           sessionStorage note of where the board was left, for back
-  src/lib/landing.ts               the landing page's sections (one list for the header and the
-                                   page) and safeNext() -- the sign-in redirect, resolved twice
-                                   so `/..//evil` cannot come out as a host
+  src/lib/landing.ts               where signing in sends you, and safeNext() -- the sign-in
+                                   redirect, resolved twice so `/..//evil` cannot come out as a host
+  src/lib/useHydrated.ts           false until the page's script runs: the sign-in button waits for it
+  src/app/opengraph-image.jpg      the picture a shared link shows, on every page; drawn with its
+                                   words (.alt.txt) by scripts/link-picture.mjs from heroData
   src/lib/useNextParam.ts          ?next= read without useSearchParams (prerendered routes)
-  src/lib/mixer.ts                 the landing's rule mixer as data: the dials, each row's slot
-                                   on a board (parked under it when outside), the ruleset in words
-  src/lib/receipt.ts               V3's preset rates and a stat line priced under them -- the
-                                   landing's receipt only; npm test holds every total to the API's
+  src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
+                                   expected in it, when weather is loud, the wording, the headline.
+                                   Read by the Games page and the landing alike
+  src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
+                                   "as it stands", the next man with or without a number, the
+                                   days, my matchup, the backups to add
+  src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
+                                   listed, the headline, the reasons as a list that adds up, and
+                                   what is good to know but not in the points. The page gives the
+                                   test's result against drafted defenses, 2018 to 2025 and 2026
+                                   together, never one alone (owner decision 2026-12-25). It makes
+                                   no such claim for kickers (docs/perf/streamers.md)
+  src/lib/injuryRates.ts           the landing's practice rates and case counts, copied from the
+                                   frozen injury-odds-v1.json; tests/injury-rates.test.ts holds
+                                   the two together
+  src/lib/weekChanges.ts           what the week did to a player's points: every reason's name, its
+                                   figure and its words, and the list that adds up. Rankings, his
+                                   page, This week and Injuries all read it, so they say the same
+  src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
+                                   back to it, so a player's points match from page to page
+  src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
   src/lib/heatBands.ts             generated: the heat tables' box-score cut-offs, from 2023-25
                                    regular-season games by fantasy-relevant players
                                    (scripts/heat-bands.sql | heat-bands.mjs regenerates it)
-  src/lib/rulesSheet.ts            the landing's ruleset sheet: every stat once, its values worked
-                                   out from rates (npm test holds them to V3's Half PPR)
   src/lib/movers.ts                the biggest moves between two boards' API ranks (top 60)
   src/lib/boardSequence.ts         the board's visible order when a player was opened, for the
                                    player view's previous / next (sessionStorage)
   src/lib/playerView.ts            the player view's derived facts: ?tab= (the section opened
                                    on), week slots and gaps, the last 17 games across seasons,
-                                   starter weeks, a figure's step on the four-step heat scale
+                                   starter weeks, the season as lamps, a figure's step on the
+                                   four-step scale the tables are lit by
   src/lib/authErrors.ts            one wording for a failed sign-in or sign-up
-  src/app/fonts/                   Sofia Sans in three widths (Fontsource latin subsets, OFL),
+  src/app/fonts/                   Mona Sans with both axes (Fontsource latin subset, OFL) and
+                                   kai-zero, the one plain zero that goes first in the stack;
                                    self-hosted through next/font/local
-  src/app/globals.css              the design tokens (DESIGN.md): one night ground -- canvas <
-                                   surface < well < lift, blue rising with elevation; ki orange =
-                                   brand/best/the one action, energy blue = you are here; radii by
-                                   hierarchy; the `slash` utility; type roles as @utility; motion
-                                   gated on no-preference. Every text pair measured for contrast
+  src/app/globals.css              the design tokens (DESIGN.md): its colour table and the pieces'
+                                   own parts, type roles and lamps as @utility, the page's width,
+                                   and the four animations, all off under reduced motion.
+                                   Tailwind's palette is removed, so a colour that is not a token
+                                   draws nothing; tests/look.test.ts fails on one
   src/app/(app)/@modal/            the overlay slot: (.)players/[id] shows a player over the board
-                                   (an intercepted route on his own URL); rankings/ and profiles/
-                                   clear it when the bar's links are followed; default.tsx for loads
-  src/components/                  RankingsBoard (+ the movers strip), RulesetBuilder, RateInput,
-                                   Movement, Attribution, AuthForm
-    shell/                         AppShell (bar, rail, a skip link to `main`, footer), TopBar
-                                   (the product's bar: wordmark, the section links, AccountButton),
-                                   Sidebar (the member rail from lg), Wordmark (logo mark + the
-                                   orb-dotted i), MobileNav (<dialog> below lg: the sections and
-                                   the account), nav.ts -- one nav definition, of what exists
-                                   only. RequireAccount -- the website's sign-in gate
-    landing/                       the public pages: SiteHeader (links scroll to the landing's
-                                   sections; its join turns orange only while neither of the page's
-                                   asks is on screen), RuleMixer (the hero: six captured boards
-                                   under two dials, rows travelling; one automatic turn, never
-                                   under reduced motion), Receipt (one real game priced three
-                                   ways), PlayerShowcase (the player view's parts over captured
-                                   rows, both tabs working, no likeness), RulesSheet (what a
-                                   ruleset holds), EmailStart, StillPlate (the board beside
-                                   sign-in and register), heroData (every capture, written by
-                                   scripts/capture-landing.mjs)
-    ui/                            Icon (inline SVG), FormatBar (the scoring switch, each ruleset
-                                   saying what it pays a catch), SegmentedControl (native radios),
-                                   Tabs + TabPanel, PositionChip, SeasonSelect,
-                                   StatusMessage + Skeleton, buttons.ts (button, panel and link looks)
-    rankings/                      RankingsWorkspace (the /rankings page; its filters write the
-                                   URL through router.replace -- a bare replaceState broke the
-                                   overlay's interception, measured 2026-10-20),
-                                   FilterBar, PlayerRow, TierHeader, PositionBadge, PlayerAvatar
-                                   (headshot with a monogram fallback); below md the board is
-                                   CompactList (tiers as headings over ordered lists, a sticky
-                                   label band) of CompactRow (two lines, the whole row one link;
-                                   presentational, no board types, so /week can reuse it)
+                                   (an intercepted route on his own URL); rankings/, profiles/,
+                                   injuries/, streamers/ and more/ clear it when the bar's links are followed; default.tsx for loads
+  src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm
+                                   (sign in and sign up) with its PasswordField, quality.ts (how
+                                   bright a season is, and the words for it)
+    shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
+                                   tab bar), TopNav (brand, the pages, AccountButton; from md to lg
+                                   it has the tab bar's list), TabBar (four pages and More under
+                                   the thumb, below md), Brand (five
+                                   lamps and the name), nav.ts -- one nav definition for both, of
+                                   what exists only. RequireAccount -- the website's sign-in gate
+    map/                           StadiumMap: the dark country with a light laid over it for every
+                                   game (public/map, placed by layers.json; both copied from
+                                   docs/kai/assets/map). A drawing for a pointer; what it says is
+                                   always written beside it
+    games/                         GamesWorkspace (the headline, the map, the week), GameRow,
+                                   GamePlayers (who is projected to score in the open game, each
+                                   team's quarterback among them)
+    injuries/                      InjuriesWorkspace (the filters, the days, already out),
+                                   InjuryRow, InjuryDetail (the open player: beside the list from
+                                   80rem, under his row below that)
+    streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
+                                   flip), PickRow (one defense or kicker, opening its reasons),
+                                   PickReasons (the points as a list that adds up, then what is
+                                   not counted)
+    landing/                       the landing page: SiteHeader, HeroMap (a captured week on the
+                                   map and a card that reads one game out), PracticeBulbs (three
+                                   bulbs as bright as the rates), heroData (every capture, written
+                                   by scripts/capture-landing.mjs)
+    ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
+                                   and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
+                                   page's one panel). Around them: PageHead, Section, Figure,
+                                   PosLabel, ScoringLink ("Change scoring": the browser's own menu
+                                   of rulesets under a link in a line of text), Select + SeasonSelect, Tabs + TabPanel,
+                                   StatusMessage + Skeleton, FormError, Icon (inline SVG),
+                                   buttons.ts (button, field and link looks)
+    week/                          WeekWorkspace (the /week page), WeekList (the week's rows as
+                                   CompactRows), WeekControls, AvailabilityChip
+    rankings/                      RankingsWorkspace (the /rankings page, two boards on one route:
+                                   this week's, and a season's under any address that names a
+                                   season, a window or a view; its filters write the URL through
+                                   router.replace -- a bare replaceState broke the overlay's
+                                   interception, measured 2026-10-20), BoardControls, BoardRow (the
+                                   row, labels and skeleton both boards share: a table's columns
+                                   from lg, two lines and a beam below, the whole row one link),
+                                   WeekChanges (usual, line, weather, injuries, usage, play,
+                                   total),
+                                   SeasonBoard (tiers, usage, the movers strip), ShowMore,
+                                   CompactRow (/week's row, with what moved him in one line; no
+                                   board types)
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
-                                   the board -- a sticky sidebar and a column of panels under
-                                   section links that follow the scroll), PlayerOverlay (the
-                                   <dialog>, closed through history), PlayerSidebar (the player
-                                   card: name, plate, seven figures; the scoring card),
-                                   PlayerTables + StatTable (the game log and career as heat
-                                   tables; career per game or totals), PerformanceChart (last 17
-                                   games across seasons, or one season; dependency-free columns),
-                                   ScoringCompare (one season under every ruleset), PlayerCutout
-                                   (ESPN's whole cut-out, outlined initials on a 404), PlayerPanels
-                                   (the panel shell)
-  src/app/                         (site): / /login /register -- the site header
-                                   (app): /rankings /players/[id] /profiles -- the top bar, and
-                                   behind RequireAccount
-  tests/lib.test.ts                node --test over the pure libs (npm test)
+                                   the list), PlayerOverlay (the <dialog>, closed through
+                                   history), PlayerHead (his name, his game, the chance he plays
+                                   and its bulb), WhyPoints (his number as a list that adds up),
+                                   WillHePlay (practice, the odds fork, who plays if he sits, the
+                                   report; and for a man ruled out, InHisPlace: the page leads
+                                   with who is in for him and that man's own number),
+                                   HisSeason (a lamp a week, byes told from missed games by
+                                   each week's schedule), and a tab each for PlayerTables +
+                                   StatTable (the game log and career, every figure on a tile as
+                                   bright as it was good), PerformanceChart (last 17 games across
+                                   seasons, or one season; dependency-free columns) and
+                                   ScoringCompare (one season under every ruleset, as beams)
+  src/app/                         (site): / -- the landing page and its header
+                                   (auth): /login /register -- the form over the map picture
+                                   (app): /week /injuries /games /streamers /rankings /players/[id] /teams
+                                   /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
+  tests/                           node --test (npm test): the pure libs; the shared pieces and
+                                   both navs, rendered (support/components.ts teaches node JSX
+                                   with the TypeScript already here); contrast read off the
+                                   tokens (a11y); DESIGN.md held to the source (look)
 backend/src/test/
   java/com/fantasykai/             18 test classes + ApiFixture, Presets
   resources/application.properties test JWT secret, and Redis pointed at redis.invalid
                                    so a test that needs it has to declare a container
-  resources/nflverse/              6 fixture files — real rows, never invented
+  resources/nflverse/              fixture files — real rows, never invented
 docs/
   north-star.md                    scope, sequencing, product decisions
   fantasy-platform-handoff.md      engineering rationale (§1 and §11 superseded)
@@ -379,36 +468,33 @@ scored before a page can be taken. That is the [§9 baseline](perf/baseline.md),
 
 ### Re-capturing the landing hero
 
-The hero is the real 2026 board under four scorings, **captured** into
-`frontend/src/components/landing/heroData.ts` -- the landing is public and the board is for
-members (north-star §2), so the page cannot fetch it. The page says "through Week N", read off
-the rows (`HERO_THROUGH_WEEK`, the highest `gamesPlayed`), so an old capture is never wrong,
-only old. Nothing refreshes it. `session-check.sh` warns (`hero`) once the schedule has a
-finished regular-season week the capture does not hold.
+**On launch day use the short version in [`development.md`](development.md)**, against production. This is
+the long one, from a local database.
 
-1. **A current local mirror.** `docker compose up -d`; a backend on :8080
-   (`curl localhost:8080/actuator/health`). If the `hero` row says the mirror is behind:
-   `./scripts/package.sh`, then `./scripts/ingest-once.sh`.
+The hero is a real week -- every game's line and forecast -- **captured** into
+`frontend/src/components/landing/heroData.ts`: the page is public and the data is for members
+(north-star §2), so it cannot fetch it. The picture a shared link shows is drawn from the same capture.
+Both say which week and which day they are from, so an old capture is never wrong, only old. Nothing refreshes it.
+`session-check.sh` warns (`hero`) once the week on the map is over.
+
+1. **A database with this week's lines and forecasts.** `./scripts/package.sh`, then
+   `./scripts/ingest-once.sh`, and a backend on :8080. Forecasts reach six and a half days out, so
+   capture from about Wednesday.
 2. **A throwaway local account**: `POST /api/v1/auth/register` with
-   `landing-capture-<hex>@example.test` and a random 24-byte password. Prefer a throwaway Postgres
-   loaded from the mirror (a data-only `pg_dump` of the nflverse tables) over the dev database, so no
-   account is ever registered there; if you do use the dev database, step 6 is not optional.
+   `landing-capture-<hex>@example.test` and a random 24-byte password. Prefer a throwaway copy of the
+   database (`CREATE DATABASE`, then `pg_dump | psql`) over the dev one, so no account is ever
+   registered there; if you do use the dev database, step 5 is not optional.
 3. **Run the script** from `frontend/`:
    `FK_API=http://localhost:8080 FK_EMAIL=... FK_PASSWORD=... node scripts/capture-landing.mjs`.
-   It saves the mixer's three 6-point-passing-TD rulesets to that account itself if they are missing
-   (`Mixer <rec> a catch, 6-pt pass TD`), reads **six** boards -- the three presets and the three mixer
-   rulesets, top 60 each, `espnId` set to `null` -- plus the followed player's identity, career and game
-   logs, and rewrites `frontend/src/components/landing/heroData.ts` (`MIXER_BOARDS`, `HERO_THROUGH_WEEK`,
-   `HERO_TOTAL`, `HERO_CAPTURED`). Nothing is edited by hand.
-4. **Check the week is whole.** `HERO_THROUGH_WEEK` is the highest `gamesPlayed` on a board, so a capture
-   taken before a week's last game says "through Week N" with a game missing (2026-11-17: week 10 was
-   13 of 14 games). Re-run after the last game when that matters; it is one command.
-5. **Gates:** `npm run lint && npm test && npm run build`, then `./scripts/session-check.sh` and its `hero`
-   row. The tests check structure -- 60 ranks per board, `espnId` null, `HERO_THROUGH_WEEK` equal to the
-   most games on any board -- and name no player; the landing code hard-codes no rank (searched
-   2026-11-17), so a new capture needs no test or prose changes unless the story itself stops holding
-   (the followed player should still climb from 0 PPR to PPR: 9th, 3rd, 1st in the week-10 capture).
-6. **Delete the account** with psql on stdin (`-c` does not interpolate `:'email'`):
+   It makes two reads, `GET /api/v1/games` and the top 60 of the Half PPR board, and rewrites
+   `heroData.ts`. It writes nothing if any game has no line. Nothing is edited by hand. No page has
+   shown that board since 2026-12-26; the tests and `session-check.sh` still read it.
+   Then `node scripts/link-picture.mjs` draws the shared link's picture (it needs Google Chrome).
+   `HERO_THROUGH_WEEK` is the API's own `dataThrough`. It used to be the most games anyone had played,
+   which falls one short once every team has had its bye (2026-12-24: 14 games, through Week 15).
+4. **Gates:** `npm run lint && npm test && npm run build`, then `./scripts/session-check.sh` and its
+   `hero` row. The tests check structure and name no player or team, so a new capture needs no edits.
+5. **Delete the account** with psql on stdin (`-c` does not interpolate `:'email'`):
    `DELETE FROM users WHERE email = :'email';` -- tokens and profiles cascade.
 
 ---
@@ -460,16 +546,16 @@ colour. Recorded, deliberately not fixed in that milestone.
 |---|---|
 | ~~Local 2026 data is stale~~ | **Refilled 2026-09-28 14:12** by a one-shot ingest from the `feat/player-workspace` jar (which also applied `V6`): weeks 1–3 now hold 16 / 16 / 15 games, 1,117 / 1,106 / 1,048 rows — week 3's Monday game had not been played. The launchd job itself still last exited 1 |
 | Short absences go unjudged | `QUALIFYING_SHARE = 0.5` in `lib/board.ts` leaves Joe Burrow's 2025 (8 of 17 games, 16.8/game) uncoloured. Half the board's games is a judgement, not a measurement |
-| Starter lines assume a 12-team 1/2/3/1 league | `STARTERS` in `lib/board.ts`. Phase 7 league import supplies real roster slots; until then green means "a 12-team starter" and nothing more |
-| No quality colour on a phone's Season board | Per game is the secondary column there, hidden below `md`. Phones see the colour only on the Per-game board |
+| Starter lines assume a 12-team 1/2/3/1 league | `STARTERS` in `lib/board.ts`. Phase 7 league import supplies real roster slots; until then lit means "a 12-team starter" and nothing more |
+| No quality light on a phone's board | A phone's row prints both figures plain. The table lights Per game by where it stands at the position |
 | ~~`/` and `/rankings` prerender the build-time season~~ | **Closed 2026-09-28** by the player-workspace branch: the board reads its filters from the URL inside `<Suspense>`, so it renders in the browser and no build-time season is ever prerendered |
-| Two hue pairs sit close | `q-poor` shares RB's hue (lower saturation, numbers only); `pos-wr` sits 11° from `energy`. Separated by role and placement, not by hue — check with real users before calling it settled |
+| ~~Two hue pairs sit close~~ | **Closed 2026-12-24** with the palette that had them. The new one has a closer pair of its own, below |
 
 ### Follow-ups from the player workspace — **new** 2026-09-28
 
 | Follow-up | Detail |
 |---|---|
-| Hotlinked ESPN images | Headshots and team logos load from `a.espncdn.com`, never copied or stored, and the footer says so. **Kept by owner decision (2026-10-20) with the risk known:** ESPN's terms allow personal, noncommercial use, and there is no licence for public display. Free, properly licensed photos (Wikimedia Commons) cover 290 of 512 active players and are mismatched (college, action, interview shots); a licensed feed (SportsDataIO, Sportradar) is quote-only. The CSP admits ESPN's two paths, not the host. On a takedown: `HEADSHOTS_ENABLED = false` in `lib/headshot.ts`, drop `/combiner/i` from `lib/csp.ts`, update the tests that pin both |
+| ~~Hotlinked ESPN images~~ | **Closed 2026-12-24 by owner decision: no photos and no logos** (north-star §10, P4). The policy names no image host. As it stood: headshots and team logos loaded from `a.espncdn.com`, never copied or stored, and the footer said so. **Kept by owner decision (2026-10-20) with the risk known:** ESPN's terms allow personal, noncommercial use, and there is no licence for public display. Free, properly licensed photos (Wikimedia Commons) cover 290 of 512 active players and are mismatched (college, action, interview shots); a licensed feed (SportsDataIO, Sportradar) is quote-only. The CSP admitted ESPN's two paths, not the host |
 | No historical team or position | `players.team_id` and `players.position` are current only. The board's Team column is today's team on every season's board (its header says so), and a past season is ranked under today's position — on the board and in `/career` alike, so the two agree, and are equally wrong for a player who moved |
 | Byes and missed games look the same | Only played games have rows, so the chart's gap and the log's missing week cannot say which. The schedule (`games`) could, per team, for a player who was not traded |
 | "Home" is the designated home side | nflverse's `location` (neutral site) is not stored |
@@ -482,21 +568,32 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Follow-up | Detail |
 |---|---|
 | ~~The API is still public~~ | **Closed 2026-09-29** (`feat/members-only-api`, owner decision): every read needs a token, proven by `ReadApiTests.everyReadNeedsAnAccount` across all 6 GETs; the signed-in app reads 200 everywhere (measured in a browser). Production is public until the backend redeploys |
-| The hero wants a real player, and has none | No photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-10-19 it is the rule mixer (the real board under two dials), and the landing's player showcase stands his outlined initials on the stage -- the product's own fallback for a missing headshot. A licensed cut-out would take that stage. An owner call, next to the ESPN one above |
+| ~~The hero wants a real player, and has none~~ | **Closed 2026-12-24 by owner decision:** no player photos anywhere, licensed or not; his name and numbers are enough. As it stood: no photo is used until one clears copyright (an agency's editorial licence does not cover promotion) **and** the player's consent, and one that does carries alt text and its credit wherever the licence requires. (`components/landing/heroImage.ts`, the empty placeholder that recorded what such a photo must carry, was deleted as dead code on 2026-11-30; this row is the record now.) Since 2026-09-30 the hero shows no one at all; since 2026-12-24 it is the map of the week's games, and the rule mixer and the player showcase it replaced are gone |
 | ~~Every anonymous page load spends an auth token~~ | **Closed 2026-09-29, twice over.** A visitor with no `fk_member` hint makes no `/auth/refresh` call at all (measured: 0 on the landing page), and a member's refreshes spend their own 30/min bucket, not login's 5/min (measured: 8 refreshes, then a login still judged on its password) |
 | ~~A member can glimpse the landing page~~ | **Closed 2026-09-29.** `proxy.ts` reads the hint and answers `/` with a 307 to `/rankings` before anything renders (measured: the landing form never mounted). A never-signed-in visitor's deep link likewise goes straight to sign-in. One-time cost: a member who signed in before this shipped has no hint, and signs in once more |
 | ~~Two tabs refreshing at once sign the member out~~ | **Closed 2026-09-29** (`fix/refresh-rotation-races`). Pre-existing, found testing the hint: two refreshes presenting one cookie revoked the whole family — the race path silently — and so did a reload that aborted a rotation. Now: the browser serializes refreshes across tabs (Web Locks) and sends them `keepalive`; the server exchanges a token consumed ≤10 s ago once more if its family has not moved on, and logs every revocation. Measured in a browser: 8 rapid reloads → one clean chain, 0 grace reuses needed; two uncoordinated concurrent refreshes → both 200, 1 grace reuse logged; the same pair under the lock → serialized, none. **The trade:** a thief replaying within 10 s, before the owner refreshes again, is let through |
 | ~~Daylight on a browser without `color-mix`~~ | **Gone with Daylight, 2026-10-19.** One set of tokens now, so an opacity modifier's literal fallback is the same colour the variable holds |
-| The landing goes stale weekly | Every figure on it is a capture of the current season (`heroData.ts`). `frontend/scripts/capture-landing.mjs` rewrites it from a running API in one command (a throwaway local account; it saves the mixer's three 6-point rulesets there if missing), and `session-check.sh` warns once a newer week has finished. `lib/receipt.ts` carries a copy of V3's preset rates for the receipt; `npm test` fails if they stop matching the migration or adding up to the API's totals |
+| The landing goes stale weekly | The week on its map is a capture (`heroData.ts`), and so is the picture a shared link shows. `frontend/scripts/capture-landing.mjs` and then `link-picture.mjs` rewrite them, and `session-check.sh` warns once a newer week has finished. The page says the week and the day it was read |
 | Sign-up on a Vercel preview fails | The landing page renders there, because its data is static, but the API's CORS allowlist is the real domain only, the same as every other call |
-| Magic-link sign-in | Not built. It needs an email provider, SPF/DKIM at Porkbun, and a one-time token table. The landing form asks for the email first and the password second, which keeps north-star §2's "an email and a password" true |
+| Magic-link sign-in | Not built. It needs an email provider, SPF/DKIM at Porkbun, and a one-time token table. `/register` asks for an email and a password and nothing else, which keeps north-star §2's "an email and a password" true |
+
+### Follow-ups from the new look — **new** 2026-12-24
+
+| Follow-up | Detail |
+|---|---|
+| A quarterback's colour is almost `lit` | `DESIGN.md` gives QB `#ffe0a3` and light `#ffe2b4`. A quarterback's beam and a lit figure look the same colour. The letters say which is which, so nothing is lost without the hue, but the two meanings are not separated by it |
+| Practice days can be a day off | The Injuries page names the day we read a practice, not the day it was held, because `injury_day` stores the first and nflverse's file can carry the day before. The page says so |
+| Injuries: no number for some backups | `/injuries` names the next man and gives only his usual points at receiver and tight end, where the frozen odds did not beat them, and behind a starter who is on reserve with no practice on the report, which was never tested. `injury-odds-v2` owes that test ([`injury-odds.md`](perf/injury-odds.md)) |
+| Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
+| A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
+| Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
 
 ### Follow-ups from the security headers — **new** 2026-09-29
 
 | Follow-up | Detail |
 |---|---|
 | Every page renders per request | The nonce has to be minted per request, so no page is static HTML any more and none is cached at Vercel's edge. Measured locally (`next start`, 30 requests): p50 **0.7–1.1 ms static → 2.3–3.8 ms** per request. Production's baseline before the change: p50 **338–401 ms**, cache HITs, handshakes included. Production after the change is measured once it deploys |
-| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`PlayerRow`, `WeeklyChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
+| Injected CSS still applies | `style-src` keeps `'unsafe-inline'`, because React's `style=` attributes (`Beam`, `PerformanceChart`) cannot carry a nonce — and a nonce there would switch `'unsafe-inline'` off. Script is the threat the policy is for |
 | A script that runs can still navigate away | CSP limits where `fetch`, images and forms may go; it has no say over `location = …` with a token in the URL. The nonce is what stops a script from running in the first place |
 | The Vercel toolbar is gone from previews | It injects a script without the nonce. Accepted |
 | SRI is not a static alternative | Tried once, 2026-09-29: `experimental.sri` with `script-src 'self'` keeps pages static, but App Router pages carry inline RSC payload scripts (`self.__next_f.push`) that no integrity hash covers. On a page with no redirect the app did not hydrate. One page (`/`) still ran its client redirect with no violation reported — not explained |

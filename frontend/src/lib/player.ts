@@ -36,6 +36,12 @@ export function pickSeason(
   return available[0] ?? null;
 }
 
+/** "St. Brown" for "Amon-Ra St. Brown": everything after the first word, where there is no room for it all. */
+export function lastName(name: string): string {
+  const at = name.indexOf(" ");
+  return at > 0 ? name.slice(at + 1) : name;
+}
+
 const ROUNDS: Record<string, string> = {
   WC: "Wild card",
   DIV: "Divisional",
@@ -47,11 +53,4 @@ const ROUNDS: Record<string, string> = {
 export function playoffRound(seasonType: SeasonType): string | null {
   if (seasonType === "REG") return null;
   return ROUNDS[seasonType] ?? seasonType;
-}
-
-/** "vs NO", "@ BUF", or just the opponent when the venue is unknown. */
-export function matchup(opponent: string | null, home: boolean | null): string {
-  if (!opponent) return "—";
-  if (home === null) return opponent;
-  return home ? `vs ${opponent}` : `@ ${opponent}`;
 }

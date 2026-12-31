@@ -1,10 +1,12 @@
 "use client";
 
 import { formatPoints } from "@/lib/board";
-import { matchup } from "@/lib/player";
+import { positionHue, positionName, ordinal } from "@/lib/positions";
 import { profileCaption, profileLabel } from "@/lib/profiles";
+import { matchup } from "@/lib/teams";
 import type { CareerResponse, ScoringProfile } from "@/lib/types";
-import { PositionChip } from "../ui/PositionChip";
+import { Beam } from "../ui/Beam";
+import { Section } from "../ui/Section";
 import { Skeleton, StatusMessage } from "../ui/StatusMessage";
 
 interface Scored {
@@ -16,12 +18,13 @@ interface Scored {
 
 /**
  * The product's argument, for one player: the same season's stat lines, scored
- * by every ruleset the member can use, side by side. Each row is the career
- * endpoint's answer for that ruleset -- the scoring engine's, the same the
- * board would show -- so the differences are real, not re-derived here. The
+ * by every ruleset the member can use, one beam under another. Each row is the
+ * career endpoint's answer for that ruleset -- the scoring engine's, the same
+ * the board would show -- so the differences are real, not re-derived here. The
  * difference column is a subtraction of two of those answers, nothing more.
  *
- * Choosing a row makes it the page's scoring.
+ * Choosing a row makes it the page's scoring. The chosen beam is in his
+ * position's colour; the rest are there to compare with.
  */
 export function ScoringCompare({
   season,
@@ -38,7 +41,8 @@ export function ScoringCompare({
 }) {
   const rows = scored.map((s) => ({ ...s, season: s.data?.seasons.find((x) => x.season === season) ?? null }));
   const ready = rows.filter((r) => r.season);
-  const base = rows.find((r) => r.profile.id === selectedId)?.season ?? null;
+  const chosenRow = rows.find((r) => r.profile.id === selectedId) ?? null;
+  const base = chosenRow?.season ?? null;
   const max = Math.max(1, ...ready.map((r) => r.season!.points));
   const failed = rows.some((r) => r.error);
   const anyLoading = rows.some((r) => r.loading);
@@ -56,115 +60,101 @@ export function ScoringCompare({
   const weeks = (base ?? ready[0]?.season)?.weeks ?? [];
 
   return (
-    <div className="space-y-5">
-      {failed && (
-        <StatusMessage tone="error" title="Some rulesets could not be scored.">
-          The rows below are the ones that answered. Reload to try the rest.
-        </StatusMessage>
-      )}
-
-      <section aria-labelledby="ladder-title" className="rounded-panel border border-line bg-surface">
-        <header className="px-5 pt-5 sm:px-6">
-          <h3 id="ladder-title" className="type-heading text-ink">
-            One season, every ruleset
-          </h3>
-          <p className="mt-2 max-w-[60ch] text-[14px] text-mute">
-            The same {season} stat lines, scored by each ruleset you can use. Choose one to score the
-            whole page with it.
-          </p>
-        </header>
-        <ul className="mt-4 border-t border-line">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-12 md:gap-16">
+      <Section title="Every ruleset" note={`The same ${season} games, scored each way. Choose one to score the whole page with it.`}>
+        {failed && (
+          <div className="pt-5">
+            <StatusMessage tone="error" title="Some rulesets could not be scored.">
+              The rows below are the ones that answered. Reload to try the rest.
+            </StatusMessage>
+          </div>
+        )}
+        <ul>
           {rows.map(({ profile, season: s, loading }) => {
             const chosen = profile.id === selectedId;
             const diff = s && base && !chosen ? s.points - base.points : null;
+            const place = s?.posRank ?? null;
             return (
-              <li key={profile.id} className="border-b border-line last:border-b-0">
+              <li key={profile.id} className="border-b border-line">
                 <button
                   type="button"
                   onClick={() => onSelect(profile.id)}
                   aria-pressed={chosen}
-                  className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition-colors sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_5.5rem_5.5rem_4.5rem] sm:px-6 ${
-                    chosen ? "bg-lift shadow-[inset_3px_0_0_var(--color-energy)]" : "hover:bg-well"
-                  } last:rounded-b-panel`}
+                  className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2.5 py-3.5 text-left hover:transition-colors focus-visible:-outline-offset-2 max-md:-mx-5 max-md:w-[calc(100%+2.5rem)] max-md:px-5 md:min-h-[68px] md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_4.25rem_4.5rem_3.5rem] md:rounded-row md:px-4 md:py-2 ${
+                    chosen ? "bg-board" : "hover:bg-hover"
+                  }`}
                 >
-                  <span className="min-w-0 sm:col-start-1 sm:row-start-1">
-                    <span className={`block truncate text-[15px] ${chosen ? "font-semibold text-ink" : "font-medium text-ink"}`}>
-                      {profileLabel(profile)}
-                    </span>
-                    <span className={`block truncate text-[12px] ${chosen ? "text-mute" : "text-faint"}`}>
-                      {profileCaption(profile)}
-                    </span>
+                  <span className="min-w-0">
+                    <span className="type-name block truncate">{profileLabel(profile)}</span>
+                    <span className="block truncate type-small text-mute">{profileCaption(profile)}</span>
                   </span>
-                  <span aria-hidden className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-track sm:col-span-1 sm:col-start-2 sm:row-start-1">
-                    {s && (
-                      <span
-                        className={`block h-full rounded-full transition-[width] duration-500 ${chosen ? "bg-energy" : "bg-mute/50"}`}
-                        style={{ width: `${(Math.max(0, s.points) / max) * 100}%` }}
-                      />
-                    )}
-                  </span>
-                  <span className="text-right sm:col-start-3 sm:row-start-1">
+                  <Beam
+                    // Dark until every ruleset has answered: the longest beam sets the scale, and beams
+                    // that arrive one by one would keep resizing the others.
+                    value={anyLoading ? 0 : (s?.points ?? 0)}
+                    max={max}
+                    hue={chosen ? positionHue(position) : "var(--color-dim)"}
+                    className="col-span-2 row-start-2 h-2.5 md:col-span-1 md:col-start-2 md:row-start-1"
+                  />
+                  <span className="text-right md:col-start-3">
                     {loading ? (
                       <Skeleton className="ml-auto h-5 w-14" />
-                    ) : s && scored ? (
-                      <span className="tabular text-[17px] font-semibold text-ink">{formatPoints(s.points)}</span>
+                    ) : s ? (
+                      <span className="text-[18px] font-semibold">{formatPoints(s.points)}</span>
                     ) : (
-                      <span className="text-faint">—</span>
+                      <span className="text-mute">–</span>
                     )}
-                    <span className="flex justify-end gap-2 text-[12px] text-mute sm:hidden">
-                      {s?.posRank != null && <span>{`${position}${s.posRank}`}</span>}
-                      {diff !== null && <span className="tabular">{signed(diff)}</span>}
+                    <span className="flex justify-end gap-2.5 type-small text-soft md:hidden">
+                      {place !== null && <span>{`${position}${place}`}</span>}
+                      {diff !== null && <span>{signed(diff)}</span>}
                     </span>
                   </span>
-                  <span className="hidden text-right text-[13px] tabular sm:col-start-4 sm:row-start-1 sm:block">
+                  <span className="text-right text-[15.5px] max-md:hidden">
                     {chosen ? (
-                      <span className="text-mute">Chosen</span>
+                      <span className="text-soft">Chosen</span>
                     ) : diff !== null ? (
-                      <span className={diff > 0 ? "text-ink" : "text-mute"} title={`Points against ${profileLabel(rows.find((r) => r.profile.id === selectedId)!.profile)}`}>
+                      <span className={diff > 0 ? "text-lit" : "text-soft"} title={`Points against ${profileLabel(chosenRow!.profile)}`}>
                         {signed(diff)}
                       </span>
                     ) : (
-                      <span className="text-faint">—</span>
+                      <span className="text-mute">–</span>
                     )}
                   </span>
-                  <span className="hidden justify-end sm:col-start-5 sm:row-start-1 sm:flex">
-                    {s?.posRank != null ? <PositionChip position={position} rank={s.posRank} basis={`by ${season} season points`} size="md" /> : <span className="text-faint">—</span>}
+                  <span
+                    className="text-right text-[15.5px] text-soft max-md:hidden"
+                    title={place === null ? undefined : `${ordinal(place)} ${positionName(position)} by ${season} season points`}
+                  >
+                    {place === null ? "–" : `${position}${place}`}
                   </span>
                 </button>
               </li>
             );
           })}
         </ul>
-      </section>
+      </Section>
 
       {weeks.length > 0 && ready.length > 1 && (
-        <section aria-labelledby="weekly-compare-title" className="rounded-panel border border-line bg-surface">
-          <header className="px-5 pt-5 sm:px-6">
-            <h3 id="weekly-compare-title" className="type-heading text-ink">
-              Week by week
-            </h3>
-            <p className="mt-2 text-[14px] text-mute">Each game, scored every way. The chosen ruleset is lit.</p>
-          </header>
+        <Section title="Every ruleset, week by week" note="Each game, scored every way. The chosen ruleset is lit.">
           {/* A named Tab stop, like the game log's: a table holds nothing focusable. */}
           <div
             role="region"
             aria-label="Week by week, scroll horizontally for more columns"
             tabIndex={0}
-            className="mt-4 overflow-x-auto rounded-b-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-energy"
+            className="relative overflow-x-auto focus-visible:-outline-offset-2 max-md:-mr-5"
           >
-            <table className="w-full border-separate border-spacing-0 text-[14px]">
+            <table className="w-full border-separate border-spacing-0 text-[15.5px]">
               <caption className="sr-only">Fantasy points by week under each ruleset, {season} regular season</caption>
               <thead>
-                <tr className="font-label text-[12px] text-mute [&>th]:h-10 [&>th]:border-y [&>th]:border-line [&>th]:px-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                  <th scope="col" className="sticky left-0 z-[1] bg-surface pl-5 text-left sm:pl-6">
+                <tr className="text-[14px] whitespace-nowrap text-mute [&>th]:h-11 [&>th]:border-b [&>th]:border-line [&>th]:px-3 [&>th]:font-[420]">
+                  <th scope="col" className="sticky left-0 z-[1] w-14 bg-night text-left md:pl-0" title="Week">
                     Wk
                   </th>
-                  <th scope="col" className="text-left">Opp</th>
+                  <th scope="col" className="text-left">Opponent</th>
                   {ready.map((r) => (
                     <th
                       key={r.profile.id}
                       scope="col"
-                      className={`text-right last:pr-5 sm:last:pr-6 ${r.profile.id === selectedId ? "text-ink" : ""}`}
+                      className={`text-right md:last:pr-0 ${r.profile.id === selectedId ? "text-text" : ""}`}
                     >
                       {profileLabel(r.profile)}
                     </th>
@@ -173,18 +163,17 @@ export function ScoringCompare({
               </thead>
               <tbody>
                 {weeks.map((w) => (
-                  <tr key={w.week} className="group [&>td]:h-10 [&>td]:border-b [&>td]:border-line [&>td]:px-3 hover:[&>td]:bg-well">
-                    <td className="tabular sticky left-0 z-[1] bg-surface pl-5 text-mute group-hover:bg-well sm:pl-6">{w.week}</td>
-                    <td className="whitespace-nowrap text-mute">{matchup(w.opponent, w.home)}</td>
+                  <tr key={w.week} className="group [&>td]:h-11 [&>td]:border-b [&>td]:border-line [&>td]:px-3 hover:[&>td]:transition-colors hover:[&>td]:bg-hover">
+                    <td className="sticky left-0 z-[1] bg-night text-mute group-hover:bg-hover md:pl-0">{w.week}</td>
+                    <td className="whitespace-nowrap text-soft">{matchup(w.opponent, w.home)}</td>
                     {ready.map((r) => {
                       const p = r.season!.weeks.find((x) => x.week === w.week)?.points;
-                      const chosen = r.profile.id === selectedId;
                       return (
                         <td
                           key={r.profile.id}
-                          className={`tabular text-right last:pr-5 sm:last:pr-6 ${chosen ? "bg-energy/[0.08] font-semibold text-ink" : "text-ink"}`}
+                          className={`text-right md:last:pr-0 ${r.profile.id === selectedId ? "font-semibold text-lit" : "text-soft"}`}
                         >
-                          {p === undefined ? <span className="text-faint">—</span> : formatPoints(p)}
+                          {p === undefined ? "–" : formatPoints(p)}
                         </td>
                       );
                     })}
@@ -193,7 +182,7 @@ export function ScoringCompare({
               </tbody>
             </table>
           </div>
-        </section>
+        </Section>
       )}
     </div>
   );

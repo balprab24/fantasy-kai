@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.zip.GZIPInputStream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -30,7 +31,8 @@ import org.springframework.stereotype.Component;
 /**
  * Fetches CSV assets from nflverse GitHub releases. No auth, no rate limit --
  * the data is CC BY 4.0 and published as plain files, which is the whole reason
- * it is the backbone rather than a scraper.
+ * it is the backbone rather than a scraper. ffverse publishes ffopportunity the
+ * same way, under CC BY-SA 4.0.
  */
 @Component
 public class NflverseClient {
@@ -60,8 +62,8 @@ public class NflverseClient {
      * only covers the wait for response headers: a body that stalled, or
      * trickled, was read forever. Now the body is buffered ({@code ofByteArray})
      * and the future that delivers it is awaited for {@code fetchTimeout}. The
-     * largest asset is 8.7 MB (measured 2026-09-24), which is small next to the
-     * mapped rows this method already holds.
+     * largest asset is a season of play-by-play, 20 MB gzipped (measured
+     * 2026-12-25), and it is unzipped as it is parsed.
      *
      * <p><b>The deadline is monotonic on purpose.</b> {@code Future.get} counts
      * {@code System.nanoTime}, which on macOS does not advance while the machine
@@ -75,14 +77,15 @@ public class NflverseClient {
      * is what tells "the Mac slept" apart from "the server failed". {@code last_modified} is the
      * asset's own header: when nflverse last replaced the file, which its schedule does not say.
      *
+     * @param baseUrl  whose releases
      * @param required source columns that must be present in the header. A
      *                 caller passes the columns it reads; see the class note on
      *                 why an absent one has to fail rather than default
      * @return the mapped rows, in file order
      */
-    public <T> List<T> read(String release, String asset, Set<String> required,
+    public <T> List<T> read(String baseUrl, String release, String asset, Set<String> required,
             Function<CSVRecord, T> mapper) {
-        URI uri = URI.create("%s/%s/%s".formatted(props.baseUrl(), release, asset));
+        URI uri = URI.create("%s/%s/%s".formatted(baseUrl, release, asset));
         log.info("nflverse fetch {}", uri);
 
         HttpRequest request = HttpRequest.newBuilder(uri)
@@ -134,9 +137,16 @@ public class NflverseClient {
         }
     }
 
+    /** One of nflverse's own. */
+    public <T> List<T> read(String release, String asset, Set<String> required, Function<CSVRecord, T> mapper) {
+        return read(props.baseUrl(), release, asset, required, mapper);
+    }
+
     private static <T> List<T> parse(URI uri, byte[] body, Set<String> required,
             Function<CSVRecord, T> mapper) {
-        try (var reader = new InputStreamReader(new ByteArrayInputStream(body), StandardCharsets.UTF_8);
+        try (var in = uri.getPath().endsWith(".gz") ? new GZIPInputStream(new ByteArrayInputStream(body))
+                        : new ByteArrayInputStream(body);
+                var reader = new InputStreamReader(in, StandardCharsets.UTF_8);
                 CSVParser parser = CSVFormat.DEFAULT.builder()
                         .setHeader()
                         .setSkipHeaderRecord(true)

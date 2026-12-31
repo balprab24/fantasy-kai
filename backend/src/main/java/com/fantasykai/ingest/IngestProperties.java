@@ -14,6 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param baseUrl           nflverse release download root
  * @param sleeperBaseUrl    Sleeper API root
+ * @param ffopportunityBaseUrl ffverse's release download root, for {@link ExpectedStatsIngestor}
  * @param firstSeason       earliest season a backfill reaches
  * @param cron              schedule for the 6:00 AM pull; {@link IngestScheduler} reads the others
  *                          ({@code evening-cron}, {@code sunday-cron}, {@code forecast-cron},
@@ -29,6 +30,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record IngestProperties(
         String baseUrl,
         String sleeperBaseUrl,
+        String ffopportunityBaseUrl,
         int firstSeason,
         String cron,
         boolean scheduledEnabled,

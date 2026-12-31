@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Writes src/lib/heatBands.ts: the cut-offs the player view's game log and
- * career shade box-score cells by (green, yellow, orange, red: top quarter of
- * games down to bottom quarter). The comparison set is every regular-season
+ * career light box-score cells by (four bands, the top quarter of games down
+ * to the bottom quarter). The comparison set is every regular-season
  * game played by each season's fantasy-relevant players by volume -- see
  * heat-bands.sql -- from the loaded database, never an estimate:
  *
@@ -52,8 +52,8 @@ function weekCuts(values, invert) {
   const seen = midRanks(xs);
   if (!invert) {
     const first = (t, set = seen) => set.find(([, p]) => p >= t)?.[0] ?? null;
-    const green = first(0.75);
-    if (green !== null) return [green, first(0.5), first(0.25)];
+    const top = first(0.75);
+    if (top !== null) return [top, first(0.5), first(0.25)];
     // More than half the games share the best value, so no value reaches the
     // top quarter and quartiles cannot split them -- a quarterback is on the
     // field for every snap in 77% of games (measured 2026-10-20). Nothing beats
@@ -107,20 +107,20 @@ const seasons = [...new Set(rows.map((r) => r.season))].sort();
 const json = (o) => JSON.stringify(o, null, 2).replace(/\[\s+([^\]]+?)\s+\]/g, (_, inner) => `[${inner.replace(/\s+/g, " ")}]`);
 process.stdout.write(`/**
  * Where a box-score figure falls among the league's: the cut-offs the player
- * view's heat tables shade by -- green for the top quarter, then yellow,
- * orange, and red for the bottom quarter. Written by scripts/heat-bands.mjs
- * from scripts/heat-bands.sql; do not edit by hand.
+ * view's heat tables light a figure by -- brightest for the top quarter, then
+ * two steps down, and darkest for the bottom quarter. Written by
+ * scripts/heat-bands.mjs from scripts/heat-bands.sql; do not edit by hand.
  *
  * Measured over every regular-season game, ${seasons[0]}-${seasons.at(-1)}, by each season's
  * fantasy-relevant players by volume: the top 24 quarterbacks by pass
  * attempts, 48 running backs by carries plus catches, 72 receivers and 24
  * tight ends by targets. ${Object.entries(counts).map(([p, c]) => `${p} ${c.games} games / ${c.playerSeasons} player-seasons`).join("; ")}.
  *
- * Each entry is [green, yellow, orange]: a figure at or above the first is
- * green, at or above the second yellow, at or above the third orange, and
- * anything below is red. Interceptions run the other way (at or below). Where
- * more than half the games share the best value -- a quarterback's every snap
- * -- that value alone is green and the games below it split by thirds.
+ * Each entry opens the first, second and third band: a figure at or above the
+ * first is in the top band, and one below all three is in the last.
+ * Interceptions run the other way (at or below). Where more than half the
+ * games share the best value -- a quarterback's every snap -- that value alone
+ * is the top band and the games below it split by thirds.
  * \`week\` is one game; \`perGame\` is a season's per-game average.
  */
 export const HEAT_SEASONS = ${JSON.stringify(`${seasons[0]}-${seasons.at(-1)}`)};

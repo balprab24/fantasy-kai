@@ -39,7 +39,7 @@ final class InjuryBacktest {
     static final int VALIDATION = 2025;
     static final int TEST = 2026;
     /** The first season a production projection reads, so 2026's usual points are production's. */
-    private static final int PRODUCTION_HISTORY = 2020;
+    static final int PRODUCTION_HISTORY = 2020;
 
     /** The bar. Each practice group within this of what happened... */
     static final double MAX_GROUP_MISS = 0.05;

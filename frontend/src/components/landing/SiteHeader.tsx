@@ -1,114 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Wordmark } from "@/components/shell/Wordmark";
-import { BUTTON_PRIMARY_COMPACT, BUTTON_SECONDARY } from "@/components/ui/buttons";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Brand } from "@/components/shell/Brand";
 import { useAuth } from "@/lib/auth";
-import { CLOSING_ID, HERO_JOIN_ID, HOME_FOR_MEMBERS, LANDING_SECTIONS } from "@/lib/landing";
-import { useActiveSection, useAnyOnScreen } from "./useActiveSection";
-
-const SECTION_IDS = LANDING_SECTIONS.map((s) => s.id);
-/** Module-level so the observers' effects see the same array every render. */
-const NO_SECTIONS: string[] = [];
-const PAGE_ASKS = [HERO_JOIN_ID, CLOSING_ID];
+import { HOME_FOR_MEMBERS } from "@/lib/landing";
 
 /**
- * The bar above the landing page and the sign-in pages -- the product's own
- * bar (`shell/TopBar.tsx`) in the same vocabulary, so the two read as one
- * product: the wordmark, plain links, one orange action.
+ * The top of the landing page: the lamps and the name, and the sign-in. It lies over the map, scrolls
+ * away with the page, and offers only the sign-in because the page's own button is the ask. The
+ * sign-in pages have their own (`app/(auth)/layout.tsx`).
  *
- * Its links do not open the features -- they scroll to the part of the page
- * that shows each one, and the one being read is underlined in blue. Opening
- * the feature itself takes an account. They are the landing page's alone: on
- * sign-in and register the page is the task. Below md they step away: the
- * page is one column, and scrolling is the navigation.
- *
- * "Join the Kai" is secondary while the page's own ask is in view (the hero's
- * button, the closing form) and becomes the orange primary once neither is:
- * one orange action on screen at a time, and always one within reach.
- *
- * It rests on the page itself, with no edge; once the page scrolls under it,
- * one hairline says where the bar ends. Nothing else changes.
- *
- * A member who arrives at `/` is sent on to the board: the landing page is
- * for people deciding whether to join. While the session is still being
- * restored the bar shows the signed-out buttons, not a gap -- nearly everyone
- * here is signed out, and a member is about to leave the page anyway.
+ * A member who arrives here is sent on to the board: the landing page is for people deciding
+ * whether to join. While the session is still being restored the bar shows the signed-out link,
+ * not a gap -- nearly everyone here is signed out, and a member is about to leave the page anyway.
  */
 export function SiteHeader() {
-  const pathname = usePathname();
   const router = useRouter();
   const { status } = useAuth();
-  const onLanding = pathname === "/";
-  const active = useActiveSection(onLanding ? SECTION_IDS : NO_SECTIONS);
-  const askInView = useAnyOnScreen(onLanding ? PAGE_ASKS : NO_SECTIONS);
-  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const check = () => setScrolled(window.scrollY > 4);
-    check();
-    window.addEventListener("scroll", check, { passive: true });
-    return () => window.removeEventListener("scroll", check);
-  }, []);
-
-  useEffect(() => {
-    if (onLanding && status === "signed-in") router.replace(HOME_FOR_MEMBERS);
-  }, [onLanding, status, router]);
-
-  // On /register the page IS the ask, so the bar has none. Elsewhere off the
-  // landing (sign-in) the form's button is the orange, so the join is quiet.
-  const join =
-    pathname === "/register" ? null : (
-      <Link href="/register" className={onLanding && !askInView ? BUTTON_PRIMARY_COMPACT : BUTTON_SECONDARY}>
-        Join the Kai
-      </Link>
-    );
+    if (status === "signed-in") router.replace(HOME_FOR_MEMBERS);
+  }, [status, router]);
 
   return (
-    <header
-      className={`sticky top-0 z-30 bg-veil backdrop-blur-md transition-shadow ${
-        scrolled ? "shadow-[0_1px_0_var(--color-line)]" : ""
-      }`}
-    >
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6 md:gap-8 lg:px-8">
-        <Wordmark />
-        {/* Only on the landing page: on sign-in the page is the task, and links into
-            another page's sections read as places a visitor cannot go yet. */}
-        {onLanding && (
-          <nav aria-label="On this page" className="hidden md:block">
-            <ul className="flex items-center">
-              {LANDING_SECTIONS.map((section) => {
-                const current = active === section.id;
-                return (
-                  <li key={section.id}>
-                    <a
-                      href={`#${section.id}`}
-                      aria-current={current ? "location" : undefined}
-                      className={`relative flex h-16 items-center px-3 text-[15px] whitespace-nowrap transition-colors ${
-                        current
-                          ? "text-ink after:slash after:absolute after:inset-x-2.5 after:bottom-0 after:h-[3px] after:bg-energy"
-                          : "text-mute hover:text-ink"
-                      }`}
-                    >
-                      {section.label}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        )}
-        <div className="ml-auto flex items-center gap-1 sm:gap-3">
-          <Link
-            href="/login"
-            className="flex h-9 items-center px-2 text-[15px] whitespace-nowrap text-mute transition-colors hover:text-ink sm:px-3"
-          >
-            Sign in
-          </Link>
-          {join}
-        </div>
+    <header className="absolute inset-x-0 top-0 z-30">
+      <div className="landing-width flex h-14 items-center justify-between md:h-[76px]">
+        <Brand large />
+        <Link href="/login" className="inline-flex h-11 items-center text-[16px] whitespace-nowrap hover:transition-colors hover:text-lit">
+          Sign in
+        </Link>
       </div>
     </header>
   );

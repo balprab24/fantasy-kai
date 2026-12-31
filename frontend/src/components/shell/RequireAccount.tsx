@@ -30,14 +30,11 @@ export function RequireAccount({ children }: { children: React.ReactNode }) {
 
   if (status === "signed-in") return <>{children}</>;
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pt-7 sm:px-6 lg:px-8" aria-busy="true">
+    <div className="page-width pt-3.5 md:pt-13" aria-busy="true">
       <span className="sr-only">Checking your account</span>
-      <Skeleton className="h-9 w-56" />
-      <Skeleton className="mt-3 h-4 w-96 max-w-full" />
-      <Skeleton className="mt-6 h-11 w-full" />
-      <Skeleton className="mt-6 h-4 w-full" />
-      <Skeleton className="mt-5 h-4 w-full" />
-      <Skeleton className="mt-5 h-4 w-full" />
+      <Skeleton className="h-10 w-72 max-w-full md:h-14 md:w-[30rem]" />
+      <Skeleton className="mt-4 h-5 w-96 max-w-full" />
+      <Skeleton className="mt-8 h-11 w-full" />
     </div>
   );
 }

@@ -3,6 +3,7 @@
  * test is the plan's -- an unmodelled setting is reported, never dropped.
  */
 import { strict as assert } from "node:assert";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   leagueListUnavailable,
@@ -50,10 +51,10 @@ describe("unmodeledNotices", () => {
 
   it("collapses kicking and team defense into one sentence each, however many keys", () => {
     const notices = unmodeledNotices([
-      item("fgm_0_19", "fgm_0_19", "KICKING"),
-      item("xpm", "xpm", "KICKING"),
-      item("pts_allow_0", "pts_allow_0", "TEAM_DEFENSE"),
-      item("sack", "sack", "TEAM_DEFENSE"),
+      item("fgm_new", "fgm_new", "KICKING"),
+      item("xp_new", "xp_new", "KICKING"),
+      item("st_ff", "st_ff", "TEAM_DEFENSE"),
+      item("st_fum_rec", "st_fum_rec", "TEAM_DEFENSE"),
     ]);
     assert.equal(notices.length, 2);
     assert.match(notices[0], /kicking/);
@@ -161,5 +162,18 @@ describe("team needs wording", () => {
     });
     assert.equal(weakestSlot([slot("QB", 3), slot("WR2", -2.7), slot("K", null, false), slot("RB1", -1)])?.label, "WR2");
     assert.equal(weakestSlot([slot("K", null, false)]), null);
+  });
+});
+
+describe("a page with a player open over it", () => {
+  /**
+   * Found 2026-12-24: the overlay is a route of its own, so `useParams()` answers with the player's
+   * id everywhere on screen. The league page asked for league 344, which was Josh Allen.
+   */
+  it("reads its own id: useParams() is for the player's pages only", () => {
+    const app = new URL("../src/", import.meta.url);
+    const users = readdirSync(app, { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && /\buseParams(<[^>]*>)?\(\);/.test(readFileSync(new URL(f, app), "utf8")));
+    assert.deepEqual(users.sort(), ["app/(app)/@modal/(.)players/[id]/page.tsx", "app/(app)/players/[id]/page.tsx"]);
   });
 });

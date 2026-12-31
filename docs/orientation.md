@@ -59,7 +59,7 @@ finished work.
 |---|---|
 | Load every season of real NFL stats since 2020 in well under a minute | Project what a player *will* do (Phase 6) |
 | Reach it from anywhere at `www.fantasykai.com` (live since 2026-09-23) | Import your real league from ESPN or Sleeper (Phase 7) |
-| Read a landing page that explains each part, and join with an email and a password | Lineup optimizer, trade calculator (Phase 8) |
+| Read a landing page with the week's games on a map, and join with an email and a password | Lineup optimizer, trade calculator (Phase 8) |
 | Once signed in: rankings under any of 4 preset rulesets, or your own | A consensus board, an iOS app, the performance pass (9–11) |
 | Once signed in: a player's week-by-week chart, game log and career, scored | |
 | Save your own scoring rules | |

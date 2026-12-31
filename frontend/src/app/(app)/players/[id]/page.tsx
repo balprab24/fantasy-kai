@@ -9,7 +9,7 @@ import { PlayerWorkspace } from "@/components/player/PlayerWorkspace";
  * keeps its place through the URL and `lib/boardReturn.ts` instead.
  *
  * Keyed on the id so a different player never inherits the last one's local
- * state (a failed headshot, the chart's focused week).
+ * state (the chart's focused week, the career table's totals or averages).
  */
 export default function PlayerPage() {
   const { id } = useParams<{ id: string }>();

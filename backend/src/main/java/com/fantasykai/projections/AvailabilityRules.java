@@ -83,6 +83,15 @@ public final class AvailabilityRules {
     }
 
     /**
+     * Whether the board ranks a player with this status: {@link AvailabilityStatus#ranked}, but for a Doubtful
+     * quarterback. Only one man plays there, and none of the 55 Doubtful ones from 2015 to 2026 did
+     * ({@code docs/perf/week-signals.md}). At the other positions a Doubtful player keeps his place and shows it.
+     */
+    public static boolean ranked(String position, AvailabilityStatus status) {
+        return status.ranked() && !(status == AvailabilityStatus.DOUBTFUL && "QB".equals(position));
+    }
+
+    /**
      * Whether he is expected to play, where one player has to be picked over another: "healthy" on
      * a depth chart ({@link StartingQuarterbacks}). Either feed can rule him out.
      *
@@ -96,6 +105,17 @@ public final class AvailabilityRules {
     public static boolean expectedToPlay(AvailabilityStatus status, String sleeperInjury) {
         return status.ranked() && status != AvailabilityStatus.DOUBTFUL
                 && (sleeperInjury == null || QUESTIONABLE.equals(sleeperInjury));
+    }
+
+    /**
+     * Whether neither feed gives him a status: {@link #expectedToPlay}, and not Questionable either. A team's
+     * regular quarterback needs that to be ranked beside the one the chart has first
+     * ({@link StartingQuarterbacks}).
+     *
+     * @param sleeperInjury {@code player_day.injury_status}, or null for none
+     */
+    public static boolean noGameStatus(AvailabilityStatus status, String sleeperInjury) {
+        return sleeperInjury == null && status != AvailabilityStatus.QUESTIONABLE && expectedToPlay(status, null);
     }
 
     /**

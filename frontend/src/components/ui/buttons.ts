@@ -1,44 +1,40 @@
 /**
- * What a button, a panel and a link look like, as class names. The codebase
- * styles with utilities in place; these are the few looks every page shares,
- * so an action looks the same wherever it appears.
+ * What a button, a field and a link look like, as class names. The codebase styles with utilities in
+ * place; these are the few looks every page shares, so an action looks the same wherever it appears.
  *
- * One `BUTTON_PRIMARY` per view, at most: it is the orange, and orange means
- * "the one thing to do". Everything else is secondary, ghost or a quiet link.
+ * Colours fade only while the pointer is on the thing (`hover:transition-colors`). A plain
+ * `transition-colors` also ran on a page's first load, from the browser's own colours to ours.
+ *
+ * One lit button per view, at most: light means "the one thing to do" the way it means points.
+ * Everything else is an outline or a link. All of them are 44px tall, the least a thumb can hit.
  */
 const BASE =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-semibold transition-[filter,background-color,box-shadow,color,transform] duration-150 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap hover:transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
-const ORANGE = "bg-ki text-on-ki hover:brightness-110 active:brightness-95 motion-safe:active:scale-[0.98]";
+const LIT = "bg-lit font-semibold text-on-lit hover:bg-lit-hover";
 
-export const BUTTON_PRIMARY = `${BASE} h-11 px-5 text-[15px] ${ORANGE}`;
+export const BUTTON_PRIMARY = `${BASE} ${LIT} h-11 rounded-segment px-5 text-[16px]`;
 
-/** The public pages' ask, "Join the Kai", at the size of a decision: 56px. */
-export const BUTTON_JOIN = `${BASE} h-14 px-8 text-[17px] ${ORANGE}`;
+/** The end of a form that is the whole page: sign in, join. */
+export const BUTTON_JOIN = `${BASE} ${LIT} h-[58px] rounded-[10px] px-8 text-[18px]`;
 
-/**
- * The primary at the site header's height, for the moment the page's own ask
- * has scrolled away and the header's join becomes the one orange in view.
- */
-export const BUTTON_PRIMARY_COMPACT = `${BASE} h-9 px-4 text-sm ${ORANGE}`;
+/** The landing page's ask, "Join the Kai". */
+export const BUTTON_LANDING = `${BASE} ${LIT} h-14 rounded-[10px] px-7 text-[18px]`;
 
-/**
- * Everything else you press: retry, show more, cancel -- and the header's
- * "Join the Kai" while the page's own ask is in view. Its edge is the 3:1 line.
- */
-export const BUTTON_SECONDARY = `${BASE} h-10 bg-well px-4 text-sm text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)] hover:bg-lift hover:shadow-[inset_0_0_0_1px_var(--color-mute)]`;
+/** Everything else you press: retry, show more, cancel. */
+export const BUTTON_SECONDARY = `${BASE} h-11 rounded-control border border-edge px-4 text-[15.5px] font-[540] hover:border-lit hover:text-lit`;
 
-/** A square icon button: close, previous, next, the menu. 40px, a real touch target. */
+/** A square button that holds only an icon: close, previous, next. */
 export const BUTTON_ICON =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-mute transition-colors hover:bg-well hover:text-ink disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-control text-soft hover:transition-colors hover:text-lit disabled:pointer-events-none disabled:opacity-40";
 
-/** A link that reads as one without shouting: underlined, blue only on hover. */
-export const LINK_QUIET =
-  "text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-energy";
+/** A link inside text: underlined, lit under the pointer. */
+export const LINK_QUIET = "underline decoration-edge hover:transition-colors hover:text-lit";
 
-/**
- * A section of a page: rounded, one hairline, the surface step. The page's
- * pieces are told apart by these, and what is inside them -- rows, a chart --
- * sits on the panel directly, never in a second box.
- */
-export const PANEL = "rounded-panel border border-line bg-surface";
+/** Something you type into. 16px on a phone: iOS zooms the page into any smaller field. */
+export const FIELD =
+  "h-11 min-w-0 rounded-control border border-edge bg-field px-3.5 text-[16px] hover:transition-colors placeholder:text-mute hover:border-soft disabled:cursor-not-allowed disabled:opacity-50 md:text-[15px]";
+
+/** The same, at the size of a form that is the whole page: sign in, join. */
+export const FIELD_LARGE =
+  "block h-14 w-full min-w-0 rounded-[10px] border border-edge bg-field px-4 text-[18px] font-[480] text-text hover:transition-colors placeholder:text-mute hover:border-soft disabled:cursor-not-allowed disabled:opacity-60";

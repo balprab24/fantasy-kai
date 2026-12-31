@@ -9,6 +9,8 @@ import static com.fantasykai.projections.AvailabilityStatus.RESERVE;
 import static com.fantasykai.projections.AvailabilityStatus.UNKNOWN;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fantasykai.query.ScoringPosition;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -91,6 +93,26 @@ class AvailabilityRulesTests {
         assertThat(DOUBTFUL.ranked()).isTrue();
         assertThat(QUESTIONABLE.ranked()).isTrue();
         assertThat(AVAILABLE.ranked()).isTrue();
+    }
+
+    /** One man plays there. Anybody else who is Doubtful keeps his place, and nothing else depends on the position. */
+    @Test
+    void onlyAQuarterbackIsNotRankedForBeingDoubtful() {
+        for (String position : ScoringPosition.ALL) {
+            assertThat(AvailabilityStatus.values()).as(position)
+                    .filteredOn(status -> AvailabilityRules.ranked(position, status) != status.ranked())
+                    .containsExactlyElementsOf("QB".equals(position) ? List.of(DOUBTFUL) : List.of());
+        }
+    }
+
+    /** Either feed's word is enough, and Questionable is one. Knowing nothing is not. */
+    @Test
+    void noGameStatusTakesSilenceFromBothFeeds() {
+        assertThat(AvailabilityStatus.values()).filteredOn(status -> AvailabilityRules.noGameStatus(status, null))
+                .containsExactlyInAnyOrder(AVAILABLE, UNKNOWN);
+        for (String sleeper : new String[] {"Questionable", "Doubtful", "Out", "IR"}) {
+            assertThat(AvailabilityRules.noGameStatus(AVAILABLE, sleeper)).as(sleeper).isFalse();
+        }
     }
 
     /** Projected means rostered, available or not: Out and reserve players keep a raw line. */

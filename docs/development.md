@@ -78,6 +78,19 @@ tail -f logs/ingest.log
 # validate writes resources/injuries/injury-odds-v1.json; test refuses to run until it is committed.
 ./scripts/backtest.sh injuries-validate | injuries-test
 
+# Roadmap P7 week signals, the same split and the same .cache/. validate writes
+# resources/signals/week-signals-v1.json. 2026 has been read once: another set of effects is a new id.
+./scripts/backtest.sh signals-validate | signals-test
+# The second version (docs/perf/week-signals-v2.md): choose writes week-signals-v2.json, and 2026 has been read once.
+# worth and limits only look at 2018 to 2025 again.
+./scripts/backtest.sh signals-v2-choose | signals-v2-test | signals-v2-worth | signals-v2-limits
+
+# Roadmap P9 kickers and defenses. No database. 2026 missed the bar and they are built anyway, on a smaller
+# claim: docs/perf/streamers.md. refit writes streamers-v2.json and grades nothing.
+./scripts/backtest.sh streamers-choose | streamers-validate | streamers-test | streamers-refit
+# Eleven factors on 2018-2025, and the model the app reads, streamers-v3.json. docs/perf/streamers-factors.md
+./scripts/backtest.sh streamers-factors | streamers-refit-v3
+
 # production: redeploy procedure in deploy/README.md §7, then the acceptance checks
 VM=<server-ip> ./deploy/acceptance.sh   # 1, 2, 4a, 4c, 5, 6, 7, 9, 10 against the live site
                                         # (9 needs PROD_TOKEN + LOCAL_TOKEN: reads need an account)
@@ -108,6 +121,32 @@ cd backend && docker build -t fantasykai-backend:local .
 
 **Postgres is on 5433** because a Homebrew `postgresql@16` launchd service owns 5432 on the dev Mac and wins the connection. Symptom when this bites: `role "fantasykai" does not exist`.
 
+## Capture the landing page: run this on launch day
+
+The landing page's map, and the same map in the picture a shared link shows, are a copy of one real
+week, because both are public and the data is for members. Nothing updates the copy. **Run this on launch day**, after the
+backend is deployed and before the site goes live, or visitors see the week it was last run (Week 16,
+December 24, 2026). It works with any account:
+
+```bash
+cd frontend
+printf 'Password: '; read -rs FK_PASSWORD; echo
+FK_API=https://api.fantasykai.com FK_EMAIL=you@example.com FK_PASSWORD="$FK_PASSWORD" \
+  node scripts/capture-landing.mjs
+unset FK_PASSWORD
+node scripts/link-picture.mjs               # the shared link's picture, from that capture. Needs Google Chrome
+npm run lint && npm test && npm run build
+# then commit src/components/landing/heroData.ts, src/app/opengraph-image.jpg and opengraph-image.alt.txt
+```
+
+- Any day from Wednesday to Monday works, and Wednesday or Thursday is best: every game is still to be
+  played. Before that the week's forecasts are not out.
+- Look at the new `opengraph-image.jpg` before you commit it. A test fails while it and the map are from
+  different captures. Apps keep the old picture for links already shared.
+- It writes nothing if a game has no line, or if the season has no Week 1 results yet.
+- After launch, run it again whenever `session-check.sh` warns `hero`: the week on the map is over.
+- To capture from a local API instead, see "Re-capturing the landing hero" in [`map.md`](map.md) §4.
+
 ## Why the pull is daily
 
 2026 season opens **Sept 10**. The 2026 schedule is loaded (272 games). **Week 1 arrived in two
@@ -120,16 +159,25 @@ played, the source carried 135 rows and 134 stored. By 2026-09-14 the full slate
 
 | When | Reads |
 |---|---|
-| 6:00 AM daily | nflverse: stats, snaps, rosters, injuries, lines. Then the projections |
-| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper |
+| 6:00 AM daily | nflverse: stats, play-by-play, snaps, rosters, injuries, lines. ffopportunity: expected stats. Then the projections |
+| 8:00 PM Monday to Saturday | nflverse injuries and lines, then Sleeper, then ffopportunity again |
 | 11:45 AM Sunday | Sleeper, so the inactives for the 1:00 games are in |
 | 6:00 AM, noon and 6:00 PM daily, and 10:00 AM Sunday | weather.gov: the coming week's forecasts |
 
 After the injuries and the lines are read, that day's copy goes into `injury_day` and `line_day`;
 Sleeper fills `player_day`. A lost day of these cannot be pulled again.
 
-The first three pulls then make the week's injury calls (`player_week_call`), whether or not the pull
-worked. They run only where the projection job does, because a call is made on a projected player.
+ffopportunity makes its files again after our morning pull (7:38 AM Eastern on 2026-12-25), so that pull has no expected
+stats for last night's game and the evening one does. Until then its players' role is skipped (`GAMES_UNKNOWN`).
+
+The first three pulls then make the week's injury calls (`player_week_call`), and every pull then works
+out the week's signals (`player_week_signal`), whether or not the pull worked. Both run only where the
+projection job does, because both are about a projected player.
+
+Every pull, weather included, ends by projecting the kickers and defenses of the week being played and every
+regular-season week after it, behind the same switch. The first pull after a kickoff locks that game's rows. The morning pull also reads any past season
+that has games and no kicker or defense stats, so the first one after `V17` is its backfill (about 4 seconds).
+`V18`'s play-by-play and defensive snaps do the same for the two seasons before this one (5.5 seconds for all three).
 
 Each forecast weather.gov issues is a row in `game_forecast`, and the database refuses to change one.
 The latest forecast for a game is the row with the newest `issued_at` **whose `kickoff_at` is still
@@ -137,6 +185,10 @@ the game's**: a game that moves keeps the rows made for its old time. Never go b
 weather.gov's caches can answer with an older forecast after a newer one (seen 2026-12-24). Domes, games abroad and games more than six and a
 half days out have none, which is normal. A stadium weather.gov fails on twice makes the run `FAILED` and turns
 aggregate health DOWN until the next pull. It touches nothing else.
+
+**Before the first kickoff of 2027: save the draft lists.** They can't be had afterwards. The command, and the test our
+defense order has to pass that season, are in
+[`perf/streamers.md`](perf/streamers.md#the-test-for-2027-written-december-25-2026).
 
 **Check on or after December 30, 2026: when does nflverse really update injuries?** Its schedule
 does not say, and a file that lands after Thursday's kickoff is no use for Thursday's games. Every
@@ -214,11 +266,34 @@ and Phase 11 re-captures before it compares anything.
 - **Sleeper numbers a team's receivers in one line,** LWR1, RWR2, SWR3, LWR4 (all six teams read on
   2026-12-24). `V12`'s comment says three charts with three receivers at order 1, and an applied migration
   is never edited. So "the next one down" from a receiver is another starter: count in threes.
+- **Nobody has measured how late Sleeper moves a healthy starter back up its chart.** Until it does, the board ranks
+  a team's regular quarterback beside the one listed first, if he has no game status (`RegularQuarterbacks`). On
+  nflverse's charts for the week, 2015 to 2024, that man threw the most 50 times in 66. On its charts for the day,
+  since 2025, never in 5.
+  `player_day` began about 2026-12-23. Once it holds a few weeks, compare the man it had first before kickoff with
+  the one who threw the most, and drop the rule if Sleeper is that prompt ([`perf/week-signals.md`](perf/week-signals.md)).
+- **"Regular quarterback" means two things.** For the teammate signal he is the one who threw the most in most of the
+  team's last eight games, all of them, because that is what the effect was fitted on. For the board, games missed
+  hurt are left out. After three missed games the first one names his stand-in.
+  The fact on `/streamers` leaves out the games that he or the man in his place missed. Leaving out only his own named Drew Lock,
+  on injured reserve, as Seattle's regular while Sam Darnold was healthy (2026-12-25).
 - **Sleeper's "Out" early in the week can still be last week's.** It carries no week. A call takes it only
-  from a reading on the day of the game; before that, the official report decides.
+  from a reading on the day of the game; before that, the official report decides. The board does the same for everybody,
+  and only once this week's official report covers his team. `StartingQuarterbacks` lets the man
+  Sleeper lists first keep his place until this week's report covers his team. For a man listed lower it takes the Out
+  from any day: at worst, a regular quarterback who is healthy again is ranked a few days late.
 - **A player missing from his team's injury report is not always healthy.** nflverse's file lands about noon
   Eastern with the practice before. On 2026-12-24 Sleeper had Jalen Coker (quad, rostered in 84.5% of leagues)
   that afternoon and the file did not. He was the only one in the league, and the injury list had dropped him.
+- **Sleeper calls the Rams `LAR` where our games have `LA`.** It names a defense by its team and nothing else, so an
+  unmapped one is a defense nobody owns, and never an error. `LeagueRepository` maps it.
+- **nflverse counts a touchdown on an offense's own fumble as a "fumble recovery touchdown".** Crediting it to the defense was wrong
+  26 times from 2014 to 2025. `KickingDefenseIngestor` counts one only when he recovered the other side's fumble or does
+  not play offense.
+- **An average of fractions can land just under one half.** A man with exactly half of the snaps over eight games was no starter
+  when his shares were added as .57 and .43, and is one when they are 57 and 43. Add whole percents.
+- **A test on points allowed can pass with the wrong number.** Leagues pay by tier, so 9 and 13 both pay 4. A test that got a safety's
+  sign wrong stayed green until the score moved next to an edge.
 - **Sleeper's `practice_participation` is almost always blank.** 1 of 12,229 players had one on
   2026-12-23, a Wednesday with practices held. Practice history is `injury_day`, from nflverse.
 - **131 stat rows have a blank `player_id`.** They cannot resolve to a player and are dropped. This is why read ≠ stored.
@@ -279,6 +354,13 @@ and Phase 11 re-captures before it compares anything.
   base rate; an empty override block), so enumerating them is the wrong fix. The hash now runs over
   the compiled arrays in `ResolvedRuleset`, where two rulesets hash the same exactly when they
   score the same. An override *to* zero stays correctly distinct — zero is not the base rate.
+- **`:focus-visible` outside every cascade layer beats every `focus-visible:` utility.** Tailwind 4's
+  utilities are in a layer, and unlayered CSS wins over any layer. Seven places asked for their ring to
+  be drawn inside a box that scrolls and none of them got it, so the ring was cut off at the edge. The
+  rule is in `@layer base` now.
+- **A plain `transition-colors` can run on a page's first load**, from the browser's own link and
+  button colours to ours. Seen on the landing page on 2026-12-24 on one cold load and not on the next.
+  Colours fade with `hover:transition-colors`; `tests/look.test.ts` fails on a plain one.
 - **Jackson 3 throws where Jackson 2 guessed.** `asInt()`, `asDouble()` and `asString()` throw on a
   value that does not convert, such as an object, `"soon"` or a number too big for the type. Jackson 2
   answered 0 or `""`, and wrapped 4294967396 to 100. On JSON we did not write (Sleeper, weather.gov, a
@@ -294,6 +376,9 @@ and Phase 11 re-captures before it compares anything.
   `14.499999999999998`, and `Math.round` breaks ties toward positive infinity, so `-0.125` and
   `+0.125` rounded different distances — and `pass_int`/`fum_lost` carry negative rates.
   `roundForDisplay` uses `BigDecimal` `HALF_UP`.
+- **`Math.pow` can end in a different digit on another machine.** Java allows it. The weighted average of three
+  23s was 23 on an ARM Mac and 23.000000000000004 on CI, so a test that compared it exactly passed here and
+  failed there. Anything with a half-life in it is compared `within(1e-12)`.
 - **`ResultSet.wasNull()` reports on the last column *read*, and Java evaluates arguments left to
   right.** `new Cached(compile(rs.getString("rules")), rs.wasNull() ? null : owner)` asks whether
   `rules` was null, not `user_id` — so every preset's NULL owner became user 0, and all four
@@ -476,6 +561,14 @@ and Phase 11 re-captures before it compares anything.
   previous/next load a page. **The state argument must be `null`:** passing `history.state` (which
   carries Next's tree) makes Next skip syncing `useSearchParams`, so the URL changed and the view
   kept the old ruleset. Found by a scripted review counting `dialog[open]`, not by reading the code.
+- **With a player open over a page, `useParams()` on that page answers with the player's id.** The overlay
+  is a route of its own. The league page asked for league 344, which was Josh Allen, showed "No such
+  league" behind him, and had no row left to give focus back to. A page something can open over reads
+  its own `params` prop. `tests/leagues.test.ts` keeps `useParams()` to the two player pages.
+- **`router.replace` with the URL you are already on is a refresh.** Pressing "Season" while on Season
+  rebuilt the board under the overlay, so closing it left keyboard focus nowhere. `PlayerWorkspace`
+  writes a URL only when it changes. Both found on 2026-12-24 by checking which element had focus after
+  Escape; every outline on screen was fine.
 - **`useSearchParams` on a prerendered route needs a `<Suspense>` boundary, and `next dev` hides
   it.** Dev renders on demand, so a missing boundary works there and fails `npm run build`. `/`
   and `/rankings` wrap the board; its fallback copies the header, control-row and row heights so
@@ -497,7 +590,7 @@ and Phase 11 re-captures before it compares anything.
   been one more claim nobody executed.
 - **A nonce in `style-src` switches `'unsafe-inline'` off.** Next.js's own CSP example puts the
   nonce in both `script-src` and `style-src`. Copied as written, every React `style={}` attribute
-  here (`PlayerRow`'s bars, `WeeklyChart`'s columns) would silently stop applying, because a
+  here (`Beam`'s length, `PerformanceChart`'s columns) would silently stop applying, because a
   browser that sees a nonce or hash in a directive ignores `'unsafe-inline'` in it — and style
   attributes cannot carry a nonce. `lib/csp.ts` keeps the nonce out of `style-src` and a test
   pins it. Relatedly, **a CSP header is only half of it in Next.js**: the policy must be set on
