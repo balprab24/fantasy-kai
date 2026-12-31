@@ -1,4 +1,4 @@
-import { SourcesFooter } from "@/components/Attribution";
+import { PrivacyFooter, SourcesFooter } from "@/components/Attribution";
 import { TabBar } from "./TabBar";
 import { TopNav } from "./TopNav";
 
@@ -13,7 +13,7 @@ import { TopNav } from "./TopNav";
  * never a Tab stop of its own).
  */
 export function AppShell({ sources = true, children }: {
-  /** Off for the page that link opens. */
+  /** Off for the page that link opens, which has one to /privacy instead. */
   sources?: boolean;
   children: React.ReactNode;
 }) {
@@ -29,7 +29,7 @@ export function AppShell({ sources = true, children }: {
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
         {children}
       </main>
-      {sources && <SourcesFooter />}
+      {sources ? <SourcesFooter /> : <PrivacyFooter />}
       <TabBar />
     </div>
   );

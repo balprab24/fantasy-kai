@@ -65,8 +65,14 @@ export function GetExtension({ press = "Connect ESPN" }: { press?: string }) {
       <h3 className="type-name">You need our extension for that</h3>
       <p className="mt-1 text-soft lap:text-note">
         ESPN only shows a private league to its members, in their own browser. Our extension for Chrome and Edge reads it there,
-        only when you press a button here. It can&rsquo;t see your password or your cookies, and it takes out real names before
-        anything leaves your browser.
+        only when you press a button here. It can&rsquo;t see your password or your cookies.
+      </p>
+      <p className="mt-2 text-soft lap:text-note">
+        It sends us only the leagues you pick: name, scoring, lineup spots, teams, records, rosters and schedule. It takes out
+        real names first.{" "}
+        <Link href="/privacy" className={`text-text lap:py-1 ${LINK_QUIET}`}>
+          Privacy
+        </Link>
       </p>
       <a href={EXTENSION_PAGE} target="_blank" rel="noopener noreferrer" className={`mt-3 ${BUTTON_SECONDARY}`}>
         Get the extension

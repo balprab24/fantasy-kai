@@ -73,9 +73,9 @@ permission fails there. The site's side is in `frontend/tests/espn-extension.tes
 These are the owner's to decide, and none of them is done:
 
 - A Chrome Web Store developer account. [Google asks for a one-time fee](https://developer.chrome.com/docs/webstore/register).
-- A privacy policy page. [Google requires one](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) for an
-  extension that reads a website's content, even one that stores nothing.
-- The store's listing: words, and at least one screenshot of 1280x800.
+- Putting `/privacy` live. [Google requires a privacy page](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
+  for an extension that reads a website's content, even one that stores nothing.
+- Submitting it. The words, the privacy answers and the pictures are ready in [`store/listing.md`](store/listing.md).
 
 Then:
 

@@ -22,8 +22,7 @@ export function Leagues() {
     <div className="page-width">
       <PageHead title={leaguesHeadline(state, leagues.data?.length ?? 0)}>
         Bring in a league and Fantasy Kai reads it the way the league does: its scoring becomes a ruleset you
-        can rank with, and its lineup slots, rosters and schedule come with it. Sleeper and ESPN for now; Yahoo is
-        next.
+        can rank with, and its lineup slots, rosters and schedule come with it. It works with Sleeper and ESPN.
       </PageHead>
 
       <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px] lap:mt-7 lap:gap-x-10 lap:gap-y-9 lap:lg:grid-cols-[minmax(0,1fr)_var(--spacing-panel-team)]">

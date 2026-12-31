@@ -159,7 +159,9 @@ function Table({ lineup, bench, reserve, over }: Pick<LeagueRoster, "lineup" | "
           </th>
           <th scope="col" className="pl-2! text-left md:pl-3!">{over ? "The season’s best lineup" : "Your best lineup"}</th>
           {!over && <th scope="col" className="text-left">Game</th>}
-          <th scope="col">Points</th>
+          <th scope="col">
+            <span className="lap:block lap:w-[58px]">Points</span>
+          </th>
           <th scope="col" className="max-md:hidden">{over ? "A game" : "Usually"}</th>
           <th scope="col" className="max-md:hidden">Last three</th>
           {!over && <th scope="col" className="max-md:hidden">Snaps</th>}

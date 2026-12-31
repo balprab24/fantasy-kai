@@ -57,8 +57,8 @@ export const CREDITS: readonly { name: string; say: ReactNode }[] = [
   },
 ];
 
-/** All of it, at the foot of the landing page and the sign-in pages. */
-export function Attribution({ width = "page-width" }: { width?: "page-width" | "auth-width" }) {
+/** All of it, at the foot of the landing page and the sign-in pages. A form has its own link to /privacy, beside it. */
+export function Attribution({ width = "page-width", privacy = false }: { width?: "page-width" | "auth-width"; privacy?: boolean }) {
   return (
     <footer className="pt-9 pb-7 text-[13.5px] leading-5 text-mute min-[48rem]:pt-14 min-[48rem]:pb-10 min-[48rem]:text-[14.5px] min-[48rem]:leading-[22px]">
       <div className={width}>
@@ -70,20 +70,26 @@ export function Attribution({ width = "page-width" }: { width?: "page-width" | "
             </span>
           ))}
         </p>
+        {privacy && (
+          <Link href="/privacy" prefetch={false} className={`mt-2 inline-flex min-h-11 items-center ${LINK_QUIET}`}>
+            Privacy
+          </Link>
+        )}
       </div>
     </footer>
   );
 }
 
-const SourcesLink = () => (
+const EndLink = ({ href, children }: { href: string; children: string }) => (
   <Link
-    href="/sources"
+    href={href}
     prefetch={false}
     className="inline-flex min-h-11 items-center text-[14px] text-mute hover:text-lit hover:transition-colors lap:min-h-6 lap:text-fine"
   >
-    Data sources
+    {children}
   </Link>
 );
+const SourcesLink = () => <EndLink href="/sources">Data sources</EndLink>;
 
 /**
  * The end of a signed-in page. On a laptop a list page is one screen that doesn't scroll, so there the link is at the end
@@ -95,6 +101,17 @@ export function SourcesFooter() {
     <footer className="pt-6 pb-4 md:in-[body:has([data-sources=md])]:hidden lap:pt-9 lap:pb-5 wide:in-[body:has([data-sources=wide])]:hidden">
       <div className="page-width">
         <SourcesLink />
+      </div>
+    </footer>
+  );
+}
+
+/** What /sources ends with in its place. */
+export function PrivacyFooter() {
+  return (
+    <footer className="pt-6 pb-4 lap:pt-9 lap:pb-5">
+      <div className="page-width">
+        <EndLink href="/privacy">Privacy</EndLink>
       </div>
     </footer>
   );

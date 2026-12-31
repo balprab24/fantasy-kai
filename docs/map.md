@@ -547,6 +547,7 @@ closes it. Nothing here is a surprise to the docs unless marked **new**.
 |---|---|
 | **Nothing is deployed** | The end of Phase 5 is "a site you can log into", and HTTPS/HSTS cannot be satisfied locally. **Host changed 2026-09-14: Oracle Cloud Always Free VM + Caddy + Vercel**, because the Fly/Neon/Upstash free tiers this was written against stopped existing — north-star §5d carries the survey and its sources. `deploy/compose.prod.yml`, `deploy/Caddyfile` and `deploy/README.md` now exist and the **whole stack was run and probed on the dev Mac**: all four containers healthy, 3.82s from restart to a 200 on liveness, and 6 of the 10 acceptance checks green. Verifying it found two real defects — HSTS configured but never emitted, and a CORS allowlist with no mechanism to reach production. Waiting on a domain and the accounts |
 | ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Since 2026-12-31 the signed-in pages end with one link to `/sources`, which names them all and opens signed out. Owed since Phase 0 |
+| **A member can't delete their account in the site** | They email, and it is done by hand: [`deploy/README.md`](../deploy/README.md) §11. `/privacy` says so. Also kept longer than anybody needs: every old sign-in in `refresh_tokens`, the `pre-*` backups, and an address in the Postgres log when somebody signs up twice. `frontend/tests/privacy.test.ts` fails when what is kept and what the page says part ways |
 | **Nothing watches the pipeline** | `ingestFreshness` was DOWN and correct for three days in September 2026 with no process alive to be asked. The indicator is not the gap; **a host for it is**. Closed by the Fly deploy, whose `auto_stop_machines = false` is load-bearing for the same reason. **Partially mitigated 2026-09-14**: `session-check.sh` reads `ingest_runs` and `launchctl` directly, so a stopped pipeline is visible without a running JVM — and the launchd exit code surfaces it ~36h before the freshness threshold does |
 
 ### Closed since the 2026-09-08 audit
@@ -736,6 +737,7 @@ uses. No server code changed. It is off: `NEXT_PUBLIC_ESPN_EXTENSION_ID` is empt
 | `extension/src/questions.ts` | Who may ask (our site, in the tab that is showing) and what a question may hold |
 | `extension/src/teamPage.ts` · `read.ts` | Opens ESPN's team page behind the member's tab for the links to their leagues, and reads a league. Trimmed by the site's own `lib/espn.ts` |
 | `extension/build.mjs` | Puts it together: `build/store`, or `build/local` with `--local` |
+| `extension/store/` | What to paste into the Chrome Web Store, and four pictures with made-up leagues. Not submitted. `tests/store.test.ts` holds it to the manifest |
 | `frontend/src/lib/espnMessages.ts` | The questions and answers, as types, for both sides |
 | `frontend/src/lib/espnExtension.ts` | The page's side: the setting, asking, and trimming once more |
 | `frontend/src/components/leagues/EspnExtension.tsx` | Connect ESPN, and picking the leagues. `LeagueShell` has Update |

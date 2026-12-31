@@ -111,6 +111,7 @@ The signed-in site is smaller from 761px wide, with a mouse or a trackpad. The p
 - Anything you tap is at least 44px tall on phones, and on a touch screen of any width.
 - No signed-in page explains itself under its list, at any width. What the numbers are, what the colors mean and when they came in is behind the info button in the page's bar. The page says only what a member could go wrong without, in one line, when it applies: players we couldn't match, a playoff round of two weeks, figures that are missing or old.
 - Every signed-in page ends with one small link, "Data sources", to `/sources`. That page opens without signing in and names every source and license. The licenses ask for the link, so it is never hidden or cut off. The landing page, sign-in and sign-up have the credits themselves.
+- `/privacy` opens without signing in too, and looks like `/sources`: a name on the left, plain words on the right. It is linked from the landing page, sign-in, sign-up, More and the end of `/sources`. It says only what the code does today, so a change to what we keep changes the page and its date.
 
 ## Pieces
 

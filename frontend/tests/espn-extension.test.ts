@@ -143,8 +143,10 @@ describe("on My Teams", () => {
   it("says what the extension is and can't do, where to get it, and what to press after", () => {
     const html = draw(createElement(GetExtension, { press: "Update" }));
     assert.match(text(html), /for Chrome and Edge .*only when you press a button here\. It can’t see your password or your cookies.*real names.* come back here and press Update again\.$/);
-    const [link] = tags(html, "a");
-    assert.deepEqual([attribute(link, "href"), attribute(link, "rel")], [EXTENSION_PAGE, "noopener noreferrer"]);
+    // Google wants what is sent said before anybody installs it.
+    assert.match(text(html), /It sends us only the leagues you pick: name, scoring, lineup spots, teams, records, rosters and schedule\./);
+    const links = tags(html, "a").map((link) => [attribute(link, "href"), attribute(link, "rel")]);
+    assert.deepEqual(links, [["/privacy", null], [EXTENSION_PAGE, "noopener noreferrer"]]);
     assert.equal(EXTENSION_PAGE, `https://chromewebstore.google.com/detail/${ID}`);
   });
 

@@ -65,6 +65,18 @@ const tone = (html: string, figure: string) => {
 const stage = (of: { stage: LeagueStage }, change: Partial<LeagueStage>) => ({ stage: { ...of.stage, ...change } });
 const all = (change: { from?: Answers; league?: Partial<League> } = {}) => (Object.keys(VIEWS) as View[]).map((view) => [view, draw(view, change)] as const);
 
+describe("the Points column on a laptop", () => {
+  it("has its heading as wide as its boxes, so that the one is over the other, in a season and after it", () => {
+    for (const from of [regular, over]) {
+      const html = draw("roster", { from });
+      const heading = /<span class="([^"]*)">Points<\/span>/.exec(html)?.[1] ?? "";
+      const wide = /lap:w-\[(\d+px)\]/.exec(heading)?.[1];
+      assert.ok(wide && /\blap:block\b/.test(heading), heading);
+      assert.ok(html.includes(`lap:min-w-[${wide}]`), wide);
+    }
+  });
+});
+
 describe("League", () => {
   const html = onPage(draw("table"));
   // Each team is named in a heading of its own; the lists of its players are inside it.

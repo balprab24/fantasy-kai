@@ -4,13 +4,16 @@ import { Icon } from "@/components/ui/Icon";
 import { PageHead } from "@/components/ui/PageHead";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 
+/** For everybody, signed in or not, so it isn't in the nav. */
+const PRIVACY = { label: "Privacy", href: "/privacy", about: "What we keep, and how to delete it" };
+
 /** The pages a phone's tab bar has no room for, and the theme. A desktop has them all across the top. */
 export default function MorePage() {
   return (
     <div className="page-width">
       <PageHead title="More" />
       <ul className="mt-5 lap:mt-5 max-w-[44em] border-b border-line">
-        {MORE_NAV.map(({ label, href, about }) => (
+        {[...MORE_NAV, PRIVACY].map(({ label, href, about }) => (
           <li key={href} className="border-t border-line">
             <Link href={href} className="flex items-center justify-between gap-3.5 py-4 lap:py-3 hover:transition-colors hover:text-lit">
               <span className="min-w-0">

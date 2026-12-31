@@ -72,6 +72,8 @@ describe("the page the link opens", () => {
       "Not affiliated with or endorsed by the NFL.",
       "No expert rankings are used anywhere: consensus here means the market, which is real drafts, real roster rates and real lines.",
     ]) assert.ok(words.includes(named), named);
+    // A grid or a flex row would put each link in a sentence on a line of its own.
+    for (const says of tags(page, "dd")) assert.doesNotMatch(attribute(says, "class") ?? "", /\b(grid|flex)\b/);
     assert.deepEqual(there, [
       "https://github.com/nflverse/nflverse-data", "https://creativecommons.org/licenses/by/4.0/",
       "https://github.com/ffverse/ffopportunity", "https://creativecommons.org/licenses/by-sa/4.0/",
