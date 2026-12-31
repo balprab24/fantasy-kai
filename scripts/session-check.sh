@@ -64,6 +64,10 @@ DEPLOY_HOST="${FK_DEPLOY_HOST:-api.fantasykai.com}"   # docs/north-star.md §5d 
 # move this one -- they are the same claim about the same table.
 STALE_AFTER_HOURS=36
 
+# The owner's Mac copies production's nightly backup once a day (deploy/README.md section 10). Three
+# days is a weekend with the Mac shut, plus one; longer means the server or the copying has stopped.
+BACKUP_MAX_DAYS=3
+
 no_network=0
 hook_mode=0
 for arg in "$@"; do
@@ -365,6 +369,39 @@ check_schema() {
     fi
 }
 
+# The newest nightly backup on this Mac: how old, still the file that was copied, and not suddenly small.
+# Its age is in its name. A file's own time says when it was last written here, not when it was taken.
+check_backups() {
+    local dir="${FK_BACKUP_DIR-${HOME:?}/fantasykai-backups}" newest stamp taken age_s size largest
+    if [[ ! -d "$dir" ]]; then
+        unknown "backups" "no $dir -- only the owner's Mac keeps copies (deploy/README.md §10)"
+        return
+    fi
+    newest="$(cd "$dir" 2>/dev/null && find . -maxdepth 1 -type f -name 'nightly-*.dump' | sed 's|^\./||' | grep -E '^nightly-[0-9]{8}T[0-9]{6}Z\.dump$' | sort | tail -n 1)"
+    if [[ -z "$newest" ]]; then
+        warn "backups" "no nightly backup of production on this Mac -- install the job: deploy/README.md §10"
+        return
+    fi
+    stamp="${newest#nightly-}"; stamp="${stamp%.dump}"
+    taken="$(date -j -u -f '%Y%m%dT%H%M%SZ' "$stamp" +%s 2>/dev/null || date -u -d "${stamp:0:8} ${stamp:9:2}:${stamp:11:2}:${stamp:13:2}" +%s 2>/dev/null)"
+    if [[ -z "$taken" ]]; then
+        unknown "backups" "could not read a date in $newest"
+        return
+    fi
+    age_s=$(($(date +%s) - taken))
+    size="$(wc -c <"$dir/$newest" | tr -d ' ')"
+    largest="$(find "$dir" -maxdepth 1 -type f -name 'nightly-*.dump' -exec wc -c {} \; | awk '$1 > m { m = $1 } END { print m + 0 }')"
+    if [[ "$(shasum -a 256 <"$dir/$newest" 2>/dev/null | cut -d' ' -f1)" != "$(cut -d' ' -f1 "$dir/$newest.sha256" 2>/dev/null)" ]]; then
+        fail "backups" "$newest does not match its checksum -- it changed after it was copied. Restore from an older one"
+    elif (( age_s > BACKUP_MAX_DAYS * 86400 )); then
+        warn "backups" "newest is $(human_age "$age_s") old -- see ~/Library/Logs/fantasykai-backup-pull.log, then the server's timer (deploy/README.md §10)"
+    elif (( size * 2 < largest )); then
+        warn "backups" "$newest is less than half the size of an older one -- check production's database. No old backup is removed while this lasts"
+    else
+        ok "backups" "newest is $(human_age "$age_s") old, checksum matches"
+    fi
+}
+
 check_data() {
     group "DATA"
 
@@ -419,6 +456,7 @@ check_data() {
     fi
 
     check_hero
+    check_backups
 
     local ld status
     ld="$(launchctl list 2>/dev/null | grep -E '[[:space:]]com\.fantasykai\.ingest$')"

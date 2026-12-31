@@ -734,6 +734,7 @@ hours old. Locked rows stay, and nothing is deleted: turning it off does not und
 
 **Installed on December 31, 2026**, on the VM and on the Mac. The first copy was restored into a scratch
 database, and every table had the same count as the real one. The steps below are how it was done.
+`./scripts/backup-test.sh` tests the scripts on scratch databases and a stand-in server, never on the real one.
 
 | Where | What runs | Keeps |
 |---|---|---|
