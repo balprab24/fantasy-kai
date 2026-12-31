@@ -20,7 +20,7 @@
     <properties>
         <java.version>25</java.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <bucket4j.version>8.23.0</bucket4j.version>
+        <bucket4j.version>8.24.0</bucket4j.version>
         <!-- A build plugin, held at the version Boot 3.5 used. 3.2.0, which this parent
              manages and the newest there is, logs a warning for every Maven property each
              time the git-commit step below exports one: 204 a build. 3.1.0 logs them at debug. -->
