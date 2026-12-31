@@ -1,0 +1,11 @@
+# 3:00 AM Eastern all year: the server's clock is UTC, and the zone here follows daylight saving.
+[Unit]
+Description=Fantasy Kai database backup, nightly
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 America/New_York
+# If the server was off at 3:00, back up when it starts.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
