@@ -96,6 +96,9 @@ public class SecurityConfig {
                         // answering. /api/v1/public/** was here too, with nothing
                         // under it: a prefix that opens whatever is added beneath
                         // it later.
+                        // Deleting an account is under /auth for its rate limit, and is a
+                        // member's own.
+                        .requestMatchers("/api/v1/auth/delete-account").authenticated()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // VersionController, since 2026-12-02: a commit and a build

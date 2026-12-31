@@ -70,12 +70,22 @@ export interface EspnFile {
   people: number;
 }
 
-/** The file a member chose, read and cut down, with both caps checked. Throws `EspnFileError`, in words for them. */
+/**
+ * The file a member chose, read and cut down, with both caps checked. Throws `EspnFileError`, in words for them.
+ *
+ * With nobody to look for, a real name could still be in there and nobody would know, so it goes no further.
+ */
 export async function openEspnFile(file: Blob): Promise<EspnFile> {
   if (file.size > MAX_FILE_BYTES) {
     throw new EspnFileError("That file is too large to be a page of league data.");
   }
   const read = readEspnFile(await file.text());
+  if (read.people === 0) {
+    throw new EspnFileError(
+      "That file doesn’t say who is in the league, so we can’t check it for real names, and nothing was sent. " +
+        "Sign in to ESPN with the account that’s in the league, open your league’s data from the link above and save that page again.",
+    );
+  }
   // With room for the rest of what is sent: the team, and the braces around both.
   if (new Blob([JSON.stringify(read.league)]).size > MAX_UPLOAD_BYTES - 1_000) {
     throw new EspnFileError("That league is too large to send, even cut down to what we need.");

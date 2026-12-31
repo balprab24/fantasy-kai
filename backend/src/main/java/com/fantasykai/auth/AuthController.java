@@ -1,5 +1,6 @@
 package com.fantasykai.auth;
 
+import com.fantasykai.auth.AuthDtos.DeleteAccountRequest;
 import com.fantasykai.auth.AuthDtos.LoginRequest;
 import com.fantasykai.auth.AuthDtos.RegisterRequest;
 import com.fantasykai.auth.AuthDtos.TokenResponse;
@@ -9,6 +10,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Register, login, refresh, logout. Handoff §7.
+ * Register, login, refresh, logout, and deleting the account. Handoff §7.
  *
  * <p>The access token comes back in the body and the refresh token in an
  * {@code HttpOnly} cookie. That asymmetry is the design: an XSS that reads
@@ -34,14 +37,16 @@ class AuthController {
     private final PasswordEncoder passwords;
     private final JwtService jwt;
     private final RefreshTokenService refreshTokens;
+    private final AccountDeletion deletion;
     private final AuthProperties props;
 
     AuthController(UserRepository users, PasswordEncoder passwords, JwtService jwt,
-            RefreshTokenService refreshTokens, AuthProperties props) {
+            RefreshTokenService refreshTokens, AccountDeletion deletion, AuthProperties props) {
         this.users = users;
         this.passwords = passwords;
         this.jwt = jwt;
         this.refreshTokens = refreshTokens;
+        this.deletion = deletion;
         this.props = props;
     }
 
@@ -95,6 +100,29 @@ class AuthController {
         if (presented != null) {
             refreshTokens.revoke(presented);
         }
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    /**
+     * The signed-in member's own account, and nobody else's: whose it is comes from the token, and there is nowhere
+     * to name another. The password is asked for again, so that somebody at an unlocked screen can't do it, and the
+     * strict bucket every path here has ({@link AuthRateLimitFilter}) counts the tries together with sign-in's.
+     *
+     * <p>A wrong password is a 403. The site takes a 401 for an expired session, renews it and asks again, which
+     * would spend two tries on each.
+     */
+    @PostMapping("/delete-account")
+    @PreAuthorize("isAuthenticated()")
+    ResponseEntity<Void> deleteAccount(@Valid @RequestBody DeleteAccountRequest request,
+            @AuthenticationPrincipal Long userId) {
+        String hash = users.passwordHash(userId)
+                .orElseThrow(() -> new InvalidTokenException("that account no longer exists"));
+        if (!passwords.matches(request.password(), hash)) {
+            throw new WrongPasswordException("that isn't your password, so nothing was deleted");
+        }
+        deletion.delete(userId);
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
                 .build();

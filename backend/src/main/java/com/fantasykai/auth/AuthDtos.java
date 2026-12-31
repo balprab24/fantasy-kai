@@ -30,6 +30,8 @@ final class AuthDtos {
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(max = 128) String password) {}
 
+    record DeleteAccountRequest(@NotBlank @Size(max = 128) String password) {}
+
     /**
      * The refresh token is deliberately absent: it goes back as an HttpOnly
      * cookie so script cannot read it, which is the entire reason for the

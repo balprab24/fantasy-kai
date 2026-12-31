@@ -36,6 +36,7 @@ What it reads:
 What it sends to Fantasy Kai:
 • Only the leagues you pick: name, scoring, lineup spots, teams, records, rosters and schedule.
 • People's real names are taken out first, in your browser.
+• You can remove a league, or delete your whole account, on Fantasy Kai at any time.
 
 What it never does:
 • Read your password or your cookies.

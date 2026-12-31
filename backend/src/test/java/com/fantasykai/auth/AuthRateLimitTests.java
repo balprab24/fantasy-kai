@@ -1,6 +1,7 @@
 package com.fantasykai.auth;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.redis.testcontainers.RedisContainer;
@@ -89,7 +90,7 @@ class AuthRateLimitTests {
     @Test
     void memberReadsAreLimitedByVerifiedAccount(@Autowired JwtService jwt) {
         var headers = new HttpHeaders();
-        headers.setBearerAuth(jwt.issue(998877L));
+        headers.setBearerAuth(jwt.issue(member("one-reader@example.com")));
         for (int i=0;i<120;i++) {
             headers.set("X-Forwarded-For", "192.0.2." + i);
             assertThat(rest.exchange("/api/v1/scoring-profiles", HttpMethod.GET, new HttpEntity<>(headers), String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -97,7 +98,7 @@ class AuthRateLimitTests {
         var limited=rest.exchange("/api/v1/scoring-profiles",HttpMethod.GET,new HttpEntity<>(headers),String.class);
         assertThat(limited.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(limited.getHeaders().getFirst("Retry-After")).isEqualTo("60");
-        headers.setBearerAuth(jwt.issue(998878L));
+        headers.setBearerAuth(jwt.issue(member("another-reader@example.com")));
         assertThat(rest.exchange("/api/v1/scoring-profiles",HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
@@ -468,14 +469,44 @@ class AuthRateLimitTests {
      * are measuring.
      */
     private HttpHeaders memberHeaders() {
-        Long member = jdbc.queryForObject("""
-                INSERT INTO users (email, password_hash) VALUES ('reader@example.com', 'not-a-hash')
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(jwt.issue(member("reader@example.com")));
+        return headers;
+    }
+
+    private long member(String email) {
+        return jdbc.queryForObject("""
+                INSERT INTO users (email, password_hash) VALUES (?, 'not-a-hash')
                 ON CONFLICT ON CONSTRAINT uq_users_email DO UPDATE SET email = EXCLUDED.email
                 RETURNING id
-                """, Long.class);
-        HttpHeaders headers = new HttpHeaders();
+                """, Long.class, email);
+    }
+
+    /** Whoever has a member's open session could otherwise guess at the password here instead of at sign-in. */
+    @Test
+    void guessesAtAPasswordToDeleteAnAccountAreCountedWithSignInsOwn(@Autowired PasswordEncoder passwords) {
+        String password = "correct-horse-battery-staple";
+        long member = member("guessed-at@example.com");
+        jdbc.update("UPDATE users SET password_hash = ? WHERE id = ?", passwords.encode(password), member);
+        HttpHeaders headers = jsonHeaders();
         headers.setBearerAuth(jwt.issue(member));
-        return headers;
+
+        for (int attempt = 1; attempt < LIMIT; attempt++) {
+            assertThat(deleteAccount("/api/v1/auth/delete-account", "a-wrong-password-" + attempt, headers))
+                    .isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(login("guessed-at@example.com").getStatusCode())
+                .as("the fifth try, and one count for both").isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // Even the right one, and however the address is written.
+        assertThat(deleteAccount("/api/v1/auth/delete-account", password, headers)).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(deleteAccount("/api/v1/%61uth/delete-account", password, headers)).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Long.class, member)).isEqualTo(1L);
+    }
+
+    private HttpStatus deleteAccount(String path, String password, HttpHeaders headers) {
+        return HttpStatus.valueOf(rest.postForEntity(URI.create(rest.getRootUri() + path),
+                new HttpEntity<>(Map.of("password", password), headers), String.class).getStatusCode().value());
     }
 
     private ResponseEntity<String> refresh() {

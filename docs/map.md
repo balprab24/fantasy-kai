@@ -161,24 +161,26 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
 | `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
 
-#### `auth/` — Phase 5a/5b · 17 files
+#### `auth/` — Phase 5a/5b, and deleting an account · 21 files
 
 | Class | Does |
 |---|---|
 | `SecurityConfig` | **The filter chain, and it is default-deny.** `permitAll` on an explicit short list — since 2026-09-29 only `/api/v1/auth/**` and health, every read included in `authenticated()`; since 2026-12-02 also `GET /api/v1/version`, that exact path — so a new endpoint is private until someone lists it. Also the CORS allowlist and HSTS. The chain bean is `@ConditionalOnWebApplication(SERVLET)` — the headless ingest entrypoint has no `HttpSecurity` and died on it for three days; `@EnableMethodSecurity` stays unconditional on purpose |
-| `AuthController` | Register · login · refresh · logout. Access token in the body, refresh token in an `HttpOnly` cookie — the asymmetry is the design, not an inconsistency |
+| `AuthController` | Register · login · refresh · logout · delete-account. Access token in the body, refresh token in an `HttpOnly` cookie — the asymmetry is the design, not an inconsistency |
 | `AuthDtos` | The codebase's **first request bodies**, which is why §8's `@Valid` row starts mattering here and not in Phase 3 |
 | `JwtService` | Issues and verifies the 15-minute HS256 access token. **Pins `Jwts.SIG.HS256`** — `hmacShaKeyFor` otherwise picks the algorithm from the key's length, so the env var would decide it |
-| `JwtAuthFilter` | `Authorization: Bearer` → security context. No token passes straight through unauthenticated; the chain decides what that may reach |
+| `JwtAuthFilter` | `Authorization: Bearer` → security context. No token passes straight through unauthenticated; the chain decides what that may reach. A token whose account is gone is a 401 like any bad one, so a deleted member is out at once: one primary-key lookup a request |
 | `RefreshTokenService` | Rotation with reuse detection. **`noRollbackFor = InvalidTokenException`** is load-bearing — a plain `@Transactional` undid the family revocation on the way out |
 | `RefreshTokenRepository` | The `refresh_tokens` table from `V5`. Hashed at rest, never the token itself |
+| `ExpiredTokenCleanup` | 4:30 AM Eastern, all year: deletes the rows that have expired. One that has not stays, used or revoked, because finding it is how a stolen one is caught |
+| `AccountDeletion` | A member and everything of theirs, in one transaction. The sign-ins go first, or a refresh in another tab could deadlock with it |
 | `UserRepository` | The `users` table `V1` created and nothing touched until now. `JdbcTemplate`, deliberately — north-star §5a |
 | `AuthRateLimitFilter` | Two buckets per IP. **Strict, 5/min**: login, register and every other `/api/v1/auth/**` path, so guessing passwords and enumerating emails share a count — and an endpoint added later is limited on day one. **Loose, 30/min**: refresh and logout, named in an allowlist (since 2026-09-29; page loads spend refreshes). Matches paths the way routing does (`PathPatternRequestMatcher`) — a raw-URI `startsWith` let `/api/v1/%61uth/login` skip it |
 | `ForwardedHeaderConfig` | Replaces Boot's `ForwardedHeaderFilter` registration with an **allowlist**: only `X-Forwarded-For/-Proto/-Host`, the three Caddy writes, are believed. `Forwarded` and `X-Forwarded-Prefix` bypassed the limiter through Caddy until 2026-09-24 |
 | `RateLimitConfig` | Bucket4j's Redis store, on Lettuce directly — `RedisTemplate` lacks the compare-and-swap Bucket4j needs. Resolved lazily, so a Redis outage costs logins and not the site |
 | `AuthProperties` | `@ConfigurationProperties`. **Refuses to start** without a ≥32-byte `JWT_SECRET`; no committed default |
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
-| `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
+| `InvalidTokenException` · `EmailAlreadyRegisteredException` · `WrongPasswordException` | Absent, expired, forged or replayed token · a duplicate registration · the wrong password for deleting an account, a 403 so that the site doesn't take it for an expired session |
 
 #### `leagues/` — League plan S1 and S4a, and the league pages · 53 files
 
@@ -552,7 +554,7 @@ closes it. Nothing here is a surprise to the docs unless marked **new**.
 |---|---|
 | **Nothing is deployed** | The end of Phase 5 is "a site you can log into", and HTTPS/HSTS cannot be satisfied locally. **Host changed 2026-09-14: Oracle Cloud Always Free VM + Caddy + Vercel**, because the Fly/Neon/Upstash free tiers this was written against stopped existing — north-star §5d carries the survey and its sources. `deploy/compose.prod.yml`, `deploy/Caddyfile` and `deploy/README.md` now exist and the **whole stack was run and probed on the dev Mac**: all four containers healthy, 3.82s from restart to a 200 on liveness, and 6 of the 10 acceptance checks green. Verifying it found two real defects — HSTS configured but never emitted, and a CORS allowlist with no mechanism to reach production. Waiting on a domain and the accounts |
 | ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Since 2026-12-31 the signed-in pages end with one link to `/sources`, which names them all and opens signed out. Owed since Phase 0 |
-| **A member can't delete their account in the site** | They email, and it is done by hand: [`deploy/README.md`](../deploy/README.md) §11. `/privacy` says so. Also kept longer than anybody needs: every old sign-in in `refresh_tokens`, the `pre-*` backups, and an address in the Postgres log when somebody signs up twice. `frontend/tests/privacy.test.ts` fails when what is kept and what the page says part ways |
+| **Copies of a deleted account outlive it** | The nightly backups for about a month, the `pre-*` ones until somebody deletes them by hand, and a restored one brings back every account deleted since it was made: [`deploy/README.md`](../deploy/README.md) §11. Postgres also writes a save that breaks a constraint to its own log, with what was being saved, and nothing clears that (sign-up no longer breaks one). `/privacy` says all of it. `frontend/tests/privacy.test.ts` fails when what is kept and what the page says part ways |
 | **Nothing watches the pipeline** | `ingestFreshness` was DOWN and correct for three days in September 2026 with no process alive to be asked. The indicator is not the gap; **a host for it is**. Closed by the Fly deploy, whose `auto_stop_machines = false` is load-bearing for the same reason. **Partially mitigated 2026-09-14**: `session-check.sh` reads `ingest_runs` and `launchctl` directly, so a stopped pipeline is visible without a running JVM — and the launchd exit code surfaces it ~36h before the freshness threshold does |
 
 ### Closed since the 2026-09-08 audit

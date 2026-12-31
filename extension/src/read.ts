@@ -16,21 +16,15 @@ export class NotReadError extends Error {
 const NAMES = ["mSettings", "mTeam"];
 const PATIENCE_MS = 60_000;
 
-/** All that we use of a league, with nobody's name in it. */
-export async function readLeague(league: EspnLeague): Promise<EspnFile> {
-  const file = await read(league);
-  // With nobody to look for, a name could still be in there.
-  if (file.people === 0) throw new NotReadError("UNREADABLE");
-  return file;
-}
+/** All that we use of a league, with nobody's name in it: `openEspnFile` refuses one that doesn't say who is in it. */
+export const readLeague = (league: EspnLeague): Promise<EspnFile> => read(league);
 
 /** The same, without the rosters and the schedule, unless ESPN leaves out who its members are. */
 export async function readNames(league: EspnLeague): Promise<EspnFile> {
-  const file = await read(league, NAMES).catch((error: unknown) => {
-    if (error instanceof NotReadError && error.why === "UNREADABLE") return null;
+  return read(league, NAMES).catch((error: unknown) => {
+    if (error instanceof NotReadError && error.why === "UNREADABLE") return readLeague(league);
     throw error;
   });
-  return file !== null && file.people > 0 ? file : readLeague(league);
 }
 
 /**

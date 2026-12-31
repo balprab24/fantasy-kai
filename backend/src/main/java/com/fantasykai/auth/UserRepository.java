@@ -1,7 +1,6 @@
 package com.fantasykai.auth;
 
 import java.util.Optional;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -26,23 +25,19 @@ public class UserRepository {
     }
 
     /**
-     * @throws EmailAlreadyRegisteredException on a duplicate, caught from the
-     *     unique constraint rather than pre-checked with a SELECT. A check-then-act
-     *     races: two simultaneous registrations both see "free" and one gets an
-     *     unhandled 500. The constraint is the only thing that actually decides.
+     * @throws EmailAlreadyRegisteredException on a duplicate, which is no row back.
+     *     The unique constraint decides, not a SELECT beforehand: two sign-ups at the
+     *     same moment would both see "free". The second waits here for the first to
+     *     commit. {@code DO NOTHING} rather than catching the violation, because
+     *     Postgres writes a violation to its log with the address in it.
      */
     public long create(String email, String passwordHash) {
-        try {
-            Long id = jdbc.queryForObject("""
-                    INSERT INTO users (email, password_hash) VALUES (?, ?) RETURNING id
-                    """, Long.class, email, passwordHash);
-            if (id == null) {
-                throw new IllegalStateException("insert returned no id for " + email);
-            }
-            return id;
-        } catch (DuplicateKeyException e) {
-            throw new EmailAlreadyRegisteredException("that email is already registered");
-        }
+        return jdbc.queryForList("""
+                        INSERT INTO users (email, password_hash) VALUES (?, ?)
+                        ON CONFLICT (email) DO NOTHING RETURNING id
+                        """, Long.class, email, passwordHash)
+                .stream().findFirst()
+                .orElseThrow(() -> new EmailAlreadyRegisteredException("that email is already registered"));
     }
 
     public Optional<Credentials> findByEmail(String email) {
@@ -50,6 +45,16 @@ public class UserRepository {
                         (rs, n) -> new Credentials(rs.getLong("id"), rs.getString("password_hash")),
                         email)
                 .stream().findFirst();
+    }
+
+    public Optional<String> passwordHash(long userId) {
+        return jdbc.queryForList("SELECT password_hash FROM users WHERE id = ?", String.class, userId)
+                .stream().findFirst();
+    }
+
+    /** The account and, by {@code ON DELETE CASCADE}, every row that is the member's. */
+    public boolean delete(long userId) {
+        return jdbc.update("DELETE FROM users WHERE id = ?", userId) == 1;
     }
 
     public boolean exists(long userId) {

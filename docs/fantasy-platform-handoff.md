@@ -515,6 +515,7 @@ POST   /api/v1/auth/register
 POST   /api/v1/auth/login              → { accessToken }  + httpOnly refresh cookie
 POST   /api/v1/auth/refresh
 POST   /api/v1/auth/logout
+POST   /api/v1/auth/delete-account     → 204, and nothing of theirs is left
 
 GET    /api/v1/players?position=RB&team=DET&season=2026&page=0&size=50
 GET    /api/v1/players/{id}

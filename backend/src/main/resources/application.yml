@@ -78,7 +78,11 @@ fantasykai:
     # its family has been used, is a second tab or an aborted reload -- not a
     # replay. Owner decision 2026-09-29; RefreshTokenService says what it trades.
     refresh-reuse-grace: 10s
-    # Per IP. Login, register, and every other /api/v1/auth path that is not a
+    # US Eastern, all year: deletes the refresh tokens that have expired. After the
+    # nightly backup (3:00) and before the first pull (6:00). /privacy says how long
+    # a sign-in is kept, so a change here changes that page.
+    token-cleanup-cron: "0 30 4 * * *"
+    # Per IP. Login, register, deleting an account, and every other /api/v1/auth path that is not a
     # session call below -- including ones that do not exist yet. Handoff section 8.
     login-attempts-per-minute: 5
     # Per IP, refresh and logout only. Every full page load of the web app spends

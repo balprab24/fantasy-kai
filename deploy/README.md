@@ -503,7 +503,8 @@ Members stay signed in both ways. If the last run of a source that only the new 
 DOWN and can't run it again. Liveness stays up. To go forward again, repeat step 5.
 
 **The data,** only if a migration or a pull wrote something wrong. It takes everything back to step 2's backup: whoever signed up since
-has to do it again, and whoever used the site since has to sign in again. The broken copy is kept:
+has to do it again, and whoever used the site since has to sign in again. Accounts deleted since come back, so do
+[section 11's steps for that](#restoring-a-backup-brings-deleted-accounts-back) too. The broken copy is kept:
 
 ```bash
 $C stop backend
@@ -829,6 +830,9 @@ docker stop fk-restore
 Tables the site wrote to since the backup differ by those rows: sign-ins (`refresh_tokens`) any time,
 and more after a scheduled pull.
 
+Restoring one onto the real server brings back every account deleted since it was made:
+[section 11](#restoring-a-backup-brings-deleted-accounts-back) has what to do before and after.
+
 ### When something is wrong
 
 `session-check.sh` warns when the newest copy on the Mac is more than 3 days old, or suddenly less than
@@ -850,7 +854,9 @@ so a Mac without FileVault leaves them readable to whoever holds its disk.
 
 ## 11. Deleting an account
 
-`/privacy` tells members to email fantasykai21@gmail.com from the address they signed up with. Nothing in the site does it yet.
+Members do it themselves, at `/delete-account`, with their password. Everything of theirs goes at once, and they are signed out
+on every device. This is for somebody who can't sign in: `/privacy` tells them to email fantasykai21@gmail.com from the address
+they signed up with.
 
 **1. Make sure it is them.** Anybody can write any address in a "From" line. Reply to the address on the account, and wait for
 an answer from it before you go on.
@@ -863,9 +869,50 @@ DELETE FROM users WHERE email = :'who';
 SQL
 ```
 
-Their leagues, rosters, scoring and sign-in times go with it. A page they have open can go on working for up to 15 minutes.
+Their leagues, rosters, scoring and sign-in times go with it, and any page they have open stops working.
 
 **3. Tell them it's done,** and that the nightly copies of it are gone in about a month.
 
-**If you ever restore a backup, delete the account again.** It is still in the copies from before. The `pre-*` copies from
-section 7 keep it until you delete them, and nothing does that for you.
+The `pre-*` copies from section 7 keep it until you delete them, and nothing does that for you.
+
+### Restoring a backup brings deleted accounts back
+
+Every account deleted since the backup was made is in it. **Before you restore**, while the database still answers, save who has an
+account. These are numbers, not addresses:
+
+```bash
+$C exec -T postgres psql -U fantasykai -d fantasykai -tAc 'SELECT id FROM users ORDER BY id' > ~/members.txt; wc -l ~/members.txt
+```
+
+**After it**, this lists the ones that came back:
+
+```bash
+[ -s ~/members.txt ] && $C exec -T postgres psql -U fantasykai -d fantasykai -tAc 'SELECT id FROM users ORDER BY id' | grep -vxFf ~/members.txt
+```
+
+Delete them again, by number, then `rm ~/members.txt`:
+
+```bash
+$C exec -T postgres psql -U fantasykai -d fantasykai -c 'DELETE FROM users WHERE id IN (<the numbers>)'
+```
+
+If the database is already gone, `$C logs backend | grep 'deleted by its member'` has the numbers since the backend was last
+recreated. If the VM is gone too, nobody knows who they were. That can only be the accounts deleted since the last nightly copy, and
+they can delete theirs again: `/privacy` says so.
+
+### Once, after the first deploy with this in it: clear the old addresses from the database's log
+
+Until this version, signing up with an address that already had an account wrote that address in Postgres's log. Nothing new is
+written, and the old lines stay until the container is recreated. Deploy the backend first, then count them:
+
+```bash
+$C logs postgres 2>&1 | grep -c 'Key (email)'
+```
+
+If that isn't 0, recreate the container. The log goes with it, and the data is in the `pgdata` volume. The site answers with errors
+for a few seconds. Rehearsed on a scratch database on December 31, 2026, and not yet run on the VM.
+
+```bash
+$C up -d --force-recreate --no-deps --wait postgres && $C logs postgres 2>&1 | grep -c 'Key (email)'    # 0
+curl -s https://api.<domain>/actuator/health    # "status":"UP"
+```

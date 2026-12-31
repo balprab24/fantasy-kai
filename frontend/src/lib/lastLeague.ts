@@ -18,6 +18,14 @@ export function rememberLeague(id: number) {
   }
 }
 
+export function forgetLeague() {
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // storage blocked: there is nothing to forget
+  }
+}
+
 /** Which of a member's leagues to open: the last one, if it is still theirs, else the first. Null without any. */
 export function leagueToOpen(leagues: readonly { id: number }[], last: number | null): number | null {
   return (leagues.find((league) => league.id === last) ?? leagues[0])?.id ?? null;

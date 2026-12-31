@@ -17,3 +17,11 @@ export function rememberProfile(id: number) {
     // storage blocked: the choice lasts this visit
   }
 }
+
+export function forgetProfile() {
+  try {
+    window.localStorage.removeItem(REMEMBERED);
+  } catch {
+    // storage blocked: there is nothing to forget
+  }
+}

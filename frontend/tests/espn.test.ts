@@ -213,6 +213,22 @@ describe("the two caps", () => {
     assert.ok(JSON.stringify(league).length < MAX_UPLOAD_BYTES / 10);
   });
 
+  it("stop a file that doesn't say who is in the league, because nobody could look for their names", async () => {
+    // ESPN leaves the members out for somebody it doesn't know, or gives them without a name.
+    for (const change of [
+      (page: Page) => void delete (page as Record<string, unknown>).members,
+      (page: Page) => void (page.members = []),
+      (page: Page) => void (page.members = page.members.map(() => ({ firstName: "", lastName: " " }))),
+    ]) {
+      await assert.rejects(openEspnFile(new Blob([changed(change)])), (e: Error) => {
+        assert.ok(e instanceof EspnFileError, String(e));
+        assert.match(e.message, /doesn’t say who is in the league.*nothing was sent/);
+        assert.match(e.message, /Sign in to ESPN.*open your league’s data.*save that page again/);
+        return true;
+      });
+    }
+  });
+
   it("stop a file before it is read, and a league before it is sent", async () => {
     let opened = false;
     // A real league of 12 was 11 MB, and most of that is what we take out. Three of them fit.

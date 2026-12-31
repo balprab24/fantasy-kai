@@ -5,13 +5,14 @@ import { AppShell } from "@/components/shell/AppShell";
 import { Facts } from "@/components/ui/Facts";
 import { PageHead } from "@/components/ui/PageHead";
 import { LINK_QUIET } from "@/components/ui/buttons";
+import { CONTACT } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Privacy, Fantasy Kai" };
 
 const LINK = `text-text lap:py-1 ${LINK_QUIET}`;
 const Email = () => (
-  <a href="mailto:fantasykai21@gmail.com" className={LINK}>
-    fantasykai21@gmail.com
+  <a href={`mailto:${CONTACT}`} className={LINK}>
+    {CONTACT}
   </a>
 );
 
@@ -40,7 +41,7 @@ const FACTS: readonly { name: string; say: ReactNode }[] = [
         </p>
         <p>
           Using the site renews your sign-in, and we store the time of each renewal. That keeps you signed in for 30 days, and
-          lets us shut out a stolen sign-in. The old times stay until your account is deleted.
+          lets us shut out a stolen sign-in. Each one is deleted within 31 days.
         </p>
       </>
     ),
@@ -56,7 +57,8 @@ const FACTS: readonly { name: string; say: ReactNode }[] = [
         <p>
           From Sleeper we store your Sleeper account number, and the display name of every manager in the league, who may never
           have used Fantasy Kai. From ESPN we store nobody&rsquo;s name or account. If a league is private, your browser takes
-          real names out of it before sending it. If it&rsquo;s public, a team named after a person keeps that name.
+          real names out of it before sending it, and doesn&rsquo;t send one it can&rsquo;t check. If it&rsquo;s public, a team
+          named after a person keeps that name.
         </p>
       </>
     ),
@@ -86,8 +88,8 @@ const FACTS: readonly { name: string; say: ReactNode }[] = [
     say: (
       <p>
         There are two cookies. One holds your sign-in, and the other only says that this browser has signed in. Both last 30
-        days from your last visit, and signing out removes them. Your browser also remembers your theme, the league and scoring
-        you had open last and, until you close the tab, your place in a list.
+        days from your last visit. Signing out or deleting your account removes them. Your browser also remembers your theme, the
+        league and scoring you had open last and, until you close the tab, your place in a list.
       </p>
     ),
   },
@@ -101,8 +103,8 @@ const FACTS: readonly { name: string; say: ReactNode }[] = [
           guessing passwords. Old entries go when newer ones need the space, so there&rsquo;s no set number of days.
         </p>
         <p>
-          If somebody signs up with an email address that already has an account, that address is written in the
-          database&rsquo;s own log. Nothing deletes that by itself.
+          When a save fails, like a second scoring with the same name, the database&rsquo;s own log can keep a line with what was
+          being saved. Nothing deletes that by itself.
         </p>
       </>
     ),
@@ -154,9 +156,17 @@ const FACTS: readonly { name: string; say: ReactNode }[] = [
           . It&rsquo;s gone from our database right away.
         </p>
         <p>
-          To delete your account, email <Email /> from the address you signed up with. There&rsquo;s no button for it: a
-          person does it by hand. Your email address, password, leagues, scoring and sign-in times are all deleted. Copies in
-          logs and backups stay until those go.
+          You can{" "}
+          <Link href="/delete-account" className={LINK}>
+            delete your account
+          </Link>{" "}
+          with your password. Your email address, password, leagues, scoring and sign-in times are deleted right away, and
+          you&rsquo;re signed out everywhere. If you can&rsquo;t sign in, email <Email /> from the address you signed up with, and
+          a person will do it.
+        </p>
+        <p>
+          Copies in logs and backups stay until those go. If we ever restore a backup, accounts deleted since it was made come
+          back. You can delete yours again, and we delete the ones we know of.
         </p>
       </>
     ),

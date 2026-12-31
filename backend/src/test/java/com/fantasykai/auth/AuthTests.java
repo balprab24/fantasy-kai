@@ -6,8 +6,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -21,9 +28,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.scheduling.support.CronExpression;
 import com.redis.testcontainers.RedisContainer;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -323,7 +335,329 @@ class AuthTests {
                 .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
+    // ---- signing up with an address that is taken ------------------------
+
+    /** Postgres writes a broken constraint to its log with the value in it, and nothing ever clears that log. */
+    @Test
+    void signingUpTwiceLeavesNoAddressInTheDatabasesLog() {
+        register("logged-once@example.com");
+
+        assertThat(post("/api/v1/auth/register", body("Logged-Once@example.com", PASSWORD)).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+
+        // The log is being read, or finding nothing in it would mean nothing.
+        jdbc.execute("DO $$ BEGIN RAISE WARNING 'the end of this test'; END $$");
+        org.awaitility.Awaitility.await().until(() -> POSTGRES.getLogs().contains("the end of this test"));
+        assertThat(POSTGRES.getLogs()).doesNotContainIgnoringCase("logged-once");
+    }
+
+    @Test
+    void signingUpManyTimesAtTheSameMomentMakesOneAccount() throws Exception {
+        List<HttpStatus> answers = atOnce(8, () -> HttpStatus.valueOf(
+                post("/api/v1/auth/register", body("same-moment@example.com", PASSWORD)).getStatusCode().value()));
+
+        assertThat(answers).containsOnlyOnce(HttpStatus.CREATED);
+        assertThat(answers.stream().filter(HttpStatus.CONFLICT::equals)).hasSize(7);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = 'same-moment@example.com'", Long.class))
+                .isEqualTo(1L);
+    }
+
+    /** The narrowest case: the first sign-up has written its row and not committed it. */
+    @Test
+    void aSecondSignUpWaitsToSeeWhetherTheFirstOneHolds(@Autowired UserRepository users,
+            @Autowired PlatformTransactionManager transactions) throws Exception {
+        for (boolean holds : List.of(true, false)) {
+            String email = "unsettled-" + holds + "@example.com";
+            var pool = Executors.newSingleThreadExecutor();
+            try {
+                Future<ResponseEntity<String>> second = new TransactionTemplate(transactions).execute(first -> {
+                    users.create(email, "not-a-hash");
+                    var asked = pool.submit(() -> post("/api/v1/auth/register", body(email, PASSWORD)));
+                    org.awaitility.Awaitility.await("the second is waiting on the first").until(() -> jdbc.queryForObject(
+                            "SELECT count(*) > 0 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%INTO users%'",
+                            Boolean.class));
+                    if (!holds) {
+                        first.setRollbackOnly();
+                    }
+                    return asked;
+                });
+                assertThat(second.get(10, TimeUnit.SECONDS).getStatusCode())
+                        .isEqualTo(holds ? HttpStatus.CONFLICT : HttpStatus.CREATED);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    // ---- sign-ins that have run out ---------------------------------------
+
+    @Test
+    void theDailyCleanUpDeletesWhatHasExpiredAndNothingElse(@Autowired ExpiredTokenCleanup cleanup) {
+        long member = id(register("clean-up@example.com"), "clean-up@example.com");
+        jdbc.update("DELETE FROM refresh_tokens WHERE user_id = ?", member);
+        for (String state : List.of("live", "used", "revoked")) {
+            for (String ends : List.of("-1 minute", "-40 days", "1 minute", "29 days")) {
+                jdbc.update("""
+                        INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at, consumed_at, revoked_at)
+                        VALUES (?, rpad(?, 64, '.'), gen_random_uuid(), now() + ?::interval,
+                                CASE WHEN ? = 'used' THEN now() END, CASE WHEN ? = 'revoked' THEN now() END)
+                        """, member, state + " " + ends, ends, state, state);
+            }
+        }
+
+        cleanup.run();
+
+        assertThat(jdbc.queryForList("SELECT rtrim(token_hash, '.') FROM refresh_tokens WHERE user_id = ?", String.class, member))
+                .containsExactlyInAnyOrder("live 1 minute", "live 29 days", "used 1 minute", "used 29 days",
+                        "revoked 1 minute", "revoked 29 days");
+    }
+
+    @Test
+    void aStolenSignInIsStillCaughtAfterTheCleanUp(@Autowired ExpiredTokenCleanup cleanup) {
+        String stolen = refreshCookie(register("caught@example.com"));
+        String newest = refreshCookie(refresh(refreshCookie(refresh(stolen))));
+
+        cleanup.run();
+
+        assertThat(refresh(stolen).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(refresh(newest).getStatusCode()).as("the whole family is out").isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** /privacy says 31 days: 30 until one runs out, and one until this runs. */
+    @Test
+    void theCleanUpRunsOnceADay(@Autowired List<ScheduledTaskHolder> holders) {
+        List<String> crons = holders.stream().flatMap(holder -> holder.getScheduledTasks().stream())
+                .map(scheduled -> scheduled.getTask())
+                .filter(task -> task.toString().contains("ExpiredTokenCleanup"))
+                .map(task -> ((CronTask) task).getExpression()).toList();
+
+        assertThat(crons).hasSize(1);
+        var day = java.time.ZonedDateTime.of(2027, 1, 1, 0, 0, 0, 0, ZoneId.of("America/New_York"));
+        for (int i = 0; i < 366; i++) {
+            var run = CronExpression.parse(crons.getFirst()).next(day);
+            assertThat(run.toLocalDate()).as("a run on every day of the year").isEqualTo(day.toLocalDate());
+            day = day.plusDays(1);
+        }
+        assertThat(props.refreshTokenTtl()).isEqualTo(Duration.ofDays(30));
+    }
+
+    // ---- deleting an account ------------------------------------------------
+
+    @Test
+    void deletingAnAccountTakesEverythingOfTheirsAndNothingOfAnybodyElses() {
+        long staying = id(register("staying@example.com"), "staying@example.com");
+        ResponseEntity<String> here = register("leaving@example.com");
+        long leaving = id(here, "leaving@example.com");
+        ResponseEntity<String> otherDevice = post("/api/v1/auth/login", body("leaving@example.com", PASSWORD));
+        // The same league, as it is when two members are in it.
+        league(staying);
+        league(leaving);
+        Map<String, String> theirs = rowsOf(staying);
+        Map<String, String> everybodys = rowsOfNobody();
+        assertThat(rowsOf(leaving)).as("something in every table a member can be in").doesNotContainValue("");
+        assertThat(theirs).doesNotContainValue("");
+
+        // Naming somebody else changes nothing: whose account it is comes from the token.
+        ResponseEntity<String> deleted = deleteAccount(accessToken(here),
+                Map.of("password", PASSWORD, "userId", staying, "id", staying, "email", "staying@example.com"));
+
+        assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(deleted.getHeaders().getFirst(HttpHeaders.SET_COOKIE))
+                .startsWith("refresh_token=;").contains("Max-Age=0").contains("Path=/api/v1/auth");
+        assertThat(rowsOf(leaving).values()).as("nothing of theirs is left").containsOnly("");
+        assertThat(rowsOf(staying)).isEqualTo(theirs);
+        assertThat(rowsOfNobody()).isEqualTo(everybodys);
+
+        // Out everywhere, and at once: not in the 15 minutes that the tokens still had.
+        for (ResponseEntity<String> device : List.of(here, otherDevice)) {
+            assertThat(getWithToken("/api/v1/scoring-profiles", accessToken(device)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(refresh(refreshCookie(device)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+        assertThat(post("/api/v1/auth/login", body("leaving@example.com", PASSWORD)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        // They can come back, as somebody new.
+        assertThat(id(register("leaving@example.com"), "leaving@example.com")).isNotEqualTo(leaving);
+    }
+
+    @Test
+    void aWrongPasswordDeletesNothing() {
+        ResponseEntity<String> member = register("typo@example.com");
+        long id = id(member, "typo@example.com");
+        league(id);
+        Map<String, String> before = rowsOf(id);
+
+        ResponseEntity<String> refused = deleteAccount(accessToken(member), Map.of("password", PASSWORD + "x"));
+
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(refused.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(refused.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).as("still signed in").isNull();
+        for (Map<String, Object> nothing : List.<Map<String, Object>>of(Map.of(), Map.of("password", ""), Map.of("password", "x".repeat(129)))) {
+            assertThat(deleteAccount(accessToken(member), nothing).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(rowsOf(id)).isEqualTo(before);
+        assertThat(getWithToken("/api/v1/scoring-profiles", accessToken(member)).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(refresh(refreshCookie(member)).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    /** The cookie alone is not enough, or another site's page could try it. */
+    @Test
+    void onlyAMemberWhoIsSignedInCanDelete() {
+        ResponseEntity<String> member = register("signed-out@example.com");
+        HttpHeaders cookieOnly = new HttpHeaders();
+        cookieOnly.setContentType(MediaType.APPLICATION_JSON);
+        cookieOnly.add(HttpHeaders.COOKIE, "refresh_token=" + refreshCookie(member));
+
+        assertThat(rest.postForEntity("/api/v1/auth/delete-account",
+                new HttpEntity<>(Map.of("password", PASSWORD), cookieOnly), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(deleteAccount("not.a.jwt", Map.of("password", PASSWORD)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(id(member, "signed-out@example.com")).isPositive();
+    }
+
+    /** A 401 would send the site to renew a session that is fine, and then to sign the member out. */
+    @Test
+    void aDatabaseThatDoesNotAnswerIsNotASignedOutMember(@Autowired JwtService jwt) throws Exception {
+        var down = org.mockito.Mockito.mock(UserRepository.class, call -> {
+            throw new org.springframework.dao.DataAccessResourceFailureException("down");
+        });
+        var request = new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/v1/leagues");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + jwt.issue(1));
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        var chain = new org.springframework.mock.web.MockFilterChain();
+
+        new JwtAuthFilter(jwt, down).doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(503);
+        assertThat(chain.getRequest()).as("nothing past the filter ran").isNull();
+    }
+
+    /**
+     * Another tab is halfway through renewing its sign-in when the account goes. It holds its token and next needs the
+     * member, so a delete that took the member first would leave each waiting for the other.
+     */
+    @Test
+    void anAccountCanGoWhileASignInIsBeingRenewed(@Autowired PlatformTransactionManager transactions) throws Exception {
+        ResponseEntity<String> member = register("renewing@example.com");
+        long id = id(member, "renewing@example.com");
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<ResponseEntity<String>> gone = new TransactionTemplate(transactions).execute(renewal -> {
+                jdbc.update("UPDATE refresh_tokens SET consumed_at = now() WHERE user_id = ?", id);
+                var asked = pool.submit(() -> deleteAccount(accessToken(member), Map.of("password", PASSWORD)));
+                org.awaitility.Awaitility.await("the delete is waiting on the renewal").until(() -> jdbc.queryForObject(
+                        "SELECT count(*) > 0 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'DELETE FROM %'",
+                        Boolean.class));
+                jdbc.update("""
+                        INSERT INTO refresh_tokens (user_id, token_hash, family_id, expires_at)
+                        VALUES (?, repeat('n', 64), gen_random_uuid(), now() + interval '30 days')
+                        """, id);
+                return asked;
+            });
+            assertThat(gone.get(10, TimeUnit.SECONDS).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            assertThat(rowsOf(id).values()).as("the new sign-in went too").containsOnly("");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     // ---- helpers -------------------------------------------------------
+
+    /** Every table that has a member in it, by name, and this member's rows as text. */
+    private Map<String, String> rowsOf(long member) {
+        Map<String, String> rows = new LinkedHashMap<>();
+        rows.put("users", textOf("users", "id = " + member));
+        for (String table : tables(true)) {
+            rows.put(table, textOf(table, "user_id = " + member));
+        }
+        assertThat(rows).hasSizeGreaterThan(8);
+        return rows;
+    }
+
+    /** Everything else there is: the presets, and every table that has no member in it. */
+    private Map<String, String> rowsOfNobody() {
+        Map<String, String> rows = new LinkedHashMap<>();
+        rows.put("presets", textOf("scoring_profiles", "user_id IS NULL"));
+        for (String table : tables(false)) {
+            if (!table.equals("users")) {
+                rows.put(table, textOf(table, "TRUE"));
+            }
+        }
+        assertThat(rows.get("presets")).isNotEmpty();
+        return rows;
+    }
+
+    private List<String> tables(boolean ofMembers) {
+        return jdbc.queryForList("""
+                SELECT c.relname FROM pg_class c
+                 WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+                   AND ? = EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'user_id')
+                 ORDER BY 1
+                """, String.class, ofMembers);
+    }
+
+    private String textOf(String table, String which) {
+        return jdbc.queryForObject("SELECT coalesce(string_agg(t::text, chr(10) ORDER BY t::text), '') FROM " + table
+                + " t WHERE " + which, String.class);
+    }
+
+    /** A league of the member's with something in every table a league has, and the scoring it came with. */
+    private void league(long member) {
+        jdbc.update("""
+                WITH scoring AS (
+                    INSERT INTO scoring_profiles (user_id, name, rules, is_preset)
+                    VALUES (?, 'Made-up League', '{"version":1,"base":{"rec":1}}', FALSE) RETURNING id, user_id),
+                account AS (
+                    INSERT INTO league_connections (user_id, platform, external_user_id)
+                    SELECT user_id, 'sleeper', '4242' FROM scoring RETURNING id)
+                INSERT INTO leagues (user_id, connection_id, platform, external_league_id, season, name, num_teams,
+                                     league_type, scoring_profile_id, roster_slots, my_team_external_id, synced_at)
+                SELECT s.user_id, a.id, 'sleeper', '777', 2026, 'Made-up League', 2, 'REDRAFT', s.id, '{}', '1', now()
+                  FROM scoring s, account a
+                """, member);
+        for (String sql : List.of(
+                "INSERT INTO league_teams (league_id, user_id, external_team_id, name, manager_name) SELECT id, user_id, '1', 'One', 'made_up' FROM leagues WHERE user_id = ?",
+                "INSERT INTO league_teams (league_id, user_id, external_team_id, name) SELECT id, user_id, '2', 'Two' FROM leagues WHERE user_id = ?",
+                "INSERT INTO league_rosters (league_id, user_id, external_team_id, external_player_id, slot) SELECT id, user_id, '1', '99', 'QB' FROM leagues WHERE user_id = ?",
+                "INSERT INTO league_matchups (league_id, user_id, week, external_team_id, opponent_external_team_id) SELECT id, user_id, 1, '1', '2' FROM leagues WHERE user_id = ?",
+                "INSERT INTO league_byes (league_id, user_id, week, external_team_id) SELECT id, user_id, 15, '2' FROM leagues WHERE user_id = ?")) {
+            assertThat(jdbc.update(sql, member)).isEqualTo(1);
+        }
+    }
+
+    private long id(ResponseEntity<String> registered, String email) {
+        assertThat(registered.getStatusCode().is2xxSuccessful()).isTrue();
+        return jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, email);
+    }
+
+    private static String accessToken(ResponseEntity<String> signedIn) {
+        return new tools.jackson.databind.json.JsonMapper().readTree(signedIn.getBody()).path("accessToken").asString();
+    }
+
+    private ResponseEntity<String> deleteAccount(String token, Map<String, ?> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return rest.postForEntity("/api/v1/auth/delete-account", new HttpEntity<>(body, headers), String.class);
+    }
+
+    private static <T> List<T> atOnce(int times, Callable<T> what) throws Exception {
+        var pool = Executors.newFixedThreadPool(times);
+        try {
+            var start = new CountDownLatch(1);
+            List<Future<T>> asked = IntStream.range(0, times).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return what.call();
+            })).toList();
+            start.countDown();
+            List<T> answers = new java.util.ArrayList<>();
+            for (Future<T> one : asked) {
+                answers.add(one.get(30, TimeUnit.SECONDS));
+            }
+            return answers;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
 
     private ResponseEntity<String> register(String email) {
         ResponseEntity<String> response = post("/api/v1/auth/register", body(email, PASSWORD));
