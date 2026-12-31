@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { About, AboutPart } from "@/components/ui/About";
 import { Skeleton } from "@/components/ui/StatusMessage";
 import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 import { PosTag } from "@/components/ui/PosTag";
@@ -56,7 +57,7 @@ export function GamePanel({ game, players, hurt, mine }: {
       </StadiumPhoto>
       {game.stadium && !stadiumPhoto(game.stadium.id) && <p className="mt-[7px] lap:mt-[5px] px-5 lap:px-inset text-[12px] leading-[17px] text-mute">{game.stadium.name}</p>}
       <div className="px-5 lap:px-inset">
-        <dl className="mt-3 lap:mt-2 grid grid-cols-[1fr_1.2fr_1.3fr] gap-2.5 lap:grid-cols-[1.05fr_1.1fr_1.25fr]">
+        <dl className="mt-3 lap:mt-4 grid grid-cols-[1fr_1.2fr_1.3fr] gap-2.5 lap:grid-cols-[max-content_minmax(0,1.1fr)_minmax(0,1.25fr)]">
           <Fact label="Points expected">{game.totalLine === null ? "–" : formatPoints(game.totalLine)}</Fact>
           <Fact label="Line">{favoriteText(game)?.replace("by ", "by\u00a0") ?? "No line yet"}</Fact>
           {weather && (
@@ -65,18 +66,15 @@ export function GamePanel({ game, players, hurt, mine }: {
             </Fact>
           )}
         </dl>
-        {say && <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-2 lap:text-body lap:leading-[1.4]">{say}</p>}
+        {say && <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-4 lap:text-body lap:leading-[1.4]">{say}</p>}
         <Yours game={game} mine={mine} />
         <Doubt game={game} hurt={hurt} />
         <div className="grid gap-x-10 md:max-wide:grid-cols-2">
           <Team side={game.away} players={players} />
           <Team side={game.home} players={players} />
         </div>
-        {players.kind === "ready" && (
-          <p className="mt-4 text-[14px] leading-[19px] text-mute lap:mt-2 lap:text-fine lap:leading-[1.4]">
-            Projected points under {players.ruleset}. {pointsCount(game, players.weekCounted)}
-            {players.bands && ` Boxes are green from ${players.bands[1]} points, amber from ${players.bands[2]} and red under that.`}
-          </p>
+        {players.kind === "ready" && !players.weekCounted && (
+          <p className="mt-4 text-[14px] leading-[19px] text-mute lap:mt-4 lap:text-note lap:leading-[1.4]">{pointsCount(game, false)}</p>
         )}
         {players.kind === "none" && <p className="mt-4 type-small text-mute">Player projections for this week aren’t out yet.</p>}
         {players.kind === "failed" && (
@@ -88,6 +86,21 @@ export function GamePanel({ game, players, hurt, mine }: {
           </div>
         )}
       </div>
+      <About title="About Games">
+        <p>Points expected are the betting line&rsquo;s, for the game and for each team. Times are Eastern.</p>
+        {players.kind === "ready" && (
+          <p>
+            Projected points under {players.ruleset}. {players.weekCounted && pointsCount(game, true)}
+          </p>
+        )}
+        {players.kind === "ready" && players.bands && (
+          <AboutPart>
+            <p>
+              Boxes are green from {players.bands[1]} points, amber from {players.bands[2]} and red under that. From {players.bands[0]} the green is brighter.
+            </p>
+          </AboutPart>
+        )}
+      </About>
     </>
   );
 }
@@ -104,7 +117,7 @@ function Fact({ label, note, children }: { label: string; note?: string | null; 
   );
 }
 
-const NOTE = "mt-3.5 rounded-control bg-raise px-3.5 py-[11px] leading-[1.4] lap:mt-1.5 lap:px-2.5 lap:py-1.5 lap:text-note";
+const NOTE = "mt-3.5 rounded-control bg-raise px-3.5 py-[11px] leading-[1.4] lap:mt-2.5 lap:px-3 lap:py-2 lap:text-note";
 
 /** The member's own in this game: who starts, then who is on the bench. */
 function Yours({ game, mine }: { game: Game; mine: MyPlayers | null }) {
@@ -148,7 +161,7 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
   const rows = players.kind === "ready" ? teamPlayers(players.rows, side, SHOWN) : [];
   return (
     <section className="min-w-0">
-      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute lap:mt-2 lap:mb-1 lap:text-note">{teamSay(side)}</h3>
+      <h3 className="mt-4 mb-[7px] text-[14px] font-medium text-mute lap:mt-5 lap:mb-2 lap:text-note">{teamSay(side)}</h3>
       {players.kind === "loading" &&
         Array.from({ length: SHOWN }, (_, i) => (
           <div key={i} className="flex h-11 lap:h-control items-center border-t border-seam">
@@ -170,7 +183,7 @@ function Team({ side, players }: { side: GameSide; players: PlayersState }) {
 function Line({ player: { name, position, row, returning }, href, bands, over }: { player: TeamPlayer; href: string; bands: PointBands | null; over: boolean }) {
   const badge = row && availabilityBadge(row.availability.status, row.outOnSleeper);
   return (
-    <li className="relative flex min-h-11 items-center justify-between gap-2.5 border-t border-seam py-[5px] hover:text-lit lap:min-h-press lap:py-px">
+    <li className="relative flex min-h-11 items-center justify-between gap-2.5 border-t border-seam py-[5px] hover:text-lit lap:min-h-control lap:py-px">
       <span className="min-w-0">
         <Link href={href} scroll={false} className="covers-row">
           {name}

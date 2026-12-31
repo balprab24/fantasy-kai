@@ -61,10 +61,10 @@ export function ScoringCompare({
   const weeks = (base ?? ready[0]?.season)?.weeks ?? [];
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-12 md:gap-16 lap:gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-12 md:gap-16 lap:gap-9">
       <Section title="Every ruleset" note={`The same ${season} games, scored each way. Choose one to score the whole page with it.`}>
         {failed && (
-          <div className="pt-5 lap:pt-3">
+          <div className="pt-5 lap:pt-4">
             <StatusMessage tone="error" title="Some rulesets could not be scored.">
               The rows below are the ones that answered. Reload to try the rest.
             </StatusMessage>

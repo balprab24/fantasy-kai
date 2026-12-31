@@ -11,6 +11,8 @@ export interface LeagueHere {
   /** Says which team is the member's. */
   chooseTeam: (externalTeamId: string) => void;
   choosing: boolean;
+  /** What the page is, in a line. A narrower bar has no room for it, and then the page's dialog says it. */
+  hint?: string | null;
 }
 
 export const LeagueContext = createContext<LeagueHere | null>(null);

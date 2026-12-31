@@ -125,7 +125,7 @@ export function PerformanceChart({
   ];
 
   return (
-    <figure className={`pt-5 lap:pt-3 transition-opacity ${stale ? "opacity-60" : ""}`}>
+    <figure className={`pt-5 lap:pt-4 transition-opacity ${stale ? "opacity-60" : ""}`}>
       <figcaption className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 lap:gap-y-2">
         {periods && seasons.length > 0 ? (
           <Segmented
@@ -175,7 +175,7 @@ export function PerformanceChart({
       </figcaption>
 
       {slots.length === 0 ? (
-        <p className="py-10 lap:py-6 text-soft">No regular-season games to chart.</p>
+        <p className="py-10 lap:py-8 text-soft">No regular-season games to chart.</p>
       ) : (
         <div className="mt-9 flex gap-2 lap:mt-7">
           {/* Y axis: round values only, recessive. */}

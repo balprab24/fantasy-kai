@@ -27,7 +27,7 @@ const TYPE: Record<League["leagueType"], string> = {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-5 border-t border-seam pt-4 lap:mt-3.5 lap:pt-3">
+    <section className="mt-5 border-t border-seam pt-4 lap:mt-5 lap:pt-4">
       <h3 className="type-name">{title}</h3>
       {children}
     </section>
@@ -100,7 +100,7 @@ export function LeagueSettings({ onClose }: { onClose: () => void }) {
         {notices.length > 0 && (
           <ul className="mt-3 border-t border-seam">
             {notices.map((notice) => (
-              <li key={notice} className="flex gap-3 border-b border-seam py-3 lap:py-2 type-small text-soft last:border-b-0">
+              <li key={notice} className="flex gap-3 border-b border-seam py-3 lap:py-2.5 type-small text-soft last:border-b-0">
                 <Icon name="info" size={18} className="mt-0.5 text-mute" />
                 {notice}
               </li>

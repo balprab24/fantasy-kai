@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ListCredits } from "@/components/Attribution";
+import { ListSources } from "@/components/Attribution";
 import { StadiumMap } from "@/components/map/StadiumMap";
+import { AboutButton } from "@/components/ui/About";
 import { BUTTON_SECONDARY, LINK_QUIET } from "@/components/ui/buttons";
 import { PageBar } from "@/components/ui/PageBar";
 import { Segmented } from "@/components/ui/Segmented";
@@ -165,7 +166,7 @@ export function GamesWorkspace() {
                 setPlaying(0);
                 show(days[0]);
               }}
-              className={`${BUTTON_SECONDARY} md:h-10 touch:h-11 lap:h-control`}
+              className={`${BUTTON_SECONDARY} max-md:-order-2 md:h-10 touch:h-11 lap:h-control`}
             >
               {playing === null ? "Play the week" : "Stop"}
             </button>
@@ -179,6 +180,8 @@ export function GamesWorkspace() {
               }}
             />
             <Segmented legend="What the lights show" options={LAYER_OPTIONS} value={layer} onChange={(l) => setLayer(l as Layer)} />
+            {/* A phone has room for it beside the first button only. */}
+            <AboutButton className="max-md:-order-1" />
           </>
         )}
       </PageBar>
@@ -189,10 +192,10 @@ export function GamesWorkspace() {
           Check your connection, then try again.
         </StatusMessage>
       ) : (
-        // Marked while it loads too, or the page would scroll until the panel and its credits are in.
-        <div data-list-credits={open ? undefined : "wide"} className={COLUMNS}>
+        // Marked while it loads too, or the page would scroll until the panel and its link are in.
+        <div data-sources={open ? undefined : "wide"} className={COLUMNS}>
           {/* The country at night, on a light page too: there it has corners of its own. */}
-          <div data-theme="dark" className="flex min-h-0 min-w-0 flex-col gap-3 lap:gap-2 bg-night text-text in-data-[theme=light]:rounded-list in-data-[theme=light]:p-3">
+          <div data-theme="dark" className="flex min-h-0 min-w-0 flex-col gap-3 lap:gap-4 bg-night text-text in-data-[theme=light]:rounded-list in-data-[theme=light]:p-3">
             {/* As big as fits. Centered by the grid: moved by a transform, its edge could land between two pixels and show. */}
             <div className="grid place-items-center [container-type:size] max-wide:aspect-[1.6] max-wide:max-h-[560px] wide:min-h-0 wide:flex-1">
               <div className="relative aspect-[2160/1350] w-[min(100cqw,160cqh)] cursor-pointer">
@@ -220,9 +223,9 @@ export function GamesWorkspace() {
                   <Segmented legend="Order the games" fill={false} options={SORTS} value={sort} onChange={(v) => setSort(v as GameSort)} />
                 </div>
                 <GameStrip games={shown} openId={open.id} markOf={(g) => gameMark(g, layer, people)} onOpen={(id) => choose(games.find((g) => g.id === id) ?? null)} />
-                {/* On a laptop this wide they are under the map, so the panel is only as long as the game. */}
-                <div className="hidden lap:full:block [&_p]:max-w-none">
-                  <ListCredits from="wide" />
+                {/* On a laptop this wide it is under the map, so the panel is only as long as the game. */}
+                <div className="hidden lap:full:block">
+                  <ListSources from="wide" />
                 </div>
               </>
             ) : (
@@ -238,7 +241,7 @@ export function GamesWorkspace() {
               <aside key={open.id} aria-label={`About ${title}`} className={`${PANEL} max-wide:mt-3.5`}>
                 <GamePanel game={open} players={players} hurt={hurt} mine={mine} />
                 <div className="px-5 lap:px-inset lap:full:hidden">
-                  <ListCredits from="wide" />
+                  <ListSources from="wide" />
                 </div>
               </aside>
               {/* The panel is off to the side of what was pressed: say in a few words that it changed. */}

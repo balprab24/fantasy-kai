@@ -60,7 +60,7 @@ export default function ProfilesPage() {
       </PageHead>
 
       {view.kind === "failed" ? (
-        <div className="mt-9 max-w-[44em] lap:mt-4">
+        <div className="mt-9 max-w-[44em] lap:mt-7">
           <StatusMessage
             tone="error"
             title="The rulesets could not be loaded."
@@ -70,14 +70,14 @@ export default function ProfilesPage() {
           </StatusMessage>
         </div>
       ) : (
-        <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lap:mt-4 lap:gap-x-8 lap:gap-y-6">
+        <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-[clamp(40px,6vw,88px)] gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lap:mt-7 lap:gap-x-10 lap:gap-y-9">
           <Section title="Yours">
             {/* No signed-out branch: this page sits behind the account gate
                 (app/(app)/layout.tsx), so it only ever renders for a member. */}
             {view.kind === "loading" ? (
               <RowsLoading rows={1} />
             ) : view.mine.length === 0 && !building ? (
-              <p className="max-w-[44em] py-5 lap:py-3 text-soft">
+              <p className="max-w-[44em] py-5 lap:py-4 text-soft">
                 Nothing saved yet. Build one and it becomes selectable everywhere a ruleset is: the board&rsquo;s
                 scoring switch and every player page.
               </p>
@@ -121,7 +121,7 @@ export default function ProfilesPage() {
                   onSave={(name, rules) => create.mutate({ name, rules })}
                 />
               ) : (
-                <button type="button" onClick={() => setBuilding(true)} className={`mt-6 lap:mt-3 ${BUTTON_PRIMARY}`}>
+                <button type="button" onClick={() => setBuilding(true)} className={`mt-6 lap:mt-5 ${BUTTON_PRIMARY}`}>
                   Build a ruleset
                 </button>
               ))}

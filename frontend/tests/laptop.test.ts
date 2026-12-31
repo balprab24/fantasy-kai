@@ -1,6 +1,6 @@
 /**
  * Every signed-in page in a real browser: what a laptop shows without scrolling, and what must hold at every width. The
- * numbers are the owner's spec (COMPACT.md, 2026-12-27) and the sizes themselves are held in sizes.test.ts.
+ * numbers are the owner's spec (AIR.md, 2026-12-31) and the sizes themselves are held in sizes.test.ts.
  *
  * It needs Google Chrome (support/browser.ts). CI has it, and fails without it. On a machine that has none these are
  * skipped, and say so.
@@ -150,9 +150,8 @@ function read() {
     if (label && label.height > height) ({ left, top, width, height } = label);
     return { said: said(e), left, top, width, height, inText: getComputedStyle(e).display === "inline" };
   };
-  // The credits' links are inside sentences.
   // A segment's own input is hidden, and what is pressed is its label.
-  const targets = all.filter((e) => e.matches("a, button, select, summary, input:not([type=hidden]), label:has(input.sr-only)") && !e.closest("footer, [data-list-credits]")).map(target);
+  const targets = all.filter((e) => e.matches("a, button, select, summary, input:not([type=hidden]), label:has(input.sr-only)")).map(target);
   const beside = (a: (typeof targets)[0], b: (typeof targets)[0]) => {
     const gap = Math.max(a.left - (b.left + b.width), b.left - (a.left + a.width));
     return a !== b && Math.abs(a.top - b.top) < 6 && gap > -1 && gap < 8;
@@ -177,7 +176,14 @@ function read() {
       const frame = e.closest("[role=region]")?.getBoundingClientRect();
       return top >= (frame?.top ?? 0) && bottom <= Math.min(innerHeight, frame?.bottom ?? innerHeight) + 0.5;
     }).length;
+  // What is written under the page's list: after its last row, outside the panel beside it and the info button's dialog.
+  // More ends with a setting, not a list.
+  const apart = "aside, [popover], dialog, nav, .sr-only, [aria-labelledby=theme]";
+  const last = [...document.querySelectorAll("main :is(tr, li, input, select)")].filter((e) => shown(e) && !e.closest(apart)).at(-1);
+  const under = !last ? [] : all.filter((e) => words(e) && e.closest("main, footer") && !e.closest(`${apart}, button`) && last.compareDocumentPosition(e) === Node.DOCUMENT_POSITION_FOLLOWING);
   return {
+    listed: last !== undefined,
+    under: under.map(said),
     sideways: document.documentElement.scrollWidth - innerWidth,
     tiny: all.filter((e) => words(e) && !e.closest("svg") && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => `${said(e)} (${getComputedStyle(e).fontSize})`),
     short: targets.filter((t) => t.height < (touch ? 44 : 24) - 0.6 || (!touch && t.width < 24 - 0.6)).map(name),
@@ -188,8 +194,8 @@ function read() {
     free: whole("main tr:has(button[class*=min-h-press])"),
     open: document.querySelectorAll("main li h2 [aria-expanded=true]").length,
     teams: whole("main li:has(> h2, > * > h2, > * > * > h2)"),
-    // The licence wants them on every page: at the end of the list, in the panel or in the footer, and never twice.
-    credits: [...document.querySelectorAll("footer, [data-list-credits]")].filter((e) => shown(e) && /CC BY/.test(e.textContent!)).length,
+    // The licenses want it on every page: at the end of the list or in the footer, never twice, and not where it's cut off.
+    sources: [...document.querySelectorAll('a[href="/sources"]')].filter((e) => shown(e) && !lost(e) && said(e) === "Data sources").length,
     fields: all.filter((e) => e.matches("input:not([type=radio]):not([type=checkbox]), select")).map((e) => parseFloat(getComputedStyle(e).fontSize)),
   };
 }
@@ -232,10 +238,10 @@ describe("every signed-in page, in a browser", { skip: CHROME || process.env.CI 
   const MOUSE = Object.keys(WIDTHS).filter((width) => !WIDTHS[width].touch);
   const LAPTOP = MOUSE.filter((width) => WIDTHS[width].width >= 761);
 
-  it("shows at least 18 players on Rankings at 1710 by 951, and at least 12 at 1280 by 720", () => {
+  it("shows at least 16 players on Rankings at 1710 by 951, and at least 11 at 1280 by 720", () => {
     const { 1710: wide, 1280: small } = looks.get("Rankings")!;
-    assert.ok(wide.players >= 18, `${wide.players} at 1710`);
-    assert.ok(small.players >= 12, `${small.players} at 1280`);
+    assert.ok(wide.players >= 16, `${wide.players} at 1710`);
+    assert.ok(small.players >= 11, `${small.players} at 1280`);
   });
 
   it("shows at least 16 free players on Waivers at 1710 by 951", () => {
@@ -243,9 +249,10 @@ describe("every signed-in page, in a browser", { skip: CHROME || process.env.CI 
     assert.ok(free >= 16, `${free}`);
   });
 
-  it("shows all twelve teams of a league at 1710 by 951, with the member's own open", () => {
+  it("shows at least 8 teams of a league at 1710 by 951, with the member's own open", () => {
     const { teams, open } = looks.get("League")!["1710"];
-    assert.deepEqual([teams, open], [12, 1]);
+    assert.ok(teams >= 8, `${teams}`);
+    assert.equal(open, 1);
   });
 
   it("never scrolls sideways, at any width or at 200% zoom", () => {
@@ -273,8 +280,14 @@ describe("every signed-in page, in a browser", { skip: CHROME || process.env.CI 
     assert.deepEqual(everywhere(({ short }) => short, ["tablet"]), []);
   });
 
-  it("credits the data once on every page, at every width", () => {
-    assert.deepEqual(everywhere(({ credits }) => (credits === 1 ? [] : [`${credits} times`])), []);
+  it("credits the data once on every page, at every width: one link to where the sources are named", () => {
+    assert.deepEqual(everywhere(({ sources }) => (sources === 1 ? [] : [`${sources} times`])), []);
+  });
+
+  it("has no paragraph of explanation under its list, at any width: nothing but that link", () => {
+    // The ruleset builder is a form in a panel, and has no list.
+    assert.deepEqual([...looks].filter(([, at]) => !at["1710"].listed).map(([name]) => name), ["A new ruleset"]);
+    assert.deepEqual(everywhere(({ under }) => under.filter((said) => said !== "Data sources")), []);
   });
 
   it("keeps a phone's fields at 16px, or an iPhone would zoom in on one", () => {

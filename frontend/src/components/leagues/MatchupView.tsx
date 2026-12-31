@@ -11,7 +11,7 @@ import { TeamChip } from "../ui/TeamChip";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, SIDE, SIDE_HEADING, VIEW_AND_PANEL,
+  AskForTeam, BandsNote, Box, Failed, Foot, LIST, LeagueAbout, NOTE, PlayerName, PositionAndTeam, SIDE, SIDE_HEADING, VIEW_AND_PANEL,
   Instead, gameOf, toneOf,
 } from "./parts";
 
@@ -83,29 +83,15 @@ export function MatchupView() {
             ))}
           </tbody>
         </table>
-        <Notes stage={stage} unmatched={0}>
-          {round && <p className="text-soft">{round}</p>}
-          {over ? (
-            <p>What each team&rsquo;s starters scored, by this league&rsquo;s scoring, with the lineups it had when we last read it.</p>
-          ) : (
-            <>
-              <p>{pointsStamp(matchup.data.pointsUpdatedAt)}</p>
-              <p>
-                Projected totals: what your league&rsquo;s starters have scored, plus what everyone left should score. Somebody whose game has started
-                stays where your league has him, and the rest of each lineup is its best.
-              </p>
-              <BandsNote />
-            </>
-          )}
-        </Notes>
+        <Foot className="lap:px-6">{round && <p>{round}</p>}</Foot>
       </div>
       <aside aria-label="Around the league" className={SIDE}>
         {others.length > 0 && (
           <>
-            <h2 className={`mt-5 mb-3 lap:mt-3.5 lap:mb-2 ${SIDE_HEADING}`}>Around the league</h2>
-            <ul className="grid gap-2 lap:gap-1.5">
+            <h2 className={`mt-5 mb-3 lap:mb-3.5 ${SIDE_HEADING}`}>Around the league</h2>
+            <ul className="grid gap-2 lap:gap-2.5">
               {others.map(({ one, two, title }) => (
-                <li key={one.externalTeamId} className="rounded-[10px] bg-raise px-3.5 py-[9px] lap:px-3 lap:py-1.5 lap:text-note">
+                <li key={one.externalTeamId} className="rounded-[10px] bg-raise px-3.5 py-[9px] lap:px-4 lap:py-2.5 lap:text-note">
                   <Pair side={one} ahead={one.total >= two.total} />
                   <Pair side={two} ahead={two.total > one.total} />
                   {stage.playoffs && <p className="mt-0.5 text-[13px] lap:mt-0 lap:text-fine text-mute">{title ? "Playoffs" : "Consolation"}</p>}
@@ -119,6 +105,30 @@ export function MatchupView() {
         )}
         <Later matchup={matchup.data} later={later} />
       </aside>
+      <LeagueAbout
+        title="About Matchup"
+        stage={stage}
+        colors={
+          !over && (
+            <>
+              <BandsNote />
+              <p>Points already scored have no color.</p>
+            </>
+          )
+        }
+      >
+        {over ? (
+          <p>What each team&rsquo;s starters scored, by this league&rsquo;s scoring, with the lineups it had when we last read it.</p>
+        ) : (
+          <>
+            <p>{pointsStamp(matchup.data.pointsUpdatedAt)} A number marked “started” is still what he should score.</p>
+            <p>
+              A total is what the starters have scored, plus what everyone left should score. Somebody whose game has started stays where your league
+              has him, and the rest of each lineup is its best.
+            </p>
+          </>
+        )}
+      </LeagueAbout>
     </div>
   );
 }
@@ -126,7 +136,7 @@ export function MatchupView() {
 /** Both totals, and what is between them. */
 function Totals({ mine, theirs, children }: { mine: MatchupSide; theirs: MatchupSide | null; children: ReactNode }) {
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-line px-[13px] py-[13px] md:gap-[18px] md:px-6 md:py-[18px] lap:px-[18px] lap:py-2.5">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-line px-[13px] py-[13px] md:gap-[18px] md:px-6 md:py-[18px] lap:px-6 lap:py-5">
       <Total side={mine} />
       <div className={`text-center text-[14px] leading-[1.35] text-soft md:text-[15px] lap:text-note ${theirs ? "max-md:max-w-[92px]" : "col-span-2 text-right!"}`}>{children}</div>
       {theirs && <Total side={theirs} right />}
@@ -161,9 +171,9 @@ function Who({ starter, right = false }: { starter: MatchupStarter | null; right
   const player = starter?.player;
   const game = player && gameOf(player, starter.scored);
   return (
-    <td className={`relative ${right ? "pr-2.5 text-right md:pr-3" : "pl-2.5 text-left md:pl-3"}`}>
+    <td className={`relative ${right ? "pr-2.5 text-right md:pr-3 lap:pr-6" : "pl-2.5 text-left md:pl-3 lap:pl-6"}`}>
       {player ? (
-        <span className={`flex min-w-0 items-center gap-[11px] lap:gap-2 ${right ? "flex-row-reverse" : ""}`}>
+        <span className={`flex min-w-0 items-center gap-[11px] lap:gap-3 ${right ? "flex-row-reverse" : ""}`}>
           <TeamChip team={player.team} className="max-md:hidden" />
           <span className="min-w-0 leading-[1.25] lap:[&>*]:max-w-full">
             <PlayerName player={player} className={`block break-words max-md:text-[14.5px]! ${starter.scored ? "text-soft" : ""}`} />
@@ -198,7 +208,7 @@ function Points({ starter, counted }: { starter: MatchupStarter | null; counted:
             className="text-[15px]! md:text-[19px]! lap:min-w-[58px] lap:text-lead!"
           />
           <small className="block text-center text-[12px] leading-[1.3] text-mute lap:text-fine lap:max-lg:leading-none">
-            {counted && starter.player ? pointsCaption(starter.scored, starter.player) : NOT_COUNTED}
+            {((c) => (c === "projected" ? <span className="sr-only">{c}</span> : c))(counted && starter.player ? pointsCaption(starter.scored, starter.player) : NOT_COUNTED)}
           </small>
         </div>
       )}
@@ -219,7 +229,7 @@ function Later({ matchup: { stage }, later }: { matchup: LeagueMatchup; later: L
   if (stage.phase !== "PLAYING") return null;
   return (
     <>
-      <h2 className={`mt-6 mb-2 lap:mt-4 lap:mb-1.5 ${SIDE_HEADING}`}>Still to play</h2>
+      <h2 className={`mt-6 mb-2 lap:mt-7 lap:mb-2.5 ${SIDE_HEADING}`}>Still to play</h2>
       {later.length === 0 ? (
         <p className="text-[15px] lap:text-note text-soft">{nothingLater(stage.mine === "OUT", stage.playoffs, stage.week === stage.lastWeek, league.platform)}</p>
       ) : (

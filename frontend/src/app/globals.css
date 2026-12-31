@@ -272,15 +272,15 @@
   --text-odds: 36px; /* the chance he plays, in his panel */
 
   /* Heights. */
-  --spacing-top: 36px; /* the bar across the top */
+  --spacing-top: 46px; /* the bar across the top */
   --spacing-control: 32px; /* a button, a field */
   --spacing-press: 28px; /* a segment, and any smaller thing to press */
-  --spacing-head: 32px; /* the row of column names */
-  --spacing-tier: 32px; /* the row a tier's name is in */
-  --spacing-row: 36px; /* a player */
-  --spacing-pair: 44px; /* a row two players share */
+  --spacing-head: 38px; /* the row of column names */
+  --spacing-tier: 42px; /* the row a tier's name is in */
+  --spacing-row: 42px; /* a player */
+  --spacing-pair: 54px; /* a row two players share */
   --spacing-box: 28px; /* a number's box, */
-  --spacing-boxlet: 26px; /* and where rows are closer */
+  --spacing-boxlet: 28px; /* and where rows are closer */
   --spacing-chip: 26px; /* a team's square */
 
   /* Widths, and the space round things. */
@@ -289,9 +289,9 @@
   --spacing-panel-game: 360px; /* a game's, */
   --spacing-panel-team: 370px; /* and a league's */
   --spacing-panel-small: 340px; /* any of them under 1500px */
-  --spacing-edge: 18px; /* the sides of the page */
-  --spacing-inset: 15px; /* the sides of a panel */
-  --spacing-gap: 14px; /* a list from its panel */
+  --spacing-edge: clamp(20px, 1.88vw, 32px); /* the sides of the page */
+  --spacing-inset: 22px; /* the sides of a panel */
+  --spacing-gap: clamp(16px, 1.41vw, 24px); /* a list from its panel */
 }
 
 /* ---- Type -------------------------------------------------------------------

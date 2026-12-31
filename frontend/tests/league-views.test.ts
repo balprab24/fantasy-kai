@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ComponentType } from "react";
-import { attribute, render, tags, text } from "./support/components.ts";
+import { attribute, inDialog, onPage, render, tags, text } from "./support/components.ts";
 import { visit } from "./support/next.ts";
 import type { PointBands } from "../src/lib/bands.ts";
 import type {
@@ -66,7 +66,7 @@ const stage = (of: { stage: LeagueStage }, change: Partial<LeagueStage>) => ({ s
 const all = (change: { from?: Answers; league?: Partial<League> } = {}) => (Object.keys(VIEWS) as View[]).map((view) => [view, draw(view, change)] as const);
 
 describe("League", () => {
-  const html = draw("table");
+  const html = onPage(draw("table"));
   // Each team is named in a heading of its own; the lists of its players are inside it.
   const teams = html.split("<h2").slice(1);
 
@@ -307,8 +307,8 @@ describe("Roster", () => {
   it("says a spot nobody can fill is empty, and a hurt player's chance until his game starts", () => {
     assert.match(text(made([line("Gone", "RB", null, { player: null })])), /Empty: nobody on your roster can start here/);
     assert.match(text(made([line("Hurt", "RB", 9, { odds: 0.62 })])), /62% to play/);
-    assert.doesNotMatch(text(made([line("Hurt", "RB", 9, { odds: 0.62 }, { started: true })])), /to play/);
-    assert.doesNotMatch(text(made([line("Fit", "RB", 9, { odds: 0.93 })])), /to play/);
+    assert.doesNotMatch(text(onPage(made([line("Hurt", "RB", 9, { odds: 0.62 }, { started: true })]))), /to play/);
+    assert.doesNotMatch(text(onPage(made([line("Fit", "RB", 9, { odds: 0.93 })]))), /to play/);
   });
 
   it("has what to do next beside it, each with a way there, then the team's needs, and no trades", () => {
@@ -401,7 +401,7 @@ describe("Waivers", () => {
   it("shows one lineup for one week: a row for each spot, and a total that is the sum of them", () => {
     const starts = Object.entries(regular.league.rosterSlots).filter(([slot]) => !["BENCH", "IR"].includes(slot)).reduce((n, [, count]) => n + count, 0);
     for (const [answer, search] of [[waivers, ""], [tried, `?try=${tried.moves[0].add.id}`]] as const) {
-      const beside = draw("waivers", { answer, search }).split("<aside")[1];
+      const beside = onPage(draw("waivers", { answer, search })).split("<aside")[1];
       const drawn = rows(beside).map((r) => text(r));
       assert.equal(drawn.length, starts);
       answer.lineup.forEach(({ label, player, points: his }, i) => assert.ok(drawn[i].startsWith(`${label} ${player!.name}`) && drawn[i].endsWith(points(his!)), drawn[i]));
@@ -416,7 +416,7 @@ describe("Waivers", () => {
     const kicker = waivers.lineup.find((l) => !l.counted)!;
     assert.match(text(row(html.split("<aside")[1], kicker.player!.name)), /^K .* not counted /);
     const empty = { ...waivers.lineup[0], player: null, points: null };
-    const later = draw("waivers", { answer: { week: 17, lineup: [empty, { ...empty, slot: "K", label: "K", counted: false, unknown: true }] } }).split("<aside")[1];
+    const later = onPage(draw("waivers", { answer: { week: 17, lineup: [empty, { ...empty, slot: "K", label: "K", counted: false, unknown: true }] } })).split("<aside")[1];
     assert.deepEqual(rows(later).map((r) => text(r)), ["QB Empty", "K Somebody we couldn’t match not counted"]);
     assert.match(text(later), /It’s too late to change week 16, so this is week 17\./);
     assert.doesNotMatch(text(html), /too late to change/);
@@ -456,13 +456,35 @@ describe("Waivers", () => {
 });
 
 describe("every view", () => {
-  it("ends with the credits, and says nothing it can't know", () => {
+  it("ends with one link to the data's sources, and says nothing it can't know", () => {
     for (const from of [regular, over]) {
       for (const [view, html] of all({ from })) {
-        assert.match(text(html), /nflverse/, view);
+        assert.ok(tags(html, "a").some((a) => attribute(a, "href") === "/sources"), view);
+        assert.doesNotMatch(text(html), /nflverse/, view);
         assert.doesNotMatch(text(html), /undefined|NaN|\bnull\b/, view);
         assert.doesNotMatch(text(html), /title odds|win probability|expected wins/i, view);
       }
+    }
+  });
+
+  it("keeps what its numbers are for the info button, and on the page only what a member could go wrong without", () => {
+    for (const [view, html] of all()) {
+      assert.match(text(inDialog(html)), /^About (League|Matchup|Roster|Waivers) .* What the colors mean .* Close$/, view);
+      assert.doesNotMatch(text(onPage(html)), /What the colors mean|bright green|average of weeks|Last updated|aren’t in any team’s total/, view);
+    }
+    assert.match(text(onPage(draw("matchup", { answer: { otherWeek: 17 } }))), /This round lasts two weeks\./);
+    for (const view of ["roster", "waivers"] as const) assert.match(text(onPage(draw(view, { answer: { unmatched: 1 } }))), /One roster spot has a player we couldn’t match/, view);
+  });
+
+  it("doesn't print the word projected beside every number, and still says it to a screen reader", () => {
+    const early = <T extends { player: LeaguePlayer | null; scored: boolean } | null>(line: T): T => line && { ...line, scored: false, player: line.player && { ...line.player, started: false, status: "AVAILABLE", away: null } };
+    const answers = { roster: { lineup: regular.roster.lineup.map(early), bench: [] }, matchup: { rows: regular.matchup.rows.map((r) => ({ ...r, mine: early(r.mine), theirs: early(r.theirs) })) } };
+    for (const [view, sides] of [["matchup", 2], ["roster", 1]] as const) {
+      const said = [...onPage(draw(view, { answer: answers[view] })).matchAll(/>([^<>]*\bprojected\b[^<>]*)</gi)].filter(([, words]) => words === "projected");
+      const quiet = onPage(draw(view, { answer: answers[view] })).split('<span class="sr-only">projected</span>').length - 1;
+      // Everybody who is counted, and nobody in words anyone can see.
+      assert.equal(quiet, sides * regular.roster.lineup.filter((line) => line.counted).length, view);
+      assert.equal(said.length, quiet, view);
     }
   });
 

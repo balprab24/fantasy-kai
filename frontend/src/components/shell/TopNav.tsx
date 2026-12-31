@@ -22,7 +22,7 @@ export function TopNav() {
   const back = PRIMARY_NAV.some((item) => item.back && isActive(item.href, pathname));
   return (
     <header className="relative z-[5] border-b border-bar max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-night">
-      <div className="app-width flex h-14 items-center gap-[clamp(14px,2vw,28px)] lap:h-top lap:gap-5">
+      <div className="app-width flex h-14 items-center gap-[clamp(14px,2vw,28px)] lap:h-top lap:gap-8">
         {back && (
           <Link href={MORE.href} className="-ml-1.5 flex h-11 items-center gap-2 pr-3 text-[17px] text-soft hover:transition-colors hover:text-lit md:hidden">
             <Icon name="chevronLeft" size={20} />
@@ -32,7 +32,7 @@ export function TopNav() {
         <span className={back ? "max-md:hidden" : ""}>
           <Brand href="/rankings" />
         </span>
-        <nav aria-label="Main" className="hidden h-full gap-[clamp(14px,1.8vw,24px)] md:flex lap:gap-[clamp(12px,1.5vw,18px)]">
+        <nav aria-label="Main" className="hidden h-full gap-[clamp(14px,1.8vw,24px)] md:flex lap:gap-[clamp(12px,1.5vw,26px)]">
           {[...PRIMARY_NAV, MORE].map((item) => {
             const active = currentOf(item, pathname);
             return (

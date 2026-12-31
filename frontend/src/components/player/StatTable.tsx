@@ -92,7 +92,7 @@ export function StatTable<R>({
     else leadGroups.push({ label: col.group, span: 1 });
   }
 
-  const cell = "h-11 px-2 whitespace-nowrap md:h-9 touch:h-11 lap:h-[30px]";
+  const cell = "h-11 px-2 whitespace-nowrap md:h-9 touch:h-11 lap:h-[36px]";
   // The gap before a group is its first cell's transparent left border, and the wider corner is
   // that border's width more than the others', so the tile inside it is rounded the same.
   const gap = "border-l-[10px] border-l-transparent bg-clip-padding";

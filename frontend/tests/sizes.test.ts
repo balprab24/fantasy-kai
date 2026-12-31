@@ -1,6 +1,6 @@
 /**
  * The signed-in site's sizes on a laptop: that they are in one list in globals.css, that the list keeps to the owner's spec
- * (COMPACT.md, 2026-12-27; DESIGN.md has it), and that nothing outside the signed-in site uses them. What they add up to on
+ * (AIR.md, 2026-12-31; DESIGN.md has it), and that nothing outside the signed-in site uses them. What they add up to on
  * a real screen is laptop.test.ts.
  */
 import { strict as assert } from "node:assert";
@@ -22,10 +22,19 @@ describe("the sizes on a laptop", () => {
     const spec: Record<string, [least: number, most: number]> = {
       "text-body": [14, 14], "text-name": [14, 14], "text-note": [12, 13], "text-fine": [12, 13], "text-figure": [14, 14], "text-lead": [15.5, 15.5],
       "text-title": [20, 20], "text-big": [32, 36], "text-odds": [32, 36],
-      "spacing-top": [36, 40], "spacing-control": [28, 32], "spacing-press": [28, 32], "spacing-head": [32, 32], "spacing-tier": [32, 32],
-      "spacing-row": [36, 36], "spacing-pair": [44, 44], "spacing-box": [28, 28], "spacing-chip": [26, 26], "spacing-panel": [330, 330],
+      "spacing-top": [46, 46], "spacing-control": [28, 32], "spacing-press": [28, 32], "spacing-head": [38, 38], "spacing-tier": [42, 42],
+      "spacing-row": [42, 42], "spacing-pair": [54, 54], "spacing-inset": [22, 22], "spacing-box": [28, 28], "spacing-chip": [26, 26], "spacing-panel": [330, 330],
     };
     for (const [name, [least, most]] of Object.entries(spec)) assert.ok(px(name) >= least && px(name) <= most, `--${name} is ${sizes.get(name)}`);
+  });
+
+  it("give the page's sides and the space between a list and its panel the spec's room on both of the owner's laptops", () => {
+    const at = (name: string, width: number) => {
+      const [least, share, most] = /^clamp\(([\d.]+)px, ([\d.]+)vw, ([\d.]+)px\)$/.exec(sizes.get(name)!)!.slice(1).map(Number);
+      return Math.round(Math.min(most, Math.max(least, (share / 100) * width)));
+    };
+    assert.deepEqual([at("spacing-edge", 1710), at("spacing-edge", 1280)], [32, 24]);
+    assert.deepEqual([at("spacing-gap", 1710), at("spacing-gap", 1280)], [24, 18]);
   });
 
   it("have no text under 12px, and no headline over the page's own numbers", () => {

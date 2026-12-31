@@ -124,7 +124,7 @@ export function BoardTable({
             <th scope="col" className="w-[30px] md:w-[46px]">
               <span className="sr-only">Place</span>
             </th>
-            <th scope="col" className="text-left md:w-[230px] md:pl-2 full:w-[270px] lap:w-who lap:full:w-who">
+            <th scope="col" className="text-left md:w-[230px] md:pl-2! full:w-[270px] lap:w-who lap:full:w-who">
               {who}
             </th>
             {withGames && (

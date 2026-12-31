@@ -53,12 +53,12 @@ export function ConnectSleeper({ coming }: { coming: boolean }) {
 
   return (
     <>
-      <p className="mt-4 text-soft lap:mt-2.5 lap:text-note">
+      <p className="mt-4 text-soft lap:mt-4 lap:text-note">
         Your username is all it takes. Sleeper&rsquo;s league data is public, so there is no password to give
         and nothing secret is kept.
       </p>
-      <form onSubmit={find} className="mt-5 lap:mt-3">
-        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-2">
+      <form onSubmit={find} className="mt-5 lap:mt-4">
+        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-3">
           <label className="block text-[15.5px] lap:text-note text-soft">
             Sleeper username
             <input
@@ -70,7 +70,7 @@ export function ConnectSleeper({ coming }: { coming: boolean }) {
               maxLength={40}
               aria-invalid={formError !== null}
               aria-describedby={formError ? "connect-error" : undefined}
-              className={`mt-2 lap:mt-1 ${FIELD_LARGE}`}
+              className={`mt-2 lap:mt-1.5 ${FIELD_LARGE}`}
             />
           </label>
           <div className="flex gap-2.5">

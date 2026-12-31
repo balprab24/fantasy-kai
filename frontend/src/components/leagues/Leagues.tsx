@@ -26,7 +26,7 @@ export function Leagues() {
         next.
       </PageHead>
 
-      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px] lap:mt-4 lap:gap-x-gap lap:gap-y-6 lap:lg:grid-cols-[minmax(0,1fr)_var(--spacing-panel-team)]">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-12 md:mt-14 lg:grid-cols-[minmax(0,1fr)_440px] lap:mt-7 lap:gap-x-10 lap:gap-y-9 lap:lg:grid-cols-[minmax(0,1fr)_var(--spacing-panel-team)]">
         <Section title="Your leagues">
           {leagues.isPending ? (
             Array.from({ length: 2 }, (_, i) => (
@@ -35,18 +35,18 @@ export function Leagues() {
               </div>
             ))
           ) : coming ? (
-            <p id="league-coming" role="status" className="py-5 lap:py-3 text-soft">
+            <p id="league-coming" role="status" className="py-5 lap:py-4 text-soft">
               League import is coming to your account shortly
             </p>
           ) : leagues.isError ? (
-            <div role="alert" className="py-5 lap:py-3 text-soft">
+            <div role="alert" className="py-5 lap:py-4 text-soft">
               Your leagues could not be loaded.{" "}
               <button type="button" onClick={() => leagues.refetch()} className={`${TALL} text-text ${LINK_QUIET}`}>
                 Try again
               </button>
             </div>
           ) : leagues.data.length === 0 ? (
-            <p className="max-w-[44em] py-5 lap:py-3 text-soft">
+            <p className="max-w-[44em] py-5 lap:py-4 text-soft">
               No leagues yet. Find yours on Sleeper by your username, or on ESPN by its link.
             </p>
           ) : (

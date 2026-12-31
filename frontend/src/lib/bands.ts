@@ -95,7 +95,7 @@ export const chanceTone = (percent: number): BoxTone => STEPS[statStep(percent, 
  * The places at his position that open the first three bands. Twelve teams start one quarterback and one tight end, two
  * backs and two receivers, and a flex, so the first is about a top starter and the third somebody who still starts.
  */
-const RANK_BANDS: Record<string, readonly [great: number, good: number, fair: number]> = {
+export const RANK_BANDS: Record<string, readonly [great: number, good: number, fair: number]> = {
   QB: [6, 12, 20],
   RB: [12, 24, 36],
   WR: [12, 24, 42],

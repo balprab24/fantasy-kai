@@ -18,8 +18,8 @@ import { movedBy, nothingNew, usualOf } from "@/lib/weekChanges";
 /** His line for the week from the projections API; null when there is none to show. */
 export type HisWeek = ProjectionRow | "loading" | null;
 
-const NOTE = "mt-2.5 text-[14px] leading-[19px] text-mute lap:mt-1.5 lap:text-fine lap:leading-[1.4]";
-const HEADING = "mt-5 mb-[7px] text-[14px] font-medium text-mute lap:mt-3 lap:mb-[5px] lap:text-note";
+const NOTE = "mt-2.5 text-[14px] leading-[19px] text-mute lap:mt-2 lap:text-fine lap:leading-[1.4]";
+const HEADING = "mt-5 mb-[7px] text-[14px] font-medium text-mute lap:mt-5 lap:mb-2 lap:text-note";
 
 /**
  * One hurt player: where he is hurt, the chance he plays and what to do about it, how he practiced, what each kind of
@@ -78,7 +78,7 @@ export function InjuryPanel({ player: p, week, mine, standIn, nextIs }: {
       </div>
 
       {(plan || mine) && (
-        <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-2.5 lap:text-body lap:leading-[1.4]">
+        <p className="mt-3.5 text-[16px] leading-[1.45] lap:mt-4 lap:text-body lap:leading-[1.4]">
           {plan}
           {mine && <strong className="font-semibold"> He’s on your team.</strong>}
           {standIn && ` ${standIn}`}

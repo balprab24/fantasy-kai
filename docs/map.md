@@ -349,7 +349,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm
                                    (sign in and sign up) with its PasswordField, quality.ts (how
                                    bright a season is, and the words for it)
-    shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
+    shell/                         AppShell (a skip link to `main`, the nav, the page, the link to /sources, the
                                    tab bar), TopNav (brand, the pages, the theme from lg, AccountButton; from
                                    md to xl it has the tab bar's list), TabBar (four pages and More under
                                    the thumb, below md), Brand (five
@@ -366,8 +366,8 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
                                    InjuryTable, InjuryPanel (the open player: beside the list from
                                    `wide`, a sheet over it below that)
-    streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
-                                   flip), PickRow (one defense or kicker, opening its reasons),
+    streamers/                     StreamersWorkspace (both lists; the opponent and the coin flip
+                                   are behind its info button), PickRow (one defense or kicker, opening its reasons),
                                    PickReasons (the points as a list that adds up, then what is
                                    not counted)
     landing/                       the landing page: SiteHeader, HeroMap (a captured week on the
@@ -380,7 +380,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    the list, or a sheet over it below `wide`), PageBar (a list page's
                                    name and controls), ListTable (what every list's table is made of:
                                    the frame, the heads, the rows, the arrow keys), DetailPanel (the older
-                                   pages' one panel), ThemeSwitch. Around them: PageHead, Section, Figure,
+                                   pages' one panel), About (the info button in a page's bar and
+                                   the dialog it opens: what the numbers are, never under the list),
+                                   ThemeSwitch. Around them: PageHead, Section, Figure,
                                    PosLabel, PosTag, ScoringLink ("Change scoring": the browser's own menu
                                    of rulesets under a link in a line of text) and ScoringSelect, Select + SeasonSelect, Tabs + TabPanel,
                                    StatusMessage + Skeleton, FormError, Icon (inline SVG),
@@ -544,7 +546,7 @@ closes it. Nothing here is a surprise to the docs unless marked **new**.
 | Risk | Detail |
 |---|---|
 | **Nothing is deployed** | The end of Phase 5 is "a site you can log into", and HTTPS/HSTS cannot be satisfied locally. **Host changed 2026-09-14: Oracle Cloud Always Free VM + Caddy + Vercel**, because the Fly/Neon/Upstash free tiers this was written against stopped existing — north-star §5d carries the survey and its sources. `deploy/compose.prod.yml`, `deploy/Caddyfile` and `deploy/README.md` now exist and the **whole stack was run and probed on the dev Mac**: all four containers healthy, 3.82s from restart to a 200 on liveness, and 6 of the 10 acceptance checks green. Verifying it found two real defects — HSTS configured but never emitted, and a CORS allowlist with no mechanism to reach production. Waiting on a domain and the accounts |
-| ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Owed since Phase 0 |
+| ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Since 2026-12-31 the signed-in pages end with one link to `/sources`, which names them all and opens signed out. Owed since Phase 0 |
 | **Nothing watches the pipeline** | `ingestFreshness` was DOWN and correct for three days in September 2026 with no process alive to be asked. The indicator is not the gap; **a host for it is**. Closed by the Fly deploy, whose `auto_stop_machines = false` is load-bearing for the same reason. **Partially mitigated 2026-09-14**: `session-check.sh` reads `ingest_runs` and `launchctl` directly, so a stopped pipeline is visible without a running JVM — and the launchd exit code surfaces it ~36h before the freshness threshold does |
 
 ### Closed since the 2026-09-08 audit

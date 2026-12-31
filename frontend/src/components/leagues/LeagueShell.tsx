@@ -14,6 +14,7 @@ import { useLeague, useLeaguePage, useLeagues, usePointBands } from "@/lib/queri
 import type { League } from "@/lib/types";
 import { useEspnExtension } from "@/lib/useEspnExtension";
 import { Icon, type IconName } from "../ui/Icon";
+import { AboutButton } from "../ui/About";
 import { FormError } from "../ui/FormError";
 import { ListSkeleton } from "../ui/ListTable";
 import { Modal } from "../ui/Modal";
@@ -194,9 +195,16 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           className="max-md:order-2"
           views={VIEWS.map((view) => ({ label: view.label, href: viewPath(id, view.segment), current: view === current }))}
         />
-        <p className="min-w-0 text-[15px] leading-5 text-soft empty:hidden max-md:order-3 max-full:basis-full md:max-full:order-2 full:flex-1 lap:text-note lap:leading-[1.3] lap:wide:order-none lap:wide:flex-1 lap:wide:basis-0">
-          {data && hint && `${hint} ${fromFile ? "Updated" : "Synced"} ${syncedAgo(data.syncedAt)}.`}
-        </p>
+        <div className="flex min-w-0 items-center gap-x-1 max-md:order-3 max-full:basis-full md:max-full:order-2 full:flex-1 lap:gap-x-[7px] lap:wide:order-none lap:wide:flex-1 lap:wide:basis-0 lap:full:gap-x-4">
+          <AboutButton />
+          <p className="min-w-0 text-[15px] leading-5 text-soft lap:text-note lap:leading-[1.3]">
+            {data && hint && (
+              <>
+                <span className="max-full:hidden">{hint}</span> {fromFile ? "Updated" : "Synced"} {syncedAgo(data.syncedAt)}.
+              </>
+            )}
+          </p>
+        </div>
         <div className="flex gap-2 max-md:order-1 md:order-1 md:ml-auto lap:gap-1.5">
           {!behind && (
             // Its place is kept until we know, so it doesn't come and go.
@@ -221,7 +229,7 @@ export function LeagueShell({ id, children }: { id: number; children: ReactNode 
           ),
       )}
       {data ? (
-        <LeagueContext value={{ id, league: data, bands, chooseTeam: (team) => chooseTeam.mutate(team), choosing: chooseTeam.isPending }}>
+        <LeagueContext value={{ id, league: data, bands, chooseTeam: (team) => chooseTeam.mutate(team), choosing: chooseTeam.isPending, hint }}>
           {behind && (
             <StageNote stage={behind}>
               <button type="button" onClick={update} disabled={updating} className={BUTTON_SECONDARY}>

@@ -38,7 +38,7 @@ export function WhyPoints({
   const max = 1.12 * Math.max(1, ...rows.flatMap((r) => [r.from ?? 0, r.to ?? 0]));
   return (
     <section aria-labelledby="why" className="min-w-0">
-      <h2 id="why" className={`mb-3.5 lap:mb-1.5 ${SECTION_HEADING}`}>
+      <h2 id="why" className={`mb-3.5 lap:mb-3 ${SECTION_HEADING}`}>
         {title ?? `Why ${formatPoints(row.points)}`}
       </h2>
       {lead}
@@ -46,7 +46,7 @@ export function WhyPoints({
         {rows.map((r) => (
           <div
             key={r.key}
-            className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-4 border-t border-line pt-3 pb-[15px] md:min-h-[72px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_56px] md:gap-x-7 md:py-[11px] lap:min-h-0 lap:py-1.5"
+            className="grid grid-cols-[minmax(0,1fr)_56px] items-center gap-x-4 border-t border-line pt-3 pb-[15px] md:min-h-[72px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_56px] md:gap-x-7 md:py-[11px] lap:min-h-0 lap:py-2.5"
           >
             <dt className="col-start-1 row-start-1 min-w-0 max-md:contents">
               <span className="block text-[16.5px] leading-[23px] font-[560] md:text-[17px] lap:text-name lap:leading-[1.4]">{r.label}</span>
@@ -61,19 +61,19 @@ export function WhyPoints({
           </div>
         ))}
         {(!counted || nothingNew(row)) && (
-          <div className="border-t border-line pt-3 pb-[15px] md:py-[11px] lap:py-1.5">
+          <div className="border-t border-line pt-3 pb-[15px] md:py-[11px] lap:py-2.5">
             <dt className="text-[16.5px] leading-[23px] font-[560] md:text-[17px] lap:text-name lap:leading-[1.4]">{counted ? "Nothing new" : "Not counted yet"}</dt>
             <dd className="type-small text-soft md:leading-6 lap:leading-[1.4]">
               {counted ? "Nothing about this week changes his number." : `${COUNTED_FIRST}.`}
             </dd>
           </div>
         )}
-        <div className="flex items-baseline justify-between border-t border-line pt-3.5 lap:pt-1.5">
+        <div className="flex items-baseline justify-between border-t border-line pt-3.5 lap:pt-2.5">
           <dt className="text-[17px] lap:text-name font-semibold">{total}</dt>
           <dd className="type-big text-[34px] leading-[44px] lap:text-sum lap:leading-8 text-lit">{formatPoints(row.points)}</dd>
         </div>
       </dl>
-      <p className="mt-2 lap:mt-1 type-small text-mute">{children}</p>
+      <p className="mt-2 lap:mt-2 type-small text-mute">{children}</p>
     </section>
   );
 }

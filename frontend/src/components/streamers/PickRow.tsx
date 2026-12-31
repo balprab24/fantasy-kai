@@ -54,8 +54,8 @@ export function PickRow({ pick, ...around }: { pick: Pick } & Around) {
         {isKicker(pick) ? <Kicker pick={pick} {...around} /> : <Defense pick={pick} {...around} />}
       </button>
       {open && (
-        <div id={id} className="pt-2 pb-7 lap:pt-0.5 lap:pb-3.5">
-          {owner && <p className="mb-3 text-[15.5px] leading-[22px] text-soft lap:mb-1.5 lap:text-note lap:leading-[1.4]">{owner} has {isKicker(pick) ? "him" : "them"}.</p>}
+        <div id={id} className="pt-2 pb-7 lap:pt-1 lap:pb-5">
+          {owner && <p className="mb-3 text-[15.5px] leading-[22px] text-soft lap:mb-2.5 lap:text-note lap:leading-[1.4]">{owner} has {isKicker(pick) ? "him" : "them"}.</p>}
           <PickReasons pick={pick} game={game} hurt={hurt} now={now} total={`${pickName(pick)} this week`} />
         </div>
       )}

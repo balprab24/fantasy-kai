@@ -28,11 +28,11 @@ export function EspnExtension({ coming }: { coming: boolean }) {
   }, [answered]);
   return (
     <>
-      <p className="mt-4 text-soft lap:mt-2.5 lap:text-note">
+      <p className="mt-4 text-soft lap:mt-4 lap:text-note">
         We&rsquo;ll list the leagues you&rsquo;re in, private ones too, and you pick which to bring in. ESPN opens in another tab for a
         few seconds. We never see your password.
       </p>
-      <button type="button" onClick={() => find.mutate()} disabled={coming || find.isPending} className={`mt-4 lap:mt-3 w-full ${BUTTON_PRIMARY}`}>
+      <button type="button" onClick={() => find.mutate()} disabled={coming || find.isPending} className={`mt-4 lap:mt-4 w-full ${BUTTON_PRIMARY}`}>
         {find.isPending ? "Looking on ESPN…" : "Connect ESPN"}
       </button>
       <div ref={answer} aria-live="polite" className="scroll-mb-24 md:scroll-mb-4">
@@ -140,7 +140,7 @@ export function PickLeagues({ found }: { found: readonly FoundLeague[] }) {
             const done = bring.data?.done.get(key);
             const failed = bring.data?.failed.get(key);
             return (
-              <li key={key} className="border-b border-seam py-2 lap:py-1 last:border-b-0">
+              <li key={key} className="border-b border-seam py-2 lap:py-1.5 last:border-b-0">
                 <label className="flex min-h-[52px] lap:min-h-pair cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"

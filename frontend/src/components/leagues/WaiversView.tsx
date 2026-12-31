@@ -18,7 +18,7 @@ import { LINK_QUIET, TALL } from "../ui/buttons";
 import { useLeagueHere } from "./LeagueContext";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, NOTE, Notes, PlayerName, PositionAndTeam, RankBox, ROW, SIDE, SIDE_HEADING, Tag,
+  AskForTeam, BandsNote, Box, Failed, Foot, LIST, LatelyNote, LeagueAbout, NOTE, PlayerName, PositionAndTeam, RankBox, RanksNote, ROW, SIDE, SIDE_HEADING, SnapsNote, Tag,
   Instead, VIEW_AND_PANEL, positionLetters, toneOf,
 } from "./parts";
 
@@ -26,7 +26,7 @@ const TRY =
   "inline-flex min-h-11 min-w-[56px] cursor-pointer items-center justify-center rounded-control border border-edge px-3 font-semibold hover:border-fill hover:bg-fill hover:text-on-fill hover:transition-colors disabled:pointer-events-none disabled:border-line disabled:text-mute md:min-h-[42px] touch:min-h-11 md:px-4 lap:min-h-press lap:min-w-0 lap:px-2.5 lap:text-note";
 
 /** Over each of the two lists. */
-const HEADING = "px-2.5 pt-5 pb-1.5 text-[19px] leading-[1.2] font-[620] tracking-[-0.01em] [font-stretch:118%] md:px-[18px] lap:px-3.5 lap:pt-2.5 lap:pb-0.5 lap:text-lead";
+const HEADING = "px-2.5 pt-5 pb-1.5 text-[19px] leading-[1.2] font-[620] tracking-[-0.01em] [font-stretch:118%] md:px-[18px] lap:px-5 lap:pt-5 lap:pb-2 lap:text-lead";
 
 /**
  * Who is free, by what they add to the best lineup, and the lineup with them in it. The moves being tried are in the
@@ -120,7 +120,7 @@ export function WaiversView() {
         <div className={LIST}>
           <h2 className={HEADING}>Best pickups for you</h2>
           {best.length === 0 ? (
-            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-3.5">
+            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-5">
               {moves.length > 0 ? "Nobody else who’s free would make this lineup better." : "Nobody who’s free would make your best lineup better."}
             </p>
           ) : (
@@ -144,7 +144,7 @@ export function WaiversView() {
           )}
           <div className="lap:mt-1 lap:flex lap:flex-wrap lap:items-center">
             <h2 className={HEADING}>Everyone else who&rsquo;s free</h2>
-            <div className="px-2.5 pt-1 pb-3 md:px-[18px] lap:px-3.5 lap:pt-1.5 lap:pb-0.5">
+            <div className="px-2.5 pt-1 pb-3 md:px-[18px] lap:px-5 lap:pt-1.5 lap:pb-0.5">
               <Segmented
                 legend="Position"
                 value={position ?? "ALL"}
@@ -154,7 +154,7 @@ export function WaiversView() {
             </div>
           </div>
           {listed.length === 0 ? (
-            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-3.5">Nobody we project is free{position ? " at this position" : ""}.</p>
+            <p className="px-2.5 pb-1 text-soft md:px-[18px] lap:px-5">Nobody we project is free{position ? " at this position" : ""}.</p>
           ) : (
             <FreeTable caption="Everyone else who’s free, most points a week first" figure={first === null ? "Points" : `Week ${first}`} said={first === null ? undefined : `Points in week ${first}`}>
               {listed.map(({ player, week, points: his, ...lately }) => (
@@ -172,20 +172,31 @@ export function WaiversView() {
               ))}
             </FreeTable>
           )}
-          <Notes stage={stage} unmatched={unmatched}>
-            {leftOut && <p>{leftOut}</p>}
-            <p>
-              What a pickup adds is your best lineup with him, less your best lineup without him, in the first week he can still play for you. The drop is whoever
-              costs you least over the weeks left, and never somebody on injured reserve. Everyone else&rsquo;s points are for the
-              first week he can still play for you too.
-            </p>
-            <BandsNote />
-          </Notes>
+          {/* Whoever isn't listed is left out for the same reason, so it is one line or the other. */}
+          <Foot unmatched={leftOut ? 0 : unmatched}>{leftOut && <p>{leftOut}</p>}</Foot>
         </div>
       </div>
       <aside ref={lineup} aria-label="Your lineup with these moves" className={`${SIDE} scroll-mt-[70px]`}>
         <Lineup waivers={data} working={working} undo={undo} heading={heading} onUndo={(i) => takeBack(settled.filter((_, at) => at !== i))} full={full} />
       </aside>
+      <LeagueAbout
+        title="About Waivers"
+        stage={stage}
+        colors={
+          <>
+            <p>What a pickup adds is bright green from 2 points, green from 1 and amber under that.</p>
+            <BandsNote />
+            <SnapsNote />
+            <RanksNote />
+          </>
+        }
+      >
+        <p>
+          What a pickup adds is your best lineup with him, less your best lineup without him. The drop is whoever costs you least over the weeks left,
+          and never somebody on injured reserve. Both lists&rsquo; points are for the first week he can still play for you.
+        </p>
+        <LatelyNote />
+      </LeagueAbout>
       {data.moves.length > 0 && (
         // A phone has the lineup under the list, a long way down: the total stays in reach, and so does the way there.
         <button
@@ -211,7 +222,7 @@ const BOX = "h-[34px] lap:h-boxlet";
 /** @param when the week his points are for, where it isn't the column's */
 function Who({ player, when, children }: { player: LeaguePlayer; when: string | null; children?: string }) {
   return (
-    <td className="relative py-1.5 pr-1 pl-2.5 md:pl-[18px] lap:max-w-0 lap:py-0 lap:pl-3.5">
+    <td className="relative py-1.5 pr-1 pl-2.5 md:pl-[18px] lap:max-w-0 lap:py-0 lap:pl-5">
       <span className="flex min-w-0 items-center gap-[11px] lap:gap-2">
         <TeamChip team={player.team} className="max-md:hidden" />
         <span className={`leading-[1.25] ${ONE_LINE}`}>
@@ -277,7 +288,7 @@ function FreeTable({ caption, figure, said, children }: { caption: string; figur
       </colgroup>
       <thead className="sr-only lap:not-sr-only">
         <tr className="lap:text-fine lap:text-mute lap:[&>th]:h-6 lap:[&>th]:px-1 lap:[&>th]:font-[420] lap:[&>th]:whitespace-nowrap">
-          <th scope="col" className="lap:pl-3.5! lap:text-left">Player</th>
+          <th scope="col" className="lap:pl-5! lap:text-left">Player</th>
           <th scope="col" title={said}>{figure}</th>
           {LATELY.map(({ name, title }) => (
             <th key={name} scope="col" title={title} className={LAPTOP_ONLY}>

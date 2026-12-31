@@ -30,7 +30,7 @@ const COLUMNS = 6;
  * of how good that is, and who gets his work with what that adds. A phone keeps the chance and the next man; the
  * panel has the rest.
  */
-export function InjuryTable({ label, caption, groups, days, whose, selected, onSelect, onPress, frame, foot }: {
+export function InjuryTable({ label, caption, groups, days, whose, selected, onSelect, onPress, frame }: {
   label: string;
   caption: string;
   groups: readonly InjuryGroup[];
@@ -42,7 +42,6 @@ export function InjuryTable({ label, caption, groups, days, whose, selected, onS
   onSelect: (playerId: number) => void;
   onPress: (playerId: number) => void;
   frame?: Ref<HTMLDivElement>;
-  foot?: ReactNode;
 }) {
   return (
     <ListFrame
@@ -52,13 +51,12 @@ export function InjuryTable({ label, caption, groups, days, whose, selected, onS
       onSelect={(id) => onSelect(injuredId(id))}
       busy={false}
       frame={frame}
-      foot={foot}
     >
       <table className={LIST_TABLE}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className={LIST_HEAD}>
-            <th scope="col" className="text-left max-md:pl-3! md:w-[230px] md:pl-3! full:w-[270px] lap:w-who lap:full:w-[340px] lap:pl-2.5!">
+            <th scope="col" className="text-left max-md:pl-3! md:w-[230px] md:pl-3! full:w-[270px] lap:w-who lap:full:w-[340px] lap:pl-5!">
               Player
             </th>
             <th scope="col" className="text-left max-md:hidden lap:w-[118px] lap:full:w-[150px]">
@@ -120,7 +118,7 @@ function Row({ player: p, days, whose, selected, onPress }: {
   return (
     <tr data-injury-row data-selected={selected || undefined} onClick={pressRow(onPress)} className={LIST_ROW}>
       <td className={`text-left ${ONE_LINE_CELL}`}>
-        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1 lap:gap-2">
+        <span className="flex min-w-0 items-center gap-[9px] max-[379px]:gap-1.5 md:gap-[11px] md:pl-1 lap:pl-4 lap:gap-2">
           <TeamChip team={p.player.team} dim={started} className="max-[349px]:hidden" />
           <span className={`leading-[1.25] ${ONE_LINE}`}>
             <button

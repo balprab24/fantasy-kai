@@ -8,10 +8,8 @@ const FIGURE: Record<PickReason["kind"], string> = { average: "", gained: "", lo
  * The reasons behind one pick's points, as a list that adds up: an average one, what each thing moved it
  * by, the total. Each piece of light starts where the one above it ended. Then what we know and don't count, if
  * there is any.
- *
- * It lays itself out by the room it is given, since it stands both in half a page and under a row.
  */
-export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
+export function PickReasons({ pick, game, hurt, now, total }: {
   pick: Pick;
   game: Game | undefined;
   hurt: readonly InjuredPlayer[];
@@ -19,8 +17,6 @@ export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
   now: number;
   /** What the total is: "Saints defense this week". */
   total: string;
-  /** It is what this part of the page is about, so its total is the big figure. */
-  lead?: boolean;
 }) {
   const rows = pickReasons(pick, game);
   const max = 1.05 * Math.max(1, ...rows.flatMap((r) => [r.from, r.to]));
@@ -32,7 +28,7 @@ export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
         {rows.map((r) => (
           <div
             key={r.key}
-            className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-[26px] gap-y-2 border-t border-line pt-[11px] pb-3.5 @xl:min-h-[54px] @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_52px] @xl:py-2 lap:gap-y-1 lap:pt-1.5 lap:pb-2 lap:@xl:min-h-[30px] lap:@xl:py-0.5"
+            className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-[26px] gap-y-2 border-t border-line pt-[11px] pb-3.5 @xl:min-h-[54px] @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_52px] @xl:py-2 lap:gap-y-1.5 lap:pt-2 lap:pb-2.5 lap:@xl:min-h-[36px] lap:@xl:py-1"
           >
             <dt className="col-start-1 row-start-1 text-[16px] leading-[22px] text-balance @xl:text-[17px] lap:text-note lap:leading-[1.4]">{r.label}</dt>
             <dd aria-hidden className="col-span-2 row-start-2 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1">
@@ -41,13 +37,13 @@ export function PickReasons({ pick, game, hurt, now, total, lead = false }: {
             <dd className={`col-start-2 row-start-1 text-right text-[16px] font-semibold @xl:col-start-3 @xl:text-[17px] lap:text-figure ${FIGURE[r.kind]}`}>{r.figure}</dd>
           </div>
         ))}
-        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 lap:pt-1.5">
+        <div className="flex items-baseline justify-between gap-4 border-t border-line pt-3 lap:pt-2.5">
           <dt className="text-[17px] lap:text-name font-semibold">{total}</dt>
-          <dd className={`type-big text-lit ${lead ? "text-[28px] leading-9 lap:text-sum lap:leading-8" : "text-[22px] leading-7 lap:text-title"}`}>{formatPoints(pick.points)}</dd>
+          <dd className="type-big text-[22px] leading-7 text-lit lap:text-title">{formatPoints(pick.points)}</dd>
         </div>
       </dl>
       {(facts.length > 0 || kicks.length > 0) && (
-        <div className={lead ? "mt-7 lap:mt-3" : "mt-5 lap:mt-3"}>
+        <div className="mt-5 lap:mt-4">
           <h3 className="text-[16px] leading-6 font-semibold lap:text-note lap:leading-[1.4]">Good to know, not counted</h3>
           {facts.length > 0 && (
             <ul className="mt-1 text-[16px] leading-6 text-pretty text-soft lap:mt-0.5 lap:text-note lap:leading-[1.45]">

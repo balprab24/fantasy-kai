@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { chanceTone, snapTone } from "@/lib/bands";
+import { CHANCE_BANDS, chanceTone, snapTone } from "@/lib/bands";
 import { NOT_COUNTED, UNKNOWN_STARTER, gapWords, moveWords, noteOnSet, points, pointsCaption, pointsStamp, viewPath } from "@/lib/leaguePages";
 import { platformName, slotLabel, spotName } from "@/lib/leagues";
 import { useLeaguePage } from "@/lib/queries";
-import type { LeagueMove, LeagueRoster, LeagueRosterLine } from "@/lib/types";
+import type { League, LeagueMove, LeagueRoster, LeagueRosterLine } from "@/lib/types";
 import { AFTER_NAME, GroupHead, LIST_HEAD, LIST_TABLE, ListSkeleton, NAME, ONE_LINE } from "../ui/ListTable";
 import { TeamChip } from "../ui/TeamChip";
 import { useLeagueHere } from "./LeagueContext";
 import { NeedsPanel } from "./NeedsPanel";
 import { leagueError } from "./leagueError";
 import {
-  AskForTeam, BandsNote, Box, Failed, LIST, Notes, PlayerName, PositionAndTeam, ROW, SIDE, SIDE_HEADING, Tag,
+  AskForTeam, BandsNote, Box, Failed, Foot, LIST, LatelyNote, LeagueAbout, PlayerName, PositionAndTeam, ROW, SIDE, SIDE_HEADING, SnapsNote, Tag,
   Instead, VIEW_AND_PANEL, gameOf, toneOf,
 } from "./parts";
 
@@ -43,18 +43,7 @@ export function RosterView() {
         <div className={`${LIST} min-w-0 max-md:order-2 max-md:mt-3.5`}>
           <Table lineup={lineup} bench={bench} reserve={reserve} over={over} />
           {lineup.length + bench.length + reserve.length === 0 && <p className="px-[18px] py-5 lap:py-3.5 text-soft">Your roster is empty.</p>}
-          <Notes stage={stage} unmatched={unmatched}>
-            <Unmatched />
-            {over ? (
-              <p>Points are the season&rsquo;s, by this league&rsquo;s scoring, with every week counted that it plays.</p>
-            ) : (
-              <>
-                <p>{pointsStamp(pointsUpdatedAt)}</p>
-                <p>Usually is what he scores a week as things stand. Last three is what he averaged in his last three games. Snaps are his share of the offense&rsquo;s, his newest games counting most.</p>
-                <BandsNote />
-              </>
-            )}
-          </Notes>
+          <Foot unmatched={unmatched} who={unmatchedSpots(league)} />
         </div>
         {/* A phone has what to do first, then the lineup, then the needs: the panel's two halves go either side of it. */}
         <aside aria-label="What to do next" className={`${SIDE} max-md:contents`}>
@@ -62,21 +51,47 @@ export function RosterView() {
             <Next moves={next} roster={roster.data} />
           </div>
           {!over && (
-            <div className={`max-md:order-3 max-md:mt-3.5 md:mt-7 lap:mt-4 ${PHONE_CARD}`}>
+            <div className={`max-md:order-3 max-md:mt-3.5 md:mt-7 ${PHONE_CARD}`}>
               <NeedsPanel />
             </div>
           )}
         </aside>
       </div>
+      <LeagueAbout
+        title="About Roster"
+        stage={stage}
+        colors={
+          <>
+            <BandsNote />
+            {!over && (
+              <>
+                <p>Points already scored have no color.</p>
+                <SnapsNote />
+                <p>
+                  A chance to play is green from {CHANCE_BANDS[1]}%, amber from {CHANCE_BANDS[2]}% and red under that.
+                </p>
+              </>
+            )}
+          </>
+        }
+      >
+        {over ? (
+          <p>Points are the season&rsquo;s, by this league&rsquo;s scoring, with every week counted that it plays.</p>
+        ) : (
+          <>
+            <p>{pointsStamp(pointsUpdatedAt)} A number marked “started” is still what he should score.</p>
+            <LatelyNote />
+          </>
+        )}
+      </LeagueAbout>
     </div>
   );
 }
 
 /** Whoever is on the roster in the league and nobody we know, by the number the platform has for him. */
-function Unmatched() {
-  const { league } = useLeagueHere();
+function unmatchedSpots(league: League): string | null {
   const spots = league.teams.find((team) => team.mine)?.roster.filter((spot) => spot.kind === "UNMATCHED") ?? [];
-  return spots.length === 0 ? null : <p>On your roster: {spots.map((spot) => `${slotLabel(spot.slot)}, ${spotName(spot, league.platform)}`).join("; ")}.</p>;
+  return spots.length === 0 ? null : `On your roster: ${spots.map((spot) => `${slotLabel(spot.slot)}, ${spotName(spot, league.platform)}`).join("; ")}.`;
 }
 
 /** The week in one line: both totals, and a bar cut where they meet. */
@@ -85,7 +100,7 @@ function Strip({ roster: { stage, total, opponent, setTotal } }: { roster: Leagu
   const over = stage.phase === "FINISHED";
   const set = setTotal === null ? null : noteOnSet(total, setTotal, platformName(league.platform));
   return (
-    <section aria-label={over ? "Your season" : "This week"} className="mb-3.5 flex-none rounded-list border border-transparent bg-board px-4 py-3 in-data-[theme=light]:border-line md:px-6 md:py-3.5 lap:mb-2.5 lap:px-[18px] lap:py-2">
+    <section aria-label={over ? "Your season" : "This week"} className="mb-3.5 flex-none rounded-list border border-transparent bg-board px-4 py-3 in-data-[theme=light]:border-line md:px-6 md:py-3.5 lap:mb-5 lap:px-6 lap:py-4">
       <div className="flex items-center gap-3.5 md:gap-[22px] lap:gap-4">
         <p className="min-w-0 text-[14px] leading-5 text-soft lap:text-note lap:leading-[1.3]">
           {over ? "Your best lineup, points this season" : opponent ? "You" : `Your best lineup, week ${stage.week}`}
@@ -179,7 +194,7 @@ function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
   const { bands, league } = useLeagueHere();
   const { player, label, points: figure, scored, counted, unknown, differs, lastThree, snapShare, odds } = line;
   const spot = (
-    <td className="pl-2.5 text-[13px] text-mute md:pl-[18px] md:text-[16px] lap:pl-3.5 lap:text-note">
+    <td className="pl-2.5 text-[13px] text-mute md:pl-[18px] md:text-[16px] lap:pl-5 lap:text-note">
       {label ?? <span className="sr-only">Bench</span>}
     </td>
   );
@@ -200,7 +215,7 @@ function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
     <tr className={ROW}>
       {spot}
       <td className="relative py-1.5 pr-1 pl-2 md:pl-3 lap:max-w-0 lap:py-0">
-        <span className="flex min-w-0 items-center gap-[11px] lap:gap-2">
+        <span className="flex min-w-0 items-center gap-[11px] lap:gap-3">
           <TeamChip team={player.team} className="max-md:hidden" />
           <span className={`leading-[1.25] ${ONE_LINE}`}>
             <span className={NAME}>
@@ -238,7 +253,7 @@ function Row({ line, over }: { line: LeagueRosterLine; over: boolean }) {
           value={figure === null ? null : points(figure)}
           missing={pointsCaption(scored, player)}
         />
-        {(!over || !counted) && <small className="block text-center text-[12px] leading-[1.3] text-mute lap:text-fine lap:whitespace-nowrap">{caption}</small>}
+        {(!over || !counted) && <small className="block text-center text-[12px] leading-[1.3] text-mute lap:text-fine lap:whitespace-nowrap">{caption === "projected" ? <span className="sr-only">projected</span> : caption}</small>}
         </div>
       </td>
       <td className="px-1.5 max-md:hidden">
@@ -268,7 +283,7 @@ function Next({ moves, roster: { stage } }: { moves: readonly LeagueMove[]; rost
   const { id } = useLeagueHere();
   return (
     <section>
-      <h2 className={`mt-5 lap:mt-3.5 ${SIDE_HEADING}`}>Do these next</h2>
+      <h2 className={`mt-5 ${SIDE_HEADING}`}>Do these next</h2>
       {moves.length === 0 ? (
         <p className="mt-2 text-soft lap:mt-1 lap:text-note">
           {stage.phase === "FINISHED"
@@ -283,7 +298,7 @@ function Next({ moves, roster: { stage } }: { moves: readonly LeagueMove[]; rost
             const { title, body } = moveWords(move);
             const button = nextLink(id, move);
             return (
-              <li key={`${move.kind}-${move.player.id}`} className="flex gap-3.5 border-t border-seam py-4 lap:gap-2.5 lap:py-2.5">
+              <li key={`${move.kind}-${move.player.id}`} className="flex gap-3.5 border-t border-seam py-4 lap:gap-3 lap:py-3.5">
                 <span aria-hidden className="grid size-[30px] lap:size-6 lap:text-note flex-none place-items-center rounded-full bg-fill font-bold text-on-fill">
                   {i + 1}
                 </span>

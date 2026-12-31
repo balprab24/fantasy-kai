@@ -65,12 +65,12 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
   return (
     <>
       {extension && <EspnExtension coming={coming} />}
-      <p className={extension ? "mt-6 border-t border-seam pt-5 text-soft lap:mt-4 lap:pt-3 lap:text-note" : "mt-4 text-soft lap:mt-2.5 lap:text-note"}>
+      <p className={extension ? "mt-6 border-t border-seam pt-5 text-soft lap:mt-5 lap:pt-4 lap:text-note" : "mt-4 text-soft lap:mt-4 lap:text-note"}>
         {extension ? "Or paste" : "Paste"} the link to your league. If it&rsquo;s private, we&rsquo;ll show you how to bring it in
         with a file. There&rsquo;s no password to give.
       </p>
-      <form onSubmit={submit} className="mt-5 lap:mt-3">
-        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-2">
+      <form onSubmit={submit} className="mt-5 lap:mt-4">
+        <fieldset aria-describedby={coming ? "league-coming" : undefined} disabled={coming} className="grid gap-3.5 lap:gap-3">
           <label className="block text-[15.5px] lap:text-note text-soft">
             ESPN league link
             <input
@@ -84,7 +84,7 @@ export function ConnectEspn({ coming }: { coming: boolean }) {
               placeholder="fantasy.espn.com/football/…"
               aria-invalid={formError !== null}
               aria-describedby={failed ? "espn-error" : undefined}
-              className={`mt-2 lap:mt-1 ${FIELD_LARGE}`}
+              className={`mt-2 lap:mt-1.5 ${FIELD_LARGE}`}
             />
           </label>
           <div className="flex gap-2.5">

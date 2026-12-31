@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { pointsTone, rankTone, type BoxTone, type PointBands } from "@/lib/bands";
+import { RANK_BANDS, pointsTone, rankTone, type BoxTone, type PointBands } from "@/lib/bands";
 import { kickoffShort } from "@/lib/kickoff";
 import { doingWords, notCountedWords } from "@/lib/leaguePages";
-import { platformName } from "@/lib/leagues";
 import { ordinal, positionHue, positionName } from "@/lib/positions";
 import { matchupShort } from "@/lib/teams";
 import type { LeaguePlayer, LeagueStage } from "@/lib/types";
-import { ListCredits } from "../Attribution";
+import { ListSources } from "../Attribution";
+import { About, AboutPart } from "../ui/About";
 import { LINK_QUIET, TALL } from "../ui/buttons";
+import { ListFoot } from "../ui/ListTable";
 import { Select } from "../ui/Select";
 import { StatBox } from "../ui/StatBox";
 import { useLeagueHere } from "./LeagueContext";
@@ -140,24 +141,47 @@ export const Tag = ({ children, lit = false, title }: { children: ReactNode; lit
   </em>
 );
 
-/** What is left out of the page, and what its colors mean. Ends whatever scrolls, so it has the credits too. */
-export function Notes({ stage, unmatched, children }: { stage: LeagueStage | null; unmatched: number; children?: ReactNode }) {
-  const { league } = useLeagueHere();
-  const notCounted = stage && notCountedWords(stage.notCounted);
+/**
+ * The end of whatever scrolls. Players on a roster we couldn't match are said here and not in the dialog: a member could
+ * act on a number that is short of them.
+ */
+export function Foot({ unmatched = 0, who, className, children }: {
+  unmatched?: number;
+  /** Which spots they are, where the view is about one roster. */
+  who?: string | null;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <div className={`px-3 pt-[18px] pb-6 md:px-[18px] lap:pt-3.5 lap:pb-4 ${NOTE}`}>
-      <div className="grid max-w-[66em] gap-1.5">
-        {children}
-        {notCounted && <p>{notCounted}</p>}
-        {unmatched > 0 && (
-          <p>
-            {unmatched === 1 ? "One roster spot has a player" : `${unmatched} roster spots have players`} we couldn&rsquo;t match to anybody on{" "}
-            {platformName(league.platform)}, so {unmatched === 1 ? "he isn’t" : "they aren’t"} in any number here.
-          </p>
-        )}
-      </div>
-      <ListCredits />
-    </div>
+    <ListFoot className={className}>
+      {children}
+      {unmatched > 0 && (
+        <p>
+          {unmatched === 1 ? "One roster spot has a player we couldn’t match, so he isn’t counted." : `${unmatched} roster spots have players we couldn’t match, so they aren’t counted.`}
+          {who && ` ${who}`}
+        </p>
+      )}
+    </ListFoot>
+  );
+}
+
+/** What a view's numbers are, behind the button in the bar. What it leaves out of them is said here too. */
+export function LeagueAbout({ title, stage, colors, children }: {
+  title: string;
+  stage: LeagueStage;
+  /** What its colors mean; nothing where none is judged. */
+  colors: ReactNode;
+  children: ReactNode;
+}) {
+  const { hint } = useLeagueHere();
+  const notCounted = notCountedWords(stage.notCounted);
+  return (
+    <About title={title}>
+      {hint && <p className="full:hidden">{hint}</p>}
+      {children}
+      {notCounted && <p>{notCounted}</p>}
+      {colors && <AboutPart>{colors}</AboutPart>}
+    </About>
   );
 }
 
@@ -172,13 +196,47 @@ export function BandsNote() {
   );
 }
 
-/** A view with nothing to draw: what it says instead, and the credits a view ends with. */
+/** What the color of a man's rank means, at each position that is judged (`rankTone`). */
+export function RanksNote() {
+  return (
+    <table className="w-full max-w-[25rem] table-fixed text-center">
+      <caption className="mb-2 text-left">Ranks, at each position:</caption>
+      <tbody>
+        {Object.entries(RANK_BANDS).map(([position, [great, good, fair]]) => (
+          <tr key={position} className="[&>*]:p-0.5">
+            <th scope="row" className="w-10 text-left font-semibold" style={{ color: positionHue(position) }}>
+              {position}
+            </th>
+            {([["great", `1 to ${great}`], ["good", `${great + 1} to ${good}`], ["fair", `${good + 1} to ${fair}`], ["poor", `${fair + 1} on`]] as const).map(([tone, words]) => (
+              <td key={tone}>
+                <StatBox tone={tone} className="h-9 text-[14px] lap:h-boxlet lap:text-note">
+                  {words}
+                </StatBox>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The three figures a player has for lately, wherever a view gives them. */
+export const LatelyNote = () => (
+  <p>
+    Usually is what he scores a week as things stand. Last three is what he averaged in his last three games. Snaps are his share of the
+    offense&rsquo;s, his newest games counting most.
+  </p>
+);
+export const SnapsNote = () => <p>Snaps go by quarters of the busiest players at his position. A quarterback&rsquo;s aren&rsquo;t judged.</p>;
+
+/** A view with nothing to draw: what it says instead, and the link a view ends with. */
 export function Instead({ children }: { children: ReactNode }) {
   return (
     <div className={`${VIEW} flex flex-col justify-between gap-10`}>
       <div className="max-w-[44em] border-t border-line pt-6 lap:pt-4">{children}</div>
       <div className={NOTE}>
-        <ListCredits />
+        <ListSources />
       </div>
     </div>
   );

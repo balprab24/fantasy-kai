@@ -18,7 +18,7 @@ export function ConnectLeague({ coming }: { coming: boolean }) {
   return (
     <DetailPanel label="Connect a league" sticky={false}>
       <h2 className={SECTION_HEADING}>Connect a league</h2>
-      <Segmented legend="Where your league is" options={PLATFORMS} value={platform} onChange={setPlatform} className="mt-4 lap:mt-2.5" />
+      <Segmented legend="Where your league is" options={PLATFORMS} value={platform} onChange={setPlatform} className="mt-4 lap:mt-4" />
       {platform === "espn" ? <ConnectEspn coming={coming} /> : <ConnectSleeper coming={coming} />}
     </DetailPanel>
   );

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
  */
 export function PageBar({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 pb-3 md:gap-y-3 md:py-3.5 lap:gap-x-[7px] lap:full:gap-x-[9px] lap:gap-y-2 lap:py-2.5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2.5 pb-3 md:gap-y-3 md:py-3.5 lap:gap-x-[7px] lap:full:gap-x-4 lap:gap-y-3 lap:pt-5 lap:pb-[18px]">
       <h1 className="text-[26px] lap:text-title leading-tight font-[620] tracking-[-0.02em] [font-stretch:118%] max-md:sr-only md:mr-2 lap:mr-1.5">{title}</h1>
       {children}
     </div>

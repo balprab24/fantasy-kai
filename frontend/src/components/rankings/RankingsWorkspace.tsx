@@ -21,8 +21,8 @@ import { availabilityStamp } from "@/lib/kickoff";
 import { biggestMovers } from "@/lib/movers";
 import { nameMatches, searchKey } from "@/lib/nameSearch";
 import { positionPlural } from "@/lib/positions";
-import { profileLabel, profileSentence } from "@/lib/profiles";
-import { boardNotice, excludedLine, typicalMiss } from "@/lib/projections";
+import { profileLabel } from "@/lib/profiles";
+import { boardNotice, excludedLine } from "@/lib/projections";
 import { useGameWeek, useInjuryWeek, useLeagues, usePointBands, useSelectedProfile, useStreamers, useWeekBoard, useWholeBoard } from "@/lib/queries";
 import { FIRST_SEASON, currentSeason } from "@/lib/season";
 import { pickKey, pickName, scoringNote, started, type Pick } from "@/lib/streamers";
@@ -369,10 +369,7 @@ export function RankingsWorkspace() {
   // ---- What it says ----
 
   const top = ranks[0];
-  const counted = week?.signalsAsOf != null;
   const notice = week ? boardNotice(week.state, week.week, week.rowsWeek) : null;
-  const left = week ? excludedLine(week.excluded) : null;
-  const trust = week ? [typicalMiss(week.source, counted).caption, availabilityStamp(week.availabilityAsOf)].filter(Boolean).join(", ") : "";
   const headline = !list
     ? "Adding it up."
     : picking
@@ -382,6 +379,23 @@ export function RankingsWorkspace() {
         : boardHeadline({ leader: top?.name ?? null, season, current: now, position, scope });
 
   const method = picking && picks.data ? scoringNote(picks.data.league, league?.name ?? null) : null;
+  const through = top?.dataThrough;
+  // What the dialog says of this list: who is on it and who isn't, and when it was checked.
+  const covers = picking
+    ? ["Times are Eastern."]
+    : week
+      ? [
+          excludedLine(week.excluded)?.concat("."),
+          `${availabilityStamp(week.availabilityAsOf).replace(/^./, (c) => c.toUpperCase())}. ${week.signalsAsOf == null ? "" : "Each figure is rounded on its own, so a row can look a tenth off. "}Times are Eastern.`,
+        ]
+      : [top && `${headline} ${boardLead({ top, scope, season, total: ranks.length, ruleset: profile ? profileLabel(profile) : null, through: top.dataThrough })}`];
+  // All that is said under the list: figures that aren't in it, or aren't counted.
+  const missing = picking
+    ? null
+    : week
+      ? week.signalsAsOf == null && `${COUNTED_FIRST} aren’t counted yet.`
+      : // Null only on the legacy fallback (lib/queries.ts), whose rows carry no recent form or usage.
+        through === null && "Recent form and usage aren’t available right now.";
 
   const failed = failure !== null && !list;
   const waiting = !failed && (!list || (stale && list.entries.length === 0 && !needle));
@@ -453,31 +467,7 @@ export function RankingsWorkspace() {
         stale={stale}
         frame={frame}
       >
-        <div className="grid max-w-[60em] gap-1.5 type-small text-mute">
-          {picking ? (
-            <p>{method} Boxes are colored by quarters of this list. Times are Eastern.</p>
-          ) : week ? (
-            <>
-              <p>
-                {headline} {profile && `${profileSentence(profile)} `}
-                {counted ? "Each figure is rounded on its own, so a row can look a tenth off." : `${COUNTED_FIRST} aren’t counted yet.`} Times are Eastern.
-              </p>
-              <p>
-                {trust.replace(/^./, (c) => c.toUpperCase())}.{left && ` ${left}.`}
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                {headline}{" "}
-                {top && boardLead({ top, scope, season, total: ranks.length, ruleset: profile ? profileLabel(profile) : null, through: top.dataThrough })}
-                {/* dataThrough is null only on the legacy fallback (lib/queries.ts), whose rows carry no recent form or usage. */}
-                {top?.dataThrough === null && " Recent form and usage aren’t available right now."}
-              </p>
-              <p>No point on this board is stored. Every one is worked out when you ask, by the scoring you picked.</p>
-            </>
-          )}
-        </div>
+        {missing && <p>{missing}</p>}
       </BoardTable>
     );
   }
@@ -514,7 +504,7 @@ export function RankingsWorkspace() {
           </SidePanel>
         )}
       </div>
-      <Method profile={profile} bands={bands} week={week} picks={method} />
+      <Method profile={profile} bands={bands} week={week} picks={method} covers={covers.filter((line) => typeof line === "string")} />
     </div>
   );
 

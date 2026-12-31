@@ -41,6 +41,13 @@ export function weeksWords(weeks: readonly number[]): string {
   return weeks.length === 2 ? `weeks ${weeks[0]} and ${weeks[1]}` : `weeks ${weeks[0]} to ${weeks[weeks.length - 1]}`;
 }
 
+/** What the teams' totals are of. */
+export function totalsWords({ phase, weeks }: LeagueStage): string {
+  if (phase === "FINISHED") return "The totals are the season’s, to its last week.";
+  if (weeks.length === 1) return `The totals are for ${weeksWords(weeks)}, with each team’s best lineup.`;
+  return `The totals are an average of ${weeksWords(weeks)}, each with the best lineup of its week, byes and injuries counted.`;
+}
+
 /** What a team's or a player's figure is over: a week, or the whole season once there is no week left. */
 export const pointsUnit = (stage: LeagueStage) => (stage.phase === "FINISHED" ? "points this season" : "points a week");
 

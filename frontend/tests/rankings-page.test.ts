@@ -115,8 +115,8 @@ describe("Rankings, this week", () => {
     assert.equal(legend(open("", { own: null })), "20+ 14+ 8+ Under 8 Points in a game under My league.");
   });
 
-  it("ends with the data's credits, on every board there is", () => {
-    for (const html of [open(), open(`season=${SEASON}`)]) assert.match(html, /<\/table><div[^>]*>.*<div data-list-credits="md"[^>]*><p[^>]*>Stats, injuries and lines from/);
+  it("ends with one link to the data's sources, on every board there is", () => {
+    for (const html of [open(), open(`season=${SEASON}`)]) assert.match(html, /<\/table><div[^>]*>.*<div data-sources="md"[^>]*><a[^>]*href="\/sources"[^>]*>Data sources<\/a><\/div>/);
   });
 
   it("opens each player over the board, scored the same way", () => {
@@ -210,7 +210,6 @@ describe("the panel beside the list", () => {
 describe("what Rankings says its points are", () => {
   it("says what the week changes, and whose miss its figures are, once the week counts", () => {
     const page = text(open());
-    assert.match(page, /Typical miss about 5\.5 pts \(PPR\) on usual points, availability checked/);
     assert.match(page, /the week counts too: what the betting line expects his team to score, the weather, .* how he.s being used, and how well he.s playing\./);
     assert.match(page, /How he.s being used is his share of the snaps, whether it changed in his last two games,/);
     assert.match(page, /How far off his usual points have been About 5\.5 points \(PPR\) if he plays\./);
@@ -222,9 +221,7 @@ describe("what Rankings says its points are", () => {
   });
 
   it("says it looks at neither the line nor the weather until then", () => {
-    // All of it but the credits, which name Sleeper for its ids.
-    const page = text(open("", { board: before }).replace(/<div data-list-credits[^]*?<\/div>/, ""));
-    assert.match(page, /Typical miss about 5\.5 pts \(PPR\), availability checked/);
+    const page = text(open("", { board: before }));
     assert.match(page, /How far off it has been About 5\.5 points/);
     assert.match(page, /doesn.t look at matchups, betting lines, weather/);
     assert.match(page, /Doubtful \(D\) players are projected as if they play/);

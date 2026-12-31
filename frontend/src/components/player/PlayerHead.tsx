@@ -46,12 +46,12 @@ export function PlayerHead({
   const status = odds === null && player.status && player.status !== "ACT" ? player.status : null;
   const lit = odds !== null && odds.kind !== "none";
   return (
-    <header className="relative items-center justify-between gap-[60px] pt-3 md:flex md:pt-0 lap:gap-8 lap:pt-1.5">
+    <header className="relative items-center justify-between gap-[60px] pt-3 md:flex md:pt-0 lap:gap-8 lap:pt-3">
       <div className={`min-w-0 ${lit ? "max-md:pr-[84px]" : ""}`}>
         <h1 id="player-name" className="type-title text-[38px] leading-[1.04] break-words md:text-[clamp(56px,5vw,88px)] md:leading-[.98] lap:text-title lap:leading-[1.2]">
           {player.name}
         </h1>
-        <p className="mt-2.5 text-[15.5px] leading-[23px] text-soft md:mt-3.5 md:text-[18px] md:leading-[27px] lap:mt-0.5 lap:text-note lap:leading-[1.4]">
+        <p className="mt-2.5 text-[15.5px] leading-[23px] text-soft md:mt-3.5 md:text-[18px] md:leading-[27px] lap:mt-1 lap:text-note lap:leading-[1.4]">
           <span className="md:hidden">{player.position}</span>
           <span className="max-md:hidden">{position[0].toUpperCase() + position.slice(1)}</span>, {team}.
           {game && (

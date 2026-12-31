@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from "react";
-import { ListCredits } from "../Attribution";
+import { ListSources } from "../Attribution";
 
 /**
  * What every list page's table is made of: the frame it scrolls in, the row its column names are in, the heading over a
@@ -12,7 +12,7 @@ export const LIST_HEAD =
 
 /** A row somebody can choose. It has `data-selected` when he is. */
 export const LIST_ROW =
-  "cursor-pointer scroll-mt-[46px] lap:scroll-mt-[34px] [&>td]:h-[60px] [&>td]:border-t [&>td]:border-line [&>td]:p-1 md:[&>td]:h-14 lap:[&>td]:h-row lap:[&>td]:py-[3px] hover:[&>td]:bg-hover data-selected:[&>td]:bg-raise";
+  "cursor-pointer scroll-mt-[46px] lap:scroll-mt-[40px] [&>td]:h-[60px] [&>td]:border-t [&>td]:border-line [&>td]:p-1 md:[&>td]:h-14 lap:[&>td]:h-row lap:[&>td]:py-[3px] hover:[&>td]:bg-hover data-selected:[&>td]:bg-raise";
 
 /**
  * A name and what goes with it. Two lines to a thumb. On a laptop they are one, `ONE_LINE`, and his `NAME` comes first:
@@ -65,7 +65,7 @@ export function ListFrame({ label, ids, selected, onSelect, busy, frame, foot, c
   onSelect: (id: string) => void;
   busy: boolean;
   frame?: Ref<HTMLDivElement>;
-  /** Under the last row, inside the frame. */
+  /** Under the last row: a line a member could go wrong without. */
   foot?: ReactNode;
   /** The table. */
   children: ReactNode;
@@ -91,10 +91,21 @@ export function ListFrame({ label, ids, selected, onSelect, busy, frame, foot, c
       className="relative min-h-0 bg-list focus-visible:-outline-offset-2 max-md:-mx-3 max-md:border-t max-md:border-line md:overflow-auto md:rounded-list md:border md:border-line"
     >
       {children}
-      <div className="border-t border-line px-3 pt-[18px] pb-6 md:px-[18px] lap:pt-3.5 lap:pb-4">
-        {foot}
-        <ListCredits />
-      </div>
+      <ListFoot className="border-t border-line lap:px-5">{foot}</ListFoot>
+    </div>
+  );
+}
+
+/** The end of whatever scrolls. Nothing is explained here (`ui/About` does that): a line each, if there is one, and the link. */
+export function ListFoot({ className = "lap:px-5", children }: {
+  /** Its sides on a laptop, where the first thing in a row isn't at the usual place. */
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`px-3 text-[14px] leading-5 text-mute max-md:not-has-[p]:hidden max-md:py-3.5 md:px-[18px] md:py-3 lap:text-note lap:leading-[1.4] ${className}`}>
+      {children}
+      <ListSources />
     </div>
   );
 }
@@ -110,7 +121,7 @@ export function GroupHead({ name, note, span, lamp }: {
 }) {
   return (
     <tr>
-      <th scope="rowgroup" colSpan={span} className="h-11 lap:h-tier border-t border-line bg-tier px-[18px] text-left font-[420]">
+      <th scope="rowgroup" colSpan={span} className="h-11 lap:h-tier border-t border-line bg-tier px-[18px] lap:px-[22px] text-left font-[420]">
         <span className="flex flex-wrap items-baseline gap-x-3">
           {lamp}
           <h2 className="-ml-0.5 text-[17px] font-semibold [font-stretch:116%] lap:text-group">{name}</h2>
@@ -123,11 +134,11 @@ export function GroupHead({ name, note, span, lamp }: {
 
 /**
  * A list's shape before it has rows, at the rows' own heights, so the answer lands without moving anything. It is
- * marked as the list is, so the page is one screen already; there is nothing on it yet to credit anybody for.
+ * marked as the list is, so the page is one screen already; there is nothing on it yet to name a source for.
  */
 export function ListSkeleton() {
   return (
-    <div data-list-credits="md" role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
+    <div data-sources="md" role="status" aria-label="Loading" className="min-h-0 overflow-hidden bg-list max-md:-mx-3 max-md:border-t max-md:border-line md:rounded-list md:border md:border-line">
       <div className="h-[42px] touch:h-11 lap:h-head bg-board" />
       {Array.from({ length: 24 }, (_, i) => (
         <div key={i} className="flex h-[60px] items-center gap-3 border-t border-line px-3 md:h-14 md:pl-[50px] lap:h-row">

@@ -9,10 +9,10 @@ export default function MorePage() {
   return (
     <div className="page-width">
       <PageHead title="More" />
-      <ul className="mt-5 lap:mt-3 max-w-[44em] border-b border-line">
+      <ul className="mt-5 lap:mt-5 max-w-[44em] border-b border-line">
         {MORE_NAV.map(({ label, href, about }) => (
           <li key={href} className="border-t border-line">
-            <Link href={href} className="flex items-center justify-between gap-3.5 py-4 lap:py-2 hover:transition-colors hover:text-lit">
+            <Link href={href} className="flex items-center justify-between gap-3.5 py-4 lap:py-3 hover:transition-colors hover:text-lit">
               <span className="min-w-0">
                 <span className="type-row block text-[20px] lap:text-part">{label}</span>
                 <span className="block text-[15.5px] leading-[22px] lap:text-note lap:leading-[1.4] text-soft">{about}</span>
@@ -22,7 +22,7 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
-      <section aria-labelledby="theme" className="flex max-w-[44em] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line py-4 lap:py-2 lg:hidden">
+      <section aria-labelledby="theme" className="flex max-w-[44em] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line py-4 lap:py-3 lg:hidden">
         <div>
           <h2 id="theme" className="type-row text-[20px] lap:text-part">
             Theme

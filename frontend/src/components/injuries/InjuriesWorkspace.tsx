@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { About, AboutButton, AboutPart } from "@/components/ui/About";
 import { LINK_QUIET } from "@/components/ui/buttons";
 import { ListSkeleton } from "@/components/ui/ListTable";
 import { PageBar } from "@/components/ui/PageBar";
@@ -71,18 +72,27 @@ export function InjuriesWorkspace() {
     <div className={LIST_PAGE}>
       <PageBar title="Injuries">
         <Segmented legend="Show" options={SHOWS} value={state.show} onChange={(show) => write({ show: show as Show })} />
-        <p className="min-w-0 text-[15px] leading-5 text-soft lap:text-note">
+        <AboutButton />
+        <p className="min-w-0 flex-1 text-[15px] leading-5 text-soft lap:text-note">
           {CASES} {data?.updatedAt && `Updated ${updatedWords(data.updatedAt)}.`}
         </p>
       </PageBar>
       {data ? (
-        <Week
-          data={data}
-          state={state}
-          write={write}
-          profileId={profileId}
-          scoring={ruleset ? profileLabel(ruleset) : "Half PPR"}
-        />
+        <>
+          <Week data={data} state={state} write={write} profileId={profileId} />
+          <About title="About Injuries">
+            <p>{WHO}</p>
+            <p>
+              Practice is by the day we read the report, and rest days aren&rsquo;t counted. Points use {ruleset ? profileLabel(ruleset) : "Half PPR"}. Times are
+              Eastern.
+            </p>
+            <AboutPart>
+              <p>
+                A chance to play is bright green from {CHANCE_BANDS[0]}%, green from {CHANCE_BANDS[1]}%, amber from {CHANCE_BANDS[2]}% and red under that.
+              </p>
+            </AboutPart>
+          </About>
+        </>
       ) : week.isError ? (
         <StatusMessage tone="error" title="The injuries didn’t load." action={{ label: "Try again", onClick: () => void week.refetch() }}>
           Check your connection, then try again.
@@ -101,12 +111,11 @@ const Loading = () => (
 );
 
 /** The loaded week under the chosen filter: whom to list, or why there is nobody. */
-function Week({ data, state, write, profileId, scoring }: {
+function Week({ data, state, write, profileId }: {
   data: InjuryWeek;
   state: InjuriesState;
   write: (change: Partial<InjuriesState>) => void;
   profileId: number | null;
-  scoring: string;
 }) {
   // Whose player is whose, on every list. The first one is whole without it.
   const my = useMyLeague(data.season, state.league);
@@ -229,13 +238,6 @@ function Week({ data, state, write, profileId, scoring }: {
           standIn={(p) => standIn(p, league, rows)}
           nextIs={(p) => (league && p.nextMan ? whoHas(league, p.nextMan.player.id) : null)}
           write={write}
-          foot={
-            <p className="max-w-[60em] type-small text-mute">
-              {listed.length === 0 && "Nobody else is in doubt. "}
-              {WHO} {CASES} Rest days aren’t counted. Boxes are green from a {CHANCE_BANDS[1]}% chance to play, amber from {CHANCE_BANDS[2]}% and red under
-              that. Points use {scoring}. Times are Eastern. Practice is by the day we read the report, which can run a day behind.
-            </p>
-          }
         />
       )}
     </>
@@ -244,7 +246,7 @@ function Week({ data, state, write, profileId, scoring }: {
 
 const count = (players: readonly InjuredPlayer[]) => `${players.length} ${players.length === 1 ? "player" : "players"}`;
 
-function Players({ groups, chosen, week, profileId, whose, standIn, nextIs, write, foot }: {
+function Players({ groups, chosen, week, profileId, whose, standIn, nextIs, write }: {
   groups: readonly InjuryGroup[];
   chosen: InjuriesState["player"];
   week: number;
@@ -253,7 +255,6 @@ function Players({ groups, chosen, week, profileId, whose, standIn, nextIs, writ
   standIn: (p: InjuredPlayer) => string | null;
   nextIs: (p: InjuredPlayer) => string | null;
   write: (change: Partial<InjuriesState>) => void;
-  foot: ReactNode;
 }) {
   const wide = useWide();
   const players = groups.flatMap((g) => g.players);
@@ -300,7 +301,6 @@ function Players({ groups, chosen, week, profileId, whose, standIn, nextIs, writ
           setMarked(player);
           choose(player);
         }}
-        foot={foot}
       />
       {open && (
         <SidePanel label={`About ${open.player.name}`} wide={wide} open onClose={() => choose("none")}>

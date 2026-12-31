@@ -33,25 +33,25 @@ export function WillHePlay({ hurt, row, listed, out }: {
 }) {
   return (
     <section aria-labelledby="plays" className="min-w-0">
-      <h2 id="plays" className={`mb-3.5 lap:mb-1.5 ${SECTION_HEADING} ${hurt && out === null ? "max-md:sr-only" : ""}`}>
+      <h2 id="plays" className={`mb-3.5 lap:mb-3 ${SECTION_HEADING} ${hurt && out === null ? "max-md:sr-only" : ""}`}>
         Will he play?
       </h2>
       {out !== null ? (
         <>
           {hurt && <Practice player={hurt} />}
-          <p className={hurt && practiceDays(hurt).length > 0 ? `mt-5 lap:mt-2.5 ${LINE}` : LINE}>
+          <p className={hurt && practiceDays(hurt).length > 0 ? `mt-5 lap:mt-4 ${LINE}` : LINE}>
             <b className="font-[560] text-text">No.</b> {hurt && isOut(hurt) ? reportNote(hurt) : `${out[0].toUpperCase()}${out.slice(1)}.`}
           </p>
         </>
       ) : (
         <>
           {row?.starter && (
-            <p className={`mb-3 lap:mb-1.5 ${LINE}`}>
+            <p className={`mb-3 lap:mb-2.5 ${LINE}`}>
               <b className="font-[560] text-text">He isn’t expected to start.</b> {row.starter.name} is, for the {teamNickname(row.team)}.
             </p>
           )}
           {row?.outOnSleeper && (
-            <p className={`mb-3 lap:mb-1.5 ${LINE}`}>
+            <p className={`mb-3 lap:mb-2.5 ${LINE}`}>
               <b className="font-[560] text-text">Sleeper has him Out.</b>{" "}
               {/* His team's report for this week is in and doesn't have him out: Sleeper is ahead of it, not behind. */}
               {row.rank === null && !row.starter
@@ -83,9 +83,9 @@ function Practice({ player }: { player: InjuredPlayer }) {
   const days = practiceDays(player);
   if (days.length === 0) return null;
   return (
-    <div className="lg:mt-[18px] lap:mt-2">
+    <div className="lg:mt-[18px] lap:mt-3">
       <PracticeWeek days={days} />
-      <p className="mt-2.5 text-[14px] leading-[19px] text-mute lap:mt-1.5 lap:text-fine lap:leading-[1.4]">By the day we read the report. It can run a day behind.</p>
+      <p className="mt-2.5 text-[14px] leading-[19px] text-mute lap:mt-2.5 lap:text-fine lap:leading-[1.4]">By the day we read the report. It can run a day behind.</p>
     </div>
   );
 }
@@ -99,17 +99,17 @@ function Hurt({ player: p }: { player: InjuredPlayer }) {
   return (
     <>
       <Practice player={p} />
-      {(odds.kind === "early" || odds.kind === "none") && <p className={`mt-5 lap:mt-2.5 ${LINE}`}>{odds.words}</p>}
+      {(odds.kind === "early" || odds.kind === "none") && <p className={`mt-5 lap:mt-4 ${LINE}`}>{odds.words}</p>}
       {fork ? (
         <>
-          <p className={`mt-5 mb-1.5 lap:mt-2.5 lap:mb-1 ${LINE}`}>{forkLine(p)}</p>
+          <p className={`mt-5 mb-1.5 lap:mt-4 lap:mb-2 ${LINE}`}>{forkLine(p)}</p>
           <OddsFork
             chances={{ full: fork.full.odds * 100, limited: fork.limited.odds * 100, none: fork.none.odds * 100 }}
             current={last ? ({ FULL: "full", LIMITED: "limited", NONE: "none" } as const)[last] : null}
           />
         </>
       ) : (
-        <p className={`mt-5 lap:mt-2.5 ${LINE}`}>
+        <p className={`mt-5 lap:mt-4 ${LINE}`}>
           <b className="font-[560] text-text">{lead}</b> {statusLine(p)}
         </p>
       )}
@@ -144,7 +144,7 @@ export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
   if (!man) {
     return (
       <section aria-labelledby="why" className="min-w-0">
-        <h2 id="why" className={`mb-3.5 lap:mb-1.5 ${SECTION_HEADING}`}>
+        <h2 id="why" className={`mb-3.5 lap:mb-3 ${SECTION_HEADING}`}>
           In his place
         </h2>
         <p className={LINE}>
@@ -153,7 +153,7 @@ export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
               ? "His team’s depth chart doesn’t say who is next."
               : `We only look up who is next for players who usually score ${MIN_USUAL} or more points in Half PPR.`)}
         </p>
-        <p className="mt-2 lap:mt-1 type-small text-mute">{children}</p>
+        <p className="mt-2 lap:mt-2 type-small text-mute">{children}</p>
       </section>
     );
   }
@@ -165,7 +165,7 @@ export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
   if (!row) {
     return (
       <section aria-labelledby="why" className="min-w-0">
-        <h2 id="why" className={`mb-3.5 lap:mb-1.5 ${SECTION_HEADING}`}>
+        <h2 id="why" className={`mb-3.5 lap:mb-3 ${SECTION_HEADING}`}>
           {title}
         </h2>
         <p className={LINE}>
@@ -178,7 +178,7 @@ export function InHisPlace({ hurt, next, listed, loading, stale, children }: {
   return (
     <WhyPoints
       title={title}
-      lead={about && <p className={`mb-4 lap:mb-2 ${LINE}`}>{about}</p>}
+      lead={about && <p className={`mb-4 lap:mb-3 ${LINE}`}>{about}</p>}
       row={row}
       counted={next?.signalsAsOf != null}
       total={mayNotPlay(row, listed?.players.find((p) => p.player.id === row.playerId)) ? "If he plays" : `Week ${row.week}`}
@@ -200,7 +200,7 @@ export function IfHeSits({ player: p }: { player: InjuredPlayer }) {
   const hue = positionHue(man.player.position);
   return (
     <>
-      <p className="mb-4 text-[17px] leading-[25px] text-soft lap:mb-2 lap:text-body lap:leading-[1.4]">
+      <p className="mb-4 text-[17px] leading-[25px] text-soft lap:mb-3 lap:text-body lap:leading-[1.4]">
         <b className="font-semibold text-text">
           If he sits, it’s {next.name}.
         </b>
@@ -208,7 +208,7 @@ export function IfHeSits({ player: p }: { player: InjuredPlayer }) {
         {next.kind === "named" && ` ${next.why}`}
       </p>
       {next.kind === "number" && (
-        <dl className="grid gap-y-2.5 text-[16.5px] lap:gap-y-1 lap:text-note">
+        <dl className="grid gap-y-2.5 text-[16.5px] lap:gap-y-2 lap:text-note">
           <Sits label="Usually" figure={formatPoints(usual)} quiet>
             <Beam value={usual} max={max} hue={`color-mix(in srgb, ${hue} 55%, var(--night))`} className="h-3 lap:h-2.5" />
           </Sits>
@@ -235,11 +235,11 @@ function Sits({ label, figure, quiet = false, children }: { label: string; figur
 export function Reports({ player: p }: { player: InjuredPlayer }) {
   return (
     <section aria-labelledby="reports">
-      <h2 id="reports" className={`mb-4 lap:mb-1.5 ${SECTION_HEADING}`}>
+      <h2 id="reports" className={`mb-4 lap:mb-3 ${SECTION_HEADING}`}>
         Reports
       </h2>
       <ul className="grid gap-x-11 lg:grid-cols-3">
-        <li className="border-t border-line pt-[13px] lap:pt-2">
+        <li className="border-t border-line pt-[13px] lap:pt-3">
           <p className="text-[16.5px] leading-6 lap:text-body lap:leading-[1.4]">{reportNote(p)}</p>
           <p className="text-[14.5px] leading-[21px] text-soft lap:text-note lap:leading-[1.4]">
             <a href={p.reportUrl} target="_blank" rel="noopener" className={`relative after:absolute after:-inset-x-2 after:-inset-y-3 ${LINK_QUIET}`}>

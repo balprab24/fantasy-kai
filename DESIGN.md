@@ -79,29 +79,38 @@ The signed-in site is smaller from 761px wide, with a mouse or a trackpad. The p
 | What comes after a name | 12.5px, and nothing is smaller |
 | The figure a row is about | 15.5px |
 | The figure a panel is about | 32px, 36 for a chance to play |
-| Top bar, a player's row | 36px |
-| A row two players share, on Matchup | 44px |
-| Column names, a tier, a button, a field | 32px |
+| Top bar | 46px |
+| A player's row, a tier, a day | 42px |
+| Column names | 38px |
+| A row two players share, on Matchup | 54px |
+| A team on League | 50px, with 10px to the next |
+| A button, a field | 32px |
 | A segment | 28px |
 | A stat box, and a team's square | 28px, 26px |
 | The panel beside a list | 330px, 360 on Games, 370 on My Teams |
+| The sides of the page | 32px at 1710 wide, 24 at 1280 |
+| A list from its panel | 24px at 1710 wide, 18 at 1280 |
+| The sides of a panel or a dialog | 22px |
 
 - A player is one line: his name, his rank or position, his team. So are the opponent and the kickoff. What doesn't fit ends in an ellipsis, and pointing at it says the rest. Matchup keeps two lines. In a window under 1280px, a list with a panel beside it has his position and team under his name, in a row no taller.
-- What a column holds is said once, over the column, and not on every row.
+- What a column holds is said once, over the column, and not on every row. On Matchup and Roster a word stands beside a number only when it isn't a projection: scored, started, out, not counted. A screen reader hears "projected" too.
+- A list's heading, its columns' names and the first thing in each row start at the same place.
 - No headline is bigger than the page's name.
 - Nothing you press is under 24px, and two side by side are 28px or more.
-- Rankings shows 18 players at 1710 by 951 and 12 at 1280 by 720. Waivers shows 16 free players at 1710 by 951, and League a twelve-team league with one team open. `tests/laptop.test.ts` measures all of this in a browser.
+- Rankings shows at least 16 players at 1710 by 951 and 11 at 1280 by 720. At 1710 by 951 Waivers shows at least 16 free players, both lists counted, and League at least 8 teams with the member's own open. `tests/laptop.test.ts` measures all of this in a browser.
 
 ## Layout
 
 - Content is 1312px wide at 1440 and grows to 1800. Margins are 64px, 20 on phones.
-- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row (330 on a laptop). The list and the panel scroll inside it, and the page itself stays still, so the data's credits are at the end of the list. Rankings and Injuries.
+- A list page is one screen, up to 1880px wide: its controls in one row, the list, and a 372px panel about the chosen row (330 on a laptop). The list and the panel scroll inside it, and the page itself stays still, so "Data sources" is at the end of the list. Rankings and Injuries.
 - Under 1180px the panel is a sheet over the whole screen, and pressing a row opens it. On phones the page scrolls instead of the list, with the top bar and the column names staying at the top, and a row keeps one figure. The rest is in the sheet.
-- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with the credits at its end, or under the map on a laptop from 1500px. Under 1180px the panel comes after the strip and the page scrolls.
-- Lists are rows with one line between them, 48 to 78px tall, and 36 on a laptop. No cards around rows. One panel per page at most.
+- Games is one screen too: the map, a strip of every game under it, and a 420px panel about the open one, with "Data sources" at its end, or under the map on a laptop from 1500px. Under 1180px the panel comes after the strip and the page scrolls.
+- Lists are rows with one line between them, 48 to 78px tall, and 42 on a laptop. No cards around rows. One panel per page at most.
 - My Teams is a list page about one league, with four views in one row, each with its own address: League, Matchup, Roster, Waivers. A picker beside the name changes the league and keeps the view. League is rows that open where they are. The other three have a panel beside the list, 380px, and 440 from 1500 (370 on a laptop). Settings is a dialog.
 - Nav: My Teams, Rankings, Trades, Games, Injuries, Kickers and defenses, Rookies, Scoring. Phone tabs: My Teams, Rankings, Games, Injuries, More. A page joins the day it ships. This week is part of Rankings, and Waivers is a view of My Teams.
 - Anything you tap is at least 44px tall on phones, and on a touch screen of any width.
+- No signed-in page explains itself under its list, at any width. What the numbers are, what the colors mean and when they came in is behind the info button in the page's bar. The page says only what a member could go wrong without, in one line, when it applies: players we couldn't match, a playoff round of two weeks, figures that are missing or old.
+- Every signed-in page ends with one small link, "Data sources", to `/sources`. That page opens without signing in and names every source and license. The licenses ask for the link, so it is never hidden or cut off. The landing page, sign-in and sign-up have the credits themselves.
 
 ## Pieces
 

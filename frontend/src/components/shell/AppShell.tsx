@@ -1,18 +1,22 @@
-import { Attribution } from "@/components/Attribution";
+import { SourcesFooter } from "@/components/Attribution";
 import { TabBar } from "./TabBar";
 import { TopNav } from "./TopNav";
 
 /**
- * The frame every product page sits in: the header, the page, the credits -- which are here, and
- * not on any one page, because the licence requires them everywhere -- and on a phone the tab bar.
- * A list page on a laptop has them at the end of its list instead (Attribution.tsx).
+ * The frame every product page sits in: the header, the page, the link to the data's sources -- which is
+ * here, and not on any one page, because the licence requires it everywhere -- and on a phone the tab bar.
+ * A list page on a laptop has it at the end of its list instead (Attribution.tsx).
  * A page sets its own width inside it: `page-width` for one that is read, `app-width` for one that is worked in.
  *
  * The skip link is the first thing a keyboard reaches, so it gets past the header with one Tab and
  * an Enter. It is hidden until focused. `main` takes focus from it (tabIndex -1: focusable, but
  * never a Tab stop of its own).
  */
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ sources = true, children }: {
+  /** Off for the page that link opens. */
+  sources?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div data-app className="flex min-h-dvh flex-col lap:text-body lap:leading-[1.4]">
       <a
@@ -25,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
         {children}
       </main>
-      <Attribution />
+      {sources && <SourcesFooter />}
       <TabBar />
     </div>
   );

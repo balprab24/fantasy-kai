@@ -8,7 +8,7 @@ const { gainTone, rankTone } = await import("../src/lib/bands.ts");
 const { lastLeague, leagueToOpen, rememberLeague } = await import("../src/lib/lastLeague.ts");
 const {
   MOST_MOVES, added, barWords, doingWords, freeUnder, gained, gapWords, hiddenWords, lineupNote, moveWords, movesSearch, notCountedWords, noteOnSet, pageHint,
-  parseMoves, points, pointsCaption, pointsStamp, pointsUnit, roundWords, sideWords, signed, streakWords, viewPath, weekWords, weeksWords,
+  parseMoves, points, pointsCaption, pointsStamp, pointsUnit, roundWords, sideWords, signed, streakWords, totalsWords, viewPath, weekWords, weeksWords,
 } = await import("../src/lib/leaguePages.ts");
 
 const STAGE: LeagueStage = { phase: "PLAYING", week: 16, lastWeek: 17, weeks: [16, 17], mine: "PLAYING", playoffs: true, notCounted: [] };
@@ -48,6 +48,10 @@ describe("a figure", () => {
 describe("the weeks a figure is over", () => {
   it("are named", () => {
     assert.deepEqual([[], [17], [16, 17], [14, 15, 16, 17]].map(weeksWords), ["", "week 17", "weeks 16 and 17", "weeks 14 to 17"]);
+    assert.equal(totalsWords(STAGE), "The totals are an average of weeks 16 and 17, each with the best lineup of its week, byes and injuries counted.");
+    // One week is no average.
+    assert.equal(totalsWords({ ...STAGE, week: 17, weeks: [17] }), "The totals are for week 17, with each team’s best lineup.");
+    assert.equal(totalsWords(FINISHED), "The totals are the season’s, to its last week.");
   });
 
   it("are explained when the lineup under Try a move isn't this week's", () => {

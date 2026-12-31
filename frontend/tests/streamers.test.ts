@@ -17,6 +17,7 @@ const {
 } = await import("../src/lib/streamers.ts");
 const { currentSeason } = await import("../src/lib/season.ts");
 const { AuthProvider } = await import("../src/lib/auth.tsx");
+const { PickReasons } = await import("../src/components/streamers/PickReasons.tsx");
 const { StreamersWorkspace } = await import("../src/components/streamers/StreamersWorkspace.tsx");
 
 const real = JSON.parse(readFileSync(new URL("./fixtures/streamers.json", import.meta.url), "utf8")) as {
@@ -336,26 +337,35 @@ describe("the page", () => {
     }
   });
 
-  it("shows ten of each, with the reasons and the facts for the two it leads with", () => {
+  it("shows ten of each, each opening on its own reasons, and says once what isn't counted", () => {
     const html = open({});
     assert.equal(tags(html, "button").filter((b) => b.includes("aria-expanded") && b.includes("text-left")).length, 20);
-    const page = text(html);
-    assert.match(page, /Pick up the Saints\. Keep your kicker\./);
-    assert.match(page, /Saints defense this week 9\.1/);
-    assert.match(page, /Brandon Aubrey this week 8\.4/);
+    assert.match(text(html), /Pick up the Saints\. Keep your kicker\. .* Press a name to see why\./);
+    assert.match(text(html), /a backup quarterback on the other team\. For a kicker, it is how often his team goes for it on fourth down, his accuracy,/);
+  });
+
+  /** What a row opens on. */
+  const reasons = (pick: DefensePick | KickerPick, total: string) => {
+    const game = real.games.games.find((g) => g.home.team === pick.team || g.away.team === pick.team);
+    return text(render(PickReasons, { pick, game, hurt: real.injuries.players, now: THURSDAY, total }));
+  };
+  const aubrey = week.kickers.find((k) => k.name === "Brandon Aubrey")!;
+
+  it("gives a pick's reasons and what we know and don't count", () => {
+    const saints = reasons(defense("NO"), "Saints defense this week");
+    assert.match(saints, /Saints defense this week 9\.1$/);
     // The Saints have no facts, so only the kicker has the heading.
-    assert.equal(page.match(/Good to know, not counted/g)!.length, 1);
-    assert.match(page, /Saints defense this week 9\.1 Kickers are close/);
-    assert.match(page, /The Cowboys go for it on 31% of fourth downs in field goal range\. 29% is normal\./);
-    assert.match(page, /60 yards or more 7 of 13/);
-    assert.match(page, /a backup quarterback on the other team\. For a kicker, it is how often his team goes for it on fourth down, his accuracy,/);
+    assert.doesNotMatch(saints, /Good to know/);
+    const his = reasons(aubrey, "Brandon Aubrey this week");
+    assert.match(his, /Brandon Aubrey this week 8\.4 Good to know, not counted/);
+    assert.match(his, /The Cowboys go for it on 31% of fourth downs in field goal range\. 29% is normal\./);
+    assert.match(his, /60 yards or more 7 of 13/);
   });
 
   it("has no heading and no empty table when no fact is known", () => {
-    const blank = week.kickers.map((k) => ({ ...k, notCounted: { goesForIt: null, goesForItNormal: null, accuracy: null } }));
-    const page = text(open({ data: { ...week, kickers: blank } }));
-    assert.doesNotMatch(page, /Good to know, not counted|Field goals he has made|Nothing else|null|NaN/);
-    assert.match(page, /Brandon Aubrey this week 8\.4/);
+    const blank = reasons({ ...aubrey, notCounted: { goesForIt: null, goesForItNormal: null, accuracy: null } }, "Brandon Aubrey this week");
+    assert.doesNotMatch(blank, /Good to know, not counted|Field goals he has made|Nothing else|null|NaN/);
+    assert.match(blank, /Brandon Aubrey this week 8\.4/);
   });
 
   it("lists everybody without a league, and never says who is free", () => {

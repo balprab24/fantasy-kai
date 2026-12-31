@@ -26,7 +26,7 @@ export function EspnFileSteps({
 }) {
   return (
     <>
-      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 lap:mt-2 lap:gap-1.5 lap:text-note text-soft max-md:gap-5 marker:text-mute">
+      <ol className="mt-3 grid list-decimal gap-2.5 pl-5 lap:mt-3 lap:gap-2.5 lap:text-note text-soft max-md:gap-5 marker:text-mute">
         <li>
           Sign in to{" "}
           <a href="https://fantasy.espn.com/football/" target="_blank" rel="noopener noreferrer" className={STEP_LINK}>
