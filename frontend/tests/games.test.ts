@@ -9,7 +9,7 @@ const {
   favorite, favoriteText, gameAt, gameSentence, gameTitle, gameWords, gamesHead, groupGames, lightLevel, pointsCount, stadiumLights, teamPlayers, weatherOf, wholePoints,
 } = await import("../src/lib/games.ts");
 const { clockTime, kickoffDay } = await import("../src/lib/kickoff.ts");
-const { GameRow } = await import("../src/components/games/GameRow.tsx");
+const { GamePanel } = await import("../src/components/games/GamePanel.tsx");
 
 const forecast = (over: Partial<GameForecast> = {}): GameForecast => ({
   temp: 47, wind: 5, rainChance: 2, shortText: "Partly Sunny", issuedAt: "2026-12-24T18:00:00Z", ...over,
@@ -119,13 +119,13 @@ describe("the weather", () => {
 
 describe("the weather of a game that is over", () => {
   const empty = forecast({ temp: null, wind: null, rainChance: null });
-  const row = (game: Game) => render(GameRow, { game, open: false, onToggle: () => {}, withDay: false });
+  const panel = (game: Game) => render(GamePanel, { game, players: { kind: "loading" }, hurt: null, mine: null });
 
   it("is the last forecast saved for it, said as it was before the game", () => {
     for (const over of [{}, { rainChance: 100, wind: 10, temp: 49 }, { wind: 20, temp: 29 }]) {
       const saved = { forecast: forecast(over) };
       assert.deepEqual(weatherOf(final(saved)), weatherOf(game(saved)));
-      assert.ok(text(row(final(saved))).includes(weatherOf(game(saved))!.text));
+      assert.ok(text(panel(final(saved))).includes(weatherOf(game(saved))!.text));
     }
   });
 
@@ -133,11 +133,11 @@ describe("the weather of a game that is over", () => {
     for (const none of [null, empty]) {
       const over = final({ forecast: none });
       assert.equal(weatherOf(over), null);
-      for (const said of [row(over), gameWords(over), gameSentence(over, [over])]) assert.doesNotMatch(said, /forecast|yet/i);
+      for (const said of [panel(over), gameWords(over), gameSentence(over, [over])]) assert.doesNotMatch(said, /forecast|yet/i);
       assert.equal(gameWords(over), "Texans at Eagles, Thursday 8:15 PM Eastern, final score 24 to 17, expected Texans 21, Eagles 15, total 36.5, Texans by 7");
       assert.equal(gameSentence(over, [over]), "36.5 points expected.");
       // Before the game it is still on its way, or this proves nothing.
-      assert.match(row(game({ forecast: none })), /No forecast yet/);
+      assert.match(panel(game({ forecast: none })), /No forecast yet/);
     }
   });
 

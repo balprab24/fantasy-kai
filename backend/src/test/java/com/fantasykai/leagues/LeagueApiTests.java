@@ -403,7 +403,7 @@ class LeagueApiTests {
     /**
      * 2089 history and a 2090 schedule for three of the member's players. The quarterback throws
      * 250 yards and 2 touchdowns a game: 22 a week under the league's scoring (0.04 a yard, 6 a
-     * touchdown). His team plays weeks 1-14 except a week-6 bye; the league's playoffs start in 15.
+     * touchdown). His team plays every week but week 6, its bye; the league's one playoff week is 15.
      */
     private ResponseEntity<JsonNode> importFuture(String member) {
         ObjectNode league = (ObjectNode) sleeper.fixture("league.json");
@@ -481,8 +481,8 @@ class LeagueApiTests {
     }
 
     /**
-     * Hand-computed. The quarterback is 22 a game and misses one week of 14 to his bye: 20.43 a
-     * week. No other team has a quarterback, so the league's median QB is 0 and he is +20.43.
+     * Hand-computed. The quarterback is 22 a game and misses one week of 15 to his bye: 20.53 a
+     * week. No other team has a quarterback, so the league's median QB is 0 and he is +20.53.
      */
     @Test
     void teamNeedsCompareEachStartingSlotWithTheLeagueMedian() {
@@ -491,13 +491,13 @@ class LeagueApiTests {
 
         JsonNode needs = get("/api/v1/leagues/" + id + "/needs", member).getBody();
 
-        assertThat(needs.path("weeks")).hasSize(14);
+        assertThat(needs.path("weeks")).as("the playoffs are in it").hasSize(15);
         assertThat(needs.path("slots").findValuesAsString("label")).containsExactly(
                 "QB", "RB1", "RB2", "WR1", "WR2", "TE", "Flex", "W/T flex", "K", "D/ST", "DL");
         JsonNode qb = slot(needs, "QB");
-        assertThat(qb.path("mine").asDouble()).isEqualTo(20.43);
+        assertThat(qb.path("mine").asDouble()).isEqualTo(20.53);
         assertThat(qb.path("median").asDouble()).isEqualTo(0.0);
-        assertThat(qb.path("diff").asDouble()).isEqualTo(20.43);
+        assertThat(qb.path("diff").asDouble()).isEqualTo(20.53);
         assertThat(qb.path("starterName").asString()).isEqualTo("Fixture Quarterback");
         assertThat(slot(needs, "WR1").path("starterName").asString()).as("the stronger receiver")
                 .isEqualTo("Fixture Wideout One");
@@ -514,7 +514,7 @@ class LeagueApiTests {
         }
         assertThat(quarterback).isNotNull();
         assertThat(quarterback.path("perGame").asDouble()).isEqualTo(22.0);
-        assertThat(quarterback.path("perWeek").asDouble()).isEqualTo(20.43);
+        assertThat(quarterback.path("perWeek").asDouble()).isEqualTo(20.53);
         assertThat(quarterback.path("weeks").get(5).path("points").asDouble()).as("week 6, the bye").isZero();
         assertThat(quarterback.path("parts").findValuesAsString("stat")).contains("pass_yd", "pass_td");
         assertThat(needs.path("noProjection").asInt()).as("rostered skill players with no history").isPositive();
@@ -541,7 +541,8 @@ class LeagueApiTests {
 
             JsonNode defense = slot(needs, "D/ST");
             assertThat(defense.path("modeled").asBoolean()).isTrue();
-            assertThat(defense.path("starterName").asString()).isEqualTo("LAR D/ST");
+            assertThat(defense.path("starterName").asString()).as("our name for them, as on every page of the league")
+                    .isEqualTo("LA D/ST");
             assertThat(defense.path("starterPlayerId").isNull()).as("a team has no player page").isTrue();
             assertThat(defense.path("median").asDouble()).as("nobody else has one").isZero();
             JsonNode k = slot(needs, "K");
@@ -549,10 +550,10 @@ class LeagueApiTests {
 
             JsonNode one = get("/api/v1/streamers?season=" + FUTURE + "&week=1&leagueId=" + id, member).getBody();
             double allowed10 = one.path("defenses").get(0).path("points").asDouble();
-            assertThat(allowed10).as("one week of the fourteen").isGreaterThan(8);
-            assertThat(defense.path("mine").asDouble()).isEqualTo(allowed10 / 14, within(0.006));
+            assertThat(allowed10).as("one week of the fifteen").isGreaterThan(8);
+            assertThat(defense.path("mine").asDouble()).isEqualTo(allowed10 / 15, within(0.006));
             double his = one.path("kickers").get(0).path("points").asDouble();
-            assertThat(k.path("mine").asDouble()).isEqualTo(his * 2 / 14, within(0.006));
+            assertThat(k.path("mine").asDouble()).isEqualTo(his * 2 / 15, within(0.006));
             for (JsonNode player : needs.path("players")) {
                 if (player.path("externalPlayerId").asString().equals("LAR")) {
                     assertThat(player.path("status").asString()).isEqualTo("PROJECTED");
@@ -585,7 +586,7 @@ class LeagueApiTests {
 
         JsonNode needs = get("/api/v1/leagues/" + id + "/needs", member).getBody();
 
-        assertThat(slot(needs, "QB").path("mine").asDouble()).isEqualTo(20.43);
+        assertThat(slot(needs, "QB").path("mine").asDouble()).isEqualTo(20.53);
         assertThat(slot(needs, "QB").path("median").asDouble()).isZero();
     }
 

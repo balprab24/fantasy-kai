@@ -14,10 +14,10 @@ export function Movement({
 }: {
   delta: number | null;
   baseline: number;
-  /** `sm` sits in a phone row's second line (`CompactRow`); `md` is the table's Move column. */
+  /** `sm` sits in a row's second line; `md` is the list of who moved most. */
   size?: "md" | "sm";
 }) {
-  const type = size === "sm" ? "text-[13px]" : "text-[15px]";
+  const type = size === "sm" ? "text-[13px]" : "text-[15px] lap:text-note";
   if (delta === null) {
     // Every ruleset ranks the same players on the same board, so a player
     // missing from the baseline was not unranked -- they were below the rows

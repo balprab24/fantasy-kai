@@ -53,6 +53,7 @@ class LeagueLimitsTests {
         ObjectProvider<ProxyManager<byte[]>> provider = mock(ObjectProvider.class);
         when(provider.getObject()).thenReturn(store);
         return new LeagueLimits(provider, new LeagueProperties("https://api.sleeper.app", perMinute,
+                "https://lm-api-reads.fantasy.espn.com", perMinute, 8_388_608,
                 Duration.ofMinutes(5), Duration.ofSeconds(10), 2_097_152, enabled));
     }
 
@@ -68,6 +69,21 @@ class LeagueLimitsTests {
         first.sleeperCall();
 
         assertThatThrownBy(second::sleeperCall).isInstanceOf(LeagueUnavailableException.class);
+    }
+
+    /** One bucket for everybody's ESPN calls, and not Sleeper's. */
+    @Test
+    void theEspnBudgetIsSharedAndItsOwn() {
+        flush();
+        LeagueLimits first = limits(buckets, 3, true);
+        LeagueLimits second = limits(buckets, 3, true);
+
+        first.espnCall();
+        second.espnCall();
+        first.espnCall();
+
+        assertThatThrownBy(second::espnCall).isInstanceOf(LeagueUnavailableException.class);
+        assertThatCode(first::sleeperCall).doesNotThrowAnyException();
     }
 
     @Test
@@ -91,6 +107,7 @@ class LeagueLimitsTests {
         LeagueLimits limits = limits(unreachable, 600, true);
 
         assertThatThrownBy(limits::sleeperCall).isInstanceOf(LeagueUnavailableException.class);
+        assertThatThrownBy(limits::espnCall).isInstanceOf(LeagueUnavailableException.class);
         assertThatThrownBy(() -> limits.sync(7)).isInstanceOf(LeagueUnavailableException.class);
     }
 
@@ -101,6 +118,7 @@ class LeagueLimitsTests {
         assertThatCode(() -> {
             for (int i = 0; i < 10; i++) {
                 off.sleeperCall();
+                off.espnCall();
                 off.sync(1);
             }
         }).doesNotThrowAnyException();

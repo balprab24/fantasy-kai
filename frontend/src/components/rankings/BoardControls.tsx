@@ -1,100 +1,141 @@
-import type { BoardState, WeekSort } from "@/lib/boardParams";
-import { seasons } from "@/lib/season";
-import type { Position, Scope } from "@/lib/types";
+import { SCOPES, WEEK_COLUMNS, isPick, type BoardPosition, type BoardState, type WeekColumns } from "@/lib/boardParams";
+import { currentSeason, seasons } from "@/lib/season";
+import type { Scope, ScoringProfile } from "@/lib/types";
 import { FIELD } from "../ui/buttons";
+import { Icon } from "../ui/Icon";
+import { PageBar } from "../ui/PageBar";
+import { ScoringSelect } from "../ui/ScoringLink";
 import { Segmented } from "../ui/Segmented";
-import { Select } from "../ui/Select";
+import { MethodButton } from "./Method";
 
 const POSITIONS = ["ALL", "QB", "RB", "WR", "TE"].map((p) => ({ value: p, label: p === "ALL" ? "All" : p }));
-const SORTS: { value: WeekSort; label: string }[] = [
-  { value: "points", label: "Points" },
-  { value: "up", label: "Up most" },
-  { value: "down", label: "Down most" },
-];
-const SCOPES: { value: Scope; label: string }[] = [
-  { value: "season", label: "Season" },
-  { value: "per_game", label: "Per game" },
-  { value: "last4", label: "Last 4" },
+/** Nobody projects these two for a season, so they are on the week's board alone. */
+const WEEK_POSITIONS = [...POSITIONS, { value: "K", label: "K", title: "Kickers" }, { value: "DEF", label: "DEF", title: "Defenses" }];
+
+const COLUMN_NAMES: Record<WeekColumns, string> = { overview: "Overview", reasons: "Reasons", advanced: "Advanced", weeks: "Weeks" };
+const COLUMNS = WEEK_COLUMNS.map((value) => ({ value, label: COLUMN_NAMES[value] }));
+
+const SCOPE_NAMES: Record<Scope, string> = { season: "Season", per_game: "Per game", last4: "Last 4" };
+const SCOPE_OPTIONS = SCOPES.map((value) => ({ value, label: SCOPE_NAMES[value] }));
+const VIEWS = [
+  { value: "overview", label: "Weeks" },
+  { value: "usage", label: "Usage" },
 ];
 
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 px-1 md:min-h-10 touch:min-h-11 text-[15px] text-soft hover:text-text lap:min-h-control lap:gap-2 lap:px-0.5 lap:text-note">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-[17px] lap:size-[15px]" />
+      {label}
+    </label>
+  );
+}
+
 /**
- * Both boards' controls, in one row where it fits and three on a phone: the position, what the list is
- * sorted by, which week or season it is, and the name search. A season has two more, its figures and
- * its tiers.
+ * Everything the list can be asked for, in one row where it fits: the week or a season, the position, which figures
+ * are the columns, who is left out, the scoring, and a name. What is asked for is in the address, all but the tiers.
+ *
+ * On a phone the page's name and the columns go: there is one column, and the panel has the rest.
  */
-export function BoardControls({
-  state,
-  write,
-  find,
-  onFind,
-  tiers,
-  onTiers,
-}: {
+export function BoardControls({ state, week, write, profiles, profileId, onProfile, find, onFind, tiers, onTiers }: {
   state: BoardState;
+  /** The week the list is of; null until it is known. */
+  week: number | null;
   write: (change: Partial<BoardState>) => void;
+  profiles: readonly ScoringProfile[] | undefined;
+  profileId: number | null;
+  onProfile: (id: number) => void;
   find: string;
   onFind: (find: string) => void;
   tiers: boolean;
   onTiers: (tiers: boolean) => void;
 }) {
-  const week = state.board === "week";
+  const onWeek = state.board === "week";
+  const now = currentSeason();
+  // The columns are another board's, so what this one was sorted by is not one of them.
+  const toSeason = (season: number) => write({ board: "season", season, ...(onWeek ? { sort: "points" } : {}) });
+  const shownSeason = onWeek ? now : state.season;
   return (
-    <div role="group" aria-label="Board controls" className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+    <PageBar title="Rankings">
+      <Segmented
+        legend="Week or season"
+        fill={false}
+        options={[
+          { value: "week", label: week === null ? "This week" : `Week ${week}` },
+          { value: "season", label: String(shownSeason) },
+        ]}
+        value={state.board}
+        onChange={(value) => (value === "week" ? write({ board: "week", sort: "points" }) : toSeason(now))}
+      >
+        <span className="relative flex w-8 lap:w-press items-center justify-center rounded-segment text-mute has-focus-visible:outline-2 has-focus-visible:-outline-offset-1 has-focus-visible:outline-lit hover:text-lit">
+          <Icon name="chevronDown" size={14} />
+          {/* The browser's own list over the arrow: every season, this one too, for the way back from an earlier one. */}
+          <select
+            aria-label="Another season"
+            value={onWeek ? "" : state.season}
+            onChange={(e) => toSeason(Number(e.target.value))}
+            className="absolute inset-0 w-full cursor-pointer bg-board text-[16px] text-text opacity-0"
+          >
+            {onWeek && <option value="">Pick a season</option>}
+            {seasons().map((y) => (
+              <option key={y} value={y}>
+                {y} season
+              </option>
+            ))}
+          </select>
+        </span>
+      </Segmented>
       <Segmented
         legend="Position"
-        options={POSITIONS}
+        className="max-md:order-2"
+        options={onWeek ? WEEK_POSITIONS : POSITIONS}
         value={state.position ?? "ALL"}
-        onChange={(p) => write({ position: p === "ALL" ? null : (p as Position) })}
+        onChange={(p) => write({ position: p === "ALL" ? null : (p as BoardPosition) })}
       />
-      {week ? (
-        <Segmented legend="Sort by" options={SORTS} value={state.sort} onChange={(s) => write({ sort: s as WeekSort })} />
+      {onWeek ? (
+        !isPick(state.position) && (
+          <Segmented
+            legend="Columns"
+            className="max-md:hidden"
+            options={COLUMNS}
+            value={state.columns}
+            onChange={(c) => write({ columns: c as WeekColumns, sort: "points" })}
+          />
+        )
       ) : (
-        <Segmented legend="Points from" options={SCOPES} value={state.scope} onChange={(s) => write({ scope: s as Scope })} />
-      )}
-      {!week && (
         <>
-          {/* A phone's row has no room for either view's columns; his own page has those figures. */}
-          <Select
-            label="View"
-            className="max-lg:hidden"
+          <Segmented legend="Points from" className="max-md:order-3" options={SCOPE_OPTIONS} value={state.scope} onChange={(s) => write({ scope: s as Scope, sort: "points" })} />
+          <Segmented
+            legend="Columns"
+            className="max-md:hidden"
+            options={VIEWS}
             value={state.view ?? "overview"}
-            onChange={(e) => write({ view: e.target.value as "overview" | "usage" })}
-          >
-            <option value="overview">By week</option>
-            <option value="usage">Usage</option>
-          </Select>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-soft max-md:order-last hover:text-text">
-            <input type="checkbox" checked={tiers} onChange={(e) => onTiers(e.target.checked)} className="size-[18px]" />
-            Tiers
-          </label>
+            onChange={(v) => write({ view: v as "overview" | "usage", sort: "points" })}
+          />
         </>
       )}
-      <div className="flex gap-2.5 max-md:w-full md:ml-auto">
-        <Select
-          label="Week or season"
-          className="shrink-0"
-          value={week ? "week" : state.season}
-          onChange={(e) =>
-            write(e.target.value === "week" ? { board: "week" } : { board: "season", season: Number(e.target.value) })
-          }
-        >
-          <option value="week">This week</option>
-          {seasons().map((y) => (
-            <option key={y} value={y}>
-              {y} season
-            </option>
-          ))}
-        </Select>
+      <div className="max-md:order-4">
+        {onWeek ? (
+          <Check label="Still to play" checked={state.left} onChange={(left) => write({ left })} />
+        ) : (
+          <Check label="Tiers" checked={tiers} onChange={onTiers} />
+        )}
+      </div>
+      <div className="contents md:ml-auto md:flex md:gap-2 lap:gap-[9px]">
+        <div className="flex gap-1 max-md:order-5 max-md:ml-auto lap:gap-0.5">
+          <ScoringSelect profiles={profiles} profileId={profileId} onProfile={onProfile} className="w-[150px] md:[&>select]:h-10 touch:[&>select]:h-11 lap:w-[112px] lap:full:w-[150px] lap:[&>select]:h-control" />
+          <MethodButton />
+        </div>
         <input
           type="search"
-          aria-label="Find in this list"
-          placeholder="Find in this list"
+          aria-label="Find a player in this list"
+          placeholder="Find a player"
           value={find}
           onChange={(e) => onFind(e.target.value)}
           maxLength={60}
-          className={`${FIELD} max-md:flex-1 md:w-[230px]`}
+          className={`${FIELD} max-md:order-1 max-md:w-0 max-md:flex-1 md:h-10 touch:h-11 md:w-[210px] lap:h-control lap:w-[122px] lap:full:w-[210px]`}
         />
       </div>
-    </div>
+    </PageBar>
   );
 }

@@ -2,16 +2,12 @@ package com.fantasykai.leagues;
 
 import com.fantasykai.leagues.LeagueRepository.LeagueRow;
 import com.fantasykai.leagues.LeagueRepository.RosterRow;
-import com.fantasykai.leagues.LineupOptimizer.Candidate;
 import com.fantasykai.leagues.LineupOptimizer.Lineup;
 import com.fantasykai.leagues.LineupOptimizer.Spot;
 import com.fantasykai.leagues.RestOfSeason.Outlook;
-import com.fantasykai.leagues.RestOfSeason.Projection;
 import com.fantasykai.query.ScoringPosition;
 import com.fantasykai.scoring.ExplainedScore;
-import com.fantasykai.scoring.ResolvedRuleset;
 import com.fantasykai.scoring.ScoringEngine;
-import com.fantasykai.scoring.ScoringProfiles;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -19,11 +15,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * "Weak at QB, RB or WR", answered from the league itself (plan S2): every team's best lineup
@@ -38,12 +30,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class TeamNeeds {
-
-    /** What a starting slot is called on screen, before its number. */
-    private static final Map<RosterSlot, String> LABELS = Map.of(
-            RosterSlot.QB, "QB", RosterSlot.RB, "RB", RosterSlot.WR, "WR", RosterSlot.TE, "TE",
-            RosterSlot.FLEX_RWT, "Flex", RosterSlot.FLEX_WR, "W/R flex", RosterSlot.FLEX_WT, "W/T flex",
-            RosterSlot.SUPERFLEX, "Superflex", RosterSlot.K, "K", RosterSlot.DST, "D/ST");
 
     /**
      * @param modeled false for a slot nobody projects, and for K and D/ST until their first projections
@@ -73,66 +59,38 @@ public class TeamNeeds {
             List<ExplainedScore.Part> parts, Double bonusPoints) {}
 
     /**
-     * @param weeks        the regular-season weeks left before the league's playoffs
+     * @param weeks        the weeks left, the league's playoffs included; empty once its season is over
      * @param slots        empty until the member has picked a team
      * @param noProjection rostered skill players with no game to project from, league-wide
      */
     public record View(int season, List<Integer> weeks, String myTeamExternalId, List<SlotNeed> slots,
             List<PlayerOutlookView> players, int noProjection) {}
 
-    private final LeagueRepository leagues;
-    private final RestOfSeason restOfSeason;
-    private final ScoringProfiles profiles;
-    private final ObjectMapper json;
+    private final LeagueLoader loader;
 
-    public TeamNeeds(LeagueRepository leagues, RestOfSeason restOfSeason, ScoringProfiles profiles,
-            ObjectMapper json) {
-        this.leagues = leagues;
-        this.restOfSeason = restOfSeason;
-        this.profiles = profiles;
-        this.json = json;
+    TeamNeeds(LeagueLoader loader) {
+        this.loader = loader;
     }
 
     public View view(long userId, long leagueId) {
-        LeagueRow league = leagues.find(leagueId, userId)
-                .orElseThrow(() -> new LeagueNotFoundException("No league with id " + leagueId + "."));
-        if (league.scoringProfileId() == null) {
-            throw new LeagueNotScoredException(league.scoringNote() != null ? league.scoringNote()
-                    : "This league has no ruleset to project with. Sync it to rebuild one.");
+        LeagueNow now = loader.load(userId, leagueId).league();
+        LeagueRow league = now.league();
+        if (!now.weeks().playing()) {
+            return new View(league.season(), List.of(), league.myTeamExternalId(), List.of(), List.of(), 0);
         }
-        // Through the ownership filter, like every profile read.
-        ResolvedRuleset rules = profiles.byId(league.scoringProfileId(), userId);
-        List<RosterRow> roster = leagues.roster(leagueId, userId);
-        Map<Long, String> positions = new HashMap<>();
-        roster.stream().filter(r -> r.candidate() != null && r.candidatePosition() != null)
-                .forEach(r -> positions.put(r.candidate(), r.candidatePosition()));
-        Projection projection = restOfSeason.project(league.season(), league.playoffWeekStart(), positions, rules,
-                LeagueStreamerRules.of(json, league.unmodeled()));
-        Map<RosterSlot, Integer> slots = slots(league.rosterSlots());
+        List<Integer> weeks = now.weeks().left();
+        Map<RosterSlot, Integer> slots = loader.slots(league.rosterSlots());
 
         // team -> instance key -> points per week; and who filled it each week
         Map<String, Map<String, List<Double>>> points = new LinkedHashMap<>();
         Map<String, Map<String, Map<Long, Filled>>> fillers = new HashMap<>();
-        Map<String, List<RosterRow>> byTeam = new LinkedHashMap<>();
-        // A team with no players still fields empty slots worth zero. Counting only
-        // roster rows would silently exclude it from the league's median.
-        leagues.teams(leagueId, userId).forEach(t -> byTeam.put(t.externalTeamId(), new ArrayList<>()));
-        roster.forEach(r -> byTeam.computeIfAbsent(r.externalTeamId(), t -> new ArrayList<>()).add(r));
-        for (var team : byTeam.entrySet()) {
-            for (int week : projection.weeks()) {
-                List<Candidate> candidates = new ArrayList<>();
-                for (RosterRow spot : team.getValue()) {
-                    Outlook outlook = spot.candidate() == null ? null : projection.players().get(spot.candidate());
-                    if (outlook != null && !"IR".equals(spot.slot()) && !"TAXI".equals(spot.slot())) {
-                        candidates.add(new Candidate(spot.candidate(), outlook.position(), outlook.week(week)));
-                    }
-                }
-                Lineup lineup = LineupOptimizer.solve(slots, candidates);
-                instances(lineup).forEach((key, spot) -> {
-                    points.computeIfAbsent(team.getKey(), t -> new LinkedHashMap<>())
+        for (String team : now.rosters().keySet()) {
+            for (int week : weeks) {
+                instances(now.lineup(now.held(team), week)).forEach((key, spot) -> {
+                    points.computeIfAbsent(team, t -> new LinkedHashMap<>())
                             .computeIfAbsent(key, k -> new ArrayList<>()).add(spot.points());
                     if (spot.playerId() != null) {
-                        fillers.computeIfAbsent(team.getKey(), t -> new HashMap<>())
+                        fillers.computeIfAbsent(team, t -> new HashMap<>())
                                 .computeIfAbsent(key, k -> new HashMap<>())
                                 .merge(spot.playerId(), new Filled(1, spot.points()), Filled::plus);
                     }
@@ -142,19 +100,16 @@ public class TeamNeeds {
 
         String mine = league.myTeamExternalId();
         List<SlotNeed> needs = new ArrayList<>();
-        if (mine != null && !projection.weeks().isEmpty()) {
-            Map<Long, String> names = new HashMap<>();
-            roster.stream().filter(r -> r.candidate() != null)
-                    .forEach(r -> names.put(r.candidate(), r.candidateName()));
+        if (mine != null) {
             for (String key : instanceKeys(slots)) {
                 RosterSlot slot = RosterSlot.valueOf(key.substring(0, key.indexOf('#')));
                 String label = label(slot, key, slots.get(slot));
-                if (projection.notProjected().containsAll(slot.eligible())) {
+                if (!now.slots().containsKey(slot)) {
                     needs.add(new SlotNeed(slot.name(), label, false, null, null, null, null, null));
                     continue;
                 }
                 List<Double> averages = new ArrayList<>();
-                byTeam.keySet().forEach(team -> averages.add(average(points, team, key)));
+                now.rosters().keySet().forEach(team -> averages.add(average(points, team, key)));
                 double myAverage = average(points, mine, key);
                 double median = median(averages);
                 // Most weeks in the slot, then most points there, then the lower id.
@@ -165,13 +120,13 @@ public class TeamNeeds {
                         .map(Map.Entry::getKey).orElse(null);
                 needs.add(new SlotNeed(slot.name(), label, true, round(myAverage), round(median),
                         round(myAverage - median), starter == null ? null : TeamDefense.playerId(starter),
-                        starter == null ? null : names.get(starter)));
+                        starter == null ? null : now.players().get(starter).name()));
             }
         }
 
-        if (mine != null && !projection.weeks().isEmpty()) {
+        if (mine != null) {
             // Starting slots no RosterSlot covers (IDP): reported, never filled or guessed.
-            unmodeledSlots(league.unmodeled()).forEach((name, count) -> {
+            loader.unmodeledSlots(league).forEach((name, count) -> {
                 for (int i = 1; i <= count; i++) {
                     needs.add(new SlotNeed(name, count > 1 ? name + i : name, false, null, null, null, null, null));
                 }
@@ -180,25 +135,26 @@ public class TeamNeeds {
 
         List<PlayerOutlookView> players = new ArrayList<>();
         if (mine != null) {
-            for (RosterRow spot : byTeam.getOrDefault(mine, List.of())) {
-                Outlook outlook = spot.candidate() == null ? null : projection.players().get(spot.candidate());
+            for (RosterRow spot : now.rosters().getOrDefault(mine, List.of())) {
+                Outlook outlook = spot.candidate() == null ? null : now.players().get(spot.candidate());
                 if (outlook == null) {
                     continue;
                 }
                 ExplainedScore perGame = outlook.perGame();
                 players.add(new PlayerOutlookView(spot.externalPlayerId(), spot.playerId(),
                         outlook.status().name(), outlook.availability().name(),
-                        outlook.status() == RestOfSeason.Status.PROJECTED ? round(outlook.mean()) : null,
-                        outlook.typical() == null ? null : round(outlook.typical()),
-                        outlook.weekly().entrySet().stream().map(e -> new WeekPoints(e.getKey(), round(e.getValue()))).toList(),
+                        outlook.usual() == null ? null : round(outlook.points()),
+                        outlook.usual() == null ? null : round(outlook.usual()),
+                        weeks.stream().map(week -> new WeekPoints(week, round(outlook.week(week)))).toList(),
                         perGame == null ? List.of() : perGame.parts(),
                         perGame == null ? null : perGame.bonusPoints()));
             }
         }
-        int noProjection = (int) projection.players().values().stream()
+        int noProjection = (int) now.rosters().values().stream().flatMap(List::stream)
+                .filter(spot -> spot.candidate() != null).map(spot -> now.players().get(spot.candidate()))
                 .filter(o -> o.status() == RestOfSeason.Status.NO_PROJECTION && ScoringPosition.ALL.contains(o.position()))
                 .count();
-        return new View(league.season(), projection.weeks(), mine, needs, players, noProjection);
+        return new View(league.season(), weeks, mine, needs, players, noProjection);
     }
 
     /** How often, and for how much, one player filled one slot instance. */
@@ -234,7 +190,7 @@ public class TeamNeeds {
     }
 
     private static String label(RosterSlot slot, String key, int count) {
-        String base = LABELS.getOrDefault(slot, slot.name());
+        String base = LeagueNow.LABELS.getOrDefault(slot, slot.name());
         if (count <= 1) {
             return base;
         }
@@ -254,30 +210,6 @@ public class TeamNeeds {
             return 0;
         }
         return n % 2 == 1 ? sorted.get(n / 2) : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2;
-    }
-
-    /** {@code leagues.unmodeled_scoring.slots}: lineup slots the league starts that we do not model. */
-    private Map<String, Integer> unmodeledSlots(String text) {
-        try {
-            Map<String, Integer> slots = json.readTree(text).has("slots")
-                    ? json.convertValue(json.readTree(text).get("slots"),
-                            new TypeReference<TreeMap<String, Integer>>() {})
-                    : Map.of();
-            return slots == null ? Map.of() : slots;
-        } catch (JacksonException e) {
-            throw new IllegalStateException("unreadable leagues.unmodeled_scoring", e);
-        }
-    }
-
-    private Map<RosterSlot, Integer> slots(String text) {
-        try {
-            Map<String, Integer> raw = json.readValue(text, new TypeReference<LinkedHashMap<String, Integer>>() {});
-            Map<RosterSlot, Integer> slots = new EnumMap<>(RosterSlot.class);
-            raw.forEach((name, count) -> slots.put(RosterSlot.valueOf(name), count));
-            return slots;
-        } catch (JacksonException e) {
-            throw new IllegalStateException("unreadable leagues.roster_slots", e);
-        }
     }
 
     /** Once, here, at the boundary. */

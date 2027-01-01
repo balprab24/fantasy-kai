@@ -99,12 +99,17 @@ export function AuthForm({ mode }: { mode: "sign-in" | "register" }) {
         </button>
       </form>
 
-      <p className="text-[16px] text-soft">
-        {registering ? "Already a member? " : "Not a member yet? "}
-        <Link href={(registering ? "/login" : "/register") + carry} className={`inline-block py-[11px] text-text ${LINK_QUIET}`}>
-          {registering ? "Sign in" : "Join the Kai"}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 text-[16px] text-soft">
+        <p>
+          {registering ? "Already a member? " : "Not a member yet? "}
+          <Link href={(registering ? "/login" : "/register") + carry} className={`inline-block py-[11px] text-text ${LINK_QUIET}`}>
+            {registering ? "Sign in" : "Join the Kai"}
+          </Link>
+        </p>
+        <Link href="/privacy" className={`py-[11px] ${LINK_QUIET}`}>
+          Privacy
         </Link>
-      </p>
+      </div>
     </div>
   );
 }

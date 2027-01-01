@@ -1,5 +1,5 @@
 /**
- * What `/week` says about the projection board, apart from how it looks: the state notice, the
+ * What Rankings says about the week's projections, apart from how it looks: the state notice, the
  * availability badge, the "not ranked" line and the typical-miss figures. Kept free of React and
  * pure (type imports only, which `node --test` erases) so `tests/projections.test.ts` can pin every
  * word without rendering anything.
@@ -88,24 +88,6 @@ export function availabilityBadge(status: AvailabilityStatus, outOnSleeper = fal
       return unhandled;
     }
   }
-}
-
-/**
- * What a /week row adds to its accessible name after rank, name, position, team and points: where
- * and when it plays, and the badge in words, so nothing drawn is missing from what is read.
- * `kickoffSpoken` is the full Eastern time ("Thu 8:15 PM ET", `lib/kickoff.ts`), passed in so this
- * module stays import-free; null when the schedule has no time.
- */
-export function weekRowWords(
-  row: { home: boolean; opponent: string; locked: boolean; status: AvailabilityStatus; outOnSleeper?: boolean },
-  kickoffSpoken: string | null,
-): string[] {
-  const words = [`${row.home ? "home against" : "away at"} ${row.opponent}`];
-  if (row.locked) words.push("locked, his game has kicked off");
-  else words.push(kickoffSpoken === null ? "kickoff time to be decided" : `kicks off ${kickoffSpoken}`);
-  const badge = availabilityBadge(row.status, row.outOnSleeper);
-  if (badge) words.push(badge.note ? `${badge.label}, ${badge.note}` : badge.label);
-  return words;
 }
 
 /**

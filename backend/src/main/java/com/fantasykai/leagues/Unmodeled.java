@@ -12,6 +12,7 @@ import java.util.Set;
  *
  * <p>Sleeper's names, measured on a captured league's 81 settings (2026-10-28).
  * An unknown key is still reported -- under its own name -- never dropped.
+ * ESPN has numbers instead of names, and {@link EspnStats} says what they mean.
  */
 public final class Unmodeled {
 
@@ -44,8 +45,10 @@ public final class Unmodeled {
 
     static List<Item> describe(Map<String, Double> scoring, Map<String, Integer> slots) {
         List<Item> items = new ArrayList<>();
-        scoring.forEach((key, value) -> items.add(
-                new Item(key, LABELS.getOrDefault(key, key), value, group(key))));
+        boolean defenders = slots.keySet().stream().anyMatch(EspnStats.DEFENDER_SLOTS::contains);
+        scoring.forEach((key, value) -> items.add(key.startsWith(EspnStats.PREFIX)
+                ? EspnStats.describe(key, value, defenders)
+                : new Item(key, LABELS.getOrDefault(key, key), value, group(key))));
         slots.forEach((name, count) -> items.add(new Item(name,
                 count + " × " + name + " lineup slot", (double) count, Group.ROSTER)));
         return items;

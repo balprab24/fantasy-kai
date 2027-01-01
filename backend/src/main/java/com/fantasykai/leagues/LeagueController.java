@@ -45,7 +45,7 @@ class LeagueController {
     @PostMapping("/sleeper/discover")
     @PreAuthorize("isAuthenticated()")
     Discovery discover(@Valid @RequestBody DiscoverRequest request, @AuthenticationPrincipal Long userId) {
-        return leagues.discover(userId, request.username(), request.season());
+        return leagues.discover(userId, SleeperLeagueProvider.PLATFORM, request.username(), request.season());
     }
 
     @PostMapping

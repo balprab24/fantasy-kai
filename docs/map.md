@@ -51,7 +51,7 @@ allowlist, `RateLimitConfig` owns the bucket store. **No cache config yet** — 
 | `ForecastIngestor` | weather.gov → `game_forecast` (`V13`): one row per forecast issued, for the coming week's games in the US without a fixed roof. Keeps each stadium's forecast address in `venues` |
 | `GameWindowForecast` | The lowest temperature, highest wind and highest rain chance over the three hours from kickoff. Null is unknown; a changed format throws |
 | `WeatherClient` · `ForecastProperties` | One bounded GET of a weather.gov JSON document, with the site and a contact in the User-Agent |
-| `SleeperCrosswalk` | Sleeper's player file → `players.external_ids.sleeper`, matched by `PlayerMatcher` |
+| `SleeperCrosswalk` | Sleeper's player file → the `sleeper` and `yahoo` ids in `players.external_ids`, matched from the start every time by `PlayerMatcher`. Adds, changes and removes them; `PlayerIngestor` leaves them alone |
 | `CsvValues` | Null-safe typed accessors over a `CSVRecord`. **`shortValue` defaults to 0, `shortOrNull` doesn't** — the distinction matters |
 | `IntegrityChecks` | Post-ingest invariant: `player_game_stats.season/week` vs the joined game |
 | `IngestRunRecorder` | `start` / `succeed` / `skip` / `fail` writes to `ingest_runs` |
@@ -161,43 +161,54 @@ What the model may claim, and the bar it missed, is [`perf/streamers.md`](perf/s
 | `StreamerJob` | After every pull: every kicker and defense for the week being played and the rest of the regular season, in one transaction. Recorded in `ingest_runs` as `fantasykai.streamers` |
 | `StreamerRepository` | Writes the two projection tables, and locks each row at its kickoff |
 
-#### `auth/` — Phase 5a/5b · 17 files
+#### `auth/` — Phase 5a/5b, and deleting an account · 21 files
 
 | Class | Does |
 |---|---|
 | `SecurityConfig` | **The filter chain, and it is default-deny.** `permitAll` on an explicit short list — since 2026-09-29 only `/api/v1/auth/**` and health, every read included in `authenticated()`; since 2026-12-02 also `GET /api/v1/version`, that exact path — so a new endpoint is private until someone lists it. Also the CORS allowlist and HSTS. The chain bean is `@ConditionalOnWebApplication(SERVLET)` — the headless ingest entrypoint has no `HttpSecurity` and died on it for three days; `@EnableMethodSecurity` stays unconditional on purpose |
-| `AuthController` | Register · login · refresh · logout. Access token in the body, refresh token in an `HttpOnly` cookie — the asymmetry is the design, not an inconsistency |
+| `AuthController` | Register · login · refresh · logout · delete-account. Access token in the body, refresh token in an `HttpOnly` cookie — the asymmetry is the design, not an inconsistency |
 | `AuthDtos` | The codebase's **first request bodies**, which is why §8's `@Valid` row starts mattering here and not in Phase 3 |
 | `JwtService` | Issues and verifies the 15-minute HS256 access token. **Pins `Jwts.SIG.HS256`** — `hmacShaKeyFor` otherwise picks the algorithm from the key's length, so the env var would decide it |
-| `JwtAuthFilter` | `Authorization: Bearer` → security context. No token passes straight through unauthenticated; the chain decides what that may reach |
+| `JwtAuthFilter` | `Authorization: Bearer` → security context. No token passes straight through unauthenticated; the chain decides what that may reach. A token whose account is gone is a 401 like any bad one, so a deleted member is out at once: one primary-key lookup a request |
 | `RefreshTokenService` | Rotation with reuse detection. **`noRollbackFor = InvalidTokenException`** is load-bearing — a plain `@Transactional` undid the family revocation on the way out |
 | `RefreshTokenRepository` | The `refresh_tokens` table from `V5`. Hashed at rest, never the token itself |
+| `ExpiredTokenCleanup` | 4:30 AM Eastern, all year: deletes the rows that have expired. One that has not stays, used or revoked, because finding it is how a stolen one is caught |
+| `AccountDeletion` | A member and everything of theirs, in one transaction. The sign-ins go first, or a refresh in another tab could deadlock with it |
 | `UserRepository` | The `users` table `V1` created and nothing touched until now. `JdbcTemplate`, deliberately — north-star §5a |
 | `AuthRateLimitFilter` | Two buckets per IP. **Strict, 5/min**: login, register and every other `/api/v1/auth/**` path, so guessing passwords and enumerating emails share a count — and an endpoint added later is limited on day one. **Loose, 30/min**: refresh and logout, named in an allowlist (since 2026-09-29; page loads spend refreshes). Matches paths the way routing does (`PathPatternRequestMatcher`) — a raw-URI `startsWith` let `/api/v1/%61uth/login` skip it |
 | `ForwardedHeaderConfig` | Replaces Boot's `ForwardedHeaderFilter` registration with an **allowlist**: only `X-Forwarded-For/-Proto/-Host`, the three Caddy writes, are believed. `Forwarded` and `X-Forwarded-Prefix` bypassed the limiter through Caddy until 2026-09-24 |
 | `RateLimitConfig` | Bucket4j's Redis store, on Lettuce directly — `RedisTemplate` lacks the compare-and-swap Bucket4j needs. Resolved lazily, so a Redis outage costs logins and not the site |
 | `AuthProperties` | `@ConfigurationProperties`. **Refuses to start** without a ≥32-byte `JWT_SECRET`; no committed default |
 | `Problems` · `ProblemAuthenticationEntryPoint` · `ProblemAccessDeniedHandler` | RFC 7807 for the filter-chain paths, which run before `DispatcherServlet` and so never reach `ApiExceptionHandler` |
-| `InvalidTokenException` · `EmailAlreadyRegisteredException` | Absent, expired, forged or replayed token · a duplicate registration |
+| `InvalidTokenException` · `EmailAlreadyRegisteredException` · `WrongPasswordException` | Absent, expired, forged or replayed token · a duplicate registration · the wrong password for deleting an account, a 403 so that the site doesn't take it for an expired session |
 
-#### `leagues/` — League plan S1 · 29 files
+#### `leagues/` — League plan S1 and S4a, and the league pages · 53 files
 
 | Class | Does |
 |---|---|
-| `LeagueProvider` · `LeagueSnapshot` · `LeagueScoring` | The platform seam. A provider is pure -- it returns a league already translated (scoring as a `Ruleset`, slots as `RosterSlot`s) and carrying **no points** |
+| `LeagueProvider` · `LeagueSnapshot` · `LeagueScoring` | The platform seam. A provider is pure -- it returns a league already translated (scoring as a `Ruleset`, slots as `RosterSlot`s) and its remaining schedule, carrying **no points**. One whose members have accounts to look up is `WithAccounts`: Sleeper is, ESPN is not |
 | `SleeperLeagueProvider` | Sleeper's public API: username → stable `user_id`, leagues, and a four-call fetch (league, users, rosters, state) plus one call per unpaired schedule week. Validates every user-supplied URL part before building it |
 | `SleeperScoringMapper` · `Unmodeled` | Sleeper settings → `Ruleset`: exact keys, yardage bonuses, per-position reception premiums, return TDs (approximate, and says so). Every other non-zero setting is **reported, never dropped**, grouped for the member. Invalid scoring is refused, never clamped |
+| `EspnLeagueProvider` · `EspnLeagueParser` | **S4a.** A public ESPN league by its link or number, in one unauthenticated call. A 401 is `LeaguePrivateException`. The parser is pure, serves links and files alike, checks every value before the database can, and never quotes one in a message. Defense ids are −16000 − ESPN's team |
+| `EspnJson` · `EspnUpload` | **S4a.** ESPN's document read token by token down to the fields we use, so members' names, account ids and stats never become objects; with a most for every list. `EspnUpload` reads the request body itself, 1 MB and no more. A member can keep 50 leagues from files (`LeagueService`) |
+| `EspnScoringMapper` · `EspnStats` | **S4a.** ESPN's scoring numbers → `Ruleset`, and kicking and defense → the settings `StreamerRules.fromEspn` reads. Prices for one position are keyed by position, not lineup slot. What is left is reported under `espn_<number>`, with our words for all 235 numbers |
 | `RosterSlot` | Lineup slots and who may fill them, including three overlapping flexes. Separate from `ScoringPosition`, which stays a filter whitelist |
-| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap, a 10 s timeout. Logs a host and a status, never a URL |
-| `LeagueLimits` | Redis buckets: Sleeper's budget **shared by every member** (600/min; Sleeper limits by IP) and one sync per league per 5 minutes. Fails closed |
-| `LeagueService` | Import, sync, read, delete. Network first, then **one transaction**; ownership checked before a sync spends its cooldown; membership checked against the account's own leagues |
-| `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored Sleeper id held by exactly one player |
-| `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to this controller |
-| `LeagueProperties` · five exceptions | Configuration; 404 / 409 / 429 / 502 / 503 |
-| `RestOfSeason` | **S2.** Each rostered player's expected points for every week left before the league's playoffs, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. His usual line every week: the week's signals (P7) are not in it. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
+| `LeagueHttp` | The only outbound client: four allowlisted hosts in code, https only, **redirects refused**, a 2 MB cap (40 MB for ESPN, read as it arrives and never held whole), a 10 s timeout. Logs a host and a status, never a URL |
+| `LeagueLimits` | Redis buckets: Sleeper's budget **shared by every member** (600/min; Sleeper limits by IP), ESPN's the same (120/min, the owner's number) and one sync per league per 5 minutes. Fails closed |
+| `LeagueService` | Import, sync, read, delete. Network first, then **one transaction**; ownership checked before a sync spends its cooldown; a Sleeper league is checked against the account's own leagues. An ESPN league has no account, so the member says which team is theirs. A league from a file is refreshed by another file, and its sync is a 409 |
+| `LeagueRepository` | Every league table, every statement filtered by `user_id`. Roster ids resolve override-first, then a stored id of the league's platform held by exactly one player |
+| `LeagueController` · `LeagueDtos` · `LeagueExceptionHandler` | Eight routes under `/api/v1/leagues`; problem+json scoped to the two league controllers |
+| `EspnLeagueController` | **S4a.** `POST /leagues/espn/preview` and `/leagues/espn` by link, `/leagues/espn/file/preview` and `/leagues/espn/file` from a file. The previews store nothing |
+| `LeagueProperties` · ten exceptions | Configuration; 400 / 403 / 404 / 409 / 413 / 429 / 502 / 503. A private league is a 403 and never ESPN's own 401, which our site would take for an expired session |
+| `RestOfSeason` | **S2.** Everybody's expected points for every week left, through the league's final, under the league's ruleset: the provider's line from his games before the first unplayed week, 0 on a bye, 0 in the first week when Out, 0 every week on a reserve list. This week is the number Rankings has, signals and all; every later week is his usual line. Reads by player id (the stats PK), never the job's scan; stores nothing. A kicker's and a defense's points come from their stored line for each week, and are 0 in a week with none |
 | `LineupOptimizer` | **S2.** The best lineup for one week, exact (Hungarian). Matches exhaustive search on 500 random rosters; greedy loses on overlapping flexes. K and DST are slots like any other since P9; individual defenders are listed, unfilled, equal for every team |
 | `TeamNeeds` | **S2.** `GET /leagues/{id}/needs`: every team's best lineup every remaining week, each starting slot averaged, the member's against the league median. 409 without a ruleset. K and D/ST are `modeled` once anyone at that position has a projection |
-| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
+| `LeagueRosters` · `LeagueStreamerRules` · `TeamDefense` | **P9.** Who has whom, with the league's own kicking and defense rules, read with its platform's table for points allowed, or Sleeper's defaults for a side it does not pay. A defense is a negative candidate id, so it can never be mistaken for a player |
+| `LeagueWeeks` · `PlayoffRounds` | Where a league is in its season, and which weeks are left. The last week is the platform's own when it said one (`V20`), else worked out from when its playoffs start and how many teams are in them |
+| `LeagueLoader` → `LeagueNow` | A member's league for one request: rosters, slots, games, byes, everybody's points, and the only `lineup()` the four pages use. K and D/ST count when every team has one we can project, and are named in `notCounted` when not: `uncounted()` still says who starts there. `firstOpen()` is the first week a lineup can still be changed |
+| `LeaguePages` · `LeaguePageController` · `LeaguePageDtos` | `GET /leagues/{id}/table`, `/matchup`, `/roster` and `/waivers?try=add:drop` (ten at most). A finished league's are what the season's numbers were. A league with no team chosen is a 409 on the last three |
+| `Pickups` | What a free player adds in the first week he can still play for the team: that week's best lineup after, with the drop gone, less the best before. The drop is whoever costs least over all the weeks left; never somebody on injured reserve, never one it just added, and never one paid for with the weeks after. Worth suggesting from 0.2 points, one to a position, three at most |
+| `NextMoves` · `RosterFacts` · `WeekPlayed` · `RankedPlayers` | Roster's "Do these next", in order and each with the ones before it done; a player's last three games and snaps; a week's games and what was scored in them; everybody's rest-of-season place at his position |
 | `ProjectionUncertainty` | **S2.** σ = a + b·μ by position, fitted on production's own error 2021-2025 (`backtest.sh uncertainty`); the QB–pass-catcher correlation. Read by S3 |
 | `WinProbability` | **S3 held.** Normal matchup model and stack covariance. No trade endpoint or evaluator: three calibration attempts failed; see `perf/trade-calibration.md` |
 
@@ -211,6 +222,7 @@ backend/src/main/resources/
                                    V16 week signals · V17 kickers and defenses
                                    V18 what streamers-v3 knows about a defense
                                    V19 role and EPA signals
+                                   V20 a league's playoffs, and its own points for and against
 backend/
   Dockerfile                       multi-stage, Temurin 25, Alpine runtime. arm64 + amd64;
                                    3.82s from docker restart to a 200 on liveness
@@ -231,6 +243,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    on the request (Next stamps its scripts from it) and response
   src/lib/csp.ts                   the Content-Security-Policy as one pure, tested function --
                                    and why a nonce, and why none in style-src
+  src/lib/theme.ts                 dark, light or Auto, kept in the browser. THEME_SCRIPT runs in
+                                   <head> with the request's nonce, so a light page is never dark
+                                   first; useTheme.ts is the choice inside the app. / is always dark
   src/lib/apiBase.ts               API_BASE, the one definition api.ts fetches from and the
                                    policy's connect-src allows
   src/lib/memberHint.ts            the fk_member hint: a non-secret "has signed in here" cookie
@@ -244,8 +259,18 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    % of leader, tiers (natural breaks over the top 60), and a
                                    per-game quality band against 12-team starter lines; the
                                    two figures' names (figureLabels), one definition for the
-                                   table's label band and the phone's
-  src/lib/compactRow.ts            what a phone row says: its accessible name, one line
+                                   board and his page. Any list of points can be cut into tiers
+  src/lib/bands.ts                 which box a figure is printed in: a game's points at 20, 14 and
+                                   8 in PPR and moved with any other scoring, a box-score figure by
+                                   heatBands' quarters, a kicker's or a defense's by quarters of the
+                                   list. Judged as it is printed. usePointBands (queries.ts) works
+                                   a member's own scoring out from last season
+  src/lib/boardColumns.ts          Rankings' columns, each figure in them and what it is sorted by
+  src/lib/usePreviousRanks.ts      where everybody stood under the last ruleset, for the moves
+  src/lib/teamColors.ts            each team's colour (nflverse) and the ink that reads on it
+  src/lib/stadiumPhotos.ts         the photo of each of the thirty stadiums, and whose it is
+                                   (public/stadium, licences in its CREDITS.md)
+  src/lib/compactRow.ts            a season's row said out loud: its accessible name, one line
                                    ("1, Bijan Robinson, RB1, Falcons, 312.4 points, 26.0 per game")
   src/lib/headlines.ts             every page's headline, read off what the API returned: the
                                    answer, never the page's name (DESIGN.md)
@@ -254,8 +279,10 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/positions.ts             a position's name, plural and colour; ordinals
   src/lib/teams.ts                 "Lions" for DET, "at Bills" for a matchup
   src/lib/useSettled.ts            keeps a headline on the rows still on screen while the next load
-  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); the board
-                                   picks table or compact list with it, at Tailwind's md (48rem)
+  src/lib/useMediaQuery.ts         a media query kept in step (useSyncExternalStore); a list's panel
+                                   is beside it or a sheet by it, at `wide` (1180px)
+  src/lib/useModalDialog.ts        a <dialog> that opens with its component, for the player view
+                                   and a list's sheet
   src/lib/season.ts                currentSeason() -- mirrors IngestProperties.seasonFor, so
                                    no page pins a season literal again
   src/lib/profiles.ts              profileLabel(): presets Standard -> "0 PPR", Full PPR -> "PPR"
@@ -274,9 +301,18 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/games.ts                 what a line and a forecast say: a stadium's light by the points
                                    expected in it, when weather is loud, the wording, the headline.
                                    Read by the Games page and the landing alike
+  src/lib/gameLayers.ts            what can light the Games map (points, weather, hurt, stars, the
+                                   member's own team), who each counts, and its words
+  src/lib/leaguePages.ts           a league's four pages in words: the gap, why a man has no points,
+                                   what to do next, and the moves being tried as an address
+  src/lib/lastLeague.ts            the league My Teams opens on: the last one open, else the first
+  src/lib/useMyLeague.ts           the member's league with its rosters, for whose player is whose
+                                   on Games and Injuries. Both are whole without it
   src/lib/injuries.ts              the Injuries page's words and rules: its URL, a chance and its
                                    "as it stands", the next man with or without a number, the
-                                   days, my matchup, the backups to add
+                                   days, my matchup, the backups to add, the order they are in,
+                                   and what to do about a player off his odds
+  src/lib/bodyParts.ts             which part of the body a report's injury means, for BodyFigure
   src/lib/streamers.ts             the Kickers and defenses page's words and rules: its URL, who is
                                    listed, the headline, the reasons as a list that adds up, and
                                    what is good to know but not in the points. The page gives the
@@ -288,7 +324,7 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    the two together
   src/lib/weekChanges.ts           what the week did to a player's points: every reason's name, its
                                    figure and its words, and the list that adds up. Rankings, his
-                                   page, This week and Injuries all read it, so they say the same
+                                   page and Injuries all read it, so they say the same
   src/lib/weekProfile.ts           the ruleset last chosen on any page: useSelectedProfile falls
                                    back to it, so a player's points match from page to page
   src/lib/statNames.ts             every scorable stat in words, for the ruleset builder
@@ -301,13 +337,14 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/lib/playerView.ts            the player view's derived facts: ?tab= (the section opened
                                    on), week slots and gaps, the last 17 games across seasons,
                                    starter weeks, the season as lamps, a figure's step on the
-                                   four-step scale the tables are lit by
+                                   four-step scale its box is coloured by
   src/lib/authErrors.ts            one wording for a failed sign-in or sign-up
   src/app/fonts/                   Mona Sans with both axes (Fontsource latin subset, OFL) and
                                    kai-zero, the one plain zero that goes first in the stack;
                                    self-hosted through next/font/local
-  src/app/globals.css              the design tokens (DESIGN.md): its colour table and the pieces'
-                                   own parts, type roles and lamps as @utility, the page's width,
+  src/app/globals.css              the design tokens (DESIGN.md): the dark and the light palette and
+                                   the pieces' own parts, type roles and lamps as @utility, the page's width,
+                                   every size the signed-in site has on a laptop (`lap:`), in one list,
                                    and the four animations, all off under reduced motion.
                                    Tailwind's palette is removed, so a colour that is not a token
                                    draws nothing; tests/look.test.ts fails on one
@@ -317,9 +354,9 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
   src/components/                  RulesetBuilder, RateInput, Movement, Attribution, AuthForm
                                    (sign in and sign up) with its PasswordField, quality.ts (how
                                    bright a season is, and the words for it)
-    shell/                         AppShell (a skip link to `main`, the nav, the page, credits, the
-                                   tab bar), TopNav (brand, the pages, AccountButton; from md to lg
-                                   it has the tab bar's list), TabBar (four pages and More under
+    shell/                         AppShell (a skip link to `main`, the nav, the page, the link to /sources, the
+                                   tab bar), TopNav (brand, the pages, the theme from lg, AccountButton; from
+                                   md to xl it has the tab bar's list), TabBar (four pages and More under
                                    the thumb, below md), Brand (five
                                    lamps and the name), nav.ts -- one nav definition for both, of
                                    what exists only. RequireAccount -- the website's sign-in gate
@@ -327,14 +364,15 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    game (public/map, placed by layers.json; both copied from
                                    docs/kai/assets/map). A drawing for a pointer; what it says is
                                    always written beside it
-    games/                         GamesWorkspace (the headline, the map, the week), GameRow,
-                                   GamePlayers (who is projected to score in the open game, each
-                                   team's quarterback among them)
+    games/                         GamesWorkspace (the days, the layers, the map, "Play the week"),
+                                   GameStrip (every game to choose from: the map's keyboard and
+                                   screen reader way in), GamePanel (the open game: where, the line,
+                                   the weather, whose players are in it, each team's best five)
     injuries/                      InjuriesWorkspace (the filters, the days, already out),
-                                   InjuryRow, InjuryDetail (the open player: beside the list from
-                                   80rem, under his row below that)
-    streamers/                     StreamersWorkspace (both lists, then the opponent and the coin
-                                   flip), PickRow (one defense or kicker, opening its reasons),
+                                   InjuryTable, InjuryPanel (the open player: beside the list from
+                                   `wide`, a sheet over it below that)
+    streamers/                     StreamersWorkspace (both lists; the opponent and the coin flip
+                                   are behind its info button), PickRow (one defense or kicker, opening its reasons),
                                    PickReasons (the points as a list that adds up, then what is
                                    not counted)
     landing/                       the landing page: SiteHeader, HeroMap (a captured week on the
@@ -342,26 +380,28 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    bulbs as bright as the rates), heroData (every capture, written
                                    by scripts/capture-landing.mjs)
     ui/                            the shared pieces. DESIGN.md's: Beam, PracticeLamp + PracticeWeek
-                                   and OddsFork, OddsLamp and Bulb (a chance as light), WeekLamps, Segmented (native radios), DetailPanel (a
-                                   page's one panel). Around them: PageHead, Section, Figure,
-                                   PosLabel, ScoringLink ("Change scoring": the browser's own menu
-                                   of rulesets under a link in a line of text), Select + SeasonSelect, Tabs + TabPanel,
+                                   and OddsFork, Bulb (a chance as light), BodyFigure (where he is hurt), WeekLamps, Segmented (native radios),
+                                   StatBox, TeamChip, StadiumPhoto, SidePanel (a list page's panel: beside
+                                   the list, or a sheet over it below `wide`), PageBar (a list page's
+                                   name and controls), ListTable (what every list's table is made of:
+                                   the frame, the heads, the rows, the arrow keys), DetailPanel (the older
+                                   pages' one panel), About (the info button in a page's bar and
+                                   the dialog it opens: what the numbers are, never under the list),
+                                   ThemeSwitch. Around them: PageHead, Section, Figure,
+                                   PosLabel, PosTag, ScoringLink ("Change scoring": the browser's own menu
+                                   of rulesets under a link in a line of text) and ScoringSelect, Select + SeasonSelect, Tabs + TabPanel,
                                    StatusMessage + Skeleton, FormError, Icon (inline SVG),
                                    buttons.ts (button, field and link looks)
-    week/                          WeekWorkspace (the /week page), WeekList (the week's rows as
-                                   CompactRows), WeekControls, AvailabilityChip
-    rankings/                      RankingsWorkspace (the /rankings page, two boards on one route:
-                                   this week's, and a season's under any address that names a
+    rankings/                      RankingsWorkspace (the /rankings page: this week's players, its
+                                   kickers and defenses, or a season's under any address that names a
                                    season, a window or a view; its filters write the URL through
                                    router.replace -- a bare replaceState broke the overlay's
-                                   interception, measured 2026-10-20), BoardControls, BoardRow (the
-                                   row, labels and skeleton both boards share: a table's columns
-                                   from lg, two lines and a beam below, the whole row one link),
-                                   WeekChanges (usual, line, weather, injuries, usage, play,
-                                   total),
-                                   SeasonBoard (tiers, usage, the movers strip), ShowMore,
-                                   CompactRow (/week's row, with what moved him in one line; no
-                                   board types)
+                                   interception, measured 2026-10-20), BoardControls, BoardTable (one
+                                   table for every list: sticky sortable headers, tiers, a link or a
+                                   button per row, up and down arrows), rows.tsx (each list's row in
+                                   the table's terms), Panels + PanelParts (the chosen row: his number
+                                   and what it is made of, his role, his last four weeks), Method (how
+                                   the points are made and what the colours mean), MoversStrip, ShowMore
     player/                        PlayerWorkspace (the player view: a page, or the overlay over
                                    the list), PlayerOverlay (the <dialog>, closed through
                                    history), PlayerHead (his name, his game, the chance he plays
@@ -371,18 +411,22 @@ frontend/                          Phase 5c. Next.js 16 App Router, TypeScript 6
                                    with who is in for him and that man's own number),
                                    HisSeason (a lamp a week, byes told from missed games by
                                    each week's schedule), and a tab each for PlayerTables +
-                                   StatTable (the game log and career, every figure on a tile as
-                                   bright as it was good), PerformanceChart (last 17 games across
+                                   StatTable (the game log and career, every figure in a box
+                                   coloured by how good it was), PerformanceChart (last 17 games across
                                    seasons, or one season; dependency-free columns) and
                                    ScoringCompare (one season under every ruleset, as beams)
   src/app/                         (site): / -- the landing page and its header
                                    (auth): /login /register -- the form over the map picture
-                                   (app): /week /injuries /games /streamers /rankings /players/[id] /teams
-                                   /teams/[id] /profiles /more (the phone's fifth tab) -- the top nav, and behind RequireAccount
+                                   (app): /rankings /games /injuries /streamers /players/[id] /teams; /week goes to /rankings
+                                   /teams/[id] and its /matchup /roster /waivers, /teams/add, /profiles /more (the phone's
+                                   fifth tab) -- the top nav, and behind RequireAccount
   tests/                           node --test (npm test): the pure libs; the shared pieces and
                                    both navs, rendered (support/components.ts teaches node JSX
                                    with the TypeScript already here); contrast read off the
-                                   tokens (a11y); DESIGN.md held to the source (look)
+                                   tokens (a11y); DESIGN.md held to the source (look); the
+                                   laptop's list of sizes (sizes), and every signed-in page
+                                   opened in Google Chrome to count rows and measure text and
+                                   buttons (laptop, through support/browser.ts)
 backend/src/test/
   java/com/fantasykai/             18 test classes + ApiFixture, Presets
   resources/application.properties test JWT secret, and Redis pointed at redis.invalid
@@ -509,7 +553,8 @@ closes it. Nothing here is a surprise to the docs unless marked **new**.
 | Risk | Detail |
 |---|---|
 | **Nothing is deployed** | The end of Phase 5 is "a site you can log into", and HTTPS/HSTS cannot be satisfied locally. **Host changed 2026-09-14: Oracle Cloud Always Free VM + Caddy + Vercel**, because the Fly/Neon/Upstash free tiers this was written against stopped existing — north-star §5d carries the survey and its sources. `deploy/compose.prod.yml`, `deploy/Caddyfile` and `deploy/README.md` now exist and the **whole stack was run and probed on the dev Mac**: all four containers healthy, 3.82s from restart to a 200 on liveness, and 6 of the 10 acceptance checks green. Verifying it found two real defects — HSTS configured but never emitted, and a CORS allowlist with no mechanism to reach production. Waiting on a domain and the accounts |
-| ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Owed since Phase 0 |
+| ~~**The attribution footer is still owed**~~ | **Closed.** `frontend/src/components/Attribution.tsx`, on every page: in the root layout until 2026-09-28, in both route-group layouts since — nflverse (CC BY 4.0), Sleeper and FFC. Since 2026-12-31 the signed-in pages end with one link to `/sources`, which names them all and opens signed out. Owed since Phase 0 |
+| **Copies of a deleted account outlive it** | The nightly backups for about a month, the `pre-*` ones until somebody deletes them by hand, and a restored one brings back every account deleted since it was made: [`deploy/README.md`](../deploy/README.md) §11. Postgres also writes a save that breaks a constraint to its own log, with what was being saved, and nothing clears that (sign-up no longer breaks one). `/privacy` says all of it. `frontend/tests/privacy.test.ts` fails when what is kept and what the page says part ways |
 | **Nothing watches the pipeline** | `ingestFreshness` was DOWN and correct for three days in September 2026 with no process alive to be asked. The indicator is not the gap; **a host for it is**. Closed by the Fly deploy, whose `auto_stop_machines = false` is load-bearing for the same reason. **Partially mitigated 2026-09-14**: `session-check.sh` reads `ingest_runs` and `launchctl` directly, so a stopped pipeline is visible without a running JVM — and the launchd exit code surfaces it ~36h before the freshness threshold does |
 
 ### Closed since the 2026-09-08 audit
@@ -587,6 +632,9 @@ colour. Recorded, deliberately not fixed in that milestone.
 | Kickers and defenses: what is not known | How often a defense is rostered is not stored, so its row says Free or Taken and no percent. The API says that the opponent’s regular quarterback is out or doubtful and not who he is, so the page doesn’t name him. A kicker’s accuracy at a distance is makes and tries until he has 20 there. `/streamers` needs `V18` in production before the page can go live |
 | A lamp for a missed week says "No game" | `/career` sends only played games, so a bye and an injury look the same (above). `WeekLamps` draws all three and will say which when the data does |
 | Real pages, made-up league | My Teams was checked against a league written into a scratch database, not one imported from Sleeper |
+| Sleeper's playoff fields are undocumented | How long a round lasts (`playoff_round_type`), the streak and who has a first-round bye are read as other open projects read them, and no real Sleeper league in its playoffs has been through it. ESPN's `playoffTierType` is the same. A league read wrongly here gets a week too many or too few, never a wrong point |
+| A two-week round is shown a week at a time | Matchup gives one week's points and says that the other week counts too. The two are not added up |
+| ESPN import is proven on default scoring only | Two real leagues, 2026-12-27: our points were ESPN's own on every weekly line. **A tight end premium, a two-week matchup and custom rules have met no real league**; what still rests on trust is in [`reviews/2026-12-27-leagues-espn.md`](reviews/2026-12-27-leagues-espn.md) |
 
 ### Follow-ups from the security headers — **new** 2026-09-29
 
@@ -670,7 +718,7 @@ Projection board ordering now uses raw totals. Evidence and limitations:
 V11 adds `league_connections`, `leagues`, `league_teams`, `league_rosters` and
 `league_matchups`, one copy per member, each child keyed to its league by `(id, user_id)`.
 A Sleeper connection cannot hold a credential (a CHECK). `/teams` and `/teams/[id]` are the
-frontend; My Teams moved from Coming to the primary nav. Evidence and what is still open:
+frontend (redrawn 2026-12-27, below); My Teams moved from Coming to the primary nav. Evidence and what is still open:
 [2026-10-30 S1 review](reviews/2026-10-30-leagues-s1.md).
 
 ### S2 rest of season and team needs — 2026-10-30
@@ -678,3 +726,27 @@ frontend; My Teams moved from Coming to the primary nav. Evidence and what is st
 `scoring/ExplainedScore` is the explained number the invariant table names, now real and used by
 the projection read and the league outlook alike. `JdbcProjectionInputs` gained a player-filtered
 read. Nothing new is stored. Evidence: [2026-10-30 S2 review](reviews/2026-10-30-leagues-s2.md).
+
+### The league pages — 2026-12-27
+
+My Teams opens on a league, and a league is four views: League, Matchup, Roster, Waivers. `V20` adds what a league's
+playoffs need, so nothing goes blank the week they start. What each old part of the page became, what was measured and
+what is not known: [2026-12-27 review](reviews/2026-12-27-league-pages.md).
+
+### The ESPN extension — 2026-12-27
+
+`extension/` reads a private ESPN league in the member's own browser, on one press, and hands it to the import a saved file
+uses. No server code changed. It is off: `NEXT_PUBLIC_ESPN_EXTENSION_ID` is empty until the owner has published it.
+
+| Where | What |
+|---|---|
+| `extension/src/background.ts` | Answers two questions, `find` and `read`, one at a time |
+| `extension/src/questions.ts` | Who may ask (our site, in the tab that is showing) and what a question may hold |
+| `extension/src/teamPage.ts` · `read.ts` | Opens ESPN's team page behind the member's tab for the links to their leagues, and reads a league. Trimmed by the site's own `lib/espn.ts` |
+| `extension/build.mjs` | Puts it together: `build/store`, or `build/local` with `--local` |
+| `extension/store/` | What to paste into the Chrome Web Store, and four pictures with made-up leagues. Not submitted. `tests/store.test.ts` holds it to the manifest |
+| `frontend/src/lib/espnMessages.ts` | The questions and answers, as types, for both sides |
+| `frontend/src/lib/espnExtension.ts` | The page's side: the setting, asking, and trimming once more |
+| `frontend/src/components/leagues/EspnExtension.tsx` | Connect ESPN, and picking the leagues. `LeagueShell` has Update |
+
+What was checked and what is not known: [2026-12-27 review](reviews/2026-12-27-espn-extension.md).

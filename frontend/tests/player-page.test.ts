@@ -17,7 +17,7 @@ import type {
 
 const { AuthProvider } = await import("../src/lib/auth.tsx");
 const { PlayerWorkspace } = await import("../src/components/player/PlayerWorkspace.tsx");
-const { InjuryDetail } = await import("../src/components/injuries/InjuryDetail.tsx");
+const { InjuryPanel } = await import("../src/components/injuries/InjuryPanel.tsx");
 
 interface Answers {
   player: PlayerDetail;
@@ -178,7 +178,7 @@ describe("a hurt player with no game status", () => {
 
   it("has the chance Injuries gives him, to the percent and the word", () => {
     for (const over of [{}, { odds: 0.965 }, { odds: 0.9649 }, { lockedAt: "2026-12-26T21:30:00Z" }]) {
-      const card = text(render(InjuryDetail, { player: { ...cleared, ...over }, week: null, named: true }));
+      const card = text(render(InjuryPanel, { player: { ...cleared, ...over }, week: null, mine: false, standIn: null, nextIs: null }));
       const [, percent, words] = /(\d+) % (chance he [a-z ,]+?) (?=[A-Z])/.exec(card)!;
       assert.ok(page(over).includes(`${percent}% ${words}. He practiced`), `${percent}% ${words}`);
     }

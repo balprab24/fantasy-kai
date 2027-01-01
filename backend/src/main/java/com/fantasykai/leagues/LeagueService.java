@@ -2,14 +2,17 @@ package com.fantasykai.leagues;
 
 import com.fantasykai.leagues.LeagueDtos.DiscoveredLeague;
 import com.fantasykai.leagues.LeagueDtos.Discovery;
+import com.fantasykai.leagues.LeagueDtos.LeaguePreview;
 import com.fantasykai.leagues.LeagueDtos.LeagueSummaryView;
 import com.fantasykai.leagues.LeagueDtos.LeagueView;
+import com.fantasykai.leagues.LeagueDtos.PreviewTeam;
 import com.fantasykai.leagues.LeagueDtos.RosterView;
 import com.fantasykai.leagues.LeagueDtos.TeamView;
 import com.fantasykai.leagues.LeagueDtos.WeekView;
 import com.fantasykai.leagues.LeagueProvider.Account;
 import com.fantasykai.leagues.LeagueProvider.LeagueSummary;
-import com.fantasykai.leagues.LeagueProvider.Pairing;
+import com.fantasykai.leagues.LeagueProvider.Reading;
+import com.fantasykai.leagues.LeagueProvider.Schedule;
 import com.fantasykai.leagues.LeagueRepository.LeagueFields;
 import com.fantasykai.leagues.LeagueRepository.LeagueRow;
 import com.fantasykai.leagues.LeagueRepository.RosterRow;
@@ -19,7 +22,6 @@ import com.fantasykai.leagues.LeagueSnapshot.Team;
 import com.fantasykai.query.ScoringProfileWriteRepository;
 import com.fantasykai.scoring.RulesetJson;
 import com.fantasykai.scoring.ScoringProfiles;
-import com.fantasykai.scoring.StreamerRules;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,8 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -55,11 +57,16 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class LeagueService {
 
-    /** Sleeper names a team defense by its team: {@code "CLE"}. */
-    private static final Pattern TEAM_DEFENSE = Pattern.compile("[A-Z]{2,3}");
-
-    private static final String PROFILE_SUFFIX = " (Sleeper)";
     private static final int PROFILE_NAME_MAX = 64;
+
+    /**
+     * The connection of a league read without anybody's account, in place of an account id: the platform shows it to
+     * everybody, or a member sent us a file. Neither can be one of Sleeper's ids, which are digits.
+     */
+    private static final String PUBLIC = "public";
+    private static final String FILE = "file";
+    /** Anybody can make a file up, so what one member can store of them ends. Refreshing one they have never does. */
+    static final int MAX_FILE_LEAGUES = 50;
 
     private final Map<String, LeagueProvider> providers;
     private final LeagueRepository leagues;
@@ -86,12 +93,12 @@ public class LeagueService {
         this.clock = Clock.systemUTC();
     }
 
-    /** A Sleeper account's leagues for a season. Reads the platform, writes nothing. */
-    public Discovery discover(long userId, String username, int season) {
-        LeagueProvider sleeper = provider(SleeperLeagueProvider.PLATFORM);
-        Account account = sleeper.account(username);
-        Map<String, Long> imported = leagues.importedIds(userId, sleeper.platform(), season);
-        List<DiscoveredLeague> found = sleeper.leagues(account, season).stream()
+    /** An account's leagues for a season. Reads the platform, writes nothing. */
+    public Discovery discover(long userId, String platform, String username, int season) {
+        LeagueProvider.WithAccounts provider = withAccounts(platform);
+        Account account = provider.account(username);
+        Map<String, Long> imported = leagues.importedIds(userId, platform, season);
+        List<DiscoveredLeague> found = provider.leagues(account, season).stream()
                 .map(l -> new DiscoveredLeague(l.externalLeagueId(), l.name(), l.season(),
                         l.numTeams(), imported.get(l.externalLeagueId())))
                 .toList();
@@ -105,7 +112,7 @@ public class LeagueService {
      */
     public LeagueView importLeague(long userId, String platform, String username,
             String externalLeagueId, int season) {
-        LeagueProvider provider = provider(platform);
+        LeagueProvider.WithAccounts provider = withAccounts(platform);
         Account account = provider.account(username);
         boolean member = provider.leagues(account, season).stream()
                 .map(LeagueSummary::externalLeagueId).anyMatch(externalLeagueId::equals);
@@ -113,51 +120,123 @@ public class LeagueService {
             throw new LeagueNotFoundException(
                     "That league is not one of " + username + "'s " + season + " leagues.");
         }
-        LeagueSnapshot snapshot = provider.fetch(externalLeagueId);
-        if (snapshot.season() != season) {
+        Reading reading = provider.read(externalLeagueId, season);
+        if (reading.snapshot().season() != season) {
             throw new LeagueNotFoundException("That league is not a " + season + " league.");
         }
-        Map<Integer, List<Pairing>> schedule = provider.schedule(externalLeagueId, snapshot.remainingWeeks());
-        Map<String, Long> playerIds = leagues.resolveSleeperIds(playerIds(snapshot));
-        String myTeam = snapshot.teams().stream()
+        String myTeam = reading.snapshot().teams().stream()
                 .filter(team -> team.ownerIds().contains(account.externalUserId()))
                 .map(Team::externalTeamId).findFirst().orElse(null);
+        return view(userId, insert(userId, provider, account.externalUserId(), reading, myTeam));
+    }
 
-        long leagueId = transaction.execute(status -> {
-            long connection = leagues.upsertConnection(userId, provider.platform(), account.externalUserId());
-            Long profile = writeProfile(userId, null, snapshot);
-            long id = leagues.insertLeague(userId, connection, provider.platform(), externalLeagueId,
-                    season, fields(snapshot, profile, myTeam));
-            leagues.replaceSnapshot(id, userId, snapshot.teams(), snapshot.roster(), playerIds);
-            leagues.addMatchups(id, userId, schedule);
-            return id;
-        });
-        return view(userId, leagueId);
+    /** A league anybody can read, with its teams to choose from. Reads the platform, writes nothing. */
+    public LeaguePreview preview(long userId, String platform, String externalLeagueId, int season) {
+        return preview(userId, platform, provider(platform).read(externalLeagueId, season));
+    }
+
+    /** The same for a league somebody sent us. */
+    public LeaguePreview preview(long userId, String platform, Reading reading) {
+        LeagueSnapshot league = reading.snapshot();
+        return new LeaguePreview(league.externalLeagueId(), league.name(), league.season(), league.numTeams(),
+                leagues.importedIds(userId, platform, league.season()).get(league.externalLeagueId()),
+                league.teams().stream().map(team -> new PreviewTeam(team.externalTeamId(), team.name(), team.wins(),
+                        team.losses(), team.ties())).toList());
+    }
+
+    /** Imports a league anybody can read. No account says which team is the member's, so the member does. */
+    public LeagueView importPublic(long userId, String platform, String externalLeagueId, int season, String myTeam) {
+        LeagueProvider provider = provider(platform);
+        Reading reading = provider.read(externalLeagueId, season);
+        return view(userId, insert(userId, provider, PUBLIC, reading, chosenTeam(reading, myTeam)));
+    }
+
+    /**
+     * Imports a league a member sent us, or refreshes the copy they have, however they first got it. From then on it
+     * is a file league: what they sent may be what the platform will not show us.
+     *
+     * @param myTeam needed the first time; after that, null keeps the team they chose
+     */
+    public LeagueView importFile(long userId, String platform, Reading reading, String myTeam) {
+        LeagueProvider provider = provider(platform);
+        LeagueSnapshot snapshot = reading.snapshot();
+        Long existing = leagues.importedIds(userId, platform, snapshot.season()).get(snapshot.externalLeagueId());
+        try {
+            if (existing == null) {
+                if (leagues.countThrough(userId, platform, FILE) >= MAX_FILE_LEAGUES) {
+                    throw new IllegalArgumentException("You have " + MAX_FILE_LEAGUES
+                            + " leagues from files, which is the most there can be. Remove one to add another.");
+                }
+                return view(userId, insert(userId, provider, FILE, reading, chosenTeam(reading, myTeam)));
+            }
+            LeagueRow row = leagues.find(existing, userId).orElseThrow(() -> notFound(existing));
+            update(userId, row, FILE, reading, myTeam == null ? stillThere(row, snapshot) : chosenTeam(reading, myTeam));
+        } catch (DataIntegrityViolationException e) {
+            // Every value was checked before this. Without the cause: the database's message quotes the row.
+            throw LeagueFileException.unreadable("That file has something in it we can't store.");
+        }
+        return view(userId, existing);
     }
 
     public LeagueView sync(long userId, long leagueId) {
         LeagueRow row = leagues.find(leagueId, userId).orElseThrow(() -> notFound(leagueId));
+        if (FILE.equals(row.externalUserId())) {
+            throw new LeagueFromFileException();
+        }
         limits.sync(leagueId);
-        LeagueProvider provider = provider(row.platform());
-        LeagueSnapshot snapshot = provider.fetch(row.externalLeagueId());
-        Set<Integer> stored = leagues.storedWeeks(leagueId, userId);
-        List<Integer> missing = snapshot.remainingWeeks().stream().filter(w -> !stored.contains(w)).toList();
-        Map<Integer, List<Pairing>> schedule = missing.isEmpty()
-                ? Map.of() : provider.schedule(row.externalLeagueId(), missing);
-        Map<String, Long> playerIds = leagues.resolveSleeperIds(playerIds(snapshot));
-        // A team that left the league takes the member's choice with it.
-        String myTeam = snapshot.teams().stream().map(Team::externalTeamId)
-                .anyMatch(id -> id.equals(row.myTeamExternalId())) ? row.myTeamExternalId() : null;
-
-        transaction.executeWithoutResult(status -> {
-            Long profile = writeProfile(userId, row.scoringProfileId(), snapshot);
-            if (!leagues.updateLeague(leagueId, userId, fields(snapshot, profile, myTeam))) {
-                throw notFound(leagueId); // deleted while the platform was answering
-            }
-            leagues.replaceSnapshot(leagueId, userId, snapshot.teams(), snapshot.roster(), playerIds);
-            leagues.addMatchups(leagueId, userId, schedule);
-        });
+        Reading reading = provider(row.platform()).read(row.externalLeagueId(), row.season());
+        update(userId, row, row.externalUserId(), reading, stillThere(row, reading.snapshot()));
         return view(userId, leagueId);
+    }
+
+    private long insert(long userId, LeagueProvider provider, String externalUserId, Reading reading, String myTeam) {
+        LeagueSnapshot snapshot = reading.snapshot();
+        Schedule schedule = reading.schedule().apply(Set.of());
+        Map<String, Long> playerIds = leagues.resolvePlayerIds(provider.platform(), playerIds(snapshot));
+        return transaction.execute(status -> {
+            long connection = leagues.upsertConnection(userId, provider.platform(), externalUserId);
+            Long profile = writeProfile(userId, null, snapshot, provider.label());
+            long id = leagues.insertLeague(userId, connection, provider.platform(), snapshot.externalLeagueId(),
+                    snapshot.season(), fields(snapshot, profile, myTeam));
+            leagues.replaceSnapshot(id, userId, snapshot.teams(), snapshot.roster(), playerIds);
+            leagues.addSchedule(id, userId, schedule);
+            return id;
+        });
+    }
+
+    private void update(long userId, LeagueRow row, String externalUserId, Reading reading, String myTeam) {
+        LeagueProvider provider = provider(row.platform());
+        LeagueSnapshot snapshot = reading.snapshot();
+        Schedule schedule = reading.schedule().apply(leagues.storedWeeks(row.id(), userId));
+        Map<String, Long> playerIds = leagues.resolvePlayerIds(provider.platform(), playerIds(snapshot));
+        transaction.executeWithoutResult(status -> {
+            Long profile = writeProfile(userId, row.scoringProfileId(), snapshot, provider.label());
+            if (!leagues.updateLeague(row.id(), userId, fields(snapshot, profile, myTeam))) {
+                throw notFound(row.id()); // deleted while the platform was answering
+            }
+            if (!externalUserId.equals(row.externalUserId())) {
+                leagues.reconnect(row.id(), userId, leagues.upsertConnection(userId, provider.platform(), externalUserId));
+            }
+            leagues.replaceSnapshot(row.id(), userId, snapshot.teams(), snapshot.roster(), playerIds);
+            leagues.removeSchedule(row.id(), userId, reading.rewritten());
+            leagues.addSchedule(row.id(), userId, schedule);
+        });
+    }
+
+    /** A team that left the league takes the member's choice with it. */
+    private static String stillThere(LeagueRow row, LeagueSnapshot snapshot) {
+        return hasTeam(snapshot, row.myTeamExternalId()) ? row.myTeamExternalId() : null;
+    }
+
+    private static String chosenTeam(Reading reading, String externalTeamId) {
+        if (!hasTeam(reading.snapshot(), externalTeamId)) {
+            throw new IllegalArgumentException("Choose which of the league's teams is yours.");
+        }
+        return externalTeamId;
+    }
+
+    private static boolean hasTeam(LeagueSnapshot snapshot, String externalTeamId) {
+        return snapshot.teams().stream().anyMatch(team -> team.externalTeamId().equals(externalTeamId));
     }
 
     public List<LeagueSummaryView> list(long userId) {
@@ -206,9 +285,9 @@ public class LeagueService {
         return new LeagueView(row.id(), row.platform(), row.externalLeagueId(), row.season(), row.name(),
                 row.numTeams(), row.leagueType(), row.scoringProfileId(), row.scoringNote(),
                 stored.approximations(), readSlots(row.rosterSlots()),
-                Unmodeled.describe(notScored(stored.scoring()), stored.slots()), row.playoffTeams(),
+                Unmodeled.describe(notScored(row.platform(), stored.scoring()), stored.slots()), row.playoffTeams(),
                 row.playoffWeekStart(), row.tradeDeadline(), row.myTeamExternalId(), row.syncedAt(),
-                teams, schedule, unmatched);
+                FILE.equals(row.externalUserId()), teams, schedule, unmatched);
     }
 
     public LeagueView setMyTeam(long userId, long leagueId, String externalTeamId) {
@@ -239,7 +318,7 @@ public class LeagueService {
      * when the member deleted it. Null when the league's scoring does not
      * validate -- the reason is kept in {@code scoring_note}.
      */
-    private Long writeProfile(long userId, Long existing, LeagueSnapshot snapshot) {
+    private Long writeProfile(long userId, Long existing, LeagueSnapshot snapshot, String platform) {
         if (snapshot.scoring().ruleset() == null) {
             return existing;
         }
@@ -251,18 +330,18 @@ public class LeagueService {
                 return existing;
             }
         }
-        return profiles.create(userId, freeProfileName(userId, snapshot.name()), rules);
+        return profiles.create(userId, freeProfileName(userId, snapshot.name(), " (" + platform + ")"), rules);
     }
 
     /**
-     * {@code "<league> (Sleeper)"}, numbered on a clash, within V1's 64
+     * {@code "<league> (Sleeper)"}, by its platform and numbered on a clash, within V1's 64
      * characters. Picked before the insert rather than retried after a
      * unique violation, which in Postgres aborts the surrounding transaction.
      */
-    private String freeProfileName(long userId, String leagueName) {
+    private String freeProfileName(long userId, String leagueName, String platform) {
         Set<String> taken = new HashSet<>(profiles.namesOwnedBy(userId));
         for (int n = 1; ; n++) {
-            String suffix = n == 1 ? PROFILE_SUFFIX : PROFILE_SUFFIX + " " + n;
+            String suffix = n == 1 ? platform : platform + " " + n;
             String base = leagueName.strip();
             if (base.length() + suffix.length() > PROFILE_NAME_MAX) {
                 base = base.substring(0, PROFILE_NAME_MAX - suffix.length()).strip();
@@ -282,7 +361,7 @@ public class LeagueService {
         return new LeagueFields(snapshot.name(), snapshot.numTeams(), snapshot.type().name(), profile,
                 snapshot.scoring().error() == null ? null
                         : "This league's scoring could not become a profile: " + snapshot.scoring().error(),
-                write(slots), snapshot.playoffTeams(), snapshot.playoffWeekStart(),
+                write(slots), snapshot.playoffTeams(), snapshot.playoffWeekStart(), snapshot.lastWeek(),
                 snapshot.tradeDeadline(), myTeam, write(stored), Instant.now(clock));
     }
 
@@ -301,9 +380,9 @@ public class LeagueService {
     }
 
     /** Kicking and defense are kept with the settings we do not score, and scored from there (P9). */
-    private static Map<String, Double> notScored(Map<String, Double> settings) {
+    private static Map<String, Double> notScored(String platform, Map<String, Double> settings) {
         Map<String, Double> left = new TreeMap<>(settings);
-        left.keySet().removeIf(StreamerRules::reads);
+        left.keySet().removeIf(key -> LeagueStreamerRules.reads(platform, key));
         return left;
     }
 
@@ -333,7 +412,7 @@ public class LeagueService {
             return new RosterView(spot.externalPlayerId(), spot.slot(), "PLAYER", spot.playerId(),
                     spot.name(), spot.position(), spot.team(), spot.espnId());
         }
-        if (TEAM_DEFENSE.matcher(spot.externalPlayerId()).matches()) {
+        if (TeamDefense.isOne(spot.externalPlayerId())) {
             return new RosterView(spot.externalPlayerId(), spot.slot(), "TEAM_DEFENSE", null,
                     TeamDefense.name(spot.externalPlayerId()), TeamDefense.POSITION, spot.externalPlayerId(), null);
         }
@@ -360,6 +439,13 @@ public class LeagueService {
             throw new IllegalArgumentException("not a supported league platform: " + platform);
         }
         return provider;
+    }
+
+    private LeagueProvider.WithAccounts withAccounts(String platform) {
+        if (provider(platform) instanceof LeagueProvider.WithAccounts provider) {
+            return provider;
+        }
+        throw new IllegalArgumentException("not a platform with accounts to look up: " + platform);
     }
 
     private static LeagueNotFoundException notFound(long leagueId) {

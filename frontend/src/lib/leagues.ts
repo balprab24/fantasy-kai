@@ -95,9 +95,16 @@ export function syncedAgo(iso: string, now: Date = new Date()): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** A roster spot's name as shown: the player, the defense, or plainly unmatched. */
-export function spotName(spot: RosterSpot): string {
-  if (spot.kind === "UNMATCHED") return `Not matched (Sleeper player ${spot.externalPlayerId})`;
+const PLATFORMS: Record<string, string> = { sleeper: "Sleeper", espn: "ESPN" };
+
+/** What a member calls the platform a league is from. */
+export function platformName(platform: string): string {
+  return PLATFORMS[platform] ?? platform;
+}
+
+/** A roster spot's name as shown: the player, the defense, or plainly unmatched, by the number his league has for him. */
+export function spotName(spot: RosterSpot, platform: string): string {
+  if (spot.kind === "UNMATCHED") return `Not matched (${platformName(platform)} player ${spot.externalPlayerId})`;
   return spot.name ?? spot.externalPlayerId;
 }
 
@@ -124,13 +131,6 @@ export function signedDiff(diff: number): string {
   const rounded = Math.round(diff * 10) / 10;
   if (rounded === 0) return "±0.0";
   return rounded > 0 ? `+${rounded.toFixed(1)}` : `−${Math.abs(rounded).toFixed(1)}`;
-}
-
-/** "weeks 9–14" or "week 14": the span the averages cover. */
-export function weekSpan(weeks: number[]): string {
-  if (weeks.length === 0) return "";
-  if (weeks.length === 1) return `week ${weeks[0]}`;
-  return `weeks ${weeks[0]}–${weeks[weeks.length - 1]}`;
 }
 
 /** The modelled slot furthest below the league median: where a member reads first. */

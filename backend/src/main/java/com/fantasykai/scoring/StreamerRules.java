@@ -9,7 +9,8 @@ import java.util.Map;
 
 /**
  * How one league scores kickers and team defenses: a rate for each {@link StreamerStat}, and a table each for
- * points and yards allowed. Read from Sleeper's setting names, which every stored league already keeps.
+ * points and yards allowed. Read from Sleeper's setting names, which every stored league already keeps. An ESPN
+ * league is stored under the same names; only its points-allowed table has other rows.
  *
  * @param rates by {@link StreamerStat#ordinal()}
  */
@@ -22,6 +23,8 @@ public record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier>
     private static final Map<String, List<StreamerStat>> RATES = new LinkedHashMap<>();
     /** Each setting that is a row of a table, and the most it covers. Lowest first. */
     private static final Map<String, Integer> POINTS_TIERS = new LinkedHashMap<>();
+    /** ESPN's: the two platforms agree up to 13 points and from 28 to 34, and nowhere else. */
+    private static final Map<String, Integer> ESPN_POINTS_TIERS = new LinkedHashMap<>();
     private static final Map<String, Integer> YARDS_TIERS = new LinkedHashMap<>();
 
     static {
@@ -57,6 +60,16 @@ public record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier>
         POINTS_TIERS.put("pts_allow_28_34", 34);
         POINTS_TIERS.put("pts_allow_35p", Integer.MAX_VALUE);
 
+        ESPN_POINTS_TIERS.put("pts_allow_0", 0);
+        ESPN_POINTS_TIERS.put("pts_allow_1_6", 6);
+        ESPN_POINTS_TIERS.put("pts_allow_7_13", 13);
+        ESPN_POINTS_TIERS.put("pts_allow_14_17", 17);
+        ESPN_POINTS_TIERS.put("pts_allow_18_21", 21);
+        ESPN_POINTS_TIERS.put("pts_allow_22_27", 27);
+        ESPN_POINTS_TIERS.put("pts_allow_28_34", 34);
+        ESPN_POINTS_TIERS.put("pts_allow_35_45", 45);
+        ESPN_POINTS_TIERS.put("pts_allow_46p", Integer.MAX_VALUE);
+
         YARDS_TIERS.put("yds_allow_0_100", 99);
         YARDS_TIERS.put("yds_allow_100_199", 199);
         YARDS_TIERS.put("yds_allow_200_299", 299);
@@ -88,10 +101,19 @@ public record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier>
 
     /** A setting that is absent is worth 0, as it is on Sleeper. */
     public static StreamerRules fromSleeper(Map<String, Double> settings) {
+        return from(settings, POINTS_TIERS);
+    }
+
+    /** The same names, and ESPN's points-allowed table. A setting that is absent is worth 0, as it is on ESPN. */
+    public static StreamerRules fromEspn(Map<String, Double> settings) {
+        return from(settings, ESPN_POINTS_TIERS);
+    }
+
+    private static StreamerRules from(Map<String, Double> settings, Map<String, Integer> pointsTiers) {
         double[] rates = new double[COUNT];
         RATES.forEach((key, stats) -> stats.forEach(
                 stat -> rates[stat.ordinal()] += settings.getOrDefault(key, 0.0)));
-        return new StreamerRules(rates, tiers(settings, POINTS_TIERS), tiers(settings, YARDS_TIERS));
+        return new StreamerRules(rates, tiers(settings, pointsTiers), tiers(settings, YARDS_TIERS));
     }
 
     private static List<Tier> tiers(Map<String, Double> settings, Map<String, Integer> table) {
@@ -101,6 +123,11 @@ public record StreamerRules(double[] rates, List<Tier> pointsAllowed, List<Tier>
     /** Whether this Sleeper setting is one {@link #fromSleeper} counts. */
     public static boolean reads(String key) {
         return RATES.containsKey(key) || POINTS_TIERS.containsKey(key) || YARDS_TIERS.containsKey(key);
+    }
+
+    /** Whether {@link #fromEspn} counts it. */
+    public static boolean readsEspn(String key) {
+        return RATES.containsKey(key) || ESPN_POINTS_TIERS.containsKey(key) || YARDS_TIERS.containsKey(key);
     }
 
     /** Whether the league pays a kicker anything at all. */

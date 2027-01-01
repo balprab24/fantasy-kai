@@ -1,7 +1,10 @@
 package com.fantasykai.leagues;
 
+import com.fantasykai.leagues.LeagueProvider.Bracket;
+import com.fantasykai.leagues.LeagueProvider.Schedule;
 import com.fantasykai.leagues.LeagueSnapshot.RosterEntry;
 import com.fantasykai.leagues.LeagueSnapshot.Team;
+import com.fantasykai.leagues.LeagueSnapshot.Totals;
 import java.sql.Array;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -36,14 +39,18 @@ public class LeagueRepository {
         this.jdbc = jdbc;
     }
 
-    /** A stored league's own columns; JSON columns stay text for the service to read. */
-    public record LeagueRow(long id, long connectionId, String platform, String externalLeagueId,
+    /**
+     * A stored league's own columns; JSON columns stay text for the service to read.
+     *
+     * @param externalUserId whose account on the platform it was read through, or how it was read without one
+     */
+    public record LeagueRow(long id, String externalUserId, String platform, String externalLeagueId,
             int season, String name, int numTeams, String leagueType, Long scoringProfileId,
             String scoringNote, String rosterSlots, Integer playoffTeams, Integer playoffWeekStart,
-            Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
+            Integer lastWeek, Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
 
     public record TeamRow(String externalTeamId, String name, String managerName,
-            int wins, int losses, int ties) {}
+            int wins, int losses, int ties, Totals totals) {}
 
     /**
      * A roster spot with what our player master knows about it; null fields when unmatched.
@@ -67,27 +74,30 @@ public class LeagueRepository {
         }
     }
 
-    public record MatchupRow(int week, String externalTeamId, String opponentExternalTeamId) {}
+    /** @param bracket null in the regular season, and when the platform did not say */
+    public record MatchupRow(int week, String externalTeamId, String opponentExternalTeamId, Bracket bracket) {}
 
     /** The columns an import or a sync writes, apart from its keys. */
     public record LeagueFields(String name, int numTeams, String leagueType, Long scoringProfileId,
             String scoringNote, String rosterSlots, Integer playoffTeams, Integer playoffWeekStart,
-            Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
+            Integer lastWeek, Integer tradeDeadline, String myTeamExternalId, String unmodeled, Instant syncedAt) {}
 
     private static final String LEAGUE_COLUMNS = """
-            id, connection_id, platform, external_league_id, season, name, num_teams, league_type,
+            id, (SELECT c.external_user_id FROM league_connections c
+                  WHERE c.id = leagues.connection_id AND c.user_id = leagues.user_id) AS external_user_id,
+            platform, external_league_id, season, name, num_teams, league_type,
             scoring_profile_id, scoring_note, roster_slots::text AS roster_slots, playoff_teams,
-            playoff_week_start, trade_deadline, my_team_external_id,
+            playoff_week_start, last_week, trade_deadline, my_team_external_id,
             unmodeled_scoring::text AS unmodeled_scoring, synced_at
             """;
 
     private static final RowMapper<LeagueRow> LEAGUE = (rs, n) -> new LeagueRow(
-            rs.getLong("id"), rs.getLong("connection_id"), rs.getString("platform"),
+            rs.getLong("id"), rs.getString("external_user_id"), rs.getString("platform"),
             rs.getString("external_league_id"), rs.getInt("season"), rs.getString("name"),
             rs.getInt("num_teams"), rs.getString("league_type"),
             rs.getObject("scoring_profile_id", Long.class), rs.getString("scoring_note"),
             rs.getString("roster_slots"), rs.getObject("playoff_teams", Integer.class),
-            rs.getObject("playoff_week_start", Integer.class),
+            rs.getObject("playoff_week_start", Integer.class), rs.getObject("last_week", Integer.class),
             rs.getObject("trade_deadline", Integer.class), rs.getString("my_team_external_id"),
             rs.getString("unmodeled_scoring"), rs.getTimestamp("synced_at").toInstant());
 
@@ -112,13 +122,13 @@ public class LeagueRepository {
             return jdbc.queryForObject("""
                     INSERT INTO leagues (user_id, connection_id, platform, external_league_id, season,
                         name, num_teams, league_type, scoring_profile_id, scoring_note, roster_slots,
-                        playoff_teams, playoff_week_start, trade_deadline, my_team_external_id,
+                        playoff_teams, playoff_week_start, last_week, trade_deadline, my_team_external_id,
                         unmodeled_scoring, synced_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?::jsonb, ?)
                     RETURNING id
                     """, Long.class, userId, connectionId, platform, externalLeagueId, season,
                     f.name(), f.numTeams(), f.leagueType(), f.scoringProfileId(), f.scoringNote(),
-                    f.rosterSlots(), f.playoffTeams(), f.playoffWeekStart(), f.tradeDeadline(),
+                    f.rosterSlots(), f.playoffTeams(), f.playoffWeekStart(), f.lastWeek(), f.tradeDeadline(),
                     f.myTeamExternalId(), f.unmodeled(), Timestamp.from(f.syncedAt()));
         } catch (DuplicateKeyException e) {
             throw new LeagueConflictException("You already imported this league for " + season + ".");
@@ -129,12 +139,30 @@ public class LeagueRepository {
         return jdbc.update("""
                 UPDATE leagues SET name = ?, num_teams = ?, league_type = ?, scoring_profile_id = ?,
                        scoring_note = ?, roster_slots = ?::jsonb, playoff_teams = ?,
-                       playoff_week_start = ?, trade_deadline = ?, my_team_external_id = ?,
+                       playoff_week_start = ?, last_week = ?, trade_deadline = ?, my_team_external_id = ?,
                        unmodeled_scoring = ?::jsonb, synced_at = ?
                  WHERE id = ? AND user_id = ?
                 """, f.name(), f.numTeams(), f.leagueType(), f.scoringProfileId(), f.scoringNote(),
-                f.rosterSlots(), f.playoffTeams(), f.playoffWeekStart(), f.tradeDeadline(),
+                f.rosterSlots(), f.playoffTeams(), f.playoffWeekStart(), f.lastWeek(), f.tradeDeadline(),
                 f.myTeamExternalId(), f.unmodeled(), Timestamp.from(f.syncedAt()), leagueId, userId) == 1;
+    }
+
+    /** How many of the member's leagues are read through that connection. */
+    public int countThrough(long userId, String platform, String externalUserId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM leagues l JOIN league_connections c ON c.id = l.connection_id
+                 WHERE l.user_id = ? AND c.user_id = l.user_id AND c.platform = ? AND c.external_user_id = ?
+                """, Integer.class, userId, platform, externalUserId);
+    }
+
+    /** From now on the league is read through this connection. The one it leaves goes too, with no league left on it. */
+    public void reconnect(long leagueId, long userId, long connectionId) {
+        jdbc.update("UPDATE leagues SET connection_id = ? WHERE id = ? AND user_id = ?", connectionId, leagueId, userId);
+        jdbc.update("""
+                DELETE FROM league_connections c WHERE c.user_id = ? AND c.id <> ?
+                   AND c.platform = (SELECT l.platform FROM leagues l WHERE l.id = ? AND l.user_id = ?)
+                   AND NOT EXISTS (SELECT 1 FROM leagues l WHERE l.connection_id = c.id)
+                """, userId, connectionId, leagueId, userId);
     }
 
     /** Teams and rosters as one snapshot: the old one is gone only if the new one is written. */
@@ -144,10 +172,11 @@ public class LeagueRepository {
         jdbc.update("DELETE FROM league_teams WHERE league_id = ? AND user_id = ?", leagueId, userId);
         jdbc.batchUpdate("""
                 INSERT INTO league_teams (league_id, user_id, external_team_id, name, manager_name,
-                    wins, losses, ties)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    wins, losses, ties, points_for, points_against, streak)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, teams.stream().map(t -> new Object[] {leagueId, userId, t.externalTeamId(),
-                t.name(), t.managerName(), t.wins(), t.losses(), t.ties()}).toList());
+                t.name(), t.managerName(), t.wins(), t.losses(), t.ties(), t.totals().pointsFor(),
+                t.totals().pointsAgainst(), t.totals().streak()}).toList());
         jdbc.batchUpdate("""
                 INSERT INTO league_rosters (league_id, user_id, external_team_id, external_player_id,
                     player_id, slot)
@@ -156,17 +185,36 @@ public class LeagueRepository {
                 r.externalPlayerId(), playerIds.get(r.externalPlayerId()), r.slot()}).toList());
     }
 
-    /** Pairings are fixed once published, so a stored week is kept and only gaps are filled. */
-    public void addMatchups(long leagueId, long userId, Map<Integer, List<LeagueProvider.Pairing>> schedule) {
-        List<Object[]> rows = new ArrayList<>();
-        schedule.forEach((week, pairings) -> pairings.forEach(p -> rows.add(new Object[] {
-                leagueId, userId, week, p.externalTeamId(), p.opponentExternalTeamId()})));
+    /** These weeks are about to be written again. */
+    public void removeSchedule(long leagueId, long userId, Collection<Integer> weeks) {
+        for (String delete : List.of("DELETE FROM league_matchups WHERE league_id = ? AND user_id = ? AND week = ANY (?)",
+                "DELETE FROM league_byes WHERE league_id = ? AND user_id = ? AND week = ANY (?)")) {
+            jdbc.update(delete, ps -> {
+                ps.setLong(1, leagueId);
+                ps.setLong(2, userId);
+                ps.setArray(3, ps.getConnection().createArrayOf("integer", weeks.toArray()));
+            });
+        }
+    }
+
+    /** A stored week is kept and only gaps are filled. */
+    public void addSchedule(long leagueId, long userId, Schedule schedule) {
+        List<Object[]> games = new ArrayList<>();
+        schedule.games().forEach((week, pairings) -> pairings.forEach(p -> games.add(new Object[] {
+                leagueId, userId, week, p.externalTeamId(), p.opponentExternalTeamId(),
+                p.bracket() == null ? null : p.bracket().name()})));
         jdbc.batchUpdate("""
                 INSERT INTO league_matchups (league_id, user_id, week, external_team_id,
-                    opponent_external_team_id)
-                VALUES (?, ?, ?, ?, ?)
+                    opponent_external_team_id, bracket)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT DO NOTHING
-                """, rows);
+                """, games);
+        List<Object[]> byes = new ArrayList<>();
+        schedule.byes().forEach((week, teams) -> teams.forEach(team -> byes.add(new Object[] {leagueId, userId, week, team})));
+        jdbc.batchUpdate("""
+                INSERT INTO league_byes (league_id, user_id, week, external_team_id) VALUES (?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
+                """, byes);
     }
 
     public Set<Integer> storedWeeks(long leagueId, long userId) {
@@ -197,14 +245,16 @@ public class LeagueRepository {
         return ids;
     }
 
+    /** The standings. Level records go by points scored, as both platforms do it unless a league chose another way. */
     public List<TeamRow> teams(long leagueId, long userId) {
         return jdbc.query("""
-                SELECT external_team_id, name, manager_name, wins, losses, ties
+                SELECT external_team_id, name, manager_name, wins, losses, ties, points_for, points_against, streak
                   FROM league_teams WHERE league_id = ? AND user_id = ?
-                 ORDER BY wins DESC, ties DESC, losses, name
+                 ORDER BY wins DESC, ties DESC, losses, points_for DESC NULLS LAST, name
                 """, (rs, n) -> new TeamRow(rs.getString("external_team_id"), rs.getString("name"),
                 rs.getString("manager_name"), rs.getInt("wins"), rs.getInt("losses"),
-                rs.getInt("ties")), leagueId, userId);
+                rs.getInt("ties"), new Totals(rs.getBigDecimal("points_for"), rs.getBigDecimal("points_against"),
+                        rs.getObject("streak", Integer.class))), leagueId, userId);
     }
 
     public List<RosterRow> roster(long leagueId, long userId) {
@@ -230,10 +280,20 @@ public class LeagueRepository {
 
     public List<MatchupRow> matchups(long leagueId, long userId) {
         return jdbc.query("""
-                SELECT week, external_team_id, opponent_external_team_id FROM league_matchups
+                SELECT week, external_team_id, opponent_external_team_id, bracket FROM league_matchups
                  WHERE league_id = ? AND user_id = ? ORDER BY week, external_team_id
                 """, (rs, n) -> new MatchupRow(rs.getInt("week"), rs.getString("external_team_id"),
-                rs.getString("opponent_external_team_id")), leagueId, userId);
+                rs.getString("opponent_external_team_id"),
+                rs.getString("bracket") == null ? null : Bracket.valueOf(rs.getString("bracket"))), leagueId, userId);
+    }
+
+    /** By week, the teams in the playoffs with nobody to play. */
+    public Map<Integer, Set<String>> byes(long leagueId, long userId) {
+        Map<Integer, Set<String>> byes = new HashMap<>();
+        jdbc.query("SELECT week, external_team_id FROM league_byes WHERE league_id = ? AND user_id = ?", rs -> {
+            byes.computeIfAbsent(rs.getInt("week"), week -> new HashSet<>()).add(rs.getString("external_team_id"));
+        }, leagueId, userId);
+        return byes;
     }
 
     /** @return false when the league is not the member's or has no such team */
@@ -272,33 +332,79 @@ public class LeagueRepository {
     }
 
     /**
-     * Our player id for each Sleeper id that resolves unambiguously: a reviewed
-     * override first (S0's order), then the id the daily crosswalk stored --
-     * refused when two players carry it, which the crosswalk's write guard can
-     * leave behind (PR #75 review).
+     * By platform, written out whole: a key bound as a parameter would not use the index each of them has, and a
+     * platform that is not here has no players of ours to find.
      */
-    public Map<String, Long> resolveSleeperIds(Collection<String> sleeperIds) {
-        Map<String, Long> resolved = new HashMap<>();
-        if (sleeperIds.isEmpty()) {
-            return resolved;
-        }
-        Object[] ids = sleeperIds.toArray();
-        jdbc.query("""
-                SELECT external_ids->>'sleeper' AS sleeper_id, min(id) AS player_id
+    private static final Map<String, String> PLAYERS_BY_ID = Map.of(
+            "sleeper", """
+                SELECT external_ids->>'sleeper' AS external_id, min(id) AS player_id
                   FROM players WHERE external_ids->>'sleeper' = ANY (?)
                  GROUP BY 1 HAVING count(*) = 1
-                """, ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
+                """,
+            "espn", """
+                SELECT external_ids->>'espn' AS external_id, min(id) AS player_id
+                  FROM players WHERE external_ids->>'espn' = ANY (?)
+                 GROUP BY 1 HAVING count(*) = 1
+                """);
+
+    /**
+     * Our player id for each of the platform's ids that resolves unambiguously: a reviewed
+     * override first (S0's order), then the id the daily crosswalk stored --
+     * refused when two players carry it.
+     */
+    public Map<String, Long> resolvePlayerIds(String platform, Collection<String> externalIds) {
+        Map<String, Long> resolved = new HashMap<>();
+        if (externalIds.isEmpty()) {
+            return resolved;
+        }
+        Object[] ids = externalIds.toArray();
+        jdbc.query(PLAYERS_BY_ID.get(platform), ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
                 rs -> {
-                    resolved.put(rs.getString("sleeper_id"), rs.getLong("player_id"));
+                    resolved.put(rs.getString("external_id"), rs.getLong("player_id"));
                 });
         jdbc.query("""
                 SELECT external_id, player_id FROM player_id_overrides
-                 WHERE platform = 'sleeper' AND external_id = ANY (?)
-                """, ps -> ps.setArray(1, textArray(ps.getConnection(), ids)),
+                 WHERE platform = ? AND external_id = ANY (?)
+                """, ps -> {
+                    ps.setString(1, platform);
+                    ps.setArray(2, textArray(ps.getConnection(), ids));
+                },
                 rs -> {
                     resolved.put(rs.getString("external_id"), rs.getLong("player_id"));
                 });
         return resolved;
+    }
+
+    /**
+     * Of these players, the ones this platform's rosters would have been matched to. Of anybody else it cannot be said
+     * that no team has him: he could be a spot on a roster we know only by the platform's number.
+     */
+    public Set<Long> recognized(String platform, Collection<Long> playerIds) {
+        Map<Long, String> external = new HashMap<>();
+        Long[] ids = playerIds.toArray(Long[]::new);
+        jdbc.query("""
+                SELECT p.id, COALESCE(o.external_id, p.external_ids->>?) AS external_id
+                  FROM players p
+                  LEFT JOIN player_id_overrides o ON o.platform = ? AND o.player_id = p.id
+                 WHERE p.id = ANY (?)
+                """, ps -> {
+                    ps.setString(1, platform);
+                    ps.setString(2, platform);
+                    ps.setArray(3, ps.getConnection().createArrayOf("bigint", ids));
+                },
+                rs -> {
+                    if (rs.getString("external_id") != null) {
+                        external.put(rs.getLong("id"), rs.getString("external_id"));
+                    }
+                });
+        Map<String, Long> resolved = resolvePlayerIds(platform, new HashSet<>(external.values()));
+        Set<Long> recognized = new HashSet<>();
+        external.forEach((id, his) -> {
+            if (id.equals(resolved.get(his))) {
+                recognized.add(id);
+            }
+        });
+        return recognized;
     }
 
     private static Array textArray(java.sql.Connection connection, Object[] values)

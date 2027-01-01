@@ -14,14 +14,14 @@ import {
 import { STAT_NAMES } from "@/lib/statNames";
 import type { StatKey } from "@/lib/types";
 import { RateInput } from "./RateInput";
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET } from "./ui/buttons";
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_LARGE, LINK_QUIET, TALL } from "./ui/buttons";
 import { DetailPanel, PanelPart } from "./ui/DetailPanel";
 import { FormError } from "./ui/FormError";
 import { SECTION_HEADING } from "./ui/Section";
 import { Select } from "./ui/Select";
 
-const GROUP = "text-[17px] leading-6 font-semibold";
-const REMOVE = `min-h-11 px-1 text-mute ${LINK_QUIET}`;
+const GROUP = "text-[17px] leading-6 font-semibold lap:text-name lap:leading-[1.4]";
+const REMOVE = `${TALL} px-1 text-mute ${LINK_QUIET}`;
 
 /** A stat as a person says it, in the menus and in what is wrong with a rate. */
 const statName = (stat: string) => (Object.hasOwn(STAT_NAMES, stat) ? STAT_NAMES[stat as StatKey] : stat);
@@ -72,7 +72,7 @@ export function RulesetBuilder({
   }
 
   return (
-    <DetailPanel label="New ruleset" sticky={false} className="mt-6">
+    <DetailPanel label="New ruleset" sticky={false} className="mt-6 lap:mt-5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -80,7 +80,7 @@ export function RulesetBuilder({
         }}
       >
         <h3 className={SECTION_HEADING}>New ruleset</h3>
-        <label className="mt-4 block max-w-md text-[15.5px] text-soft">
+        <label className="mt-4 block max-w-md text-[15.5px] text-soft lap:mt-4 lap:text-note">
           Ruleset name
           <input
             required
@@ -88,17 +88,17 @@ export function RulesetBuilder({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Bob's dynasty league"
-            className={`mt-2 ${FIELD_LARGE}`}
+            className={`mt-2 lap:mt-1.5 ${FIELD_LARGE}`}
           />
         </label>
 
-        <div className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+        <div className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2 lap:mt-6 lap:gap-x-10 lap:gap-y-6">
           {STAT_GROUPS.map((group) => (
             <fieldset key={group.heading} className="min-w-0">
               <legend className={GROUP}>{group.heading}</legend>
-              <div className="mt-2.5 grid gap-2">
+              <div className="mt-2.5 grid gap-2 lap:mt-2 lap:gap-1.5">
                 {group.stats.map(([stat, label]) => (
-                  <label key={stat} className="flex items-center justify-between gap-4 text-soft">
+                  <label key={stat} className="flex items-center justify-between gap-4 text-soft lap:text-note">
                     {label}
                     <RateInput
                       step="0.01"
@@ -106,7 +106,7 @@ export function RulesetBuilder({
                       max={LIMITS.rate}
                       value={doc.base[stat]}
                       onChange={(v) => setRate(stat, v)}
-                      className="w-24 shrink-0 text-text"
+                      className="w-24 lap:w-20 shrink-0 text-text"
                     />
                   </label>
                 ))}
@@ -115,9 +115,9 @@ export function RulesetBuilder({
           ))}
         </div>
 
-        <PanelPart className="mt-8">
+        <PanelPart className="mt-8 lap:mt-6">
           <h4 className={GROUP}>By position</h4>
-          <p className="mt-1 max-w-[52ch] text-soft">
+          <p className="mt-1 max-w-[52ch] text-soft lap:mt-1 lap:max-w-[72ch] lap:text-note">
             Override a rate for one position only. A TE-premium league is this and nothing else: tight
             ends get a higher rate per reception than everyone else.
           </p>
@@ -132,7 +132,7 @@ export function RulesetBuilder({
                     step="0.01"
                     value={rate}
                     onChange={(v) => setOverride(position, stat as StatKey, v)}
-                    className="w-24 text-text"
+                    className="w-24 lap:w-20 text-text"
                   />
                 </label>
               ))}
@@ -150,7 +150,7 @@ export function RulesetBuilder({
 
         <PanelPart>
           <h4 className={GROUP}>Bonuses</h4>
-          <p className="mt-1 max-w-[52ch] text-soft">
+          <p className="mt-1 max-w-[52ch] text-soft lap:mt-1 lap:max-w-[72ch] lap:text-note">
             Extra points once a stat reaches a threshold in a single game. These are what make scoring
             non-linear, which is why a season total is the sum of scored games and never one score
             over summed stats.
@@ -191,7 +191,7 @@ export function RulesetBuilder({
                       ),
                     }))
                   }
-                  className="w-24 text-text"
+                  className="w-24 lap:w-20 text-text"
                 />
               </label>
               <label className="flex items-center gap-3">
@@ -240,7 +240,7 @@ export function RulesetBuilder({
         </PanelPart>
 
         {(problems.length > 0 || serverError) && (
-          <div className="mt-7 grid gap-2">
+          <div className="mt-7 grid gap-2 lap:mt-5">
             {serverError && <FormError>{serverError}</FormError>}
             {problems.map((p) => (
               <FormError key={p}>{p.replace(/^[a-z0-9_]+/, statName)}</FormError>
@@ -248,7 +248,7 @@ export function RulesetBuilder({
           </div>
         )}
 
-        <div className="mt-7 flex gap-3">
+        <div className="mt-7 flex gap-3 lap:mt-5 lap:gap-2">
           <button type="submit" disabled={saving || problems.length > 0} className={BUTTON_PRIMARY}>
             {saving ? "Saving…" : "Save ruleset"}
           </button>

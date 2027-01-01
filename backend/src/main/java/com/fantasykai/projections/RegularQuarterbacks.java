@@ -101,13 +101,37 @@ public class RegularQuarterbacks {
         List<PastGame<T>> known = newestFirst.stream().filter(game -> game.threwMost() != null).toList();
         return known.stream().map(PastGame::threwMost).distinct().filter(behind)
                 .filter(him -> known.stream().anyMatch(game -> game.missedHurt().contains(him)))
-                .filter(him -> known.getFirst().missedHurt().contains(him)
-                        || him.equals(known.getFirst().threwMost()))
-                .filter(him -> WeekSignals.regularQuarterback(newestFirst.stream()
-                        .map(game -> game.missedHurt().contains(him) || game.missedHurt().contains(first) ? null
-                                : game.threwMost())
-                        .toList()).filter(him::equals).isPresent())
+                .filter(him -> notBenched(him, known))
+                .filter(him -> regular(him, first, newestFirst))
                 .findFirst();
+    }
+
+    /**
+     * The team's regular quarterback, if he is behind {@code first} on the chart because he is hurt, or was. The same as
+     * {@link #healthyAgain}, but one who is hurt now need not have missed a game yet.
+     *
+     * @param behind whether a quarterback is on the team, not {@code first}, and not away for weeks
+     * @param hurt   whether he is not expected to play this week
+     */
+    static <T> Optional<T> returning(Predicate<T> behind, Predicate<T> hurt, T first, List<PastGame<T>> newestFirst) {
+        List<PastGame<T>> known = newestFirst.stream().filter(game -> game.threwMost() != null).toList();
+        return known.stream().map(PastGame::threwMost).distinct().filter(behind)
+                .filter(him -> hurt.test(him) || known.stream().anyMatch(game -> game.missedHurt().contains(him)))
+                .filter(him -> notBenched(him, known))
+                .filter(him -> regular(him, first, newestFirst))
+                .findFirst();
+    }
+
+    /** He threw the most in the last game, or missed it hurt. Healthy and left out of it, he has lost his place. */
+    private static <T> boolean notBenched(T him, List<PastGame<T>> known) {
+        return known.getFirst().missedHurt().contains(him) || him.equals(known.getFirst().threwMost());
+    }
+
+    private static <T> boolean regular(T him, T first, List<PastGame<T>> newestFirst) {
+        return WeekSignals.regularQuarterback(newestFirst.stream()
+                .map(game -> game.missedHurt().contains(him) || game.missedHurt().contains(first) ? null
+                        : game.threwMost())
+                .toList()).filter(him::equals).isPresent();
     }
 
     /**

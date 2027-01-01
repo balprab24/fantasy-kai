@@ -9,11 +9,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * League failures as RFC 7807, in {@code ApiExceptionHandler}'s shape. Scoped
- * to {@link LeagueController} so its {@code IllegalArgumentException} rule --
+ * to the league controllers so its {@code IllegalArgumentException} rule --
  * a malformed platform id is the caller's mistake, a 400 -- cannot reach
  * another controller, where that exception would mean a bug.
  */
-@RestControllerAdvice(assignableTypes = LeagueController.class)
+@RestControllerAdvice(assignableTypes = {LeagueController.class, LeaguePageController.class,
+        EspnLeagueController.class})
 class LeagueExceptionHandler {
 
     @ExceptionHandler(LeagueNotFoundException.class)
@@ -26,9 +27,31 @@ class LeagueExceptionHandler {
         return problem(HttpStatus.CONFLICT, "League already imported", e.getMessage());
     }
 
+    @ExceptionHandler(LeagueFromFileException.class)
+    ProblemDetail fromFile(LeagueFromFileException e) {
+        return problem(HttpStatus.CONFLICT, "Upload a new file", e.getMessage());
+    }
+
+    /** Never the platform's own 401, which our site would take for an expired session. */
+    @ExceptionHandler(LeaguePrivateException.class)
+    ProblemDetail isPrivate(LeaguePrivateException e) {
+        return problem(HttpStatus.FORBIDDEN, "This league is private", e.getMessage());
+    }
+
+    @ExceptionHandler(LeagueFileException.class)
+    ProblemDetail badFile(LeagueFileException e) {
+        return e.isTooLarge() ? problem(HttpStatus.CONTENT_TOO_LARGE, "File too large", e.getMessage())
+                : problem(HttpStatus.BAD_REQUEST, "Unreadable league file", e.getMessage());
+    }
+
     @ExceptionHandler(LeagueNotScoredException.class)
     ProblemDetail notScored(LeagueNotScoredException e) {
         return problem(HttpStatus.CONFLICT, "League has no ruleset", e.getMessage());
+    }
+
+    @ExceptionHandler(LeagueTeamNotChosenException.class)
+    ProblemDetail noTeam(LeagueTeamNotChosenException e) {
+        return problem(HttpStatus.CONFLICT, "Which team is yours?", e.getMessage());
     }
 
     @ExceptionHandler(LeagueSyncTooSoonException.class)

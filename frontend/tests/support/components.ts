@@ -53,6 +53,11 @@ export function render<P extends object>(component: ComponentType<P>, props: P):
   return renderToStaticMarkup(createElement(component, props));
 }
 
+/** A page without the dialog its info button opens (components/ui/About.tsx): what is on the page itself. */
+export const onPage = (html: string) => html.replace(/<div id="about-page"[^]*?>Close<\/button><\/div>/, "");
+/** Only that dialog. */
+export const inDialog = (html: string) => /<div id="about-page"[^]*?>Close<\/button><\/div>/.exec(html)?.[0] ?? "";
+
 /** Every `<name ...>` opening tag in rendered HTML. */
 export function tags(html: string, name: string): string[] {
   return [...html.matchAll(new RegExp(`<${name}(?=[\\s>/])[^>]*>`, "g"))].map((m) => m[0]);

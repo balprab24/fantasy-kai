@@ -1,7 +1,10 @@
+import { useEffect } from "react";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError, api } from "./api";
+import { bandsFor, isMeasured, pointScale, type PointBands } from "./bands";
 import { withoutBoardMetrics } from "./board";
 import { useAuth } from "./auth";
+import { currentSeason } from "./season";
 import { loadWeekBoard, type WeekBoard } from "./weekBoard";
 import { rememberedProfile } from "./weekProfile";
 import type {
@@ -10,7 +13,11 @@ import type {
   GameWeek,
   InjuryWeek,
   League,
+  LeagueMatchup,
+  LeagueRoster,
   LeagueSummary,
+  LeagueTable,
+  LeagueWaivers,
   Page,
   PlayerDetail,
   PlayerProjection,
@@ -114,7 +121,21 @@ export function useRankingsBoard(q: BoardQuery) {
 }
 
 /**
- * The week's projection board under a ruleset, for `/week`: every page loaded (`lib/weekBoard.ts`)
+ * The same board with everybody on it: the pages after the first follow by themselves, three more for a season.
+ * Sorting by any column, the name search and a week's averages all need the whole list, not the top of it.
+ */
+export function useWholeBoard(q: BoardQuery) {
+  const board = useRankingsBoard(q);
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = board;
+  useEffect(() => {
+    // One that failed waits for "Try again" rather than asking in a loop.
+    if (hasNextPage && !isFetching && !isError && !isPlaceholderData) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage]);
+  return board;
+}
+
+/**
+ * The week's projection board under a ruleset, for Rankings: every page loaded (`lib/weekBoard.ts`)
  * so the name search runs over the whole week in the browser. The position filter is the API's,
  * because the board's "not ranked" counts follow it.
  *
@@ -179,6 +200,28 @@ export function useLeagues(enabled: boolean) {
 /** One league with its rosters and schedule, under the league page's own key. */
 export function useLeague(id: number | null) {
   return useQuery({ queryKey: ["league", id], enabled: id !== null, queryFn: () => api<League>(`/api/v1/leagues/${id}`) });
+}
+
+interface LeaguePages {
+  table: LeagueTable;
+  matchup: LeagueMatchup;
+  roster: LeagueRoster;
+  waivers: LeagueWaivers;
+}
+
+/**
+ * One of a league's four pages. Every figure on them is the API's, worked out from one set of numbers, so nothing is
+ * added up here a second time.
+ *
+ * @param search for Waivers, the moves being tried. The last answer stays up while the next one is worked out.
+ */
+export function useLeaguePage<P extends keyof LeaguePages>(id: number, page: P, enabled = true, search = "") {
+  return useQuery<LeaguePages[P]>({
+    queryKey: ["league-page", id, page, search],
+    enabled,
+    queryFn: () => api<LeaguePages[P]>(`/api/v1/leagues/${id}/${page}${search}`),
+    placeholderData: page === "waivers" ? (last: LeaguePages[P] | undefined) => last as never : undefined,
+  });
 }
 
 export function usePlayer(id: number) {
@@ -324,4 +367,28 @@ export function useSelectedProfile(requested: number | null) {
     list?.find((p) => p.name === "Half PPR") ??
     list?.[0];
   return { profiles, profileId: profile?.id ?? null };
+}
+
+/**
+ * What a game's points are judged by under a scoring (`lib/bands.ts`). Our own four are known. The API doesn't send
+ * a member's own rates, so theirs is worked out from last season's best 200 under it and under PPR: two requests,
+ * kept as long as a board is and no longer, because a league that syncs can change its rates.
+ */
+export function usePointBands(profileId: number | null): PointBands | null {
+  const { data: profiles } = useProfiles();
+  const profile = profiles?.find((p) => p.id === profileId);
+  const ppr = profiles?.find((p) => p.preset && p.name === "Full PPR");
+  const season = currentSeason() - 1;
+  const scale = useQuery({
+    queryKey: ["point-scale", profileId, season],
+    enabled: profile !== undefined && ppr !== undefined && isMeasured(profile),
+    queryFn: async () => {
+      const best = (id: number) =>
+        api<Page<RankingRow>>(`/api/v1/rankings?${new URLSearchParams({ profileId: String(id), season: String(season), scope: "season", page: "0", size: String(BOARD_PAGE_SIZE) })}`);
+      const [own, base] = await Promise.all([best(profile!.id), best(ppr!.id)]);
+      return pointScale(own.content, base.content);
+    },
+    gcTime: 30 * 60_000,
+  });
+  return bandsFor(profile, scale.isError || !ppr ? null : scale.data);
 }

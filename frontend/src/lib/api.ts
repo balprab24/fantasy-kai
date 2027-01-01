@@ -17,6 +17,7 @@ const BASE = API_BASE;
 
 let accessToken: string | null = null;
 let refreshing: Promise<RefreshOutcome> | null = null;
+let onSessionOver: (() => void) | null = null;
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
@@ -24,6 +25,14 @@ export function setAccessToken(token: string | null) {
 
 export function hasAccessToken() {
   return accessToken !== null;
+}
+
+/**
+ * What to do when the server says, while a page is open, that its session is over: the account was deleted on another
+ * device, or the sign-in ran out. Only its own "no" counts. An answer that never came says nothing (`refreshOutcome`).
+ */
+export function whenSessionIsOver(then: (() => void) | null) {
+  onSessionOver = then;
 }
 
 export class ApiError extends Error {
@@ -126,9 +135,9 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   // trade the refresh cookie for a new one and try once more. Without a token
   // there was no session to restore, and every read needs one (2026-09-29).
   if (response.status === 401 && !anonymous && accessToken !== null) {
-    if ((await refreshOnce()) === "restored") {
-      response = await send();
-    }
+    const outcome = await refreshOnce();
+    if (outcome === "restored") response = await send();
+    if (outcome === "rejected") onSessionOver?.();
   }
 
   if (response.status === 204) {

@@ -15,7 +15,7 @@ Full PPR, half PPR, standard and TE premium stop being three code paths and beco
 | Invariant | Why | Expires |
 |---|---|---|
 | `player_game_stats` carries **no index past its primary key** | §9's whole performance story is a measured before/after. An index added early destroys the baseline and there is no way to recover it without re-measuring from scratch. | Phase 11, as a numbered migration |
-| Never store `fantasy_points` / `fantasy_points_ppr` | The source ships both. A stored point value is correct for exactly one ruleset. Persisting them reintroduces the thing the architecture exists to avoid. | never |
+| Never store `fantasy_points` / `fantasy_points_ppr` | The source ships both. A stored point value is correct for exactly one ruleset. Persisting them reintroduces the thing the architecture exists to avoid. **What a platform says a team has scored is not one** (`league_teams.points_for`, `V20`): it is a fact about the league like its record, shown as the platform's and never added to or ranked with a number of ours | never |
 | Flyway owns the schema; `ddl-auto` stays `validate` | Versioned schema from commit 1. **It must never become `update`** — that is the whole guarantee today. The drift check this setting is famous for is *vacuous here*: there are zero `@Entity` classes, so it validates nothing, and Phase 5's decision to stay on `JdbcTemplate` keeps it that way. Say the real guarantee, not the advertised one. | never |
 | `.env` is gitignored, `.env.example` is committed | No secret in `application.yml`. JWT secret comes from env (Phase 5). | never |
 | No string concatenation into SQL — including dynamic sort/filter | Whitelist sortable columns by name. §8. | never |
@@ -49,14 +49,16 @@ backend/src/main/java/com/fantasykai/
                stores each week's multipliers
   streamers/   kickers and defenses: the frozen model and the job that projects every one of them
   auth/        security filter chain, JWT, rotating refresh tokens, Argon2id, Redis rate limiting
-  leagues/     league import: the LeagueProvider seam, Sleeper, the scoring mapper, the one
-               allowlisted outbound client, and every league table (one copy per member)
+  leagues/     league import: the LeagueProvider seam, Sleeper, ESPN, their scoring mappers, the one
+               allowlisted outbound client, and every league table (one copy per member); and a
+               league's four pages: every team ranked, the matchup, the roster and who is free
 backend/src/main/resources/db/migration/     Flyway migrations, V1 onward
 backend/src/test/java/com/fantasykai/projection/
                the projection, injury and week-signal backtests: test-scoped research code, never in
                the jar
 frontend/src/  Next.js App Router: app/(site) public pages, app/(app) the signed-in workspace,
                components/, lib/ (api.ts holds the only access token, in memory)
+extension/     the browser extension that reads a private ESPN league as its member. Not published, and off (its README)
 deploy/        production Compose stack, Caddyfile, runbook, acceptance checks
 perf/          k6 load script
 scripts/       session check, packaging, one-shot ingest, backtest, database restore
@@ -99,14 +101,31 @@ each one and then checking the table is still there.
 
 **Kickers and defenses take a second scoring path, on purpose.** A defense is paid by a table for the points
 it allows, so its projection is a line plus a spread of misses, and `StreamerRules.expected` averages the
-table over that spread. The rules are the league's own Sleeper settings, or Sleeper's defaults, and points are still computed on
-read and never stored:
+table over that spread. The rules are the league's own settings, or Sleeper's defaults, and points are still computed on
+read and never stored. Sleeper and ESPN cut points allowed into different bands (14 to 20 against 14 to 17), so
+`LeagueStreamerRules` reads each league with its own platform's table:
 
 ```
 league's unmodeled_scoring (JSONB) -> LeagueStreamerRules -> StreamerRules
 kicker_week_projection             -> StreamerRules.kicker                     -> StreamerScore (parts)
 defense_week_projection            -> StreamerModel.scoreDefense               -> StreamerScore (parts)
 ```
+
+**A league's pages all ask one object.** Four views, one set of numbers:
+
+```
+GET /api/v1/leagues/{id}/table | matchup | roster | waivers?try=<add>:<drop>
+   -> LeagueLoader     the member's own league, its ruleset, everybody's points under it
+        LeagueRankings   this week, from the service behind Rankings
+        RestOfSeason     every week left, through the league's last playoff week (LeagueWeeks)
+   -> LeagueNow        one league for one request: who is where, what each is worth, one lineup()
+   -> LeaguePages      the four answers. Every lineup is LineupOptimizer's, and rounding is done here
+```
+
+"Points a week" is the best lineup of each week that is left, averaged. A pickup is worth the best lineup after it less the
+best before it (`Pickups`) in one week, the first he can still play for the member, so the number shown is the number a member
+gets. Waivers' own lineup is one week's too: the first that can still be changed. A kicker or defense who isn't counted is on
+every lineup, marked, and in no total. Nothing any of the four works out is stored.
 
 `/api/v1/scoring-profiles` serves `user_id IS NULL OR user_id = ?` bound to the JWT
 subject — **in the query, not the service**. Until 2026-09-29 a logged-out caller bound `null`,

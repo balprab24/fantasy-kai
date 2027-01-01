@@ -20,7 +20,7 @@ export function PasswordField({
   onShow: (shown: boolean) => void;
 }) {
   return (
-    <div className="grid gap-[7px] text-[15.5px] leading-6 text-soft">
+    <div className="grid gap-[7px] text-[15.5px] leading-6 text-soft lap:text-body lap:leading-5">
       <label htmlFor="password">Password</label>
       <div className="relative">
         {/* Shown, it is a text field, and a browser would send its text off to be spell-checked. */}

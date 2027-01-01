@@ -1,19 +1,18 @@
 /**
- * What /week and Games say their points count, each page rendered from a whole real answer: one from an
- * API that counts the week and one from before it did (projection-fixture.test.ts says where they came
- * from). The words are pinned in projections.test.ts and games.test.ts. This is that each page follows
- * the answer it was given: a page that lost `signalsAsOf` on the way would go on saying what isn't true.
+ * What Games says its points count, the page rendered from a whole real answer: one from an API that counts the
+ * week and one from before it did (projection-fixture.test.ts says where they came from). The words are pinned in
+ * games.test.ts. This is that the page follows the answer it was given: one that lost `signalsAsOf` on the way
+ * would go on saying what isn't true. Rankings has the same checks in rankings-page.test.ts.
  */
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ComponentType } from "react";
-import { render, text } from "./support/components.ts";
+import { onPage, render, text } from "./support/components.ts";
 import type { Game, GameSide, ProjectionBoard } from "../src/lib/types.ts";
 
 const { AuthProvider } = await import("../src/lib/auth.tsx");
-const { WeekWorkspace } = await import("../src/components/week/WeekWorkspace.tsx");
 const { GamesWorkspace } = await import("../src/components/games/GamesWorkspace.tsx");
 
 const captured = (name: string) =>
@@ -23,7 +22,6 @@ const counted = captured("projection-board-week-counted");
 
 const HALF_PPR = 2;
 const [burrow, gibbs] = counted.page.content;
-const rowsOf = (html: string): string[] => html.match(/<li data-player-row[^]*?<\/li>/g) ?? [];
 
 /** The same board on a day Sleeper has him Out and his team's injury report isn't in yet. */
 function outOnSleeper({ playerId }: { playerId: number }): ProjectionBoard {
@@ -32,64 +30,19 @@ function outOnSleeper({ playerId }: { playerId: number }): ProjectionBoard {
 }
 
 /** A page as a member first sees it once its answers are in. */
-function open(Page: ComponentType, board: ProjectionBoard, games: Game[] = []): string {
+function whole(Page: ComponentType, board: ProjectionBoard, games: Game[] | null = [], preset = true): string {
   const client = new QueryClient();
   const { page, ...envelope } = board;
-  client.setQueryData(["profiles"], [{ id: HALF_PPR, name: "Half PPR", preset: true }]);
+  client.setQueryData(["profiles"], [{ id: 1, name: "Full PPR", preset: true }, { id: HALF_PPR, name: "Half PPR", preset }]);
   client.setQueryData(["week-board", HALF_PPR, null], { ...envelope, rows: page.content, total: page.content.length });
-  client.setQueryData(["games"], { season: board.season, week: board.week, games });
-  return render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, createElement(Page))), {});
+  if (games) client.setQueryData(["games"], { season: board.season, week: board.week, games });
+  try {
+    return render(() => createElement(QueryClientProvider, { client }, createElement(AuthProvider, null, createElement(Page))), {});
+  } finally {
+    // An answer stays cached for half an hour, and its timer would hold the whole run open that long.
+    client.clear();
+  }
 }
-
-describe("/week", () => {
-  it("says what the week changes, and whose miss its figures are, once the week counts", () => {
-    const page = text(open(WeekWorkspace, counted));
-    assert.match(page, /Typical miss about 5\.5 pts \(PPR\) on usual points, availability checked/);
-    assert.match(page, /the week counts too: what the betting line expects his team to score, the weather, .* how he.s being used, and how well he.s playing\./);
-    assert.match(page, /How he.s being used is his share of the snaps, whether it changed in his last two games,/);
-    assert.match(page, /How far off his usual points have been About 5\.5 points \(PPR\) if he plays\./);
-    assert.match(page, /It doesn.t look at how the opponent defends his position/);
-    assert.match(page, /Not ranked: 111 out or inactive · 43 quarterbacks not expected to start · /);
-    assert.match(page, /our backtest followed played\. A Doubtful quarterback isn.t ranked\. The healthy one behind him is\./);
-    assert.match(page, /“Out on Sleeper” can be last week.s news, so he stays ranked until his team.s injury report is in\./);
-    assert.doesNotMatch(page, /doesn.t look at matchups, betting lines, weather/);
-  });
-
-  it("says under each beam what moved him, and says it out loud", () => {
-    const [first, second] = rowsOf(open(WeekWorkspace, counted));
-    assert.match(text(first), /23\.0 Betting line \+2\.5, how he’s being used \+0\.2 \(chances high for his points\)$/);
-    assert.match(text(second), /21\.5 How he’s being used −5\.8 \(chances low for his points\), how well he’s playing \+0\.1$/);
-    assert.match(second, /aria-label="[^"]*kicks off Mon 8:15 PM ET, How he’s being used −5\.8 [^"]*"/);
-  });
-
-  it("says when nothing did, but not of a game that has started, nor before the week counts", () => {
-    const quiet = (locked: boolean) => ({
-      ...counted, page: { ...counted.page, content: [{ ...gibbs, locked, reasons: [], usual: gibbs.points, other: 0 }] },
-    });
-    assert.match(text(rowsOf(open(WeekWorkspace, quiet(false)))[0]), /21\.5 Nothing new$/);
-    assert.match(text(rowsOf(open(WeekWorkspace, quiet(true)))[0]), /21\.5$/);
-    for (const row of rowsOf(open(WeekWorkspace, before))) assert.doesNotMatch(text(row), /Nothing new|Betting line/);
-  });
-
-  it("marks a quarterback only Sleeper has Out, and nobody else", () => {
-    // Each row alone: the note under them says "Out on Sleeper" too.
-    const marked = (board: ProjectionBoard) => rowsOf(open(WeekWorkspace, board)).filter((row) => row.includes("Sleeper"));
-    const rows = marked(outOnSleeper(burrow));
-    assert.equal(rows.length, 1);
-    assert.match(rows[0], new RegExp(`aria-label="[^"]*${burrow.name}[^"]*, Out on Sleeper, not official yet, Betting line `));
-    assert.match(rows[0], /title="Out on Sleeper: not official yet"[^>]*>Out on Sleeper</);
-    assert.deepEqual(marked(counted), []);
-  });
-
-  it("says it looks at neither the line nor the weather until then", () => {
-    const page = text(open(WeekWorkspace, before));
-    assert.match(page, /Typical miss about 5\.5 pts \(PPR\), availability checked/);
-    assert.match(page, /How far off it has been About 5\.5 points/);
-    assert.match(page, /doesn.t look at matchups, betting lines, weather/);
-    assert.match(page, /Doubtful \(D\) players are projected as if they play/);
-    assert.doesNotMatch(page, /usual points|the week counts|expected to start|Doubtful quarterback|Sleeper|undefined/);
-  });
-});
 
 describe("the players under an open game", () => {
   const side = (team: string, over: Partial<GameSide> = {}): GameSide => ({ team, expected: 24, score: null, quarterback: null, ...over });
@@ -100,23 +53,50 @@ describe("the players under an open game", () => {
   });
 
   it("have points that count its line and forecast, and the page says so once they do", () => {
-    assert.match(text(open(GamesWorkspace, counted, [game()])), /under Half PPR\. They already count the betting line and the forecast\./);
+    assert.match(text(whole(GamesWorkspace, counted, [game()])), /under Half PPR\. They already count the betting line and the forecast\./);
     const [player] = before.page.content;
-    const old = text(open(GamesWorkspace, before, [game({ home: side(player.team!) })]));
-    assert.match(old, /under Half PPR\. They don.t count the betting line or the weather yet\./);
+    const old = text(whole(GamesWorkspace, before, [game({ home: side(player.team!) })]));
+    assert.match(old, /Projected points under Half PPR\./);
+    // A member could act on that, so it is on the page and not only in the dialog.
+    assert.match(text(onPage(whole(GamesWorkspace, before, [game({ home: side(player.team!) })]))), /They don.t count the betting line or the weather yet\./);
+    assert.doesNotMatch(text(onPage(whole(GamesWorkspace, counted, [game()]))), /count the betting line/);
+  });
+
+  it("are colored by the scoring they are in, and the panel says where", () => {
+    const html = whole(GamesWorkspace, counted, [game()]);
+    assert.match(text(html), /Boxes are green from 12 points, amber from 7 and red under that\./);
+    // 19 is over Half PPR's 18 and under PPR's 20.
+    const content = counted.page.content.map((row) => (row.playerId === burrow.playerId ? { ...row, points: 19 } : row));
+    const nineteen = whole(GamesWorkspace, { ...counted, page: { ...counted.page, content } }, [game()]);
+    assert.match(nineteen.split("<li").find((row) => row.includes(`>${burrow.name}<`))!, /\bbg-great\b/);
+    // Rates of a member's own have no cut-offs until last season has come, so there is nothing to say of them.
+    const own = text(whole(GamesWorkspace, counted, [game()], false));
+    assert.match(own, /under Half PPR\./);
+    assert.doesNotMatch(own, /Boxes are|null|undefined/);
+  });
+
+  it("are followed by one link to the data's sources, and the page holds still for it while it loads", () => {
+    const marks = (html: string) => html.match(/data-sources="\w+"/g);
+    const html = whole(GamesWorkspace, counted, [game()]);
+    // In the panel, and on a big laptop under the map instead. laptop.test.ts looks that one of them shows at every width.
+    assert.deepEqual(marks(html), ['data-sources="wide"', 'data-sources="wide"']);
+    assert.equal(html.match(/<div data-sources="wide"[^>]*><a[^>]*href="\/sources"[^>]*>Data sources<\/a><\/div>/g)?.length, 2);
+    const loading = whole(GamesWorkspace, counted, null);
+    assert.deepEqual(marks(loading), ['data-sources="wide"']);
+    assert.doesNotMatch(text(loading), /Data sources|nflverse/);
   });
 
   it("say it on the quarterback's row when only Sleeper has him Out and the chart names nobody", () => {
-    const rows = open(GamesWorkspace, outOnSleeper(burrow), [game()]).split("<li").map(text);
+    const rows = whole(GamesWorkspace, outOnSleeper(burrow), [game()]).split("<li").map(text);
     const noted = rows.filter((row) => row.includes("Out on Sleeper, not official yet"));
     assert.equal(noted.length, 1);
     assert.match(noted[0], new RegExp(burrow.name));
-    assert.doesNotMatch(text(open(GamesWorkspace, counted, [game()])), /Sleeper/);
+    assert.doesNotMatch(text(whole(GamesWorkspace, counted, [game()])), /Sleeper/);
   });
 
   it("say it on the regular quarterback's own row when either could start", () => {
     const chart = { quarterback: { playerId: 1, name: "The One The Chart Has" }, returningQuarterback: { playerId: burrow.playerId, name: burrow.name } };
-    const rows = open(GamesWorkspace, counted, [game({ away: side(burrow.team!, chart) })]).split("<li").map(text);
+    const rows = whole(GamesWorkspace, counted, [game({ away: side(burrow.team!, chart) })]).split("<li").map(text);
     const noted = rows.filter((row) => row.includes("Either quarterback could start"));
     assert.equal(noted.length, 1);
     assert.match(noted[0], new RegExp(burrow.name));
@@ -124,7 +104,7 @@ describe("the players under an open game", () => {
 
     const over = [game({ away: side(burrow.team!, { ...chart, score: 20 }), home: side(gibbs.team!, { score: 23 }) })];
     // With every game over the page opens on the first one, so he is still on screen.
-    assert.match(text(open(GamesWorkspace, counted, over)), new RegExp(burrow.name));
-    assert.doesNotMatch(text(open(GamesWorkspace, counted, over)), /could start/);
+    assert.match(text(whole(GamesWorkspace, counted, over)), new RegExp(burrow.name));
+    assert.doesNotMatch(text(whole(GamesWorkspace, counted, over)), /could start/);
   });
 });

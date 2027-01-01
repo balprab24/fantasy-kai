@@ -1,7 +1,6 @@
 /**
- * The name search both boards share: Rankings (`components/rankings`) and the
- * week's projections (`/week`). One rule in one place, so the two searches cannot drift apart,
- * pure and import-free so `node --test` loads it directly.
+ * The name search every list on Rankings shares: a week, a season, the kickers and the defenses.
+ * One rule in one place, pure and import-free so `node --test` loads it directly.
  *
  * Case-, accent- and punctuation-insensitive. Apostrophes and periods are dropped rather than
  * spaced, so "jamarr" finds Ja'Marr Chase and "aj brown" finds A.J. Brown; hyphens become spaces,

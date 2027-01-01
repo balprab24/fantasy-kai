@@ -49,16 +49,16 @@ class StreamerInputs {
      * the other side of the game: sacks taken are the sacks its opponent made, and net passing is the yards its
      * opponent allowed less its own rushing.
      */
-    private static final String GAMES = """
+    private static final String GAMES_WHERE = """
             WITH totals AS (
                 SELECT s.game_id, s.team_id, sum(s.def_sacks) AS sacks, sum(s.def_int) AS interceptions,
                        sum(s.def_fumble_rec) AS recovered, sum(s.def_fumbles_forced) AS forced, sum(s.def_td) AS def_td,
                        sum(s.ret_td) AS ret_td, sum(s.def_blocked_kicks) AS blocked, sum(s.pass_td) AS pass_td,
                        sum(s.pass_int) AS pass_int, sum(s.pass_att) AS pass_att, sum(s.rush_yd) AS rush_yd
                   FROM player_game_stats s
-                  JOIN games g ON g.id = s.game_id AND g.season_type = 'REG'
+                  JOIN games g ON g.id = s.game_id AND g.season_type = 'REG' %s
                  GROUP BY s.game_id, s.team_id)
-            SELECT g.id AS game_id, t.abbr AS team, own.*, d.fumble_td, d.safeties, d.yards_allowed,
+            SELECT g.id AS game_id, g.week, t.abbr AS team, own.*, d.fumble_td, d.safeties, d.yards_allowed,
                    them.sacks AS sacks_taken, theirs.yards_allowed AS yards_gained,
                    plays.dropbacks, plays.pressured, plays.snap_gaps, plays.gap_seconds,
                    CASE WHEN g.home_team_id = d.team_id THEN g.away_score ELSE g.home_score END
@@ -73,9 +73,12 @@ class StreamerInputs {
              WHERE g.home_score IS NOT NULL AND g.away_score IS NOT NULL
              ORDER BY g.season, g.week, t.abbr
             """;
+    private static final String GAMES = GAMES_WHERE.formatted("");
+    /** The same for some weeks of one season. */
+    static final String GAMES_OF = GAMES_WHERE.formatted("AND g.season = ? AND g.week BETWEEN ? AND ?");
 
-    private static final String KICKS = """
-            SELECT s.game_id, t.abbr AS team, s.player_id, p.position,
+    private static final String KICKS_WHERE = """
+            SELECT s.game_id, s.week, t.abbr AS team, s.player_id, p.position,
                    s.fg_made_0_19, s.fg_made_20_29, s.fg_made_30_39, s.fg_made_40_49, s.fg_made_50_59, s.fg_made_60_plus,
                    k.fg_missed_0_19, k.fg_missed_20_29, k.fg_missed_30_39, k.fg_missed_40_49, k.fg_missed_50_59,
                    k.fg_missed_60_plus, k.fg_yards, k.fg_yards_over_30, s.pat_made, s.pat_att - s.pat_made AS pat_missed
@@ -83,8 +86,12 @@ class StreamerInputs {
               JOIN player_game_stats s ON s.player_id = k.player_id AND s.game_id = k.game_id
               JOIN players p ON p.id = k.player_id
               JOIN teams t ON t.id = s.team_id
+              %s
              ORDER BY s.game_id, s.player_id
             """;
+    private static final String KICKS = KICKS_WHERE.formatted("");
+    static final String KICKS_OF = KICKS_WHERE.formatted(
+            "JOIN games g ON g.id = s.game_id AND g.season_type = 'REG' AND g.season = ? AND g.week BETWEEN ? AND ?");
 
     /** Driven by the rostered kickers, so it reads player_day by its key however long that gets. */
     private static final String CHARTS = """
@@ -224,7 +231,7 @@ class StreamerInputs {
         return form;
     }
 
-    private static TeamGame game(ResultSet rs) throws SQLException {
+    static TeamGame game(ResultSet rs) throws SQLException {
         double[] line = new double[StreamerStat.COUNT];
         line[SACKS.ordinal()] = rs.getDouble("sacks");
         line[INTERCEPTIONS.ordinal()] = rs.getDouble("interceptions");
@@ -242,7 +249,7 @@ class StreamerInputs {
                 rs.getDouble("pressured"), rs.getDouble("snap_gaps"), rs.getDouble("gap_seconds")));
     }
 
-    private static double[] line(ResultSet rs, boolean kicking) throws SQLException {
+    static double[] line(ResultSet rs, boolean kicking) throws SQLException {
         double[] line = new double[StreamerStat.COUNT];
         for (StreamerStat stat : StreamerStat.values()) {
             if (stat.kicking() == kicking) {

@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,20 +21,28 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Attaches independently matched Sleeper and Yahoo identities, from the player file
  * {@link SleeperIngestor} fetched. Makes no request of its own.
+ *
+ * <p><strong>Every record is matched from the start, every time.</strong> A stored Sleeper id is not
+ * evidence for itself: {@link PlayerIngestor} keeps these ids from one day to the next, so a wrong one
+ * looked up first would match itself again every evening and never be put right.
+ *
+ * <p>A player whose record is found gets the ids on it. A stored id comes off him when the file says it is
+ * somebody else's: the record is another player's, or has another name, or has a name two of ours share, or
+ * is one of two that both claim to be him. An id the file does not list stays, because nothing says it is
+ * wrong, and half a file must not cost the other half of the players their ids.
  */
 @Component
 public class SleeperCrosswalk {
 
     private static final Logger log = LoggerFactory.getLogger(SleeperCrosswalk.class);
 
-    private static final String ATTACH = """
+    /** Both ids as they should now be; a null takes that one off. Everybody else's ids are left alone. */
+    private static final String SET_IDS = """
             UPDATE players
-               SET external_ids = external_ids || jsonb_build_object('sleeper', CAST(? AS text))
-                   || CASE WHEN CAST(? AS text) IS NULL THEN '{}'::jsonb
-                           ELSE jsonb_build_object('yahoo', CAST(? AS text)) END,
+               SET external_ids = (external_ids - 'sleeper' - 'yahoo') || jsonb_strip_nulls(
+                       jsonb_build_object('sleeper', CAST(? AS text), 'yahoo', CAST(? AS text))),
                    updated_at = now()
              WHERE id = ?
-               AND (external_ids->>'sleeper' IS NULL OR external_ids->>'sleeper' = ?)
             """;
 
     private final ObjectMapper json;
@@ -70,46 +80,74 @@ public class SleeperCrosswalk {
         jdbc.query("SELECT platform, external_id, player_id FROM player_id_overrides", rs -> {
             overrides.put(rs.getString("platform") + ":" + rs.getString("external_id"), rs.getLong("player_id"));
         });
-        PlayerMatcher matcher = new PlayerMatcher(players, overrides);
+        PlayerMatcher matcher = new PlayerMatcher(
+                players.stream().map(SleeperCrosswalk::withoutSleeperId).toList(), overrides);
         Map<Long, List<Map.Entry<String, JsonNode>>> matches = new HashMap<>();
+        Set<String> matched = new HashSet<>();
         snapshot.properties().forEach(entry -> {
             JsonNode data = entry.getValue();
-            String name = value(data, "full_name");
-            if (name == null) name = (data.path("first_name").asString("") + " "
-                    + data.path("last_name").asString("")).trim();
             var hit = matcher.match(new PlayerMatcher.Identity("sleeper", entry.getKey(),
-                    value(data, "gsis_id"), value(data, "espn_id"), name,
+                    value(data, "gsis_id"), value(data, "espn_id"), name(data),
                     value(data, "position"), date(value(data, "birth_date"))));
-            if (hit.isPresent()) matches.computeIfAbsent(hit.getAsLong(), ignored -> new ArrayList<>()).add(entry);
-        });
-        Map<String, Set<Long>> yahooOwners = new HashMap<>();
-        for (var player : players) {
-            String yahoo = player.externalIds().get("yahoo");
-            if (yahoo != null) yahooOwners.computeIfAbsent(yahoo, ignored -> new HashSet<>()).add(player.id());
-        }
-        matches.forEach((id, entries) -> {
-            if (entries.size() == 1) {
-                String yahoo = value(entries.getFirst().getValue(), "yahoo_id");
-                if (yahoo != null) yahooOwners.computeIfAbsent(yahoo, ignored -> new HashSet<>()).add(id);
+            if (hit.isPresent()) {
+                matches.computeIfAbsent(hit.getAsLong(), ignored -> new ArrayList<>()).add(entry);
+                matched.add(entry.getKey());
             }
         });
-        Map<Long, PlayerMatcher.Player> byId = new HashMap<>();
-        players.forEach(player -> byId.put(player.id(), player));
-        List<Object[]> updates = new ArrayList<>();
+        // Never let iteration order choose between two provider records for one player.
+        Map<Long, Map.Entry<String, JsonNode>> records = new HashMap<>();
         matches.forEach((id, entries) -> {
-            // Never let iteration order choose between two provider records for one player.
-            if (entries.size() != 1) return;
-            var entry = entries.getFirst();
-            String yahoo = value(entry.getValue(), "yahoo_id");
-            String storedYahoo = byId.get(id).externalIds().get("yahoo");
-            if (yahoo != null && (yahooOwners.get(yahoo).size() != 1
-                    || storedYahoo != null && !storedYahoo.equals(yahoo))) yahoo = null;
-            updates.add(new Object[] {entry.getKey(), yahoo, yahoo, id, entry.getKey()});
+            if (entries.size() == 1) records.put(id, entries.getFirst());
         });
-        int matched = 0;
-        for (int count : jdbc.batchUpdate(ATTACH, updates)) matched += Math.max(count, 0);
-        log.info("sleeper crosswalk: {} read, {} attached", snapshot.size(), matched);
-        return new IngestResult(SleeperIngestor.SOURCE, snapshot.size(), matched, snapshot.size() - matched);
+        // A record nobody matched today is still his while it has his name and no other player of ours does. On
+        // 2026-12-27 Sleeper had another position and another birth date for two players, and both were right.
+        for (var player : players) {
+            String stored = player.externalIds().get("sleeper");
+            if (stored == null || matched.contains(stored) || matches.containsKey(player.id())) continue;
+            JsonNode data = snapshot.get(stored);
+            if (data == null) continue;
+            // No name at all is a file we can't read, not somebody else.
+            if (name(data).isEmpty() || matcher.onlyOneNamed(name(data)).equals(OptionalLong.of(player.id()))) {
+                records.put(player.id(), Map.entry(stored, data));
+            }
+        }
+        Map<String, Integer> yahooOwners = new HashMap<>();
+        records.values().forEach(entry -> {
+            String yahoo = value(entry.getValue(), "yahoo_id");
+            if (yahoo != null) yahooOwners.merge(yahoo, 1, Integer::sum);
+        });
+        Set<String> listedYahoo = new HashSet<>();
+        snapshot.forEach(data -> listedYahoo.add(value(data, "yahoo_id")));
+
+        List<Object[]> updates = new ArrayList<>();
+        int removed = 0;
+        for (var player : players) {
+            var entry = records.get(player.id());
+            String storedSleeper = player.externalIds().get("sleeper");
+            String storedYahoo = player.externalIds().get("yahoo");
+            String sleeper = entry != null ? entry.getKey()
+                    : storedSleeper != null && snapshot.has(storedSleeper) ? null : storedSleeper;
+            String yahoo = entry == null ? null : value(entry.getValue(), "yahoo_id");
+            if (yahoo != null) {
+                if (yahooOwners.get(yahoo) != 1) yahoo = null; // two players' records claim it
+            } else if (!listedYahoo.contains(storedYahoo)) {
+                yahoo = storedYahoo;
+            }
+            if (Objects.equals(sleeper, storedSleeper) && Objects.equals(yahoo, storedYahoo)) continue;
+            updates.add(new Object[] {sleeper, yahoo, player.id()});
+            if (sleeper == null && storedSleeper != null) removed++;
+        }
+        jdbc.batchUpdate(SET_IDS, updates);
+        log.info("sleeper crosswalk: {} read, {} matched; {} players' ids changed, {} of them left without a Sleeper id",
+                snapshot.size(), records.size(), updates.size(), removed);
+        return new IngestResult(SleeperIngestor.SOURCE, snapshot.size(), records.size(), snapshot.size() - records.size());
+    }
+
+    private static PlayerMatcher.Player withoutSleeperId(PlayerMatcher.Player player) {
+        Map<String, String> ids = new HashMap<>(player.externalIds());
+        ids.remove("sleeper");
+        return new PlayerMatcher.Player(player.id(), player.gsisId(), player.name(), player.position(),
+                player.birthDate(), ids);
     }
 
     private void seedOverride(String sleeper, String gsis, String reason) {
@@ -118,6 +156,12 @@ public class SleeperCrosswalk {
                 SELECT 'sleeper', ?, id, ? FROM players WHERE gsis_id = ?
                 ON CONFLICT DO NOTHING
                 """, sleeper, reason, gsis);
+    }
+
+    private static String name(JsonNode data) {
+        String name = value(data, "full_name");
+        return name != null ? name
+                : (data.path("first_name").asString("") + " " + data.path("last_name").asString("")).trim();
     }
 
     private static String value(JsonNode data, String key) {

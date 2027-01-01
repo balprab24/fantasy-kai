@@ -15,7 +15,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { easternTime, kickoffLabel } from "../src/lib/kickoff.ts";
-import { availabilityBadge, boardNotice, excludedLine, methodNotes, typicalMiss, weekRowWords } from "../src/lib/projections.ts";
+import { availabilityBadge, boardNotice, excludedLine, methodNotes, typicalMiss } from "../src/lib/projections.ts";
 import type { ProjectionBoard } from "../src/lib/types.ts";
 
 const captured = (name: string) =>
@@ -70,9 +70,7 @@ describe("a captured projection board", () => {
       "Not ranked: 48 out or inactive · 74 on bye · 25 with no games to project from · 282 without a projection this week",
     );
     for (const row of board.page.content) {
-      const spoken = row.kickoff === null ? null : easternTime(row.kickoff);
-      const words = weekRowWords({ home: row.home, opponent: row.opponent, locked: row.locked, status: row.availability.status }, spoken);
-      assert.ok(words.length >= 2);
+      if (row.kickoff !== null) assert.equal(easternTime(row.kickoff), `${kickoffLabel(row.kickoff)} ET`);
       assert.match(kickoffLabel(row.kickoff), /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}:\d{2} (AM|PM)$|^Time TBD$/);
     }
     const questionable = board.page.content.find((r) => r.availability.status === "QUESTIONABLE");

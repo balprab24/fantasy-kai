@@ -2,9 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, restoreSession, setAccessToken } from "./api";
+import { api, restoreSession, setAccessToken, whenSessionIsOver } from "./api";
+import { forgetLeague } from "./lastLeague";
 import { clearedMemberHintCookie, hasMemberHint, memberHintCookie, type RefreshOutcome } from "./memberHint";
 import type { TokenResponse } from "./types";
+import { forgetProfile } from "./weekProfile";
 
 type Status = "restoring" | "signed-in" | "signed-out";
 
@@ -13,6 +15,8 @@ interface Auth {
   signIn: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Their own account and everything in it. Nothing is, and they stay signed in, when it throws. */
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
@@ -82,6 +86,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [authenticate],
   );
 
+  const forget = useCallback(() => {
+    setAccessToken(null);
+    markMember(false);
+    setStatus("signed-out");
+    queryClient.clear();
+  }, [queryClient]);
+
+  // RequireAccount takes a member's page to sign in from there.
+  useEffect(() => {
+    whenSessionIsOver(forget);
+    return () => whenSessionIsOver(null);
+  }, [forget]);
+
   const signOut = useCallback(async () => {
     try {
       await api<void>("/api/v1/auth/logout", { method: "POST" });
@@ -89,15 +106,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Local state is cleared even if the call failed: a logout that appears
       // to do nothing is worse than one that leaves a server-side token to
       // expire on its own.
-      setAccessToken(null);
-      markMember(false);
-      setStatus("signed-out");
-      queryClient.clear();
+      forget();
     }
-  }, [queryClient]);
+  }, [forget]);
+
+  // The server clears the sign-in's own cookie, which no script can reach.
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api<void>("/api/v1/auth/delete-account", { method: "POST", body: { password } });
+      forgetLeague();
+      forgetProfile();
+      forget();
+    },
+    [forget],
+  );
 
   return (
-    <AuthContext.Provider value={{ status, signIn, register, signOut }}>
+    <AuthContext.Provider value={{ status, signIn, register, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

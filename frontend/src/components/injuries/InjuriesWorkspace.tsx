@@ -2,29 +2,30 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { About, AboutButton, AboutPart } from "@/components/ui/About";
 import { LINK_QUIET } from "@/components/ui/buttons";
-import { PageHead } from "@/components/ui/PageHead";
+import { ListSkeleton } from "@/components/ui/ListTable";
+import { PageBar } from "@/components/ui/PageBar";
 import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
-import { Skeleton, StatusMessage } from "@/components/ui/StatusMessage";
-import { ApiError } from "@/lib/api";
+import { LIST_ALONE, LIST_AND_PANEL, LIST_PAGE, SidePanel, useWide } from "@/components/ui/SidePanel";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import { CHANCE_BANDS } from "@/lib/bands";
 import {
-  backupsToAdd, groupByDay, injuriesSearch, isOut, leaguesOf, matchupOf, oddsLabel, oddsOf, openPlayer, outWords,
-  parseInjuriesParams, splitOut, updatedWords, type InjuriesState, type Matchup, type Show,
+  backupsToAdd, byDoubt, byWorth, groupByDay, injuriesSearch, isOut, matchupOf, oddsLabel, oddsOf, openPlayer,
+  parseInjuriesParams, reportDays, splitOut, standIn, updatedWords, whoHas, type InjuriesState, type Show,
 } from "@/lib/injuries";
 import { ALL_CASES, MIN_USUAL } from "@/lib/injuryRates";
-import { leagueListUnavailable, syncedAgo } from "@/lib/leagues";
+import { syncedAgo } from "@/lib/leagues";
 import { profileLabel } from "@/lib/profiles";
-import {
-  useInjuryWeek, useLeague, useLeagues, usePlayerProjection, useSelectedProfile, useWeekBoard,
-} from "@/lib/queries";
-import { teamNickname } from "@/lib/teams";
+import { useInjuryWeek, usePlayerProjection, useSelectedProfile, useWeekBoard } from "@/lib/queries";
 import type { InjuredPlayer, InjuryWeek } from "@/lib/types";
-import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useLate } from "@/lib/useLate";
+import { useMyLeague } from "@/lib/useMyLeague";
 import { settleNextMen } from "@/lib/weekChanges";
-import { InjuryDetail, type HisWeek } from "./InjuryDetail";
-import { INJURY_COLUMNS, InjuryRow } from "./InjuryRow";
+import { InjuryPanel, type HisWeek } from "./InjuryPanel";
+import { InjuryTable, type InjuryGroup } from "./InjuryTable";
 
 const words = (long: string, short: string) => (
   <>
@@ -33,16 +34,17 @@ const words = (long: string, short: string) => (
   </>
 );
 const SHOWS = [
-  { value: "everyone", label: "Everyone" },
+  { value: "everyone", label: "Who’s playing" },
   { value: "matchup", label: words("My matchup", "Matchup") },
-  { value: "backups", label: words("Backups to add", "Backups") },
+  { value: "backups", label: words("Backups worth adding", "Backups") },
 ];
 
 /** Who the API lists (`InjuryCallJob`), so an empty list never says more than it knows. */
 const WHO = `This lists hurt players who usually score ${MIN_USUAL} or more points in Half PPR, and anyone else on at least half of Sleeper’s teams.`;
+const CASES = `Odds come from ${ALL_CASES.toLocaleString("en-US")} cases since 2015.`;
 
-/** Where the open player's detail stands beside the list (Tailwind's `xl`). Under it, below his row. */
-const BESIDE = "(width >= 80rem)";
+/** How long the arrow keys wait before the address follows them: Safari allows 100 writes in 10 seconds. */
+const WRITE_MS = 250;
 
 /**
  * Injuries: who is hurt, the odds each one plays, and who gets his work (docs/kai/prompts.md, prompt
@@ -67,238 +69,249 @@ export function InjuriesWorkspace() {
   const ruleset = profiles.data?.find((p) => p.id === profileId);
 
   return (
-    <div className="page-width">
-      <PageHead
-        title="Who’s playing?"
-        aside={
-          <Segmented legend="Show" options={SHOWS} value={state.show} onChange={(show) => write({ show: show as Show })} />
-        }
-      >
-        {data?.updatedAt && `${updatedWords(data.updatedAt)}. `}
-        Odds come from {ALL_CASES.toLocaleString("en-US")} cases since 2015.
-      </PageHead>
+    <div className={LIST_PAGE}>
+      <PageBar title="Injuries">
+        <Segmented legend="Show" options={SHOWS} value={state.show} onChange={(show) => write({ show: show as Show })} />
+        <AboutButton />
+        <p className="min-w-0 flex-1 text-[15px] leading-5 text-soft lap:text-note">
+          {CASES} {data?.updatedAt && `Updated ${updatedWords(data.updatedAt)}.`}
+        </p>
+      </PageBar>
       {data ? (
-        <Week
-          data={data}
-          state={state}
-          write={write}
-          profileId={profileId}
-          scoring={ruleset ? profileLabel(ruleset) : "Half PPR"}
-        />
+        <>
+          <Week data={data} state={state} write={write} profileId={profileId} />
+          <About title="About Injuries">
+            <p>{WHO}</p>
+            <p>
+              Practice is by the day we read the report, and rest days aren&rsquo;t counted. Points use {ruleset ? profileLabel(ruleset) : "Half PPR"}. Times are
+              Eastern.
+            </p>
+            <AboutPart>
+              <p>
+                A chance to play is bright green from {CHANCE_BANDS[0]}%, green from {CHANCE_BANDS[1]}%, amber from {CHANCE_BANDS[2]}% and red under that.
+              </p>
+            </AboutPart>
+          </About>
+        </>
       ) : week.isError ? (
-        <div className="mt-6 md:mt-[34px]">
-          <StatusMessage tone="error" title="The injuries didn’t load." action={{ label: "Try again", onClick: () => void week.refetch() }}>
-            Check your connection, then try again.
-          </StatusMessage>
-        </div>
+        <StatusMessage tone="error" title="The injuries didn’t load." action={{ label: "Try again", onClick: () => void week.refetch() }}>
+          Check your connection, then try again.
+        </StatusMessage>
       ) : (
-        <InjuriesSkeleton />
+        <Loading />
       )}
     </div>
   );
 }
 
+const Loading = () => (
+  <div className={LIST_AND_PANEL}>
+    <ListSkeleton />
+  </div>
+);
+
 /** The loaded week under the chosen filter: whom to list, or why there is nobody. */
-function Week({ data, state, write, profileId, scoring }: {
+function Week({ data, state, write, profileId }: {
   data: InjuryWeek;
   state: InjuriesState;
   write: (change: Partial<InjuriesState>) => void;
   profileId: number | null;
-  scoring: string;
 }) {
-  const mine = state.show !== "everyone";
-  const leagues = useLeagues(mine);
-  const { mine: choices, current } = leaguesOf(leagues.data ?? [], data.season, state.league);
-  const league = useLeague(mine ? (current?.id ?? null) : null);
-  // A backup whose starter is out already has a number for the week, and it is the board's.
-  const board = useWeekBoard(state.show === "backups" ? profileId : null, null);
+  // Whose player is whose, on every list. The first one is whole without it.
+  const my = useMyLeague(data.season, state.league);
+  // A backup whose starter is out already has a number for the week, and it is the board's: the one Rankings has.
+  const board = useWeekBoard(profileId, null);
 
-  if (data.week === null) return <Notice title="Injuries return with next season’s schedule." />;
+  if (data.week === null) return <StatusMessage tone="info" title="Injuries return with next season’s schedule." />;
   if (data.updatedAt === null) {
     return (
-      <Notice title="No odds yet this week.">
+      <StatusMessage tone="info" title="No odds yet this week.">
         They are worked out after each injury report we read. The first of the week usually comes on Wednesday.
-      </Notice>
+      </StatusMessage>
     );
   }
 
-  let list = data.players;
-  const picker = choices.length > 1 && (
+  const { show } = state;
+  const { current, league } = my;
+  const matchup = league && matchupOf(league, data.week);
+  const rows = board.data?.season === data.season && board.data.rowsWeek === data.week ? board.data.rows : null;
+  const picker = show !== "everyone" && my.choices.length > 1 && (
     <Select label="League" value={current?.id} onChange={(e) => write({ league: Number(e.target.value) })} className="max-w-60">
-      {choices.map((l) => (
+      {my.choices.map((l) => (
         <option key={l.id} value={l.id}>
           {l.name}
         </option>
       ))}
     </Select>
   );
+  let list: readonly InjuredPlayer[] = rows ? settleNextMen(data.players, rows) : data.players;
   let note: string | null = null;
   let empty = "Nobody is hurt this week.";
-  let matchup: Matchup | null = null;
 
-  if (mine) {
-    // The page's own data is here; the league behind the filter may still be coming, or may not come.
-    if (leagues.isPending || (current && league.isPending)) return <InjuriesSkeleton />;
-    const unavailable = leagueListUnavailable(leagues.error instanceof ApiError ? leagues.error.status : undefined);
-    const failed = (leagues.isError && !unavailable) || league.isError;
-    const retry = () => void (leagues.isError ? leagues.refetch() : league.refetch());
-
-    if (state.show === "matchup") {
-      if (failed) {
-        return (
-          <Notice error title="Your league didn’t load." action={{ label: "Try again", onClick: retry }} above={picker}>
-            The injuries are here under Everyone.
-          </Notice>
-        );
-      }
-      if (unavailable) return <Notice title="League import is coming to your account shortly." />;
-      if (!current || !league.data) {
-        return (
-          <Notice title="Which players are yours?">
-            Connect your league on{" "}
-            <Link href="/teams" className={`text-text ${LINK_QUIET}`}>
-              My Teams
-            </Link>{" "}
-            and this shows only your roster and the one you are up against.
-          </Notice>
-        );
-      }
-      const against = matchupOf(league.data, data.week);
-      if (against.team === null) {
-        return (
-          <Notice title={`We can’t tell which team is yours in ${current.name}.`} above={picker}>
-            <Link href={`/teams/${current.id}`} className={`text-text ${LINK_QUIET}`}>
-              Open the league
-            </Link>{" "}
-            to see what came in with it.
-          </Notice>
-        );
-      }
-      matchup = against;
-      list = list.filter((p) => against.sideOf(p.player.id) !== null);
-      note = `${against.team} ${against.opponent ? `against ${against.opponent}` : `has no opponent in Week ${data.week}`}. Rosters synced ${syncedAgo(league.data.syncedAt)}.`;
-      empty = against.opponent
-        ? "Nobody is hurt on either team."
-        : "Nobody is hurt on your team.";
-    } else {
-      if (board.isLoading) return <InjuriesSkeleton />;
-      const rows = board.data?.season === data.season && board.data.rowsWeek === data.week ? board.data.rows : null;
-      // Without the board they have no number, rather than the injury list's, which is another one.
-      list = backupsToAdd(settleNextMen(list, rows ?? []), league.data ?? null);
-      note = league.data
-        ? `Nobody in ${league.data.name} has these backups, and each scores more if the starter sits. Rosters synced ${syncedAgo(league.data.syncedAt)}.`
-        : `Backups on fewer than half of Sleeper’s teams who score more if the starter sits.${failed ? " Your own league didn’t load." : unavailable ? "" : " Connect your league to see who is free in it."}`;
-      if (rows === null) note += " This week’s numbers didn’t load, so a backup whose starter is already out isn’t here.";
-      empty = "No backup to add this week.";
+  // The page's own data is here; the league behind the filter may still be coming, or may not come.
+  if (show !== "everyone" && my.pending) return <Loading />;
+  if (show === "matchup") {
+    const nobody = (title: string, children: ReactNode) => (
+      <>
+        {picker && <div className="mb-4">{picker}</div>}
+        <StatusMessage tone="info" title={title}>
+          {children}
+        </StatusMessage>
+      </>
+    );
+    if (my.failed) {
+      return (
+        <>
+          {picker && <div className="mb-4">{picker}</div>}
+          <StatusMessage tone="error" title="Your league didn’t load." action={{ label: "Try again", onClick: my.retry }}>
+            The injuries are here under Who’s playing.
+          </StatusMessage>
+        </>
+      );
     }
+    if (my.unavailable) return nobody("League import is coming to your account shortly.", null);
+    if (!current || !matchup) {
+      return nobody(
+        "Which players are yours?",
+        <>
+          Connect your league on{" "}
+          <Link href="/teams" className={`text-text ${LINK_QUIET}`}>
+            My Teams
+          </Link>{" "}
+          and this shows only your roster and the one you are up against.
+        </>,
+      );
+    }
+    if (matchup.team === null) {
+      return nobody(
+        `We can’t tell which team is yours in ${current.name}.`,
+        <>
+          <Link href={`/teams/${current.id}`} className={`text-text ${LINK_QUIET}`}>
+            Open the league
+          </Link>{" "}
+          to see what came in with it.
+        </>,
+      );
+    }
+    // Yours, theirs, and somebody whose job would go to one of yours.
+    list = list.filter((p) => matchup.sideOf(p.player.id) !== null || (p.nextMan !== null && matchup.sideOf(p.nextMan.player.id) === "mine"));
+    note = `${matchup.team} ${matchup.opponent ? `against ${matchup.opponent}` : `has no opponent in Week ${data.week}`}. Rosters synced ${syncedAgo(league.syncedAt)}.`;
+    empty = matchup.opponent ? "Nobody is hurt on either team." : "Nobody is hurt on your team.";
+  } else if (show === "backups") {
+    if (board.isLoading) return <Loading />;
+    // Without the board they have no number, rather than the injury list's, which is another one.
+    list = byWorth(backupsToAdd(rows ? list : settleNextMen(list, []), league));
+    const order = "best to add today first: what he gains, times the chance the starter sits";
+    note = league
+      ? `Backups nobody has in ${league.name}, ${order}. Rosters synced ${syncedAgo(league.syncedAt)}.`
+      : `Backups on fewer than half of Sleeper’s teams, ${order}.${my.failed ? " Your own league didn’t load." : my.unavailable ? "" : " Connect your league to see who is free in it."}`;
+    if (rows === null) note += " This week’s numbers didn’t load, so a backup whose starter is already out isn’t here.";
+    empty = "No backup to add this week.";
   }
 
-  const { listed, out } = state.show === "backups" ? { listed: list, out: [] } : splitOut(list);
+  const { listed, out } = show === "backups" ? { listed: list, out: [] } : splitOut(list);
+  const groups: InjuryGroup[] =
+    show === "backups"
+      ? [{ title: null, note: "", players: listed }]
+      : groupByDay(byDoubt(listed)).map((g) => ({ title: g.title, note: `${count(g.players)}. ${oddsLabel(g.players)}`, players: g.players }));
+  if (out.length > 0) groups.push({ title: "Already out", note: `${count(out)}. Ruled out, or on injured reserve`, players: out });
+
   return (
     <>
       {note && (
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 md:mt-6">
-          <p className="max-w-[60em] text-[15.5px] leading-[22px] text-soft">{note}</p>
+        <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-3 lap:mb-2 lap:gap-y-2">
+          <p className="text-[15px] leading-5 text-soft lap:text-note">{note}</p>
           {picker}
         </div>
       )}
-      <Players
-        players={listed}
-        empty={listed.length === 0 && out.length > 0 ? "Nobody else is in doubt." : empty}
-        chosen={state.player}
-        sideOf={matchup?.sideOf ?? null}
-        backups={state.show === "backups"}
-        week={data.week}
-        profileId={profileId}
-        onChoose={(player) => write({ player })}
-      />
-      {out.length > 0 && <AlreadyOut players={out} />}
-      {(listed.length > 0 || out.length > 0) && (
-        <p className="mt-8 max-w-[66em] type-small text-mute">
-          {WHO} Odds come from {ALL_CASES.toLocaleString("en-US")} cases, rest days not counted. Points use {scoring}. Times are Eastern. Practice is by the day we read the report, which can run a day behind.
-        </p>
+      {list.length === 0 ? (
+        <StatusMessage tone="info" title={empty}>
+          {WHO}
+        </StatusMessage>
+      ) : (
+        <Players
+          groups={groups}
+          chosen={state.player}
+          week={data.week}
+          profileId={profileId}
+          whose={(id) => matchup?.sideOf(id) ?? null}
+          standIn={(p) => standIn(p, league, rows)}
+          nextIs={(p) => (league && p.nextMan ? whoHas(league, p.nextMan.player.id) : null)}
+          write={write}
+        />
       )}
     </>
   );
 }
 
-function Players({ players, empty, chosen, sideOf, backups, week, profileId, onChoose }: {
-  players: readonly InjuredPlayer[];
-  empty: string;
+const count = (players: readonly InjuredPlayer[]) => `${players.length} ${players.length === 1 ? "player" : "players"}`;
+
+function Players({ groups, chosen, week, profileId, whose, standIn, nextIs, write }: {
+  groups: readonly InjuryGroup[];
   chosen: InjuriesState["player"];
-  sideOf: Matchup["sideOf"] | null;
-  backups: boolean;
   week: number;
   profileId: number | null;
-  onChoose: (player: number | "none") => void;
+  whose: (playerId: number) => "mine" | "theirs" | null;
+  standIn: (p: InjuredPlayer) => string | null;
+  nextIs: (p: InjuredPlayer) => string | null;
+  write: (change: Partial<InjuriesState>) => void;
 }) {
-  const beside = useMediaQuery(BESIDE, true);
-  // Beside the list somebody is always open: "closed" is only for a detail that is in the way.
-  const open = openPlayer(players, beside && chosen === "none" ? null : chosen);
-  const openId = open?.player.id ?? null;
+  const wide = useWide();
+  const players = groups.flatMap((g) => g.players);
+
+  // Who the arrow keys are on, until the address has caught up with them.
+  const [ahead, setAhead] = useState<number | null>(null);
+  // And where there is no room for the panel, who they are on or who was pressed last: neither opens the sheet.
+  const [marked, setMarked] = useState<number | null>(null);
+  if (ahead !== null && ahead === chosen) setAhead(null);
+  const late = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const forget = () => {
+    if (late.current) clearTimeout(late.current);
+    late.current = null;
+  };
+  useEffect(() => forget, []);
+  const choose = (player: number | "none") => {
+    forget();
+    setAhead(null);
+    write({ player });
+  };
+  const move = (player: number) => {
+    forget();
+    setAhead(player);
+    late.current = setTimeout(() => write({ player }), WRITE_MS);
+  };
+
+  const at = ahead ?? chosen;
+  // Beside the list somebody is always open. The sheet covers the page, so it is only up for a player who was pressed,
+  // or whose address this is.
+  const open = wide ? openPlayer(players, at === "none" ? null : at) : (players.find((p) => p.player.id === at) ?? null);
   const hisWeek = useHisWeek(open, week, profileId);
-
-  // Opening a player under his row closes the one above it, and the row just pressed would jump up by
-  // the height of that detail, off a phone's screen. Put it back where the finger is.
-  const pressed = useRef<{ row: HTMLElement; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const from = pressed.current;
-    pressed.current = null;
-    if (from?.row.isConnected) window.scrollBy(0, from.row.getBoundingClientRect().top - from.top);
-  }, [openId]);
-
-  if (players.length === 0) {
-    return (
-      <div className="mt-6 md:mt-[34px]">
-        <StatusMessage tone="info" title={empty}>{WHO}</StatusMessage>
-      </div>
-    );
-  }
   const odds = open && oddsOf(open);
   return (
-    <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start [overflow-anchor:none] md:mt-[34px] xl:grid-cols-[minmax(0,1fr)_clamp(400px,30.6vw,440px)] xl:gap-x-[clamp(40px,3.9vw,56px)]">
-      <div className="min-w-0">
-        {groupByDay(players).map((group) => (
-          <section key={group.title} aria-label={group.title} className="mb-7 md:mb-[34px]">
-            <div className={`mb-2 flex items-baseline justify-between gap-4 md:mb-2.5 ${INJURY_COLUMNS} lg:items-baseline`}>
-              <h2 className="type-row text-[19px] whitespace-nowrap lg:col-span-2">{group.title}</h2>
-              {/* Wider than its two columns: it reaches left, over the empty end of the name's. */}
-              <span aria-hidden className="text-[14px] leading-[18px] whitespace-nowrap text-mute lg:col-span-2 lg:flex lg:justify-end">
-                {oddsLabel(group.players)}
-              </span>
-            </div>
-            <ul>
-              {group.players.map((p) => {
-                const isOpen = p.player.id === openId;
-                return (
-                  <InjuryRow
-                    key={p.player.id}
-                    player={p}
-                    open={isOpen}
-                    beside={beside}
-                    side={sideOf?.(p.player.id) ?? null}
-                    backup={backups}
-                    onOpen={(row) => {
-                      if (!beside) pressed.current = { row, top: row.getBoundingClientRect().top };
-                      onChoose(isOpen && !beside ? "none" : p.player.id);
-                    }}
-                  >
-                    {isOpen && !beside && <InjuryDetail player={p} week={hisWeek} named={false} />}
-                  </InjuryRow>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-      {beside && open && (
-        <>
-          <InjuryDetail player={open} week={hisWeek} named />
-          {/* The panel is off to the side of the row that was pressed: say in a few words that it changed. */}
-          <p aria-live="polite" className="sr-only">
-            {open.player.name}: {odds?.kind === "chance" ? `${odds.percent}% ${odds.words}` : odds?.words}
-          </p>
-        </>
+    <div className={open || !wide ? LIST_AND_PANEL : LIST_ALONE}>
+      <InjuryTable
+        label="Hurt players"
+        caption="Who is hurt, the chance each one plays, and who gets his work."
+        groups={groups}
+        days={reportDays(players)}
+        whose={whose}
+        selected={open?.player.id ?? (wide ? null : marked)}
+        onSelect={wide ? move : setMarked}
+        onPress={(player) => {
+          setMarked(player);
+          choose(player);
+        }}
+      />
+      {open && (
+        <SidePanel label={`About ${open.player.name}`} wide={wide} open onClose={() => choose("none")}>
+          <InjuryPanel player={open} week={hisWeek} mine={whose(open.player.id) === "mine"} standIn={standIn(open)} nextIs={nextIs(open)} />
+        </SidePanel>
+      )}
+      {wide && open && (
+        // The panel is off to the side of the row that was pressed: say in a few words that it changed.
+        <p aria-live="polite" className="sr-only">
+          {open.player.name}: {odds?.kind === "chance" ? `${odds.percent}% ${odds.words}` : odds?.words}
+        </p>
       )}
     </div>
   );
@@ -306,88 +319,23 @@ function Players({ players, empty, chosen, sideOf, backups, week, profileId, onC
 
 /** The open player's line for this week. A ruled out one has no use for it. */
 function useHisWeek(open: InjuredPlayer | null, week: number, profileId: number | null): HisWeek {
-  const answer = usePlayerProjection(open?.player.id ?? 0, profileId, open !== null && open.ifHePlays !== null && !isOut(open));
-  if (answer.isLoading || answer.isPlaceholderData) return "loading";
+  const id = open !== null && open.ifHePlays !== null && !isOut(open) ? open.player.id : 0;
+  const asked = useLate(id, WRITE_MS);
+  const answer = usePlayerProjection(asked, profileId, asked > 0);
+  if (id === 0) return null;
+  if (asked !== id || answer.isLoading || answer.isPlaceholderData) return "loading";
   const row = answer.data?.projection;
   return row?.week === week ? row : null;
-}
-
-function AlreadyOut({ players }: { players: readonly InjuredPlayer[] }) {
-  return (
-    <section aria-labelledby="already-out" className="mt-9">
-      <h2 id="already-out" className="type-row mb-3 text-[22px] md:mb-3.5 md:text-[24px]">
-        Already out
-      </h2>
-      <ul className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-2 md:gap-x-10 xl:grid-cols-3">
-        {players.map((p) => (
-          <li key={p.player.id} className="flex items-baseline justify-between gap-2.5 border-t border-line py-[11px]">
-            <span className="truncate text-[16px] font-[560]">
-              {p.player.name}
-              <span className="ml-2 text-[14px] font-[420] text-mute">
-                {p.player.position}, {teamNickname(p.player.team)}
-              </span>
-            </span>
-            <span className="text-[15px] whitespace-nowrap text-soft">
-              <span className="max-[89.99rem]:hidden">{outWords(p)}</span>
-              <span className="min-[90rem]:hidden">{outWords(p, true)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Notice({ title, error = false, action, above, children }: {
-  title: string;
-  error?: boolean;
-  action?: { label: string; onClick: () => void };
-  /** The choice of league, for when it is this one that has nothing to show. */
-  above?: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="mt-6 md:mt-[34px]">
-      {above && <div className="mb-5">{above}</div>}
-      <StatusMessage tone={error ? "error" : "info"} title={title} action={action}>
-        {children}
-      </StatusMessage>
-    </div>
-  );
-}
-
-function InjuriesSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading this week's injuries"
-      className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start md:mt-[34px] xl:grid-cols-[minmax(0,1fr)_clamp(400px,30.6vw,440px)] xl:gap-x-[clamp(40px,3.9vw,56px)]"
-    >
-      <div>
-        <Skeleton className="mb-2.5 h-5 w-28" />
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="flex h-[73px] items-center gap-4 border-t border-line md:h-16">
-            <Skeleton className="size-[22px] rounded-full" />
-            <div className="min-w-0 flex-1">
-              <Skeleton className="h-4 w-44 max-w-full" />
-              <Skeleton className="mt-2 h-3 w-24" />
-            </div>
-            <Skeleton className="h-5 w-11" />
-            <Skeleton className="h-4 w-44 max-md:hidden" />
-          </div>
-        ))}
-      </div>
-      <Skeleton className="h-[640px] rounded-panel max-xl:hidden" />
-    </div>
-  );
 }
 
 /** What the route shows before the browser reads the URL (the page's Suspense boundary). */
 export function InjuriesFallback() {
   return (
-    <div className="page-width">
-      <PageHead title="Who’s playing?">Odds come from {ALL_CASES.toLocaleString("en-US")} cases since 2015.</PageHead>
-      <InjuriesSkeleton />
+    <div className={LIST_PAGE}>
+      <PageBar title="Injuries">
+        <p className="text-[15px] leading-5 text-soft lap:text-note">{CASES}</p>
+      </PageBar>
+      <Loading />
     </div>
   );
 }

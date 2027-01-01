@@ -7,6 +7,7 @@ import {
 } from "@/lib/streamers";
 import type { DefensePick, Game, InjuredPlayer, KickerPick } from "@/lib/types";
 import { Beam } from "../ui/Beam";
+import { AFTER_NAME, NAME_ALONE, ONE_LINE } from "../ui/ListTable";
 import { PickReasons } from "./PickReasons";
 
 /*
@@ -16,10 +17,10 @@ import { PickReasons } from "./PickReasons";
 
 /** The defenses' columns, shared by their labels and their rows. */
 export const DEFENSE_COLUMNS =
-  "grid grid-cols-[minmax(0,1.2fr)_54px_54px_54px_minmax(0,1fr)_44px] items-center gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,1.5fr)_52px_52px_52px_minmax(0,1fr)_40px] xl:max-[89.99rem]:gap-x-4";
+  "grid grid-cols-[minmax(0,1.2fr)_54px_54px_54px_minmax(0,1fr)_44px] items-center gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,1.5fr)_52px_52px_52px_minmax(0,1fr)_40px] xl:max-[89.99rem]:gap-x-4 lap:grid-cols-[minmax(0,1.9fr)_46px_46px_46px_minmax(0,1fr)_38px]! lap:gap-x-3!";
 
 const KICKER_COLUMNS =
-  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-x-3.5 max-[24rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_40px] md:gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_40px]";
+  "grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_40px] items-center gap-x-3.5 max-[24rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_40px] md:gap-x-5 xl:max-[89.99rem]:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_40px] lap:grid-cols-[minmax(0,2.6fr)_minmax(0,1fr)_38px]! lap:gap-x-3!";
 
 interface Around {
   game: Game | undefined;
@@ -53,8 +54,8 @@ export function PickRow({ pick, ...around }: { pick: Pick } & Around) {
         {isKicker(pick) ? <Kicker pick={pick} {...around} /> : <Defense pick={pick} {...around} />}
       </button>
       {open && (
-        <div id={id} className="pt-2 pb-7">
-          {owner && <p className="mb-3 text-[15.5px] leading-[22px] text-soft">{owner} has {isKicker(pick) ? "him" : "them"}.</p>}
+        <div id={id} className="pt-2 pb-7 lap:pt-1 lap:pb-5">
+          {owner && <p className="mb-3 text-[15.5px] leading-[22px] text-soft lap:mb-2.5 lap:text-note lap:leading-[1.4]">{owner} has {isKicker(pick) ? "him" : "them"}.</p>}
           <PickReasons pick={pick} game={game} hurt={hurt} now={now} total={`${pickName(pick)} this week`} />
         </div>
       )}
@@ -63,7 +64,7 @@ export function PickRow({ pick, ...around }: { pick: Pick } & Around) {
 }
 
 function Light({ pick, max, className }: { pick: Pick; max: number; className: string }) {
-  return <Beam value={pick.points} max={Math.max(FULL_PICK, max)} hue={pick.owner?.mine ? "var(--color-mute)" : "var(--color-lit)"} className={className} />;
+  return <Beam value={pick.points} max={Math.max(FULL_PICK, max)} hue={pick.owner?.mine ? "var(--mute)" : "var(--fill)"} className={`${className} lap:h-2 lap:min-w-6 lap:flex-1`} />;
 }
 
 function Defense({ pick, inLeague, max, now }: { pick: DefensePick } & Around) {
@@ -72,19 +73,19 @@ function Defense({ pick, inLeague, max, now }: { pick: DefensePick } & Around) {
   const quiet = pick.owner?.mine ? "text-soft" : "";
   return (
     <>
-      <span aria-hidden className={`min-h-[63px] py-1.5 max-md:hidden ${DEFENSE_COLUMNS}`}>
-        <span className="min-w-0">
-          <span className={`block truncate type-name ${quiet}`}>{pickName(pick)}</span>
-          <span className="block truncate text-[14px] leading-[18px] text-mute">{gameLine(pick)}</span>
+      <span aria-hidden className={`min-h-[63px] py-1.5 lap:min-h-row lap:py-0 max-md:hidden ${DEFENSE_COLUMNS}`}>
+        <span className={ONE_LINE}>
+          <span title={pickName(pick)} className={`block type-name lap:font-semibold ${quiet} ${NAME_ALONE}`}>{pickName(pick)}</span>
+          <span title={gameLine(pick)} className={`block truncate text-[14px] leading-[18px] text-mute lap:text-fine ${AFTER_NAME}`}>{gameLine(pick)}</span>
         </span>
-        <span className="text-right text-[17px] font-[560]">{points}</span>
-        <span className="text-right text-[16px] text-soft">{sacks}</span>
-        <span className="text-right text-[16px] text-soft">{picks}</span>
-        <span className="pl-2">
+        <span className="text-right text-[17px] lap:text-figure font-[560]">{points}</span>
+        <span className="text-right text-[16px] lap:text-figure text-soft">{sacks}</span>
+        <span className="text-right text-[16px] lap:text-figure text-soft">{picks}</span>
+        <span className="pl-2 lap:flex lap:min-w-0 lap:items-center lap:gap-2">
           <Light pick={pick} max={max} className="h-[9px]" />
-          <span className="mt-1.5 block min-h-[18px] text-[14px] leading-[18px] text-mute">{tag}</span>
+          <span className="mt-1.5 block min-h-[18px] text-[14px] leading-[18px] text-mute lap:mt-0 lap:min-h-0 lap:min-w-[34px] lap:whitespace-nowrap lap:text-fine">{tag}</span>
         </span>
-        <span className={`text-right text-[19px] font-semibold ${quiet}`}>{formatPoints(pick.points)}</span>
+        <span className={`text-right text-[19px] lap:text-lead font-semibold ${quiet}`}>{formatPoints(pick.points)}</span>
       </span>
       <span aria-hidden className="block pt-3 pb-[13px] md:hidden">
         <span className="flex items-baseline justify-between gap-3">
@@ -109,19 +110,19 @@ function Defense({ pick, inLeague, max, now }: { pick: DefensePick } & Around) {
 function Kicker({ pick, game, inLeague, max, now }: { pick: KickerPick } & Around) {
   const quiet = pick.owner?.mine ? "text-soft" : "";
   return (
-    <span aria-hidden className={`min-h-[63px] py-1.5 ${KICKER_COLUMNS}`}>
-      <span className="min-w-0">
-        <span className={`block truncate type-name ${quiet}`}>{pick.name}</span>
-        <span className="block truncate text-[14px] leading-[18px] text-mute">
+    <span aria-hidden className={`min-h-[63px] py-1.5 lap:min-h-row lap:py-0 ${KICKER_COLUMNS}`}>
+      <span className={ONE_LINE}>
+        <span title={pick.name} className={`block type-name lap:font-semibold ${quiet} ${NAME_ALONE}`}>{pick.name}</span>
+        <span title={kickerLine(pick, game)} className={`block truncate text-[14px] leading-[18px] text-mute lap:text-fine ${AFTER_NAME}`}>
           <span className="max-md:hidden">{kickerLine(pick, game)}</span>
           <span className="md:hidden">{kickerShort(pick)}</span>
         </span>
       </span>
-      <span>
+      <span className="lap:flex lap:min-w-0 lap:items-center lap:gap-2">
         <Light pick={pick} max={max} className="h-[9px]" />
-        <span className="mt-1.5 block min-h-[18px] text-[14px] leading-[18px] whitespace-nowrap text-mute">{tagOf(pick, inLeague, now)}</span>
+        <span className="mt-1.5 block min-h-[18px] text-[14px] leading-[18px] whitespace-nowrap text-mute lap:mt-0 lap:min-h-0 lap:min-w-[34px] lap:text-fine">{tagOf(pick, inLeague, now)}</span>
       </span>
-      <span className={`text-right text-[18px] font-semibold md:text-[19px] ${quiet}`}>{formatPoints(pick.points)}</span>
+      <span className={`text-right text-[18px] font-semibold md:text-[19px] lap:text-lead ${quiet}`}>{formatPoints(pick.points)}</span>
     </span>
   );
 }

@@ -19,9 +19,10 @@ Docker Compose on Oracle Cloud · Vercel
 
 | Feature | What it does |
 |---|---|
-| **League-specific rankings** | This week: what each player usually scores, then what the betting line, the weather, injuries, how he's being used and how well he's playing did to it, added up. QB/RB/WR/TE boards for any season from 2020 to the current one, by season total, per-game average or the last four weeks, with tiers and positional ranks. Switching the ruleset re-scores the whole board and names the biggest moves it made. |
-| **Games** | The week on a map, a light for every stadium: what the betting line expects each team to score, and the forecast, loud only when it could matter. Open a game for its players' projected points. |
-| **Player pages** | Opened over the board or on their own URL: why his number is what it is, the chance he plays if he is hurt, his season as a lamp for every week, brighter for more points, then the game log and career as tables graded by brightness (career per game or in totals), his last 17 games charted across seasons, and the same season under every ruleset side by side -- all scored under the selected ruleset. |
+| **League-specific rankings** | This week: each player's projected points, what he usually scores, and what the betting line, the weather, injuries, how he's being used and how well he's playing did to it, added up. Sort by any column, and pick a player for the whole sum beside the list. Kickers and defenses have their own lists. QB/RB/WR/TE boards for any season from 2020 to the current one, by season total, per-game average or the last four weeks, with tiers and positional ranks. Switching the ruleset re-scores the whole board and names the biggest moves it made. |
+| **Games** | The week on a map, a light for every stadium: what the betting line expects each team to score, and the forecast, loud only when it could matter. Light the map by the weather, who is hurt, the week's stars or your own team instead. Open a game for its players' projected points. |
+| **Injuries** | Who is hurt, the chance each one plays from 7,803 cases since 2015, how he practiced, and who gets his work. Your own players are marked, and there is a list of backups worth adding today. |
+| **Player pages** | Opened over the board or on their own URL: why his number is what it is, the chance he plays if he is hurt, his season as a lamp for every week, brighter for more points, then the game log and career as tables with every figure in a green, amber or red box (career per game or in totals), his last 17 games charted across seasons, and the same season under every ruleset side by side -- all scored under the selected ruleset. |
 | **Scoring-rule builder** | Build and save your own rulesets: per-stat rates, threshold bonuses and per-position overrides. They are private to your account. |
 | **Accounts** | Email sign-up and sign-in. Every data read requires an account. |
 | **Daily data** | Production pulls nflverse at 06:00 ET every day, and injuries, betting lines and Sleeper again each evening (Sleeper before kickoff on Sundays), and weather.gov through the day, so in-season weeks fill in as stat corrections land. |
@@ -174,10 +175,11 @@ reviewed exceptions in `backend/.trivyignore.yaml`.
 Future work, not yet built. See [`docs/north-star.md`](docs/north-star.md) for the full plan.
 
 - **Explained projections:** next-week projections whose numbers break down into their parts.
-- **League import:** Sleeper is built (a username imports a league, its scoring becomes a ruleset);
-  ESPN and Yahoo follow. Not yet deployed.
-- **Roster tools:** lineup optimizer, a trade evaluator that values a trade as the change in your
-  expected wins, and a waiver board.
+- **League import:** Sleeper is live (a username imports a league, its scoring becomes a ruleset).
+  ESPN is built, by link or from a saved file, and checked against two real leagues on ESPN's default scoring. Yahoo follows.
+  A [browser extension](extension/README.md) that brings a private ESPN league in with one press is built, and not published.
+- **Roster tools:** built, not live yet: every team in your league ranked by its best lineup, your matchup, your best
+  lineup with what to do next, and waivers with a way to try a move first. A trade evaluator follows.
 - **Market consensus board** built from real draft and roster data.
 - **Performance pass:** ranking cache, materialized view and indexes, measured against the baseline above.
 
@@ -212,6 +214,7 @@ Create an account at `http://localhost:3000/register`; every read requires one.
 ```bash
 (cd backend && ./mvnw -B verify)                           # needs Docker (Testcontainers)
 (cd frontend && npm run lint && npm test && npm run build)
+(cd extension && npm test)                          # the ESPN browser extension
 ```
 
 **Projection backtest** (needs the local PostgreSQL loaded with data):

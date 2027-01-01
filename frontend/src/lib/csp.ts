@@ -11,7 +11,8 @@
  * into static HTML at build time is one every visitor shares.
  *
  * Next.js reads the nonce back out of this header on the request and puts it on
- * its own scripts. Nothing else in the app renders a `<script>`.
+ * its own scripts. The one script the app writes itself, `lib/theme.ts`'s, gets it
+ * from `proxy.ts` as `x-nonce`.
  */
 
 export interface CspInput {

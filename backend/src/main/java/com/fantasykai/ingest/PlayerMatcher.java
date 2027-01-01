@@ -62,6 +62,11 @@ public final class PlayerMatcher {
         return OptionalLong.empty();
     }
 
+    /** The one player of ours with this name, whatever his position and birth date. Empty when two share it. */
+    OptionalLong onlyOneNamed(String name) {
+        return unique(names.getOrDefault(normalize(name), List.of()));
+    }
+
     private static void index(Map<String, List<Player>> index, String platform, String id, Player player) {
         if (id != null && !id.isBlank()) {
             index.computeIfAbsent(platform + ":" + id.trim(), ignored -> new ArrayList<>()).add(player);

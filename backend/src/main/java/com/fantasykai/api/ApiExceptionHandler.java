@@ -2,6 +2,7 @@ package com.fantasykai.api;
 
 import com.fantasykai.auth.EmailAlreadyRegisteredException;
 import com.fantasykai.auth.InvalidTokenException;
+import com.fantasykai.auth.WrongPasswordException;
 import com.fantasykai.leagues.LeagueNotFoundException;
 import com.fantasykai.query.DuplicateProfileNameException;
 import com.fantasykai.query.InvalidQueryParameterException;
@@ -63,6 +64,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidTokenException.class)
     ProblemDetail invalidToken(InvalidTokenException e) {
         return problem(HttpStatus.UNAUTHORIZED, "Unauthorized", e.getMessage());
+    }
+
+    /** 403 and not 401: they are signed in, and the site renews a session on a 401. */
+    @ExceptionHandler(WrongPasswordException.class)
+    ProblemDetail wrongPassword(WrongPasswordException e) {
+        return problem(HttpStatus.FORBIDDEN, "Wrong password", e.getMessage());
     }
 
     /**

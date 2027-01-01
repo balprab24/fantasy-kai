@@ -37,10 +37,10 @@ export function HisSeason({
   const quality = bandFor(line.posRank, position);
   return (
     <div className={`transition-opacity ${stale ? "opacity-60" : ""}`}>
-      <div className="pt-[18px]">
+      <div className="pt-[18px] lap:pt-4">
         <WeekLamps weeks={weeks} hue={positionHue(position)} label={`Points by week, ${line.season} regular season`} />
       </div>
-      <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:flex lg:justify-between">
+      <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:flex lg:justify-between lap:mt-5 lap:gap-y-3.5">
         <Total label={`points in ${gamesLabel(line.gamesPlayed)}`}>{formatPoints(line.points)}</Total>
         <Total label="points a game">{formatPoints(line.pointsPerGame)}</Total>
         {line.posRank !== null && (
@@ -51,7 +51,7 @@ export function HisSeason({
           </Total>
         )}
         {overall.loading ? (
-          <Skeleton className="h-[52px] w-28" />
+          <Skeleton className="h-[52px] lap:h-10 w-28" />
         ) : (
           (overall.outside || overall.rank !== null) && (
             <Total label="on the whole board">{overall.outside ? "Below 200th" : ordinal(overall.rank!)}</Total>
@@ -59,7 +59,7 @@ export function HisSeason({
         )}
         {starts && (
           <Total label={`weeks in the top ${starts.line}`}>
-            {starts.starts} <span className="text-[17px] tracking-normal text-mute">of {starts.games}</span>
+            {starts.starts} <span className="text-[17px] lap:text-body tracking-normal text-mute">of {starts.games}</span>
           </Total>
         )}
       </dl>
@@ -71,8 +71,8 @@ export function HisSeason({
 function Total({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col-reverse justify-end">
-      <dt className="mt-1 type-small text-soft">{label}</dt>
-      <dd className="type-big text-[24px]">{children}</dd>
+      <dt className="mt-1 lap:mt-0.5 type-small text-soft">{label}</dt>
+      <dd className="type-big text-[24px] lap:text-title">{children}</dd>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export function proxy(request: NextRequest) {
   });
 
   const requestHeaders = new Headers(request.headers);
-  // For a server component that renders its own <Script nonce>; none does yet.
+  // For the one script the app writes itself, which picks the theme before anything is drawn (app/layout.tsx).
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", policy);
 

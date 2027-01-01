@@ -32,12 +32,10 @@ describe("name search", () => {
     assert.equal(finds("A.J. Brown", "aj browning"), false);
   });
 
-  it("is the only copy: both Rankings lists import it", () => {
-    for (const file of ["SeasonBoard", "WeekChanges"]) {
-      const board = readFileSync(new URL(`../src/components/rankings/${file}.tsx`, import.meta.url), "utf8");
-      assert.match(board, /from "@\/lib\/nameSearch"/);
-      assert.doesNotMatch(board, /function normalize\(/);
-      assert.doesNotMatch(board, /function matches\(/);
-    }
+  it("is the only copy: Rankings, which searches every list, imports it", () => {
+    const board = readFileSync(new URL("../src/components/rankings/RankingsWorkspace.tsx", import.meta.url), "utf8");
+    assert.match(board, /from "@\/lib\/nameSearch"/);
+    assert.doesNotMatch(board, /function normalize\(/);
+    assert.doesNotMatch(board, /function matches\(/);
   });
 });

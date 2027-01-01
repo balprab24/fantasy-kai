@@ -15,6 +15,9 @@ export const pushed: string[] = [];
 
 export const usePathname = () => path;
 
+/** The part of the address after a league's own: "matchup" in /teams/2/matchup. */
+export const useSelectedLayoutSegment = () => path.split("/")[3] ?? null;
+
 export const useSearchParams = () => new URLSearchParams(query);
 
 export const useRouter = () => ({ push: (href: string) => void pushed.push(href) });

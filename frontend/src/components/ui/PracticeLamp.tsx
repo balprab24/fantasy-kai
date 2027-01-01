@@ -29,9 +29,9 @@ export function PracticeLamp({ practice, size = 14 }: { practice: Practice; size
  */
 export function PracticeWeek({ days }: { days: readonly { day: string; practice: Practice }[] }) {
   return (
-    <div role="group" aria-label="Practice this week" className="flex flex-wrap gap-x-7 gap-y-3">
+    <div role="group" aria-label="Practice this week" className="flex flex-wrap gap-x-7 gap-y-3 lap:gap-x-5 lap:gap-y-1.5 lap:text-note">
       {days.map(({ day, practice }) => (
-        <span key={day} className="grid justify-items-start gap-[7px]">
+        <span key={day} className="grid justify-items-start gap-[7px] lap:gap-1">
           <span className="type-small leading-[18px] text-mute">{day}</span>
           <span className="flex min-h-[18px] items-center gap-2 leading-[18px]">
             <PracticeLamp practice={practice} size={16} />

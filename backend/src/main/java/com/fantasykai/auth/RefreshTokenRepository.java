@@ -97,6 +97,19 @@ public class RefreshTokenRepository {
                 """, familyId);
     }
 
+    /** Every sign-in a member has, on every device. */
+    public void deleteAllOf(long userId) {
+        jdbc.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+    }
+
+    /**
+     * The rows that ran out before {@code now}, whatever became of them. One that has not run out stays even
+     * when it is used or revoked: {@link RefreshTokenService#rotate} knows a stolen copy by finding it here.
+     */
+    public int deleteExpired(Instant now) {
+        return jdbc.update("DELETE FROM refresh_tokens WHERE expires_at < ?", Timestamp.from(now));
+    }
+
     /**
      * @param live      no consumed_at
      * @param notRevoked no revoked_at
